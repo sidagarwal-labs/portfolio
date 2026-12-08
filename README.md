@@ -17,6 +17,8 @@ Passing pull-request tests publish a `portfolio-browser-check` build artifact fo
 
 The [software factory guide](docs/software-factory.md) explains the GitHub Copilot CLI workflow for finding one reproducible bug, adding a regression test, validating a small fix, and proposing a draft PR for human review. Manual runs preview outputs by default; daily runs require an explicit repository variable. Installing the workflow does not enable recurring AI usage or automatic merging.
 
+Changes follow the [design and engineering contract](docs/design-engineering.md): preserve each view's identity, reuse shared patterns, assess affected consumers, and justify a direct fix versus a targeted refactor with an explicit technical-debt assessment. Passing tests alone is not approval to ship.
+
 ## Portfolio views and Lab OS
 
 The site defaults to Lab OS. Use `?view=os`, `?view=search`, `?view=journal`, `?view=forward`, `?view=training`, or `?view=terminal` to select a view explicitly; an earlier selection is otherwise remembered. All views also work with the development server.

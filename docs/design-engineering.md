@@ -1,0 +1,100 @@
+# Design and engineering contract
+
+This is the review contract for portfolio changes, including software-factory
+proposals. Preserve the existing product rather than impose a new component
+library or make every view look alike. The [README](../README.md) describes the
+intended behavior; code and tests below are the implementation reference.
+Changes to this contract require human review, not an autonomous exception.
+
+## Maintain the design system
+
+| Concern | Source of truth | Rule |
+| --- | --- | --- |
+| Base styles | [main.tsx](../src/main.tsx), [journal.css](../src/styles/journal.css) | The entry point loads Journal's base styles, then appearance overrides. Reuse semantic `--paper`, `--ink`, `--muted`, `--link`, and `--line` roles. Do not revive the unimported legacy `global.css` as a second theme system. |
+| Appearance | [appearance.css](../src/styles/appearance.css), [appearance.ts](../src/lib/appearance.ts) | Reuse `--cp-*` surface, text, accent, and status tokens and existing view mappings. Preserve Light / Dark / System, pre-render initialization, live updates, and same-origin frame inheritance. Do not recolor third-party frames. |
+| View identity | [views](../src/features/views), [os.css](../src/features/views/os/os.css) | Lab OS Modern and Retro intentionally differ in typography, geometry, and decoration. Journal, Search, Forward pass, Training run, and Terminal keep their own visual language. Terminal intentionally remains dark in Light mode. |
+| Shared behavior | [components](../src/components), [hooks](../src/hooks), [lib](../src/lib) | Look for existing layouts, navigation, media-query, reduced-motion, and appearance helpers before adding another implementation. Share behavior where it is genuinely shared; do not force unrelated views into a universal component. |
+
+For UI changes:
+
+- Match the surrounding view's typography, spacing, hierarchy, control shapes,
+  and interaction states. Reuse its tokens and local patterns before adding a
+  literal value. A new token needs a distinct semantic role, not just a new name.
+- Keep CSS scoped to the owning view/component. Check shared overrides and
+  lazy-loaded stylesheet order. Do not cure layout defects with page-wide
+  overflow clipping, blanket `!important`, or layers of competing overrides.
+- Preserve semantic elements, accessible names, visible keyboard focus, keyboard
+  operation, touch access, and reduced-motion behavior. Check contrast and
+  disabled/error/loading states for the affected control.
+- Check affected layouts at 320px, 390px, and 1440px, plus any changed breakpoint.
+  Check relevant Light/Dark/System and Modern/Retro variants. Embedded apps need
+  a narrow window and a maximized/full-page check, not just the outer viewport.
+- Use before/after screenshots at matching sizes and states for visual changes.
+  Screenshots supplement interaction tests; they are not proof of accessibility.
+  Native system fonts vary: compare environment and measured layout before
+  treating a screenshot or sandbox-only failure as a product defect.
+
+## Consider the whole codebase before editing
+
+Write a short impact assessment in the proposal, grounded in actual source:
+
+1. **Trace the behavior.** Identify its owner, callers/consumers, shared state,
+   styles, routes, and existing tests. Name the other views or apps that could
+   change, including the ones not initially showing the defect.
+2. **Preserve boundaries.** Routing and shared view state live in
+   [App.tsx](../src/app/App.tsx) and
+   [SiteViewContext.tsx](../src/features/views/SiteViewContext.tsx).
+   Embedded apps must not replace the remembered full-page view or duplicate the
+   ticker/view menu. Reuse the existing
+   [frame bridge](../src/features/views/os/useFrameBridge.ts) rather than add a
+   second navigation/message protocol.
+3. **Check compatibility and lifetime.** Preserve saved settings/layouts and
+   existing migration behavior. Account for reload, storage failure, nested
+   frames, event-listener cleanup, timers, workers, and request cancellation
+   where touched. Keep lazy loading and explicit model-download consent.
+4. **Compare alternatives.** Explain the direct fix versus a small
+   behavior-preserving refactor. Choose the simplest coherent result, not
+   automatically the fewest changed lines.
+5. **Account for debt.** State what complexity is removed, introduced, or
+   deliberately deferred, with concrete examples. "None" needs an explanation
+   of why the change uses existing ownership and patterns.
+
+A targeted refactor is appropriate when it removes the defect's underlying
+duplication or conflicting ownership, simplifies a directly affected path, and
+can be verified across all its consumers. It should leave one implementation,
+not old and new implementations behind a permanent compatibility switch.
+
+Do not refactor merely because a file is large, add speculative abstractions,
+duplicate derived state, or mix unrelated cleanup into a fix. Do not hide errors
+with broad catches, fake success, or silent fallbacks. Preserve legitimate
+existing fallback behavior and surface newly introduced failures.
+
+If a sound fix requires changing public behavior, this contract, dependencies,
+configuration, or more than the factory's six-file / 64 KiB scope, stop with an
+evidence-backed proposal. Do not squeeze a brittle workaround into the limit.
+Record necessary deferred work in the same issue/PR with a reason; do not create
+an unrelated cleanup backlog.
+
+## Evidence and acceptance
+
+Every factory PR must contain:
+
+- Reproduction and root cause, with a regression that fails before and passes
+  after; exact commands and observed assertions, not a prediction.
+- **Design impact:** reused tokens/components, intentionally unchanged view
+  identities, before/after visual evidence when applicable, and affected
+  viewport/theme/input states checked. Explain anything not applicable.
+- **Codebase impact:** owning code and affected consumers, direct-fix versus
+  refactor rationale, compatibility/lifecycle checks, and debt removed,
+  introduced, or deferred.
+- Passing final worker, script, and full browser suites; explicit limitations.
+- A final self-review of the whole diff against this contract, separate from the
+  test results. An unresolved design, architectural, or validation concern means
+  a finding, not a claim that the patch is ready.
+
+The factory's self-review is **not an independent evaluator**. Tests enforce
+assertions; threat detection examines security concerns. Neither certifies
+design consistency or maintainability. The human reviewer must inspect the
+impact assessment, screenshots/interactions, and final diff, mark the draft
+Ready for review, and wait for independent CI before deciding to merge.
+Recurring automation and automatic merging are not prerequisites for this loop.

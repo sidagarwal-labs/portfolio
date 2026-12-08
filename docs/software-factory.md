@@ -9,10 +9,13 @@ API subscription. The website itself is unchanged by installing the factory.
 ```text
 manual run / opt-in daily schedule
   -> skip when a factory issue or PR is still open
+  -> host browser diagnostics + unchanged view tests (before AI)
   -> baseline tests + a small browser investigation
   -> reproduce ONE defect
+  -> design + codebase-impact checkpoint; direct fix vs targeted refactor
   -> regression test fails before the fix
   -> minimal fix + regression passes + full test suite
+  -> whole-diff self-review: design, affected consumers, technical debt
   -> preview, or a draft PR
   -> human marks Ready for review -> independent CI -> human review/merge
   -> existing Pages deployment -> next cycle
@@ -36,6 +39,34 @@ One agent performs several roles in sequence. More agents are not automatically
 better: first learn whether a good reproduction and test can reliably constrain
 one agent. The persistent memory is reviewed code, regression tests, and GitHub
 issues/PRs, not an unreviewed private agent diary.
+
+## Quality is more than green tests
+
+The [design and engineering contract](design-engineering.md) is the maintained
+reference for both the factory and human reviewers. It maps the active design
+tokens, intentionally different views, and shared behavior to their source.
+It is not a new visual redesign or a requirement to build a component framework.
+
+Before changing code, the agent must trace affected consumers, reuse existing
+patterns, compare a direct fix with a targeted refactor, and account for debt
+removed, introduced, or deferred. A small refactor is preferable when it removes
+the cause and simplifies the affected code; unrelated cleanup and speculative
+abstractions are not. A coherent fix that exceeds the scope becomes a proposal,
+not a smaller but brittle workaround.
+
+PRs must include design and codebase-impact sections, relevant before/after
+visual evidence, compatibility checks, and a final whole-diff self-review.
+Missing evidence or an unresolved quality concern means a finding instead.
+Reviewers should reject a technically green PR that violates this contract.
+
+These are **agent instructions and human acceptance criteria**, not proof of
+quality or a deterministic design checker. The current agent reviews its own
+work; there is no separate builder/reviewer/fixer pipeline yet. Independent CI
+checks behavior, and threat detection is not a maintainability review. A human
+still reviews design, code structure, and the final diff before merging.
+Visual evidence can be uploaded once per run from
+`.playwright-cli/factory-*.png` with seven-day retention; it is not part of the
+source patch. A previewed upload request is not a published artifact.
 
 ## Authentication and cost
 
@@ -168,6 +199,9 @@ stem followed by a space, so:
   `npm run test:e2e` nor `npm run test:e2e -- views.spec.ts`; the first hosted
   trial was denied every test command this way. `npm run:*` covers the needed
   scripts, and the prompt restricts which scripts may run.
+- That prompt restriction is not a per-script security boundary: the allowlist
+  also permits other npm scripts. Keep runs supervised while this remains a
+  known limitation; do not enable daily publishing merely because tests pass.
 - In that trial, `cd ... && npm run ... | tail; echo ...` was denied only for
   `npm run`; `cd`, `tail`, and `echo` were already permitted. The prompt still
   asks for one plain command per call so logs are easy to audit.
@@ -184,6 +218,31 @@ exploratory Playwright CLI can require different Chromium revisions. Both instal
 into the compiler's `PLAYWRIGHT_BROWSERS_PATH`, which is available inside the
 agent sandbox. Do not remove the test runner's browser merely because the
 exploratory CLI has a browser.
+
+### Browser discrepancies and readiness
+
+The factory first records browser versions, actual rendered fonts, and sample
+text widths on the ordinary runner, then runs the unchanged view suite there.
+These setup checks must succeed before the agent starts. Inside AWF, the agent
+runs the same [diagnostic](../scripts/factory-browser-environment.mjs) and view
+suite and compares the report at `/tmp/gh-aw/portfolio-browser-host.json`.
+The probe makes no network requests and does not print environment variables.
+Font samples are diagnostic evidence, not a substitute for testing the app.
+
+The second hosted preview passed worker/script tests but failed five view
+checks inside AWF; normal PR CI and an unchanged Windows view run passed.
+A separate Linux probe did not reproduce the reported 57px overflow, even with
+an unavailable fontconfig path. The cause is **not established**. The paired
+host/sandbox checks are intended to collect the missing comparison in the next
+hosted run; no CSS correction or assertion relaxation is justified yet.
+
+Exploration now polls the preview's loopback HTTP endpoint with bounded curl
+retries before navigation. This satisfies readiness only: it neither configures
+nor verifies browser proxy topology. In the previous preview, the CLI browser's
+`Browser.getBrowserCommandLine` inspection failed because `--enable-automation`
+was absent. That inspection failure does not prove a missing proxy. Keep the
+framework's stop-on-unknown-topology policy; do not disable the firewall, change
+proxy settings, or claim public-site exploration succeeded without evidence.
 
 The existing validation commands remain:
 
