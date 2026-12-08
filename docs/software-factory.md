@@ -191,11 +191,12 @@ autonomous loop.
 
 The agent runs unattended, so Copilot CLI denies any shell command that does not
 match a `tools.bash` entry. Each entry becomes `--allow-tool 'shell(...)'` in the
-lock file. The CLI splits a command line into commands, identifies each one (for
-example `npm run`), and checks it against the rules. A `stem:*` entry matches the
-stem followed by a space, so:
+lock file. The CLI splits a command line into commands and checks their normalized
+identifiers, not full argument prefixes. For tools such as npm and gh, only the
+first subcommand is part of the name (`npm run`, `gh pr`). A `:*` suffix covers
+that command and its subcommands; it is not an argument-filtering mechanism.
 
-- Use stems without colons. `npm run test:e2e:*` matched neither
+- Use the recognized command identifier. `npm run test:e2e:*` matched neither
   `npm run test:e2e` nor `npm run test:e2e -- views.spec.ts`; the first hosted
   trial was denied every test command this way. `npm run:*` covers the needed
   scripts, and the prompt restricts which scripts may run.
@@ -207,6 +208,11 @@ stem followed by a space, so:
   `node scripts/factory-browser-environment.mjs` command as `node`, so a rule
   containing the script path did not authorize it. The npm entrypoint avoids
   granting arbitrary `node` execution; it does not broaden the npm permission.
+- Copilot's permission help also makes clear that flags are not part of `curl`'s
+  command identifier.
+  Consequently, `curl --fail --silent --show-error:*` did not authorize `curl`.
+  The maintained `npm run factory:preview-ready` task reuses the already approved
+  npm rule instead of adding unrestricted curl execution.
 - In the first trial, `cd ... && npm run ... | tail; echo ...` was denied only for
   `npm run`; `cd`, `tail`, and `echo` were already permitted. The prompt still
   asks for one plain command per call so logs are easy to audit.
@@ -253,19 +259,29 @@ probe with that copy and requires byte-identical JSON to the untouched host
 report before exporting `FONTCONFIG_PATH` and `FONTCONFIG_FILE` for later steps.
 The copied configuration therefore must preserve host metrics, not replace
 them with a preferred font. A Linux staging check confirmed that equality.
-Hosted sandbox tests must still establish parity; no CSS or assertions are
+The [next hosted validation](https://github.com/sidagarwal-labs/portfolio/actions/runs/48183966738)
+confirmed identical host/sandbox fonts and widths and all 56 view tests passing
+inside AWF, alongside 56 worker and 11 script tests. No CSS or assertions were
 changed to accommodate the discrepancy.
 
-Exploration now polls the preview's loopback HTTP endpoint with bounded curl
-retries before navigation. The retrial showed the command's shell permission was
-not enough: Copilot separately denied its **URL permission**. The workflow now
+Exploration polls the preview's loopback HTTP endpoint with bounded curl retries
+via `npm run factory:preview-ready` before navigation. That Ubuntu-runner task
+preserves the original 2-second request timeout, 20 retries, and 30-second retry
+budget. The first readiness denial was a **URL permission** request. The workflow
 explicitly passes `--allow-url=http://127.0.0.1:4176` through `engine.args` for the
 preview. This is a separate, protocol-and-port-scoped CLI approval, not a
 firewall exception. The pinned compiler rejects ports in `network.allowed`,
 so the external domain allowlist stays unchanged instead of granting all ports
 on the loopback host.
-It does not grant all URLs, add an external destination, or hide the request
-behind another command.
+
+The next run cleared that URL check but exposed a separate **shell permission**
+denial for command identifier `curl`. The npm task addresses that remaining
+identifier mismatch without a broad curl grant. Its request is expressly
+approved, and the task must run without appended arguments. As with other npm
+scripts, subprocesses are not individually approved by Copilot: this alias is
+not an argument-filtering security boundary. Keep the existing supervised-run
+limitation; no external domain, wildcard URL permission, or firewall bypass is
+added.
 
 Readiness neither configures nor verifies browser proxy topology. In an earlier
 preview, the CLI browser's
