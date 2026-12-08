@@ -20,7 +20,10 @@ permissions:
   pull-requests: read
   actions: read
   copilot-requests: none
-engine: copilot
+engine:
+  id: copilot
+  args:
+    - "--allow-url=http://127.0.0.1:4176"
 runs-on: ubuntu-24.04
 timeout-minutes: 45
 max-turns: 60
@@ -72,6 +75,18 @@ steps:
     run: |
       mkdir -p /tmp/gh-aw
       npm run --silent factory:browser-env | tee /tmp/gh-aw/portfolio-browser-host.json
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+  - name: Preserve host font configuration in sandbox
+    run: |
+      export FONTCONFIG_PATH=/tmp/gh-aw/fontconfig
+      export FONTCONFIG_FILE="$FONTCONFIG_PATH/fonts.conf"
+      mkdir -p "$FONTCONFIG_PATH"
+      # Dereference conf.d symlinks so the copied configuration is self-contained.
+      cp -RL /etc/fonts/. "$FONTCONFIG_PATH/"
+      npm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-staged.json
+      cmp /tmp/gh-aw/portfolio-browser-host.json /tmp/gh-aw/portfolio-browser-staged.json
+      printf 'FONTCONFIG_PATH=%s\nFONTCONFIG_FILE=%s\n' "$FONTCONFIG_PATH" "$FONTCONFIG_FILE" >> "$GITHUB_ENV"
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Compare view baseline outside the agent sandbox
@@ -162,6 +177,8 @@ to more agents or create an orchestrator.
    `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
    the unchanged views baseline outside AWF and must pass before you start.
+   Trusted setup preserves the host font configuration in the existing sandbox
+   mount and verifies its metrics are unchanged. Do not edit that configuration.
    Record differences; these measurements are diagnostics, not a product test.
    Run `npm run test:worker`, `npm run test:scripts`, and
    `npm run test:e2e -- views.spec.ts --workers=2` as the baseline. Record commands and outcomes.
@@ -180,6 +197,8 @@ to more agents or create an orchestrator.
    `npm run preview -- --host 127.0.0.1 --port 4176 --strictPort` as a
    background command. Poll readiness with
    `curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 2 --retry-max-time 30 --output /dev/null http://127.0.0.1:4176/`.
+   This exact HTTP loopback origin has a separate Copilot URL approval;
+   the shell allowlist alone does not grant URL access.
    Navigate only after that command succeeds, not merely after a startup log.
    Preserve the injected Playwright proxy policy; readiness does not establish
    proxy topology. If that topology is unavailable, report the blocker rather

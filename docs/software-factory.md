@@ -237,20 +237,38 @@ JSON without npm's command banner.
 The probe makes no network requests and does not print environment variables.
 Font samples are diagnostic evidence, not a substitute for testing the app.
 
-The second hosted preview passed worker/script tests but failed five view
-checks inside AWF; normal PR CI and an unchanged Windows view run passed.
-A separate Linux probe did not reproduce the reported 57px overflow, even with
-an unavailable fontconfig path. The cause is **not established**. The paired
-host/sandbox checks are intended to collect the missing comparison in the next
-hosted run; no CSS correction or assertion relaxation is justified yet.
-The third preview confirmed all 56 view tests pass on the ordinary runner, but
-the direct Node probe was denied before sandbox tests could start. The npm
-entrypoint repairs that command mismatch, not the unresolved rendering or
-exploratory-proxy discrepancy.
+The [paired hosted retrial](https://github.com/sidagarwal-labs/portfolio/actions/runs/48179418523)
+confirmed the npm diagnostic runs inside AWF. The same Playwright 1.59.1 and
+Chromium 147.0.7727.15 rendered every sandbox sample as **FreeSerif**, with width
+186px. The host used DejaVu Sans, Liberation Sans, Liberation Serif, and DejaVu
+Sans Mono, with widths 230.9375, 204.59375, 185.75, and 260.09375px respectively.
+The host passed all 56 view tests; the sandbox passed 51 and failed five Search
+phone checks (57px overflow and insufficient Library-chip visibility). Worker
+and script tests passed. This establishes a rendering-environment mismatch,
+not a validated product defect or proof that fonts explain every failure.
+
+Trusted setup now copies the runner's font configuration into the existing
+`/tmp/gh-aw` sandbox mount, dereferencing its configuration symlinks. It runs the
+probe with that copy and requires byte-identical JSON to the untouched host
+report before exporting `FONTCONFIG_PATH` and `FONTCONFIG_FILE` for later steps.
+The copied configuration therefore must preserve host metrics, not replace
+them with a preferred font. A Linux staging check confirmed that equality.
+Hosted sandbox tests must still establish parity; no CSS or assertions are
+changed to accommodate the discrepancy.
 
 Exploration now polls the preview's loopback HTTP endpoint with bounded curl
-retries before navigation. This satisfies readiness only: it neither configures
-nor verifies browser proxy topology. In the previous preview, the CLI browser's
+retries before navigation. The retrial showed the command's shell permission was
+not enough: Copilot separately denied its **URL permission**. The workflow now
+explicitly passes `--allow-url=http://127.0.0.1:4176` through `engine.args` for the
+preview. This is a separate, protocol-and-port-scoped CLI approval, not a
+firewall exception. The pinned compiler rejects ports in `network.allowed`,
+so the external domain allowlist stays unchanged instead of granting all ports
+on the loopback host.
+It does not grant all URLs, add an external destination, or hide the request
+behind another command.
+
+Readiness neither configures nor verifies browser proxy topology. In an earlier
+preview, the CLI browser's
 `Browser.getBrowserCommandLine` inspection failed because `--enable-automation`
 was absent. That inspection failure does not prove a missing proxy. Keep the
 framework's stop-on-unknown-topology policy; do not disable the firewall, change
