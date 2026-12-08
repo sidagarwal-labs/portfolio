@@ -52,7 +52,6 @@ tools:
     - "git log:*"
     - "npm run:*"
     - "npx --no-install playwright test:*"
-    - "node scripts/factory-browser-environment.mjs"
     - "curl --fail --silent --show-error:*"
     - "kill:*"
 steps:
@@ -72,7 +71,7 @@ steps:
   - name: Record host browser environment
     run: |
       mkdir -p /tmp/gh-aw
-      node scripts/factory-browser-environment.mjs | tee /tmp/gh-aw/portfolio-browser-host.json
+      npm run --silent factory:browser-env | tee /tmp/gh-aw/portfolio-browser-host.json
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Compare view baseline outside the agent sandbox
@@ -138,8 +137,9 @@ to more agents or create an orchestrator.
   alternate views. Subjective redesigns require an issue, not an implementation.
 - Do not install packages, download models, run data refresh scripts, weaken
   assertions, delete regression tests, or mark failures as skipped. The only
-  npm scripts you may run are build, preview, test:e2e, test:worker, and
-  test:scripts; never run dev, deploy, data:*, or test:models.
+  npm scripts you may run are build, preview, test:e2e, test:worker,
+  test:scripts, and factory:browser-env; never run dev, deploy, data:*, or
+  test:models.
 - Shell commands run only when every command in them matches an allowlist rule;
   anything else is denied, not prompted. Run each command on its own from the
   repository root, as written in these instructions, without `cd`, pipes, or
@@ -159,7 +159,7 @@ to more agents or create an orchestrator.
    duplicate existing work. If an open `software-factory` item exists, call noop
    and stop; the deterministic trigger also checks this before spending credits.
 2. Read `/tmp/gh-aw/portfolio-browser-host.json` and run
-   `node scripts/factory-browser-environment.mjs`. Compare the sandbox's browser
+   `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
    the unchanged views baseline outside AWF and must pass before you start.
    Record differences; these measurements are diagnostics, not a product test.

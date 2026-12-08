@@ -202,7 +202,12 @@ stem followed by a space, so:
 - That prompt restriction is not a per-script security boundary: the allowlist
   also permits other npm scripts. Keep runs supervised while this remains a
   known limitation; do not enable daily publishing merely because tests pass.
-- In that trial, `cd ... && npm run ... | tail; echo ...` was denied only for
+- The diagnostic uses `npm run factory:browser-env` through that same verified
+  rule. In the third preview, Copilot CLI 1.0.115 identified the direct
+  `node scripts/factory-browser-environment.mjs` command as `node`, so a rule
+  containing the script path did not authorize it. The npm entrypoint avoids
+  granting arbitrary `node` execution; it does not broaden the npm permission.
+- In the first trial, `cd ... && npm run ... | tail; echo ...` was denied only for
   `npm run`; `cd`, `tail`, and `echo` were already permitted. The prompt still
   asks for one plain command per call so logs are easy to audit.
 
@@ -224,8 +229,11 @@ exploratory CLI has a browser.
 The factory first records browser versions, actual rendered fonts, and sample
 text widths on the ordinary runner, then runs the unchanged view suite there.
 These setup checks must succeed before the agent starts. Inside AWF, the agent
-runs the same [diagnostic](../scripts/factory-browser-environment.mjs) and view
-suite and compares the report at `/tmp/gh-aw/portfolio-browser-host.json`.
+runs the same [diagnostic](../scripts/factory-browser-environment.mjs) using
+`npm run factory:browser-env` and compares the report at
+`/tmp/gh-aw/portfolio-browser-host.json`, then runs the view suite.
+The host uses `npm run --silent factory:browser-env` to keep that report valid
+JSON without npm's command banner.
 The probe makes no network requests and does not print environment variables.
 Font samples are diagnostic evidence, not a substitute for testing the app.
 
@@ -235,6 +243,10 @@ A separate Linux probe did not reproduce the reported 57px overflow, even with
 an unavailable fontconfig path. The cause is **not established**. The paired
 host/sandbox checks are intended to collect the missing comparison in the next
 hosted run; no CSS correction or assertion relaxation is justified yet.
+The third preview confirmed all 56 view tests pass on the ordinary runner, but
+the direct Node probe was denied before sandbox tests could start. The npm
+entrypoint repairs that command mismatch, not the unresolved rendering or
+exploratory-proxy discrepancy.
 
 Exploration now polls the preview's loopback HTTP endpoint with bounded curl
 retries before navigation. This satisfies readiness only: it neither configures

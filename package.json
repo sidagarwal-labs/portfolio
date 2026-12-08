@@ -8,6 +8,7 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "preview": "vite preview",
+    "factory:browser-env": "node scripts/factory-browser-environment.mjs",
     "data:leaderboards": "node scripts/update-leaderboards.mjs",
     "data:github": "node scripts/fetch-github-insights.mjs",
     "data:stack": "node scripts/fetch-ai-stack.mjs",
