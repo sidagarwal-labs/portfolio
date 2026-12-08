@@ -13,6 +13,10 @@ npm run dev
 
 Passing pull-request tests publish a `portfolio-browser-check` build artifact for local UI review. This does not deploy the site.
 
+## Software factory
+
+The [software factory guide](docs/software-factory.md) explains the GitHub Copilot CLI workflow for finding one reproducible bug, adding a regression test, validating a small fix, and proposing a draft PR for human review. Manual runs preview outputs by default; daily runs require an explicit repository variable. Installing the workflow does not enable recurring AI usage or automatic merging.
+
 ## Portfolio views and Lab OS
 
 The site defaults to Lab OS. Use `?view=os`, `?view=search`, `?view=journal`, `?view=forward`, `?view=training`, or `?view=terminal` to select a view explicitly; an earlier selection is otherwise remembered. All views also work with the development server.
