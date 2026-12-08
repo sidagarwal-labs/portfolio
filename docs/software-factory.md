@@ -80,7 +80,7 @@ Initial controls:
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
 | Backlog | An open `software-factory` issue or PR pauses new work |
-| Main agent | 20 minutes, 60 turns, 150 estimated AI credits |
+| Main agent | 45-minute agent step (60-minute job), 60 turns, 150 estimated AI credits |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Daily workflow guard | 300 estimated AI credits over the preceding 24 hours |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -106,8 +106,9 @@ runs; inspect the first few runs in the real billing dashboard.
    Run workflow**, select `main` and leave **publish** unchecked.
 6. Inspect the run summary, proposed patch/finding, test evidence, failures, and
    usage. A preview is not a PR, and a failed run is not evidence that the site
-   passed. Framework errors are reported in Actions rather than creating daily
-   failure issues.
+   passed. Even in preview, if the agent reports an incomplete result or the
+   agent job fails, gh-aw opens an `[aw] ...` issue labeled `agentic-workflows`.
+   That issue does not pause the factory; close it once the cause is fixed.
 7. Once satisfied, run manually with **publish** checked. Review the draft PR or
    finding. On a PR, mark **Ready for review** yourself to trigger
    [Test portfolio](../.github/workflows/test-portfolio.yml), then wait for its
@@ -154,6 +155,28 @@ Recompile after frontmatter changes and inspect the generated permission and
 trigger changes. The compiler pins actions; don't replace its output with a
 hand-written approximation. Upgrading gh-aw is a reviewed change, not part of the
 autonomous loop.
+
+### Shell command allowlist
+
+The agent runs unattended, so Copilot CLI denies any shell command that does not
+match a `tools.bash` entry. Each entry becomes `--allow-tool 'shell(...)'` in the
+lock file. The CLI splits a command line into commands, identifies each one (for
+example `npm run`), and checks it against the rules. A `stem:*` entry matches the
+stem followed by a space, so:
+
+- Use stems without colons. `npm run test:e2e:*` matched neither
+  `npm run test:e2e` nor `npm run test:e2e -- views.spec.ts`; the first hosted
+  trial was denied every test command this way. `npm run:*` covers the needed
+  scripts, and the prompt restricts which scripts may run.
+- In that trial, `cd ... && npm run ... | tail; echo ...` was denied only for
+  `npm run`; `cd`, `tail`, and `echo` were already permitted. The prompt still
+  asks for one plain command per call so logs are easy to audit.
+
+After changing the list, search the lock for `--allow-tool` to confirm the
+generated rules. A quick local check with `copilot -p ... --no-ask-user
+--allow-tool 'shell(...)'` spends a few AI credits. On Windows the CLI parses
+commands as PowerShell, which needs full-script approval for a bare `--`; the
+hosted runner uses bash.
 
 The explicit test-browser installation is intentional even though the compiler
 warns about it: the repository's locked Playwright test runner and gh-aw's

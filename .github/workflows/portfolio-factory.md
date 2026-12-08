@@ -22,7 +22,7 @@ permissions:
   copilot-requests: none
 engine: copilot
 runs-on: ubuntu-24.04
-timeout-minutes: 20
+timeout-minutes: 45
 max-turns: 60
 max-ai-credits: 150
 max-daily-ai-credits: 300
@@ -39,6 +39,9 @@ tools:
     toolsets: [repos, issues, pull_requests]
   edit:
   playwright:
+  # Copilot CLI matches "stem:*" as the stem followed by a space. Keep colons out
+  # of stems: "npm run test:e2e:*" denied every test command in the first trial.
+  # The sandbox, safe outputs, and human review are the boundary; tests execute code.
   bash:
     - "cat:*"
     - "ls:*"
@@ -47,13 +50,8 @@ tools:
     - "git diff:*"
     - "git show:*"
     - "git log:*"
-    - "npm run build:*"
-    - "npm run preview:*"
-    - "npm run test:e2e:*"
-    - "npm run test:worker:*"
-    - "npm run test:scripts:*"
+    - "npm run:*"
     - "npx --no-install playwright test:*"
-    - "curl --fail http://127.0.0.1:*"
     - "kill:*"
 steps:
   - name: Setup Node
@@ -95,7 +93,7 @@ safe-outputs:
     max-ai-credits: 30
 jobs:
   agent:
-    timeout-minutes: 40
+    timeout-minutes: 60
 ---
 
 # Portfolio software factory
@@ -121,7 +119,15 @@ to more agents or create an orchestrator.
 - Preserve intentional design choices, including the desktop OS metaphor and its
   alternate views. Subjective redesigns require an issue, not an implementation.
 - Do not install packages, download models, run data refresh scripts, weaken
-  assertions, delete regression tests, or mark failures as skipped.
+  assertions, delete regression tests, or mark failures as skipped. The only
+  npm scripts you may run are build, preview, test:e2e, test:worker, and
+  test:scripts; never run dev, deploy, data:*, or test:models.
+- Shell commands run only when every command in them matches an allowlist rule;
+  anything else is denied, not prompted. Run each command on its own from the
+  repository root, as written in these instructions, without `cd`, pipes, or
+  `echo`/`tail` wrappers, so each decision and exit status is clear in the logs.
+  If a command is denied, report it with report_incomplete instead of trying
+  variations.
 - Network access is deliberately restricted. A blocked third-party dependency is
   not a website bug. Use existing route fixtures; do not broaden network access.
 
@@ -139,9 +145,10 @@ to more agents or create an orchestrator.
    layout (390px), desktop layout (1440px), storage/reload behavior, and error
    states. Do not try to audit every app in one run.
 4. For local exploration, start the built preview on 127.0.0.1:4176 with
-   `npm run preview -- --host 127.0.0.1 --port 4176 --strictPort`.
-   Wait for a successful loopback readiness check before navigating. The test
-   suite uses its own server on 4175; never reuse it for exploration.
+   `npm run preview -- --host 127.0.0.1 --port 4176 --strictPort` as a
+   background command. Wait until its output shows the local URL before
+   navigating with Playwright. The test suite uses its own server on 4175;
+   never reuse it for exploration.
 5. Select at most one concrete, user-visible defect. Include the route, viewport,
    steps, expected behavior, actual behavior, and relevant source location.
    Prefer bugs with a deterministic local reproduction. If no worthwhile defect
