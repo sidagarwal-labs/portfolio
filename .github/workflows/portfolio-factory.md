@@ -42,8 +42,8 @@ tools:
     toolsets: [repos, issues, pull_requests]
   edit:
   playwright:
-  # Copilot CLI matches "stem:*" as the stem followed by a space. Keep colons out
-  # of stems: "npm run test:e2e:*" denied every test command in the first trial.
+  # Copilot CLI matches normalized identifiers, not full argument prefixes.
+  # npm's identifier is "npm run"; script names and curl flags are not included.
   # The sandbox, safe outputs, and human review are the boundary; tests execute code.
   bash:
     - "cat:*"
@@ -55,7 +55,6 @@ tools:
     - "git log:*"
     - "npm run:*"
     - "npx --no-install playwright test:*"
-    - "curl --fail --silent --show-error:*"
     - "kill:*"
 steps:
   - name: Setup Node
@@ -153,8 +152,8 @@ to more agents or create an orchestrator.
 - Do not install packages, download models, run data refresh scripts, weaken
   assertions, delete regression tests, or mark failures as skipped. The only
   npm scripts you may run are build, preview, test:e2e, test:worker,
-  test:scripts, and factory:browser-env; never run dev, deploy, data:*, or
-  test:models.
+  test:scripts, factory:browser-env, and factory:preview-ready; never run dev,
+  deploy, data:*, or test:models.
 - Shell commands run only when every command in them matches an allowlist rule;
   anything else is denied, not prompted. Run each command on its own from the
   repository root, as written in these instructions, without `cd`, pipes, or
@@ -196,9 +195,9 @@ to more agents or create an orchestrator.
 4. For local exploration, start the built preview on 127.0.0.1:4176 with
    `npm run preview -- --host 127.0.0.1 --port 4176 --strictPort` as a
    background command. Poll readiness with
-   `curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 2 --retry-max-time 30 --output /dev/null http://127.0.0.1:4176/`.
-   This exact HTTP loopback origin has a separate Copilot URL approval;
-   the shell allowlist alone does not grant URL access.
+   `npm run factory:preview-ready`. This maintainer-owned task polls only the
+   explicitly approved HTTP loopback origin, with bounded curl retries.
+   Run it as written, without additional arguments or changes to its definition.
    Navigate only after that command succeeds, not merely after a startup log.
    Preserve the injected Playwright proxy policy; readiness does not establish
    proxy topology. If that topology is unavailable, report the blocker rather
