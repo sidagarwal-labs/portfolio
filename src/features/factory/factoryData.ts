@@ -6,6 +6,7 @@ export type FactoryRun = {
   id: number;
   attempt: number;
   createdAt: string;
+  updatedAt: string;
   status: string;
   conclusion: string | null;
   branch: string;
@@ -58,7 +59,7 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
     Array.isArray(value.backlog) && value.backlog.every((item: unknown) =>
       record(item) && id(item.number) && typeof item.title === "string" && typeof item.kind === "string" && ["pull", "issues"].includes(item.kind)) &&
     Array.isArray(value.runs) && value.runs.every((run: unknown) => record(run) &&
-      id(run.id) && id(run.attempt) && date(run.createdAt) && typeof run.status === "string" &&
+      id(run.id) && id(run.attempt) && date(run.createdAt) && date(run.updatedAt) && typeof run.status === "string" &&
       nullableText(run.conclusion) && typeof run.branch === "string" && charge(run.credits) &&
       charge(run.agentCredits) && charge(run.detectionCredits) && numeric(run.knownCredits) &&
       typeof run.modelsComplete === "boolean" && Array.isArray(run.models) &&

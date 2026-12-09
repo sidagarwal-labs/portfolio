@@ -75,7 +75,7 @@ function FactoryPage() {
       {snapshot && <>
         <dl className="factory-stats">
           <div><dt>Activity in snapshot</dt><dd>{active.length ? `${active.length} active run${active.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
-          <div><dt>Last recorded 24-hour usage</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection, including failed runs</small></div>
+          <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
           <div><dt>Open factory work</dt><dd>{snapshot.backlog.length}</dd><small>Reviewed findings and proposed changes</small></div>
           <div><dt>Recurring AI</dt><dd>{snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>No controls or credentials in this page</small></div>
         </dl>
@@ -83,6 +83,7 @@ function FactoryPage() {
         <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
           <div className="factory-section-head"><h2 id="factory-budget-title">Budget admission</h2><span className="factory-badge">{budgetState}</span></div>
           <p>{credits(snapshot.budget.knownCredits)} known / {credits(snapshot.policy.dailyLimit)} rolling admission threshold.</p>
+          <p className="factory-muted">Whole-run costs stay in the window until 24 hours after the run's last update. Older active or recently rerun work cannot disappear just because it was created earlier.</p>
           <meter min={0} max={snapshot.policy.dailyLimit} value={Math.min(snapshot.budget.knownCredits, snapshot.policy.dailyLimit)} aria-label="Known usage relative to the admission threshold" aria-valuetext={`${credits(snapshot.budget.knownCredits)} estimated credits; threshold ${snapshot.policy.dailyLimit}`} />
           {!snapshot.budget.complete && <p>Coverage is incomplete: active runs, missing artifacts, unverified rerun totals, or a truncated window can hide additional usage. Missing does not mean zero.</p>}
           {snapshot.budget.nextEligibleAt && <p>Earliest projected budget opening: <strong>{time(snapshot.budget.nextEligibleAt)}</strong>, only if no additional usage occurs. This does not schedule a run.</p>}
@@ -113,7 +114,7 @@ function FactoryPage() {
           <h2 className="live-section__title" id="factory-runs-title">Recent runs</h2>
           <p className="live-section__intro">Workflow outcomes are not website-quality verdicts. Failed and staged runs still consume credits. Open a run for its report, tests, and retained evidence.</p>
           <ol className="factory-runs">{snapshot.runs.slice(0, 20).map((run) => <li key={run.id}>
-            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>{time(run.createdAt)} / {run.branch} / attempt {run.attempt}</small></div>
+            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
             <span className="factory-badge" data-outcome={run.conclusion}>{(run.conclusion ?? run.status).replace(/_/g, " ")}</span>
             <div className="factory-run-credits"><strong>{credits(run.credits)}</strong><small>agent {credits(run.agentCredits)} + detection {credits(run.detectionCredits)}{run.attempt > 1 ? "; rerun total unverified" : ""}</small></div>
           </li>)}</ol>

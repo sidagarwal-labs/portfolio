@@ -38,17 +38,17 @@ export function summarizeModels(records) {
 }
 
 export function calculateBudget(runs, { now, limit, windowComplete }) {
-  const recent = runs.filter((run) => Date.parse(run.createdAt) > now - day);
+  const recent = runs.filter((run) => run.status !== "completed" || Date.parse(run.updatedAt) > now - day);
   const knownCredits = rounded(recent.reduce((sum, run) => sum + (run.knownCredits ?? run.credits ?? 0), 0));
   const complete = windowComplete && recent.every((run) =>
     run.status === "completed" && run.credits !== null && run.attempt === 1);
   let nextEligibleAt = null;
   if (complete && knownCredits >= limit) {
     let remaining = knownCredits;
-    for (const run of [...recent].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))) {
+    for (const run of [...recent].sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))) {
       remaining = rounded(remaining - run.credits);
       if (remaining < limit) {
-        nextEligibleAt = new Date(Date.parse(run.createdAt) + day).toISOString();
+        nextEligibleAt = new Date(Date.parse(run.updatedAt) + day).toISOString();
         break;
       }
     }
@@ -71,6 +71,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
   const seen = new Set();
   const runs = metadata.workflow_runs.map((run) => {
     if (!positiveId(run.id) || seen.has(run.id) || !timestamp(run.created_at) ||
+        !timestamp(run.updated_at) || Date.parse(run.updated_at) < Date.parse(run.created_at) ||
         Date.parse(run.created_at) > now || !positiveId(run.run_attempt)) {
       throw new Error("Invalid or duplicate workflow run metadata.");
     }
@@ -94,6 +95,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       id: run.id,
       attempt: run.run_attempt,
       createdAt: run.created_at,
+      updatedAt: run.updated_at,
       status: text(run.status, 40),
       conclusion: run.conclusion === null ? null : text(run.conclusion, 40),
       branch: run.head_branch === "main" ? "main" : "non-main",
@@ -110,10 +112,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
         currentSteps: (job.steps ?? []).filter((step) => step.status === "in_progress").map((step) => text(step.name))
       }))
     };
-  }).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
-  const oldest = runs.at(-1);
-  const windowComplete = metadata.total_count <= runs.length ||
-    (oldest !== undefined && Date.parse(oldest.createdAt) <= now - day);
+  }).sort((a, b) => Number(b.status !== "completed") - Number(a.status !== "completed") || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const windowComplete = metadata.total_count === runs.length;
   return {
     version: 1,
     repository,
@@ -130,8 +130,22 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       if (!positiveId(item.number)) throw new Error("Invalid factory backlog item.");
       return { number: item.number, title: text(item.title), kind: item.pull_request ? "pull" : "issues" };
     }),
-    runs
+    runs: runs.slice(0, 100)
   };
+}
+
+export function collectRunMetadata(fetchPage) {
+  const metadata = { total_count: 0, workflow_runs: [] };
+  for (let page = 1; page <= 100; page++) {
+    const result = fetchPage(page);
+    if (!Number.isSafeInteger(result?.total_count) || result.total_count < 0 || !Array.isArray(result.workflow_runs)) {
+      throw new Error("Invalid workflow metadata page.");
+    }
+    metadata.total_count = Math.max(metadata.total_count, result.total_count);
+    metadata.workflow_runs.push(...result.workflow_runs);
+    if (result.workflow_runs.length < 100) break;
+  }
+  return metadata;
 }
 
 const json = (contents) => JSON.parse(contents.replace(/^\uFEFF/, ""));
@@ -184,7 +198,10 @@ async function main() {
     throw new Error("Usage: node scripts/factory-dashboard.mjs <gh-aw-report.json> <usage-directory> <output.json>");
   }
   const report = json(await readFile(reportFile, "utf8"));
-  const metadata = gh(`repos/${repository}/actions/workflows/${workflow}/runs?per_page=100`);
+  const metadata = collectRunMetadata((page) => gh(
+    `repos/${repository}/actions/workflows/${workflow}/runs?per_page=100&page=${page}`,
+    "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch}]}"
+  ));
   const items = gh("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
   const modelsByRun = new Map();
   const jobsByRun = new Map();
@@ -192,7 +209,7 @@ async function main() {
     if (!positiveId(run.id)) throw new Error("Invalid run ID.");
     const evidence = report.runs.find((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt);
     if (evidence) modelsByRun.set(run.id, await readModels(path.join(usageRoot, `run-${run.id}`)));
-    if (run.status !== "completed" || run.conclusion === "skipped") {
+    if (run.status !== "completed" || (run.conclusion === "skipped" && Date.parse(run.updated_at) > Date.now() - day)) {
       const pages = gh("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
       jobsByRun.set(run.id, pages.flatMap((page) => page.jobs));
     }

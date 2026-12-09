@@ -68,11 +68,12 @@ Failures leave the old snapshot to become visibly stale; they do not publish
 invented healthy or zero-usage states.
 
 Rolling usage counts reported agent credits **plus separately observed detection
-charges** for runs **created** within the preceding
-24 hours, across branches and including failures, matching the reporting
-window's run-level accounting (not a timestamped account invoice). Admission is
+charges** for runs **active or updated** within the preceding 24 hours, across
+branches and including failures. Whole-run costs remain until 24 hours after
+the last update, conservatively including some earlier calls rather than
+dropping delayed work. This is not a timestamped account invoice. Admission is
 unknown while recent usage is missing, a run is active, earlier rerun attempts
-are not accounted for, or the 100-run retrieval limit leaves the window
+are not accounted for, or retrieval limits leave the window
 incomplete. The next eligible time is conditional on no additional spending,
 not a reservation or an automatically scheduled run. The browser does not
 replace the operator check below.
@@ -84,14 +85,18 @@ The pinned CLI's headline `aic` total covers the agent, not detection. This was
 verified against both phases' per-response records. The dashboard's combined
 estimate is therefore deliberately more conservative than that headline; do
 not add model totals to it again. The native daily guard should not be mistaken
-for this combined manual-admission check.
+for this combined, last-activity-based manual-admission check.
 
 Observed model costs use per-response proxy records, not cumulative counters,
 configured profiles, guessed token prices, or agent self-reports. They are
 model/phase aggregates, not per-specialist invoices. Historical artifacts can
 expire, and in-flight usage is generally unavailable until upload; partial
-breakdowns are labeled accordingly. The UI shows the latest 20 runs from up to
-100 retrieved records; detailed reports and evidence stay linked in Actions.
+breakdowns are labeled accordingly. Metadata is paginated independently of
+original creation dates (bounded to 100 pages); incomplete metadata prevents
+complete admission. Usage retrieval is limited to 100 reports from seven days,
+so older reruns without retained evidence remain unknown rather than free.
+The public snapshot keeps 100 records ordered by active status and last update;
+the UI shows the latest 20. Detailed reports and evidence stay linked in Actions.
 
 ## Adaptive roles and model tiers
 

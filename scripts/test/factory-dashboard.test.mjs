@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSnapshot, calculateBudget, repository, summarizeModels } from "../factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, repository, summarizeModels } from "../factory-dashboard.mjs";
 
 const now = Date.parse("2026-12-09T15:00:00Z");
 const policy = { recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30, roles: [{ role: "builder", model: "claude-sonnet-5.5", secret: "DO_NOT_PUBLISH" }] };
-const run = (overrides = {}) => ({ id: 1, run_attempt: 1, created_at: "2026-12-09T02:00:00Z", status: "completed", conclusion: "failure", head_branch: "main", ...overrides });
+const run = (overrides = {}) => ({ id: 1, run_attempt: 1, created_at: "2026-12-09T02:00:00Z", updated_at: "2026-12-09T02:05:00Z", status: "completed", conclusion: "failure", head_branch: "main", ...overrides });
 const usage = (overrides = {}) => ({ run_id: 1, run_attempt: "1", repository, aic: 117.5, aic_coverage: "available", ...overrides });
 const snapshot = (overrides = {}) => buildSnapshot({
   metadata: { total_count: 1, workflow_runs: [run()] },
@@ -54,9 +54,9 @@ test("missing usage, mismatched attempts, active work and truncated windows neve
 
 test("rolling admission uses a strict threshold, excludes exactly expired runs and predicts eligibility conditionally", () => {
   const rows = [
-    { createdAt: "2026-12-08T15:00:00Z", credits: 999, status: "completed", attempt: 1 },
-    { createdAt: "2026-12-08T20:00:00Z", credits: 100, status: "completed", attempt: 1 },
-    { createdAt: "2026-12-09T02:00:00Z", credits: 200, status: "completed", attempt: 1 }
+    { updatedAt: "2026-12-08T15:00:00Z", credits: 999, status: "completed", attempt: 1 },
+    { updatedAt: "2026-12-08T20:00:00Z", credits: 100, status: "completed", attempt: 1 },
+    { updatedAt: "2026-12-09T02:00:00Z", credits: 200, status: "completed", attempt: 1 }
   ];
   const result = calculateBudget(rows, { now, limit: 300, windowComplete: true });
   assert.equal(result.knownCredits, 300);
@@ -98,4 +98,42 @@ test("a missing report is zero only when trusted job metadata proves the first a
   assert.equal(snapshot({ ...options, jobsByRun: new Map() }).budget.complete, false);
   assert.equal(snapshot({ ...options, metadata: { total_count: 1, workflow_runs: [run({ conclusion: "cancelled" })] } }).budget.complete, false);
   assert.throws(() => snapshot({ ...options, report: { runs: [usage()] } }), /contradict/);
+});
+
+test("older runs restarted or completed today cannot disappear from budget admission", () => {
+  for (const status of ["in_progress", "completed"]) {
+    const result = snapshot({
+      metadata: { total_count: 1, workflow_runs: [run({
+        created_at: "2026-12-07T10:00:00Z", updated_at: "2026-12-09T14:00:00Z", run_attempt: 2, status
+      })] },
+      report: { runs: [] },
+      modelsByRun: new Map()
+    });
+    assert.equal(result.budget.complete, false, status);
+    assert.equal(result.budget.state, "unknown", status);
+  }
+  const delayedFirstAttempt = snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({ created_at: "2026-12-07T10:00:00Z", updated_at: "2026-12-09T14:00:00Z" })] }
+  });
+  assert.equal(delayedFirstAttempt.budget.knownCredits, 119);
+  const longRunning = snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({ created_at: "2026-12-07T10:00:00Z", updated_at: "2026-12-07T11:00:00Z", status: "in_progress" })] }
+  });
+  assert.equal(longRunning.budget.complete, false);
+});
+
+test("metadata pagination finds older reruns beyond the first page and truncated history cannot prove coverage", () => {
+  const first = Array.from({ length: 100 }, (_, i) => run({ id: i + 1 }));
+  const oldRerun = run({ id: 101, created_at: "2026-12-07T10:00:00Z", updated_at: "2026-12-09T14:00:00Z", run_attempt: 2, status: "in_progress" });
+  const requested = [];
+  const metadata = collectRunMetadata((page) => {
+    requested.push(page);
+    return { total_count: 101, workflow_runs: page === 1 ? first : [oldRerun] };
+  });
+  assert.deepEqual(requested, [1, 2]);
+  assert.equal(metadata.workflow_runs.at(-1).id, 101);
+  const result = snapshot({ metadata, report: { runs: [] }, modelsByRun: new Map() });
+  assert.equal(result.runs[0].id, 101);
+  assert.equal(result.budget.complete, false);
+  assert.equal(snapshot({ metadata: { total_count: 2, workflow_runs: [run({ created_at: "2026-12-07T10:00:00Z", updated_at: "2026-12-07T11:00:00Z" })] } }).budget.complete, false);
 });

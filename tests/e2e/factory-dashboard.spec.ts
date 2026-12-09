@@ -13,7 +13,7 @@ const snapshot: FactorySnapshot = {
   budget: { knownCredits: 406.472823, complete: true, state: "over-limit", nextEligibleAt: "2026-12-09T22:43:30Z" },
   backlog: [{ number: 138, title: "Keyboard focus finding", kind: "issues" }],
   runs: [{
-    id: 48215913994, attempt: 1, createdAt: "2026-12-09T02:47:47Z", status: "completed", conclusion: "failure",
+    id: 48215913994, attempt: 1, createdAt: "2026-12-09T02:47:47Z", updatedAt: "2026-12-09T02:57:04Z", status: "completed", conclusion: "failure",
     branch: "non-main", agentCredits: 117.539923, detectionCredits: 43.63056, credits: 161.170483, knownCredits: 161.170483, modelsComplete: true, jobs: [],
     models: [{ model: "claude-haiku-5.5", phase: "agent", requests: 2, credits: 1.25 }]
   }]
