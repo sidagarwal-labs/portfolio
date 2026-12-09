@@ -48,6 +48,8 @@ Visit [the factory dashboard](https://agarwal-labs.com/factory), also linked fro
 the live-data pages. It reuses their layout and the site's Light/Dark/System
 appearance. It is read-only: no token, dispatch, merge, or billing control is
 shipped to the browser.
+The shared navigation keeps the active page visible inside its scroll container,
+including after content changes the available width without a window resize.
 
 [Refresh factory dashboard](../.github/workflows/factory-dashboard.yml) runs
 deterministically on factory run transitions, factory issue changes, manual
