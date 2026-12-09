@@ -102,20 +102,39 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
 test("shared admission excludes only positively identified not-started runs that have not begun inference", () => {
   const queued = { id: 8, run_attempt: 1, status: "in_progress" };
   const active = { id: 9, run_attempt: 1, status: "in_progress" };
-  const currentJobs = [{ name: "agent", status: "queued" }, { name: "detection", status: "queued" }];
+  const currentJobs = [
+    { name: "queue", status: "in_progress" },
+    { name: "agent", status: "queued" },
+    { name: "detection", status: "queued" }
+  ];
   const metadata = { total_count: 2, workflow_runs: [queued, active] };
   const filtered = admissionMetadata(metadata, {
     currentRunId: queued.id,
+    currentJob: "queue",
     jobsByRun: new Map([[queued.id, currentJobs], [active.id, [{ name: "agent", status: "in_progress" }]]]),
     report: { runs: [] },
     modelsByRun: new Map()
   });
   assert.deepEqual(filtered.workflow_runs, [active]);
   assert.equal(filtered.total_count, 1);
+  const queueOnly = admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    currentJob: "queue",
+    jobsByRun: new Map([[queued.id, [{ name: "queue", status: "in_progress" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  });
+  assert.deepEqual(queueOnly.workflow_runs, []);
+  assert.equal(queueOnly.total_count, 0);
   for (const status of ["pending", "requested", "waiting"]) {
     const filteredPending = admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
       currentRunId: queued.id,
-      jobsByRun: new Map([[queued.id, [{ name: "agent", status }, { name: "detection", status: "queued" }]]]),
+      currentJob: "queue",
+      jobsByRun: new Map([[queued.id, [
+        { name: "queue", status: "in_progress" },
+        { name: "agent", status },
+        { name: "detection", status: "queued" }
+      ]]]),
       report: { runs: [] },
       modelsByRun: new Map()
     });
@@ -124,22 +143,36 @@ test("shared admission excludes only positively identified not-started runs that
   }
   assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
     currentRunId: queued.id,
-    jobsByRun: new Map([[queued.id, [{ name: "agent", status: "in_progress" }, { name: "detection", status: "queued" }]]]),
+    currentJob: "queue",
+    jobsByRun: new Map([[queued.id, [
+      { name: "queue", status: "in_progress" },
+      { name: "agent", status: "in_progress" },
+      { name: "detection", status: "queued" }
+    ]]]),
     report: { runs: [] },
     modelsByRun: new Map()
-  }), /without proof/);
+  }), /before inference starts/);
   assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
     currentRunId: queued.id,
-    jobsByRun: new Map([[queued.id, [{ name: "agent", status: "queued" }]]]),
+    currentJob: "queue",
+    jobsByRun: new Map([[queued.id, [{ name: "queue", status: "in_progress" }, { name: "agent", status: "queued" }]]]),
     report: { runs: [] },
     modelsByRun: new Map()
-  }), /Admission cannot exclude/);
+  }), /before inference starts/);
+  assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    currentJob: "agent",
+    jobsByRun: new Map([[queued.id, [{ name: "queue", status: "in_progress" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  }), /before inference starts/);
   for (const usage of [
     { run_id: 8, aic: null, aic_coverage: "unknown" },
     { run_id: 8, aic: 1, aic_coverage: "available" }
   ]) {
     assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
       currentRunId: queued.id,
+      currentJob: "queue",
       jobsByRun: new Map([[queued.id, currentJobs]]),
       report: { runs: [usage] },
       modelsByRun: new Map()
@@ -147,6 +180,7 @@ test("shared admission excludes only positively identified not-started runs that
   }
   assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
     currentRunId: queued.id,
+    currentJob: "queue",
     jobsByRun: new Map([[queued.id, currentJobs]]),
     report: { runs: [] },
     modelsByRun: new Map([[queued.id, { models: [{ credits: null }] }]])

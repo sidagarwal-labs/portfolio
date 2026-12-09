@@ -59,15 +59,45 @@ export function selectPilot({ catalog, projectId, issue, items }) {
   return project;
 }
 
-export function admissionMetadata(metadata, { currentRunId, jobsByRun, report, modelsByRun }) {
+export function admissionMetadata(metadata, { currentRunId, currentJob, jobsByRun, report, modelsByRun }) {
   const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
-  if (current && (current.run_attempt !== 1 || current.status === "completed")) {
+  if (!current) throw new Error("The current admission run is absent from authoritative metadata.");
+  if (current.run_attempt !== 1 || current.status !== "in_progress") {
     throw new Error("Admission cannot exclude a rerun or a completed run.");
   }
+  const currentJobs = jobsByRun.get(currentRunId);
+  const queueJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => job.name === "queue") : [];
+  const inferenceJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => ["agent", "detection"].includes(job.name)) : [];
+  const uniqueInferenceJobs = Array.isArray(currentJobs) &&
+    (inferenceJobs.length === 0 || inferenceJobs.length === 2) &&
+    ["agent", "detection"].every((name) => currentJobs.filter((job) => job.name === name).length <= 1);
+  const inferenceNotStarted = uniqueInferenceJobs && inferenceJobs.every((job) =>
+    notStartedJobStatuses.has(job.status) || (job.status === "completed" && job.conclusion === "skipped"));
+  if (currentJob !== "queue" || queueJobs.length !== 1 || queueJobs[0].status !== "in_progress" || !inferenceNotStarted) {
+    const jobStatus = (jobs, name) => {
+      const matches = Array.isArray(jobs) ? jobs.filter((job) => job.name === name) : [];
+      return matches.length === 1 ? matches[0].status : matches.length ? `duplicate(${matches.length})` : "missing";
+    };
+    throw new Error(
+      `Admission requires the current queue job in progress before inference starts ` +
+      `(run=${current.status}, job=${currentJob || "missing"}, queue=${jobStatus(currentJobs, "queue")}, ` +
+      `agent=${jobStatus(currentJobs, "agent")}, detection=${jobStatus(currentJobs, "detection")}).`
+    );
+  }
+  const assertNoInferenceCharges = (runId) => {
+    const usage = report.runs.find((entry) => entry.run_id === runId);
+    if ((usage && (usage.aic_coverage !== "available" || usage.aic !== 0)) ||
+        (modelsByRun.get(runId)?.models.length ?? 0) > 0) {
+      throw new Error("Unstarted admission work contradicts recorded inference charges.");
+    }
+  };
   const excluded = metadata.workflow_runs.filter((run) => {
+    if (run.id === currentRunId) {
+      assertNoInferenceCharges(run.id);
+      return true;
+    }
     const jobs = jobsByRun.get(run.id);
-    const waitingStatus = ["queued", "requested", "waiting", "pending"].includes(run.status) ||
-      (run.id === currentRunId && run.status === "in_progress");
+    const waitingStatus = ["queued", "requested", "waiting", "pending"].includes(run.status);
     const waiting = run.run_attempt === 1 && waitingStatus &&
       Array.isArray(jobs) && ["agent", "detection"].every((name) => {
         const matches = jobs.filter((job) => job.name === name);
@@ -75,22 +105,8 @@ export function admissionMetadata(metadata, { currentRunId, jobsByRun, report, m
           (notStartedJobStatuses.has(matches[0].status) ||
             (matches[0].status === "completed" && matches[0].conclusion === "skipped"));
       });
-    if (run.id !== currentRunId && !waiting) return false;
-    if (!waiting) {
-      const jobStatus = (name) => {
-        const matches = Array.isArray(jobs) ? jobs.filter((job) => job.name === name) : [];
-        return matches.length === 1 ? matches[0].status : matches.length ? `duplicate(${matches.length})` : "missing";
-      };
-      throw new Error(
-        `Admission cannot exclude run ${run.id} without proof its inference jobs have not started ` +
-        `(run=${run.status}, agent=${jobStatus("agent")}, detection=${jobStatus("detection")}).`
-      );
-    }
-    const usage = report.runs.find((entry) => entry.run_id === run.id);
-    if ((usage && (usage.aic_coverage !== "available" || usage.aic !== 0)) ||
-        (modelsByRun.get(run.id)?.models.length ?? 0) > 0) {
-      throw new Error("Unstarted admission work contradicts recorded inference charges.");
-    }
+    if (!waiting) return false;
+    assertNoInferenceCharges(run.id);
     return true;
   });
   const excludedIds = new Set(excluded.map((run) => run.id));
@@ -174,7 +190,9 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       }
     }
     snapshots.push(buildSnapshot({
-      metadata: admissionProject ? admissionMetadata(metadata, { currentRunId, jobsByRun, report, modelsByRun }) : metadata,
+      metadata: admissionProject ? admissionMetadata(metadata, {
+        currentRunId, currentJob: process.env.GITHUB_JOB, jobsByRun, report, modelsByRun
+      }) : metadata,
       report, modelsByRun, jobsByRun, items: projectItems(items, project.id),
       policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
       runLimit: Infinity
@@ -192,8 +210,9 @@ async function main() {
   if (command === "collect" && args.length === 1) {
     await collectProjects(args[0]);
   } else if (command === "admit" && args.length === 2) {
-    if (process.env.GITHUB_RUN_ATTEMPT !== "1" || process.env.GITHUB_REPOSITORY !== repository) {
-      throw new Error("Paid admission requires a new first-attempt run in the controller repository.");
+    if (process.env.GITHUB_RUN_ATTEMPT !== "1" || process.env.GITHUB_REPOSITORY !== repository ||
+        process.env.GITHUB_JOB !== "queue") {
+      throw new Error("Paid admission requires the first queue job in the controller repository.");
     }
     const snapshot = await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID) });
     if (!snapshot.budget.complete || snapshot.budget.state !== "below-limit") {
