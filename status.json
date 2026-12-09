@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T16:22:42.797Z",
+  "generatedAt": "2026-12-09T17:29:44.733Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 300,
@@ -41,6 +41,11 @@
     "nextEligibleAt": "2026-12-09T23:59:55.000Z"
   },
   "backlog": [
+    {
+      "number": 142,
+      "title": "[factory] Simplify the dashboard with project cards and a lightweight workshop",
+      "kind": "issues"
+    },
     {
       "number": 138,
       "title": "[factory] Lab OS window actions drop keyboard focus",
