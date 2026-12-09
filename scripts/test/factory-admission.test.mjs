@@ -35,3 +35,21 @@ test("read-only website review preserves the repair backlog and cannot publish o
   assert.throws(() => decideFactoryAdmission(request({ mode: "review", issue: "138", items })), /cannot publish/);
   assert.equal(decideFactoryAdmission(request({ items })).allow, false);
 });
+
+test("approved design previews preserve the repair queue and cannot publish", () => {
+  const items = [{ number: 138 }, { number: 142, labels: [{ name: "factory-design-approved" }] }];
+  const preview = request({ mode: "design-preview", issue: "142", items });
+  assert.deepEqual(decideFactoryAdmission(preview), { allow: true, mode: "design-preview", issue: 142, blockers: [] });
+  assert.throws(() => decideFactoryAdmission({ ...preview, publish: true }), /cannot publish/);
+  assert.equal(decideFactoryAdmission({ ...preview, mode: "investigate" }).allow, false);
+  assert.equal(decideFactoryAdmission({ ...preview, items: [{ number: 142, labels: ["factory-design-approved"] }] }).allow, true);
+});
+
+test("design preview approval must belong to the selected open issue", () => {
+  const mode = "design-preview";
+  assert.throws(() => decideFactoryAdmission(request({ mode })), /explicit factory-design-approved/);
+  assert.throws(() => decideFactoryAdmission(request({ mode, issue: "142", items: [{ number: 142 }] })), /explicit factory-design-approved/);
+  assert.throws(() => decideFactoryAdmission(request({ mode, issue: "138", items: [{ number: 138 }, { number: 142, labels: ["factory-design-approved"] }] })), /explicit factory-design-approved/);
+  assert.throws(() => decideFactoryAdmission(request({ mode, issue: "142" })), /open software-factory issue/);
+  assert.throws(() => decideFactoryAdmission(request({ mode, issue: "142", items: [{ number: 142, pull_request: {}, labels: ["factory-design-approved"] }] })), /open software-factory issue/);
+});
