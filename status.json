@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T17:53:24.789Z",
+  "generatedAt": "2026-12-09T17:53:56.335Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -52,9 +52,9 @@
       "id": 48364316073,
       "attempt": 1,
       "createdAt": "2026-12-09T17:39:32Z",
-      "updatedAt": "2026-12-09T17:53:15Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-09T17:53:54Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
       "agentCredits": null,
       "detectionCredits": null,
@@ -62,46 +62,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "name": "conclusion",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Setup Scripts"
-          ]
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 48215913994,
