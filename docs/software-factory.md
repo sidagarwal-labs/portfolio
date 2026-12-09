@@ -89,6 +89,8 @@ detached Git worktrees under the run's temporary directory:
 - Integration checks ownership, regular text files, and unchanged destination
   fingerprints before applying/staging a patch. Conflicts are errors, never
   automatic overwrites.
+- `npm run factory:workspace -- inspect <id>` validates a writer's proposed
+  changed files without staging or integrating them, including in the role probe.
 - Review checks accepted regression hashes and the combined six-file/64 KiB
   scope, then writes a patch plus digest for independent reviewers.
 - A follow-up builder gets the latest candidate. Preparation/integration are
@@ -101,6 +103,9 @@ share the outer sandbox and are not separate security boundaries.
 
 TypeScript's generated `*.tsbuildinfo` caches are ignored rather than versioned,
 so rebuilding does not introduce unrelated tracked changes into a candidate.
+The provisioned Playwright CLI output directory and its generated compatibility
+skill under `.claude/skills/playwright-cli/` are also ignored. This is the
+Copilot workflow's tool setup, not an invocation of Claude Code.
 
 ## Quality is more than green tests
 
@@ -202,7 +207,7 @@ Initial controls:
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
-| Daily workflow guard | 300 estimated AI credits over the preceding 24 hours |
+| Daily workflow guard | 300 estimated AI credits over the preceding 24 hours for unattended admission; manual runs require the operator check below |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
 | Patch | At most 6 files / 64 KiB; only `src/**` and `tests/e2e/**` |
 
@@ -211,6 +216,20 @@ estimated credits can differ from provider billing, detection is separately
 metered, and a daily admission check is not an atomic billing limit. Preview runs
 also use credits. Set a stop-usage budget with the billing owner before recurring
 runs; inspect the first few runs in the real billing dashboard.
+
+**Manual-dispatch limitation:** the pinned gh-aw runtime deliberately skips its
+daily guardrail for `workflow_dispatch`, including `verify-roles`. The per-job
+150-credit limit still applies. Before every manual dispatch, the operator must
+check the preceding 24 hours of factory usage, including staged and failed runs
+on all branches. Use `gh aw logs portfolio-factory --start-date=-1d --count 100
+--json --output <temporary-directory>` and inspect the per-run credits and
+coverage. Do not dispatch if usage is already at least 300 credits, coverage is
+incomplete, or the result limit leaves the window incomplete. This is an
+operator policy, not an automatically enforced manual-run limit.
+
+An admitted run can take the rolling total above 300: admission checks do not
+reserve its entire possible allowance. Do not launch another run until the
+window permits it. See the [upstream guardrail implementation](https://github.com/github/gh-aw/blob/v1.4.8/actions/setup/js/check_daily_aic_workflow_guardrail.cjs).
 
 ## First hosted run
 
@@ -222,7 +241,8 @@ runs; inspect the first few runs in the real billing dashboard.
    permissions -> Allow GitHub Actions to create and approve pull requests**.
    This setting permits creation; the factory has no approve or merge output.
 4. Create the label **`software-factory`** if it does not exist.
-5. Leave `SOFTWARE_FACTORY_ENABLED` unset or `false`. In **Actions -> Portfolio software factory ->
+5. Perform the manual budget check above. Leave `SOFTWARE_FACTORY_ENABLED` unset
+   or `false`. In **Actions -> Portfolio software factory ->
    Run workflow**, select `main` and leave **publish** unchecked.
 6. Inspect the run summary, proposed patch/finding, test evidence, failures, and
    usage. A preview is not a PR, and a failed run is not evidence that the site
@@ -256,7 +276,8 @@ publication or issue selection in this mode, and a host post-step checks that
 the application checkout was not changed.
 
 This mode may run from a feature branch of this repository, so a factory upgrade
-can be checked before merging. It does not waive spending checks or the sandbox.
+can be checked before merging. It retains the sandbox and per-job limit, and
+requires the same operator budget check as every manual dispatch.
 It is the only mode allowed off `main`. Its fixed fixture checks verify the
 agent plumbing; normal investigation remains adaptively organized.
 

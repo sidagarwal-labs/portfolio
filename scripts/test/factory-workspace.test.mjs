@@ -4,7 +4,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, integrateWorkspace, prepareWorkspace } from "../factory-workspace.mjs";
+import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace } from "../factory-workspace.mjs";
 
 function fixture(t) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -71,6 +71,19 @@ test("ownership rejects overlapping writers, existing tests, and scope escapes",
   assert.throws(() => f.prepare("escape", "builder", ["src/../../outside.ts"]), /canonical/);
   assert.throws(() => f.prepare("../escape", "builder", ["src/two.ts"]), /slugs/);
   assert.throws(() => f.prepare("too-many", "builder", Array.from({ length: 7 }, (_, i) => `src/new${i}.ts`)), /6-file/);
+});
+
+test("inspection checks tracked and new writer changes without staging or integrating them", (t) => {
+  const f = fixture(t);
+  const writer = f.prepare("probe", "builder", ["src/one.ts", "src/probe.ts"]);
+  f.write(writer.directory, "src/one.ts", "export const one = 10;\n");
+  f.write(writer.directory, "src/probe.ts", "export const probe = true;\n");
+  const inspection = inspectWorkspace(f.repository, f.workRoot, "probe");
+  assert.deepEqual(inspection.changedFiles, ["src/one.ts", "src/probe.ts"]);
+  assert.equal(f.git("status", "--porcelain"), "", "inspection leaves the shared checkout unchanged");
+  assert.equal(execFileSync("git", ["diff", "--cached", "--name-only"], { cwd: writer.directory, encoding: "utf8" }), "");
+  f.write(writer.directory, "src/unowned.ts", "export const surprise = true;\n");
+  assert.throws(() => inspectWorkspace(f.repository, f.workRoot, "probe"), /unowned file/);
 });
 
 test("integration refuses unowned changes and never overwrites a changed destination", (t) => {

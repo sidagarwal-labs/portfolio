@@ -6,6 +6,8 @@ dist/
 .venv/
 coverage/
 playwright-report/
+.playwright-cli/
+/.claude/skills/playwright-cli/
 test-results/
 vite.config.js
 vite.config.d.ts

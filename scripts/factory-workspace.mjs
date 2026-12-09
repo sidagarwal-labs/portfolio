@@ -39,12 +39,17 @@ function writeState(workRoot, state) {
   renameSync(temporary, path.join(workRoot, "state.json"));
 }
 
+function readState(repository, workRoot) {
+  const state = JSON.parse(readFileSync(path.join(workRoot, "state.json"), "utf8"));
+  if (state.repository !== realpathSync(repository)) throw new Error("Workspace state belongs to another checkout.");
+  return state;
+}
+
 function withState(repository, workRoot, operation) {
   const lock = path.join(workRoot, "operation.lock");
   mkdirSync(lock);
   try {
-    const state = JSON.parse(readFileSync(path.join(workRoot, "state.json"), "utf8"));
-    if (state.repository !== realpathSync(repository)) throw new Error("Workspace state belongs to another checkout.");
+    const state = readState(repository, workRoot);
     const result = operation(state);
     writeState(workRoot, state);
     return result;
@@ -109,20 +114,30 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
   });
 }
 
+function inspectWriter(state, id) {
+  const item = state.workspaces.find((entry) => entry.id === id);
+  if (!item || item.status !== "active") throw new Error(`No active workspace: ${id}`);
+  const changed = [...new Set([
+    ...entries(git(item.directory, "diff", "--name-only", "--no-renames", "-z", item.snapshot)),
+    ...entries(git(item.directory, "ls-files", "--others", "--exclude-standard", "-z"))
+  ])];
+  for (const file of changed) {
+    if (!item.files.includes(file)) throw new Error(`Workspace ${id} changed an unowned file: ${file}`);
+    fingerprint(item.directory, file);
+    if (fingerprint(state.repository, file) !== item.original[file]) throw new Error(`Integration conflict: ${file} changed after assignment.`);
+  }
+  return { item, changed };
+}
+
+export function inspectWorkspace(repository, workRoot, id) {
+  const { item, changed } = inspectWriter(readState(repository, workRoot), id);
+  return { id, role: item.role, directory: item.directory, changedFiles: changed };
+}
+
 export function integrateWorkspace(repository, workRoot, id) {
   return withState(repository, workRoot, (state) => {
-    const item = state.workspaces.find((entry) => entry.id === id);
-    if (!item || item.status !== "active") throw new Error(`No active workspace: ${id}`);
-    const changed = [...new Set([
-      ...entries(git(item.directory, "diff", "--name-only", "-z", item.snapshot)),
-      ...entries(git(item.directory, "ls-files", "--others", "--exclude-standard", "-z"))
-    ])];
+    const { item, changed } = inspectWriter(state, id);
     if (!changed.length) throw new Error(`Workspace ${id} has no changes to integrate.`);
-    for (const file of changed) {
-      if (!item.files.includes(file)) throw new Error(`Workspace ${id} changed an unowned file: ${file}`);
-      fingerprint(item.directory, file);
-      if (fingerprint(state.repository, file) !== item.original[file]) throw new Error(`Integration conflict: ${file} changed after assignment.`);
-    }
     git(item.directory, "add", "--all", "--", ...changed);
     const raw = git(item.directory, "diff", "--cached", "--raw", "--no-abbrev", item.snapshot);
     if (raw.split("\n").some((line) => line && !/^:(100644|100755|000000) (100644|100755|000000) /.test(line))) throw new Error("Only regular source/test files may be integrated.");
@@ -181,9 +196,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   let result;
   if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot);
   else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
+  else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
   else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
-  else throw new Error("Use init, prepare <id> <builder|test-author> <files...>, integrate <id>, review, or cleanup [id].");
+  else throw new Error("Use init, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, or cleanup [id].");
   console.log(JSON.stringify(result));
 }

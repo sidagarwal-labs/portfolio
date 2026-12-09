@@ -220,13 +220,17 @@ the host checks that the application checkout remains unchanged.
   owned file with one export identifying its assignment. Do not integrate them.
 - Prepare a baseline test-author workspace owning only
   `tests/e2e/factory-role-probe.spec.ts`. Ask `factory-test-author` to derive a
-  keyboard-focus regression from the documented reproduction of issue #138,
-  without seeing either builder's work. Do not integrate or claim to execute it.
+  single desktop Close keyboard-focus regression from the documented reproduction
+  of issue #138, without seeing either builder's work. Do not integrate or claim
+  to execute it.
 - Ask `factory-reviewer` to inspect the two isolated builder results against
   their deliberately small probe assignments. This is a role/isolation check,
   not validation of an application fix.
-- Await every specialist. Verify each writer touched only its owned file, and
-  that the shared checkout is unchanged. Clean up all workspaces. Emit only noop
+- Await every specialist. Run `npm run factory:workspace -- inspect <id>` for
+  each writer and require its changed-file list to match its one owned probe
+  file. This checks ownership without integrating. Do not use `git -C`, `cd`,
+  or compound commands; they are not the approved inspection interface.
+  Verify that the shared checkout is unchanged. Clean up all workspaces. Emit only noop
   with actual agent outcomes, observed model information, and any limitations.
   Model claims must later be checked against the hosted session/usage records.
 
@@ -339,6 +343,9 @@ themselves may run concurrently:
 - `npm run factory:workspace -- integrate <id>` validates ownership and refuses
   conflicting destination changes before applying/staging that writer's patch.
   Integrate serially after the relevant writer finishes. No forced resolution.
+- `npm run factory:workspace -- inspect <id>` checks a writer's changed-file
+  ownership and destination conflicts without staging or integrating anything.
+  Use this instead of trying to run `git -C` outside the shared checkout.
 - `npm run factory:workspace -- review` produces the complete integrated patch
   and its digest, checks that accepted regressions remain unchanged, and checks
   the combined scope. Give that patch and original requirements to reviewers.
