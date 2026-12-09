@@ -5,6 +5,7 @@ import { fileURLToPath } from "node:url";
 import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository } from "./factory-dashboard.mjs";
 
 const day = 86_400_000;
+const notStartedJobStatuses = new Set(["queued", "pending", "requested", "waiting"]);
 const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const repo = /^[a-z0-9][a-z0-9.-]*\/[a-z0-9][a-z0-9._-]*$/;
 const parse = (value) => JSON.parse(value.replace(/^\uFEFF/, ""));
@@ -71,11 +72,20 @@ export function admissionMetadata(metadata, { currentRunId, jobsByRun, report, m
       Array.isArray(jobs) && ["agent", "detection"].every((name) => {
         const matches = jobs.filter((job) => job.name === name);
         return matches.length === 1 &&
-          (["queued", "pending"].includes(matches[0].status) ||
+          (notStartedJobStatuses.has(matches[0].status) ||
             (matches[0].status === "completed" && matches[0].conclusion === "skipped"));
       });
     if (run.id !== currentRunId && !waiting) return false;
-    if (!waiting) throw new Error("Admission cannot exclude a run without proof its inference jobs have not started.");
+    if (!waiting) {
+      const jobStatus = (name) => {
+        const matches = Array.isArray(jobs) ? jobs.filter((job) => job.name === name) : [];
+        return matches.length === 1 ? matches[0].status : matches.length ? `duplicate(${matches.length})` : "missing";
+      };
+      throw new Error(
+        `Admission cannot exclude run ${run.id} without proof its inference jobs have not started ` +
+        `(run=${run.status}, agent=${jobStatus("agent")}, detection=${jobStatus("detection")}).`
+      );
+    }
     const usage = report.runs.find((entry) => entry.run_id === run.id);
     if ((usage && (usage.aic_coverage !== "available" || usage.aic !== 0)) ||
         (modelsByRun.get(run.id)?.models.length ?? 0) > 0) {
