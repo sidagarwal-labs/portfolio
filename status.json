@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T19:15:12.144Z",
+  "generatedAt": "2026-12-09T19:15:51.838Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -1301,8 +1301,8 @@
           "id": 48383494331,
           "attempt": 1,
           "createdAt": "2026-12-09T19:14:26Z",
-          "updatedAt": "2026-12-09T19:15:01Z",
-          "status": "in_progress",
+          "updatedAt": "2026-12-09T19:15:44Z",
+          "status": "queued",
           "conclusion": null,
           "branch": "main",
           "agentCredits": null,
@@ -1320,10 +1320,16 @@
             },
             {
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Enforce shared paid admission"
+                "Set up job"
               ]
             }
           ]
