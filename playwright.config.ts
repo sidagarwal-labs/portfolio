@@ -9,6 +9,9 @@ const baseURL = `http://127.0.0.1:${port}/`;
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  workers: process.env.CI ? 2 : undefined,
   timeout: 30_000,
   expect: {
     timeout: 5_000

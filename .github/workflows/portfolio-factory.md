@@ -1,5 +1,5 @@
 ---
-description: Find one reproducible portfolio bug, add a regression test, and propose a small fix.
+description: Adaptively delegate one portfolio investigation, with independent tests, isolated builders, and reviewed proposals.
 on:
   workflow_dispatch:
     inputs:
@@ -7,12 +7,21 @@ on:
         description: Publish a draft PR or finding instead of previewing the output
         type: boolean
         default: false
+      mode:
+        description: Investigate product work, or verify role delegation without publishing or changing the checkout
+        type: choice
+        options: [investigate, verify-roles]
+        default: investigate
+      issue:
+        description: Optional open software-factory issue number to work on instead of discovering new work
+        type: string
+        default: ""
   schedule:
     - cron: "43 14 * * *"
-  skip-if-match: "is:open label:software-factory"
 if: >-
   github.repository == 'sidagarwal-labs/portfolio' &&
-  github.ref == 'refs/heads/main' &&
+  (github.ref == 'refs/heads/main' ||
+   (github.event_name == 'workflow_dispatch' && inputs.mode == 'verify-roles' && inputs.publish != true)) &&
   (github.event_name == 'workflow_dispatch' || vars.SOFTWARE_FACTORY_ENABLED == 'true')
 permissions:
   contents: read
@@ -22,6 +31,8 @@ permissions:
   copilot-requests: none
 engine:
   id: copilot
+  model: claude-opus-5.5
+  agent: factory-coordinator
   args:
     - "--allow-url=http://127.0.0.1:4176"
 runs-on: ubuntu-24.04
@@ -92,8 +103,31 @@ steps:
     run: npm run test:e2e -- views.spec.ts --workers=2
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+  - name: Prepare isolated factory workspaces
+    id: factory-workspaces
+    run: |
+      export FACTORY_WORK_ROOT="$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)"
+      printf 'FACTORY_WORK_ROOT=%s\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
+      printf 'FACTORY_START_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+      npm run --silent factory:workspace -- init
+post-steps:
+  - name: Verify the role probe left the checkout unchanged
+    if: always() && inputs.mode == 'verify-roles'
+    run: |
+      if [ "$(git rev-parse HEAD)" != "$FACTORY_START_SHA" ]; then
+        echo "::error::Role verification moved the application checkout's HEAD."
+        exit 1
+      fi
+      git diff --exit-code "$FACTORY_START_SHA"
+      if [ -n "$(git ls-files --others --exclude-standard)" ]; then
+        echo "::error::Role verification created untracked files in the application checkout."
+        exit 1
+      fi
+  - name: Clean up registered factory workspaces
+    if: always() && steps.factory-workspaces.outcome == 'success'
+    run: npm run factory:workspace -- cleanup
 safe-outputs:
-  staged: ${{ github.event_name != 'schedule' && inputs.publish != true }}
+  staged: ${{ inputs.mode == 'verify-roles' || (github.event_name != 'schedule' && inputs.publish != true) }}
   upload-artifact:
     allowed-paths: [".playwright-cli/factory-*.png"]
     max-uploads: 1
@@ -121,16 +155,84 @@ safe-outputs:
   threat-detection:
     max-ai-credits: 30
 jobs:
+  queue:
+    runs-on: ubuntu-24.04
+    outputs:
+      allow: ${{ steps.admission.outputs.allow }}
+    steps:
+      - name: Checkout trusted workflow revision
+        uses: actions/checkout@v4
+      - name: Check the factory backlog
+        id: admission
+        uses: actions/github-script@v7
+        env:
+          FACTORY_MODE: ${{ inputs.mode || 'investigate' }}
+          FACTORY_ISSUE: ${{ inputs.issue || '' }}
+          FACTORY_PUBLISH: ${{ inputs.publish == true && 'true' || 'false' }}
+        with:
+          script: |
+            const { pathToFileURL } = require('node:url');
+            const { resolve } = require('node:path');
+            const { decideFactoryAdmission } = await import(pathToFileURL(resolve('scripts/factory-quality-gate.mjs')).href);
+            const items = await github.paginate(github.rest.issues.listForRepo, {
+              ...context.repo, state: 'open', labels: 'software-factory', per_page: 100
+            });
+            const result = decideFactoryAdmission({
+              mode: process.env.FACTORY_MODE,
+              issue: process.env.FACTORY_ISSUE.trim(),
+              publish: process.env.FACTORY_PUBLISH === 'true',
+              items
+            });
+            core.setOutput('allow', String(result.allow));
+            core.info(JSON.stringify(result));
   agent:
+    needs: [queue]
+    if: needs.queue.outputs.allow == 'true'
     timeout-minutes: 60
 ---
 
 # Portfolio software factory
 
 You are maintaining https://agarwal-labs.com/ using **GitHub Copilot CLI**.
-Complete one bounded inspect -> reproduce -> test -> fix -> validate -> propose
-cycle. Quality and evidence matter more than producing a change. Do not delegate
-to more agents or create an orchestrator.
+Organize one bounded investigation using the factory specialist profiles.
+Choose the roles, number of specialists, sequencing, and parallelism based on
+the task's coupling, uncertainty, and risk. This is agent-driven orchestration,
+not a fixed planner/builder/reviewer pipeline. Quality and evidence matter more
+than producing a change. Do not build another orchestrator or start nested CLI
+sessions: use Copilot's native custom subagents and the maintained workspace helper.
+
+Requested mode: `${{ github.event.inputs.mode }}` (empty means `investigate`).
+Selected issue: `${{ github.event.inputs.issue }}` (empty means discovery).
+
+## Role verification mode
+
+If the mode is `verify-roles`, perform only this bounded transport/isolation
+probe, then stop. Do not inspect the live site, integrate a patch, commit,
+propose a product fix, or create an issue or PR. This mode is always staged and
+the host checks that the application checkout remains unchanged.
+
+- Ask a `factory-scout` to locate existing pure unit tests and report locations.
+- Ask a `factory-thinker` for a short risk assessment of the existing window
+  focus behavior. These read-only tasks may overlap.
+- Serially prepare two separate builder workspaces owning only
+  `src/factory-role-probe-left.ts` and `src/factory-role-probe-right.ts`.
+  Invoke two `factory-builder` instances concurrently. Ask each to create its
+  owned file with one export identifying its assignment. Do not integrate them.
+- Prepare a baseline test-author workspace owning only
+  `tests/e2e/factory-role-probe.spec.ts`. Ask `factory-test-author` to derive a
+  single desktop Close keyboard-focus regression from the documented reproduction
+  of issue #138, without seeing either builder's work. Do not integrate or claim
+  to execute it.
+- Ask `factory-reviewer` to inspect the two isolated builder results against
+  their deliberately small probe assignments. This is a role/isolation check,
+  not validation of an application fix.
+- Await every specialist. Run `npm run factory:workspace -- inspect <id>` for
+  each writer and require its changed-file list to match its one owned probe
+  file. This checks ownership without integrating. Do not use `git -C`, `cd`,
+  or compound commands; they are not the approved inspection interface.
+  Verify that the shared checkout is unchanged. Clean up all workspaces. Emit only noop
+  with actual agent outcomes, observed model information, and any limitations.
+  Model claims must later be checked against the hosted session/usage records.
 
 ## Trust and scope
 
@@ -152,7 +254,8 @@ to more agents or create an orchestrator.
 - Do not install packages, download models, run data refresh scripts, weaken
   assertions, delete regression tests, or mark failures as skipped. The only
   npm scripts you may run are build, preview, test:e2e, test:worker,
-  test:scripts, factory:browser-env, and factory:preview-ready; never run dev,
+  test:scripts, factory:browser-env, factory:preview-ready, and
+  factory:workspace; never run dev,
   deploy, data:*, or test:models.
 - Shell commands run only when every command in them matches an allowlist rule;
   anything else is denied, not prompted. Run each command on its own from the
@@ -170,8 +273,10 @@ to more agents or create an orchestrator.
 ## Inspect and select
 
 1. Check recent open and closed factory issues/PRs. Do not repeat rejected work or
-   duplicate existing work. If an open `software-factory` item exists, call noop
-   and stop; the deterministic trigger also checks this before spending credits.
+   duplicate existing work. Discovery stops for any open `software-factory` item.
+   When a maintainer selected an issue, work only on that still-open labeled
+   issue, and stop if any other factory issue/PR is open. The trusted queue job
+   enforces this admission rule before the agent job. Recheck before proposing.
 2. Read `/tmp/gh-aw/portfolio-browser-host.json` and run
    `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
@@ -208,6 +313,50 @@ to more agents or create an orchestrator.
    Prefer bugs with a deterministic local reproduction. If no worthwhile defect
    is demonstrated, call noop with what you checked; do not invent busywork.
 
+## Adaptive delegation and ownership
+
+The coordinator is responsible for deciding the team, not for personally
+writing the fix. Available profiles are `factory-thinker`, `factory-builder`,
+`factory-test-author`, `factory-reviewer`, and `factory-scout`. Use multiple
+instances when warranted. Keep at most eight specialists active; this is a
+coordination instruction, not a claim that CLI billing-mode-dependent
+concurrency settings enforce a hard limit in AWF. All calls share the existing
+150-credit job budget. No specialist may recursively delegate.
+
+Assign precise questions and stop conditions. Use smaller read-only scouts for
+bounded lookups, stronger thinkers for uncertain or coupled changes, and
+independent reviewers for the actual patch. Independent test authors and at
+least one independent review are required for an eligible PR; additional roles
+and their timing are chosen by you, not a fixed sequence.
+
+Writers must use separate workspaces, never concurrently edit the shared
+checkout. Run preparation and integration commands serially; the writers
+themselves may run concurrently:
+
+- `npm run factory:workspace -- prepare <id> test-author <new-test-paths...>`
+  creates an unfixed baseline workspace. Supply only the reproduction and
+  requirements, not a candidate or builder's rationale.
+- `npm run factory:workspace -- prepare <id> builder <source-paths...>` creates
+  an isolated snapshot of the current integrated candidate. Each active writer
+  needs disjoint, explicit file ownership. Supply absolute workspace paths in
+  the delegated prompt; native subagents do not get isolated worktrees by default.
+- `npm run factory:workspace -- integrate <id>` validates ownership and refuses
+  conflicting destination changes before applying/staging that writer's patch.
+  Integrate serially after the relevant writer finishes. No forced resolution.
+- `npm run factory:workspace -- inspect <id>` checks a writer's changed-file
+  ownership and destination conflicts without staging or integrating anything.
+  Use this instead of trying to run `git -C` outside the shared checkout.
+- `npm run factory:workspace -- review` produces the complete integrated patch
+  and its digest, checks that accepted regressions remain unchanged, and checks
+  the combined scope. Give that patch and original requirements to reviewers.
+- `npm run factory:workspace -- cleanup <id>` discards an unused workspace;
+  `npm run factory:workspace -- cleanup` cleans up all registered workspaces.
+  Await writers before removing their workspaces. The host also cleans up.
+
+These commands manage isolation and eligibility, not task selection. If tasks
+share a file or contract, serialize the writing or revise the decomposition;
+more thinkers/reviewers can still work independently.
+
 ## Design and codebase impact checkpoint
 
 Before editing, apply docs/design-engineering.md to the selected defect:
@@ -228,7 +377,11 @@ Before editing, apply docs/design-engineering.md to the selected defect:
 
 ## Test, fix, validate
 
-1. Add a focused regression in an existing test file where practical. Run it
+1. Have an independent test author add focused regressions in NEW
+   `tests/e2e/*.spec.ts` files, reusing existing helpers without modifying them.
+   The existing runner includes pure TypeScript unit tests as well as browser
+   tests; use the appropriate level and deterministic inputs/fixtures. New files
+   keep the accepted baseline tests immutable. Run the new regression
    against the unchanged implementation and record its actual failing assertion.
    A navigation/network timeout alone is not proof of the intended defect.
 2. Make the smallest coherent source change, at most six files and 64 KiB of patch.
@@ -242,12 +395,13 @@ Before editing, apply docs/design-engineering.md to the selected defect:
    `npm run test:e2e -- --workers=2`. Do not claim validation if any command failed,
    timed out, or was not run. Allow at most two fix attempts. Stop with a finding
    if full validation cannot finish within the run's budget.
-4. Self-review the entire diff against the design/engineering contract, including
+4. Have independent reviewers inspect the entire integrated diff against the design/engineering contract, including
    affected consumers and technical debt. Passing tests alone is insufficient.
    An unresolved quality concern requires a finding, not an eligible PR.
    Inspect the final diff for unrelated edits and generated build artifacts.
    Commit only the intended source and tests; never commit dist, test output, or
-   TypeScript build metadata. Stop preview processes and browser sessions.
+   TypeScript build metadata. Stop preview processes and browser sessions and
+   clean up every registered workspace after awaiting its writers.
 
 ## Output
 
@@ -258,8 +412,9 @@ the artifact name and this run's URL in the proposal. Screenshots are evidence,
 not source changes: never include them in the PR patch. A staged upload request
 is not a published artifact.
 
-A PR is eligible only with a red-before/green-after regression, passing final
-checks, and a completed design/codebase-impact self-review. Its body must contain:
+A PR is eligible only with independently authored red-before/green-after
+regressions, passing final checks, and independent design/codebase-impact review.
+Its body must contain:
 
 - Problem and reproduction, including public-site vs local-only observations.
 - Root cause and minimal fix.
@@ -268,7 +423,10 @@ checks, and a completed design/codebase-impact self-review. Its body must contai
   exclusions rather than implying every variant was checked.
 - Codebase impact: owners and affected consumers, direct-fix versus refactor
   rationale, compatibility/lifecycle implications, and debt removed, introduced,
-  or deferred. Cite concrete source locations and summarize the final self-review.
+  or deferred. Cite concrete source locations and summarize independent findings.
+- Team decision: complexity/coupling assessment, roles and actual models used,
+  parallel ownership, changes to the plan, and reviewer verdicts tied to the
+  final patch digest. Do not present configured model names as observed usage.
 - Regression test, exact commands, failing assertion before, and results after.
 - Full validation results and any limitations (never call untested behavior safe).
 - A short explanation of what this cycle teaches about agentic workflows.
@@ -277,11 +435,15 @@ checks, and a completed design/codebase-impact self-review. Its body must contai
   trigger independent `Test portfolio` CI; wait for its `test` check; test the UI;
   merge only as a human. The default Actions token does not trigger PR CI on
   creation, so a draft without checks must never be treated as validated by CI.
-  Self-review and threat detection are not independent design/architecture
-  approval. A human must make that judgment before merging.
+  Independent CI uses a guard from the trusted base commit: it rejects edits
+  to existing tests, verifies new regressions fail by assertion on the unfixed
+  source, and rejects skipped/retried/expected-failure results on the candidate.
+  Neither agent review nor threat detection replaces human approval.
 
 If the change is subjective, out of scope, blocked, or cannot be validated, create
-one issue describing evidence, uncertainty, and the next human decision. State
+one issue describing evidence, uncertainty, and the next human decision. For an
+already selected issue, emit noop with the new evidence instead of duplicating
+it. State
 clearly that no validated fix is ready. This issue pauses subsequent factory runs
 until the maintainer resolves it or removes its `software-factory` label.
 

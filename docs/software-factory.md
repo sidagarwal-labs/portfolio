@@ -8,16 +8,14 @@ API subscription. The website itself is unchanged by installing the factory.
 
 ```text
 manual run / opt-in daily schedule
-  -> skip when a factory issue or PR is still open
+  -> trusted backlog and spending checks
   -> host browser diagnostics + unchanged view tests (before AI)
-  -> baseline tests + a small browser investigation
-  -> reproduce ONE defect
-  -> design + codebase-impact checkpoint; direct fix vs targeted refactor
-  -> regression test fails before the fix
-  -> minimal fix + regression passes + full test suite
-  -> whole-diff self-review: design, affected consumers, technical debt
+  -> coordinator chooses/adapts a team for ONE defect
+       thinkers / scouts / isolated builders / independent test authors
+       <-> evidence, design decisions, tests, and independent reviewers
+  -> integrated patch + frozen regressions + full validation + review
   -> preview, or a draft PR
-  -> human marks Ready for review -> independent CI -> human review/merge
+  -> human marks Ready -> independent baseline/candidate CI -> human review/merge
   -> existing Pages deployment -> next cycle
 ```
 
@@ -35,10 +33,79 @@ entry with them.
 The framework handles the sandbox, inference authentication, threat detection,
 limited publishing permissions, run artifacts, and usage reporting.
 
-One agent performs several roles in sequence. More agents are not automatically
-better: first learn whether a good reproduction and test can reliably constrain
-one agent. The persistent memory is reviewed code, regression tests, and GitHub
-issues/PRs, not an unreviewed private agent diary.
+The coordinator decides the roles, team size, order, and parallelism. There is
+no fixed role DAG or separate scheduling service. It can ask several thinkers
+or reviewers for independent perspectives, parallelize separable source work,
+or keep tightly coupled edits with one builder. More agents are not a goal:
+context duplication and integration also cost time and credits.
+
+The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
+not an unreviewed private agent diary.
+
+## Adaptive roles and model tiers
+
+The versioned [agent profiles](../.github/agents/) define these starting choices:
+
+| Profile | Model | Responsibility |
+| --- | --- | --- |
+| `factory-coordinator` | Claude Opus 5.5, high reasoning | Assess complexity/coupling, allocate work, integrate evidence, choose next actions |
+| `factory-thinker` | Claude Opus 5.5, high reasoning | Bounded architecture, design, or lifecycle analysis |
+| `factory-builder` | Claude Sonnet 5.5, medium reasoning | Source edits in an explicitly assigned workspace |
+| `factory-test-author` | Claude Sonnet 5.5, high reasoning | Requirements-led tests on unfixed source, without a candidate patch |
+| `factory-reviewer` | Claude Opus 5.5, high reasoning | Fresh-context review of the actual integrated patch |
+| `factory-scout` | Claude Haiku 5.5 | Small read-only lookups and evidence triage |
+
+These are Copilot models, not separate vendor subscriptions. Profiles require
+their configured model rather than silently accepting a different tier.
+The gh-aw harness resolves profiles against its live catalog; inspect both
+resolution records and actual subagent usage after a run. A configured model
+name is not proof that the model executed. Unavailable required models are a
+blocker, not permission for an agent to invent a fallback.
+
+The coordinator may use multiple instances of a role and adapt its plan.
+Its initial policy ceiling is eight active specialists; the budget is still
+150 estimated credits shared by the job, not 150 per specialist. Specialists
+have no delegation tools and must not start separate CLI sessions. Their
+scoped tools and explicit shared-contract instructions are in the profiles.
+
+**Concurrency caveat:** Copilot's native `subagents.maxConcurrency` setting
+cannot be set by repository settings and is ignored without usage-based plan
+billing. gh-aw runs the CLI through an offline BYOK transport to its Copilot
+proxy, so this setup does not claim that setting enforces the eight-agent
+policy. We do not change a contributor's global CLI preferences. The outer
+inference/time limits, workspace ownership checks, safe-output limits, and CI
+gates remain independent controls.
+
+### Parallel writing without shared-file races
+
+Native subagents have separate contexts, not automatically separate checkouts.
+The maintained [workspace helper](../scripts/factory-workspace.mjs) creates
+detached Git worktrees under the run's temporary directory:
+
+- Test-author workspaces start at the unfixed baseline.
+- Builder workspaces receive a snapshot of the current integrated candidate.
+- Each active writer owns explicit, disjoint files. Builders cannot integrate
+  tests; test authors can only integrate new regression files.
+- Integration checks ownership, regular text files, and unchanged destination
+  fingerprints before applying/staging a patch. Conflicts are errors, never
+  automatic overwrites.
+- `npm run factory:workspace -- inspect <id>` validates a writer's proposed
+  changed files without staging or integrating them, including in the role probe.
+- Review checks accepted regression hashes and the combined six-file/64 KiB
+  scope, then writes a patch plus digest for independent reviewers.
+- A follow-up builder gets the latest candidate. Preparation/integration are
+  serial operations; the reasoning and isolated editing may run concurrently.
+- The coordinator awaits writers before cleanup; a trusted post-step also
+  removes registered worktrees.
+
+Worktrees prevent accidental edit races, not hostile filesystem access. They
+share the outer sandbox and are not separate security boundaries.
+
+TypeScript's generated `*.tsbuildinfo` caches are ignored rather than versioned,
+so rebuilding does not introduce unrelated tracked changes into a candidate.
+The provisioned Playwright CLI output directory and its generated compatibility
+skill under `.claude/skills/playwright-cli/` are also ignored. This is the
+Copilot workflow's tool setup, not an invocation of Claude Code.
 
 ## Quality is more than green tests
 
@@ -55,15 +122,41 @@ abstractions are not. A coherent fix that exceeds the scope becomes a proposal,
 not a smaller but brittle workaround.
 
 PRs must include design and codebase-impact sections, relevant before/after
-visual evidence, compatibility checks, and a final whole-diff self-review.
+visual evidence, compatibility checks, and independent whole-diff review.
 Missing evidence or an unresolved quality concern means a finding instead.
 Reviewers should reject a technically green PR that violates this contract.
 
-These are **agent instructions and human acceptance criteria**, not proof of
-quality or a deterministic design checker. The current agent reviews its own
-work; there is no separate builder/reviewer/fixer pipeline yet. Independent CI
-checks behavior, and threat detection is not a maintainability review. A human
-still reviews design, code structure, and the final diff before merging.
+The design decisions and team organization remain **agent-driven**, not a
+deterministic design checker. Tests cannot be guaranteed unbiased: an incorrect
+requirement or missing assertion can still pass. Separate test-author/reviewer
+contexts reduce self-confirmation; they do not prove correctness.
+
+Deterministic controls surround that reasoning. For factory-labeled or
+`[factory]`-titled PRs, [CI](../.github/workflows/test-portfolio.yml) loads the
+[quality guard](../scripts/factory-quality-gate.mjs) from the trusted base SHA,
+not the proposed patch, and:
+
+1. Rejects edits/deletions/renames of existing tests or test helpers, changes
+   outside the permitted paths, generated/binary/link changes, and patches over
+   six files or 65,536 bytes.
+2. Copies only newly added regression files/helpers onto a clean baseline
+   worktree, installs that baseline's locked dependencies, builds it, and
+   requires a genuine failing assertion. Missing imports, infrastructure
+   failures, and navigation timeouts do not qualify.
+3. Runs the full candidate suites. The JSON-report check requires every new
+   regression file to execute and every reported test to actually pass.
+   Skips/fixmes, expected failures, retries/flakes, and empty reports cannot
+   turn into green evidence. CI also forbids focused-only tests.
+
+The existing Playwright suite contains pure TypeScript unit tests as well as
+browser tests; no new test framework is installed. Node worker/script tests
+continue to run independently. Fixed inputs, existing network fixtures, and
+appropriate clock control are preferred over live-data assertions.
+
+Changing an accepted test contract requires an ordinary maintainer-reviewed PR,
+not an autonomous exception. Branch rules and human review still matter:
+these files do not prevent a maintainer from bypassing checks. Threat detection
+is not a maintainability review. A human still reviews the final change.
 Visual evidence can be uploaded once per run from
 `.playwright-cli/factory-*.png` with seven-day retention; it is not part of the
 source patch. A previewed upload request is not a published artifact.
@@ -110,10 +203,11 @@ Initial controls:
 | Schedule when enabled | Daily at 14:43 UTC; GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
-| Backlog | An open `software-factory` issue or PR pauses new work |
-| Main agent | 45-minute agent step (60-minute job), 60 turns, 150 estimated AI credits |
+| Backlog | Open factory work pauses discovery; a manually selected issue is allowed only if no other factory item is open |
+| Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
+| Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
-| Daily workflow guard | 300 estimated AI credits over the preceding 24 hours |
+| Daily workflow guard | 300 estimated AI credits over the preceding 24 hours for unattended admission; manual runs require the operator check below |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
 | Patch | At most 6 files / 64 KiB; only `src/**` and `tests/e2e/**` |
 
@@ -122,6 +216,20 @@ estimated credits can differ from provider billing, detection is separately
 metered, and a daily admission check is not an atomic billing limit. Preview runs
 also use credits. Set a stop-usage budget with the billing owner before recurring
 runs; inspect the first few runs in the real billing dashboard.
+
+**Manual-dispatch limitation:** the pinned gh-aw runtime deliberately skips its
+daily guardrail for `workflow_dispatch`, including `verify-roles`. The per-job
+150-credit limit still applies. Before every manual dispatch, the operator must
+check the preceding 24 hours of factory usage, including staged and failed runs
+on all branches. Use `gh aw logs portfolio-factory --start-date=-1d --count 100
+--json --output <temporary-directory>` and inspect the per-run credits and
+coverage. Do not dispatch if usage is already at least 300 credits, coverage is
+incomplete, or the result limit leaves the window incomplete. This is an
+operator policy, not an automatically enforced manual-run limit.
+
+An admitted run can take the rolling total above 300: admission checks do not
+reserve its entire possible allowance. Do not launch another run until the
+window permits it. See the [upstream guardrail implementation](https://github.com/github/gh-aw/blob/v1.4.8/actions/setup/js/check_daily_aic_workflow_guardrail.cjs).
 
 ## First hosted run
 
@@ -133,7 +241,8 @@ runs; inspect the first few runs in the real billing dashboard.
    permissions -> Allow GitHub Actions to create and approve pull requests**.
    This setting permits creation; the factory has no approve or merge output.
 4. Create the label **`software-factory`** if it does not exist.
-5. Leave `SOFTWARE_FACTORY_ENABLED` unset. In **Actions -> Portfolio software factory ->
+5. Perform the manual budget check above. Leave `SOFTWARE_FACTORY_ENABLED` unset
+   or `false`. In **Actions -> Portfolio software factory ->
    Run workflow**, select `main` and leave **publish** unchecked.
 6. Inspect the run summary, proposed patch/finding, test evidence, failures, and
    usage. A preview is not a PR, and a failed run is not evidence that the site
@@ -152,15 +261,35 @@ runs; inspect the first few runs in the real billing dashboard.
    variable **`SOFTWARE_FACTORY_ENABLED=true`** to enable daily publishing.
 
 Run summaries and retained agent artifacts are the audit trail; never rely only
-on the agent saying "tests pass." The independent CI job has read-only repository
-permissions and no Copilot secret. It reruns worker tests, script tests, and the
-test-mode build plus browser suite on the PR merge ref.
+on the agent saying "tests pass." The independent CI job has read-only repository permissions and no Copilot
+secret. It reruns worker tests, script tests, and the test-mode build plus
+browser/unit suite on the PR merge ref, with the additional factory baseline
+checks described above.
+
+### Verifying roles without product changes
+
+Manual `mode=verify-roles` runs a bounded role/model/isolation probe. It exercises
+scouts, thinkers, two concurrent isolated builders, a baseline test author, and
+a reviewer, without integrating their temporary files. It emits only noop and
+is forcibly staged even if publication was requested. The admission job rejects
+publication or issue selection in this mode, and a host post-step checks that
+the application checkout was not changed.
+
+This mode may run from a feature branch of this repository, so a factory upgrade
+can be checked before merging. It retains the sandbox and per-job limit, and
+requires the same operator budget check as every manual dispatch.
+It is the only mode allowed off `main`. Its fixed fixture checks verify the
+agent plumbing; normal investigation remains adaptively organized.
 
 ### Review queue and stop switch
 
-- A finding issue intentionally pauses the factory. Decide whether to implement
-  it manually, close it with a reason, or remove its `software-factory` label to
-  unblock new investigations. Removing the label does not approve the proposal.
+- A finding issue intentionally pauses discovery. To work on it, manually run
+  `mode=investigate` with its number in `issue`; the trusted admission job
+  requires it to remain an open `software-factory` issue and rejects other open
+  factory backlog items. The agent rechecks before proposing. If no validated
+  fix is ready, it records new evidence as noop rather than duplicating the issue.
+  Alternatively, resolve it manually or remove its label to resume discovery;
+  removing a label does not approve a proposal.
 - An open draft PR also pauses new investigations. Fix/review it rather than
   accumulating automated PRs. Closed/rejected items inform later runs.
 - Disable recurring runs by deleting the variable or setting it to `false`.

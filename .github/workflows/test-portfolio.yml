@@ -3,7 +3,7 @@ name: Test portfolio
 on:
   pull_request:
     branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
 
 permissions:
@@ -16,6 +16,8 @@ jobs:
     timeout-minutes: 15
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
+      FACTORY_PR: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] ')) }}
+      FACTORY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,6 +27,13 @@ jobs:
         with:
           node-version: 20
           cache: npm
+
+      - name: Load the factory guard from the trusted base
+        if: env.FACTORY_PR == 'true'
+        run: |
+          git fetch --no-tags --depth=1 origin "$FACTORY_BASE_SHA"
+          git show "$FACTORY_BASE_SHA:scripts/factory-quality-gate.mjs" > "$RUNNER_TEMP/factory-quality-gate.mjs"
+          node "$RUNNER_TEMP/factory-quality-gate.mjs" scope "$FACTORY_BASE_SHA"
 
       - name: Install dependencies
         run: npm ci --legacy-peer-deps
@@ -38,8 +47,29 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
+      - name: Independently reproduce new factory regressions on unfixed source
+        if: env.FACTORY_PR == 'true'
+        run: node "$RUNNER_TEMP/factory-quality-gate.mjs" baseline "$FACTORY_BASE_SHA"
+        env:
+          FACTORY_EVIDENCE_ROOT: ${{ runner.temp }}/factory-regression-evidence
+
       - name: Build and test portfolio
-        run: npm run test:e2e
+        run: npm run test:e2e -- --reporter=list,json
+        env:
+          PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
+
+      - name: Verify actual factory regression execution
+        if: env.FACTORY_PR == 'true'
+        run: node "$RUNNER_TEMP/factory-quality-gate.mjs" results "$FACTORY_BASE_SHA" test-results/results.json
+
+      - name: Upload factory baseline evidence
+        if: always() && env.FACTORY_PR == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-regression-evidence
+          path: ${{ runner.temp }}/factory-regression-evidence/
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload browser-check build
         uses: actions/upload-artifact@v4
