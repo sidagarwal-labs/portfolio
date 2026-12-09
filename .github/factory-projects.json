@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "dailyLimit": 10000,
+  "projects": [
+    {
+      "id": "portfolio",
+      "name": "Portfolio",
+      "repository": "sidagarwal-labs/portfolio",
+      "upstream": null,
+      "workflow": "portfolio-factory.lock.yml",
+      "mode": "reviewed-repair",
+      "roles": ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]
+    },
+    {
+      "id": "mcp-typescript-sdk",
+      "name": "MCP TypeScript SDK",
+      "repository": "sidagarwal-labs/typescript-sdk",
+      "upstream": "modelcontextprotocol/typescript-sdk",
+      "workflow": "mcp-sdk-factory.lock.yml",
+      "mode": "staged-review",
+      "baseline": "afbf9de8303246c7af7a60fa5baa5c85fe6e20db",
+      "roles": ["oss-coordinator", "oss-validator", "scout"]
+    }
+  ]
+}

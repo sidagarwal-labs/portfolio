@@ -1,0 +1,20 @@
+name: Enforce shared factory admission
+description: Reconcile every allowlisted project's agent and detection usage before paid execution.
+inputs:
+  project:
+    description: Exact allowlisted project ID
+    required: true
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 20
+    - name: Install pinned reporting CLI
+      shell: bash
+      run: gh extension install github/gh-aw --pin v1.4.8
+    - name: Enforce fresh combined admission
+      shell: bash
+      env:
+        FACTORY_PROJECT: ${{ inputs.project }}
+      run: node scripts/factory-projects.mjs admit "$FACTORY_PROJECT" "$RUNNER_TEMP/factory-admission"

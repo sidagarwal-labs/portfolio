@@ -1,0 +1,64 @@
+# MCP TypeScript SDK: supervised pilot adapter
+
+The allowlisted checkout is the public owned fork
+[`sidagarwal-labs/typescript-sdk`](https://github.com/sidagarwal-labs/typescript-sdk),
+not an upstream write destination. The initial baseline is pinned in the
+[project catalog](../../.github/factory-projects.json) and workflow. Moving that
+pin requires a reviewed policy change and another baseline validation.
+
+## Contribution policy
+
+Recheck the current [SDK contribution guide](https://github.com/modelcontextprotocol/typescript-sdk/blob/main/CONTRIBUTING.md)
+and [organization AI policy](https://github.com/modelcontextprotocol/modelcontextprotocol/blob/main/AI_POLICY.md)
+before recommending work. The initial reviewed policy allows AI assistance but
+requires disclosure of its extent, human understanding, rationale, and concrete
+evidence. Significant changes require discussion. Contributors should coordinate
+before taking issue work; issues needing confirmation, reproduction, or design
+are not implementation-ready. No upstream communication is authorized by this
+pilot, including an apparently harmless issue-claim comment.
+
+`main` contains the v2 monorepo; v1 patches belong on `v1.x`. Do not mix branches.
+Code uses Apache-2.0; documentation excluding specifications uses CC-BY-4.0.
+Do not automatically sign attestations or submit upstream on the user's behalf.
+
+## Baseline checks
+
+Use Node 24 and the repository's pinned `pnpm@10.26.1`. From the controller's
+working directory, inside the agent sandbox:
+
+```sh
+git -C factory-target rev-parse HEAD
+pnpm --dir factory-target install --frozen-lockfile
+pnpm --dir factory-target build:all
+pnpm --dir factory-target test:all
+pnpm --dir factory-target lint:all
+git -C factory-target diff --exit-code HEAD
+git -C factory-target status --short
+```
+
+Capture actual exit results and test counts. Never treat missing dependencies,
+network restrictions, skipped suites, or an infrastructure timeout as a passing
+baseline. Do not repair a failing upstream baseline during this read-only pilot.
+Use scoped commands only for additional diagnosis; they do not replace the
+required baseline commands.
+
+Tests belong under each package's `test/` directory, not beside source files.
+Package roots must remain runtime-neutral; Node-only APIs belong in subpath
+exports. Future proposed changes must evaluate compatibility across consumers,
+target the correct package, and include independently derived regression tests.
+This pilot does not yet authorize builders or modifying either checkout.
+
+## Candidate selection and handoff
+
+Search both issues and open/recently merged PRs before recommending a small,
+reproducible, unassigned task. Exclude authentication/security-feature changes
+from this first pilot. Do not duplicate the already-covered SSE chunking issue
+modelcontextprotocol/typescript-sdk#2661 or the cancellation issue
+modelcontextprotocol/typescript-sdk#2165 without new, independently verified
+evidence that existing proposals do not address it.
+
+The report must distinguish observed failures, possible improvements, and tasks
+needing upstream clarification. List the policy/duplicate checks and their time.
+The next step is human selection and permission for any required upstream
+coordination, not automatic submission. Any future code-building adapter needs
+its own immutable-test, patch-scope, and exact-head review gates first.

@@ -1,0 +1,197 @@
+import { execFileSync } from "node:child_process";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository } from "./factory-dashboard.mjs";
+
+const day = 86_400_000;
+const slug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const repo = /^[a-z0-9][a-z0-9.-]*\/[a-z0-9][a-z0-9._-]*$/;
+const parse = (value) => JSON.parse(value.replace(/^\uFEFF/, ""));
+const api = (...args) => parse(execFileSync("gh", ["api", ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
+
+export function validateProjects(catalog) {
+  if (catalog?.version !== 1 || !Number.isSafeInteger(catalog.dailyLimit) || catalog.dailyLimit <= 0 ||
+      !Array.isArray(catalog.projects) || !catalog.projects.length) throw new Error("Invalid factory project catalog.");
+  const ids = new Set();
+  const workflows = new Set();
+  const repositories = new Set();
+  for (const project of catalog.projects) {
+    if (!slug.test(project.id) || typeof project.name !== "string" || !project.name.trim() || project.name.length > 80 ||
+        !repo.test(project.repository) || !project.repository.startsWith("sidagarwal-labs/") ||
+        !/^[a-z0-9-]+\.lock\.yml$/.test(project.workflow) ||
+        !Array.isArray(project.roles) || !project.roles.length || project.roles.some((role) => !slug.test(role)) ||
+        ids.has(project.id) || workflows.has(project.workflow) || repositories.has(project.repository)) {
+      throw new Error("Factory projects require unique, explicit owned repositories and workflows.");
+    }
+    if (project.repository === repository) {
+      if (project.id !== "portfolio" || project.upstream !== null || project.mode !== "reviewed-repair") {
+        throw new Error("Invalid portfolio project policy.");
+      }
+    } else if (project.mode !== "staged-review" || !repo.test(project.upstream) ||
+        !/^[a-f0-9]{40}$/.test(project.baseline) || project.upstream === project.repository) {
+      throw new Error("External projects require a pinned baseline, explicit upstream, and staged-review policy.");
+    }
+    ids.add(project.id);
+    workflows.add(project.workflow);
+    repositories.add(project.repository);
+  }
+  if (!ids.has("portfolio")) throw new Error("The shared ledger must retain the portfolio.");
+  return catalog;
+}
+
+export function projectItems(items, projectId) {
+  return items.filter((item) => {
+    const labels = (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name)
+      .filter((name) => name.startsWith("factory-project:"));
+    return labels.length === 0 ? projectId === "portfolio" : labels.length === 1 && labels[0] === `factory-project:${projectId}`;
+  });
+}
+
+export function selectPilot({ catalog, projectId, issue, items }) {
+  const project = validateProjects(catalog).projects.find((entry) => entry.id === projectId);
+  if (!project || project.mode !== "staged-review") throw new Error("This project is not allowlisted for a staged pilot.");
+  if (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue))) throw new Error("Select an approved pilot issue.");
+  const item = projectItems(items, projectId).find((entry) => entry.number === Number(issue) && !entry.pull_request &&
+    entry.state === "open" && entry.labels.some((label) => (typeof label === "string" ? label : label.name) === "factory-pilot-approved"));
+  if (!item) throw new Error("The pilot requires an open, project-specific, explicitly approved controller issue.");
+  return project;
+}
+
+export function admissionMetadata(metadata, { currentRunId, jobsByRun, report, modelsByRun }) {
+  const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
+  if (current && (current.run_attempt !== 1 || current.status === "completed")) {
+    throw new Error("Admission cannot exclude a rerun or a completed run.");
+  }
+  const excluded = metadata.workflow_runs.filter((run) => {
+    const jobs = jobsByRun.get(run.id);
+    const waitingStatus = ["queued", "requested", "waiting", "pending"].includes(run.status) ||
+      (run.id === currentRunId && run.status === "in_progress");
+    const waiting = run.run_attempt === 1 && waitingStatus &&
+      Array.isArray(jobs) && ["agent", "detection"].every((name) => {
+        const matches = jobs.filter((job) => job.name === name);
+        return matches.length === 1 &&
+          (matches[0].status === "queued" || (matches[0].status === "completed" && matches[0].conclusion === "skipped"));
+      });
+    if (run.id !== currentRunId && !waiting) return false;
+    if (!waiting) throw new Error("Admission cannot exclude a run without proof its inference jobs have not started.");
+    const usage = report.runs.find((entry) => entry.run_id === run.id);
+    if ((usage && (usage.aic_coverage !== "available" || usage.aic !== 0)) ||
+        (modelsByRun.get(run.id)?.models.length ?? 0) > 0) {
+      throw new Error("Unstarted admission work contradicts recorded inference charges.");
+    }
+    return true;
+  });
+  const excludedIds = new Set(excluded.map((run) => run.id));
+  return {
+    total_count: metadata.total_count - excluded.length,
+    workflow_runs: metadata.workflow_runs.filter((run) => !excludedIds.has(run.id))
+  };
+}
+
+export function sharedSnapshot({ catalog, snapshots, now = Date.now() }) {
+  validateProjects(catalog);
+  if (!Array.isArray(snapshots) || snapshots.length !== catalog.projects.length ||
+      snapshots.some((entry) => entry.policy.dailyLimit !== catalog.dailyLimit)) {
+    throw new Error("Every allowlisted workflow must have evidence and the same shared daily policy.");
+  }
+  const runs = snapshots.flatMap((snapshot) => snapshot.runs);
+  if (new Set(runs.map((run) => run.id)).size !== runs.length) throw new Error("Duplicate cross-project run identity.");
+  const portfolio = snapshots[catalog.projects.findIndex((project) => project.id === "portfolio")];
+  return {
+    ...portfolio,
+    generatedAt: new Date(now).toISOString(),
+    budget: calculateBudget(runs, { now, limit: catalog.dailyLimit, windowComplete: snapshots.every((snapshot) => snapshot.budget.complete) }),
+    runs: portfolio.runs.slice(0, 100),
+    projects: catalog.projects.map((project, index) => ({
+      id: project.id,
+      name: project.name,
+      repository: project.repository,
+      upstream: project.upstream,
+      mode: project.mode,
+      ...("baseline" in project ? { baseline: project.baseline } : {}),
+      policy: snapshots[index].policy,
+      budget: snapshots[index].budget,
+      backlog: snapshots[index].backlog,
+      runs: snapshots[index].runs.slice(0, 100)
+    }))
+  };
+}
+
+export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null } = {}) {
+  const catalog = validateProjects(parse(await readFile(".github/factory-projects.json", "utf8")));
+  const selected = catalog.projects.find((project) => project.id === admissionProject);
+  if (admissionProject && (!selected || !Number.isSafeInteger(currentRunId) || currentRunId <= 0)) {
+    throw new Error("Admission requires an allowlisted project and current run identity.");
+  }
+  const items = api("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
+  const snapshots = [];
+  let currentFound = false;
+  await mkdir(outputRoot, { recursive: true });
+  for (const project of catalog.projects) {
+    const directory = path.join(outputRoot, project.id);
+    await mkdir(directory, { recursive: true });
+    const metadata = collectRunMetadata((page) => api(
+      `repos/${repository}/actions/workflows/${project.workflow}/runs?per_page=100&page=${page}`,
+      "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch}]}"
+    ));
+    const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
+    if (current) {
+      if (project.id !== admissionProject) throw new Error("Admission run belongs to a different project.");
+      currentFound = true;
+    }
+    // An empty history is zero only after a successful authoritative metadata query.
+    const report = metadata.total_count === 0 ? { runs: [] } : parse(execFileSync("gh", [
+      "aw", "logs", project.workflow.replace(/\.lock\.yml$/, ""), "--repo", repository,
+      "--start-date=-7d", "--count", "100", "--artifacts", "usage", "--output", directory, "--json"
+    ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
+    await writeFile(path.join(directory, "report.json"), `${JSON.stringify(report)}\n`);
+    const modelsByRun = new Map();
+    const jobsByRun = new Map();
+    for (const run of metadata.workflow_runs) {
+      if (!Number.isSafeInteger(run.id) || run.id <= 0) throw new Error("Invalid factory run ID.");
+      if (report.runs.some((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt)) {
+        modelsByRun.set(run.id, await readModels(path.join(directory, `run-${run.id}`)));
+      }
+      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - day) {
+        const pages = api("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+        const jobs = pages.flatMap((page) => page.jobs);
+        if (pages.some((page) => !Number.isSafeInteger(page.total_count) || page.total_count !== jobs.length)) {
+          throw new Error("Incomplete workflow job coverage.");
+        }
+        jobsByRun.set(run.id, jobs);
+      }
+    }
+    snapshots.push(buildSnapshot({
+      metadata: admissionProject ? admissionMetadata(metadata, { currentRunId, jobsByRun, report, modelsByRun }) : metadata,
+      report, modelsByRun, jobsByRun, items: projectItems(items, project.id),
+      policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
+      runLimit: Infinity
+    }));
+  }
+  if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
+  const snapshot = sharedSnapshot({ catalog, snapshots });
+  await writeFile(path.join(outputRoot, "status.json"), `${JSON.stringify(snapshot, null, 2)}\n`);
+  console.log(`factory projects: ${catalog.projects.length} projects; rolling known credits ${snapshot.budget.knownCredits.toFixed(6)}; coverage ${snapshot.budget.complete ? "complete" : "incomplete"}`);
+  return snapshot;
+}
+
+async function main() {
+  const [command, ...args] = process.argv.slice(2);
+  if (command === "collect" && args.length === 1) {
+    await collectProjects(args[0]);
+  } else if (command === "admit" && args.length === 2) {
+    if (process.env.GITHUB_RUN_ATTEMPT !== "1" || process.env.GITHUB_REPOSITORY !== repository) {
+      throw new Error("Paid admission requires a new first-attempt run in the controller repository.");
+    }
+    const snapshot = await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID) });
+    if (!snapshot.budget.complete || snapshot.budget.state !== "below-limit") {
+      throw new Error(`Shared paid admission denied: ${snapshot.budget.state}; ${snapshot.budget.knownCredits} known credits.`);
+    }
+    console.log("factory projects: shared paid admission passed; this does not authorize publication.");
+  } else {
+    throw new Error("Usage: node scripts/factory-projects.mjs collect <output-directory> | admit <project-id> <output-directory>");
+  }
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

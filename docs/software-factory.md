@@ -265,7 +265,7 @@ Initial controls:
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
-| Daily workflow guard | 10,000 estimated AI credits over the preceding 24 hours for unattended admission; manual runs require the operator check below |
+| Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
 | Patch | At most 6 files / 64 KiB; only `src/**` and `tests/e2e/**` |
 
@@ -276,18 +276,23 @@ also use credits. Set a stop-usage budget with the billing owner before recurrin
 runs; inspect the first few runs in the real billing dashboard.
 
 **Manual-dispatch limitation:** the pinned gh-aw runtime deliberately skips its
-daily guardrail for `workflow_dispatch`, including `verify-roles`. The per-job
-150-credit limit still applies. Before every manual dispatch, the operator must
-check the preceding 24 hours of factory usage, including staged and failed runs
-on all branches. Use `gh aw logs portfolio-factory --start-date=-7d --count 100
---artifacts usage --json --output <temporary-directory>` to save a report and
-usage files, then run `node scripts/factory-dashboard.mjs <report.json>
-<temporary-directory> <status.json>` with `FACTORY_ENABLED` explicitly set to the
-current repository variable's `true`/`false` value. Inspect combined agent and
-detection charges and coverage, not just the CLI's agent-only `aic` total.
-Do not dispatch if usage is already at least 10,000 credits, coverage is
-incomplete, or the result limit leaves the window incomplete. This is an
-operator policy, not an automatically enforced manual-run limit.
+native daily guardrail for `workflow_dispatch`, including `verify-roles`. The
+trusted controller queue therefore runs `scripts/factory-projects.mjs admit`
+before every agent job, whether scheduled or manually dispatched. It collects
+each workflow in `.github/factory-projects.json`, reconciles agent and detection
+charges, checks complete run/job/attempt coverage, and blocks at 10,000 credits,
+on active inference, or whenever usage is unknown. A pending run is excluded
+only when both inference jobs are positively verified as queued or skipped.
+This shared preflight is admission control, not an exact billing cap; a job
+already admitted can consume up to its per-job controls before the next check.
+
+The project catalog is an exact owned-repository allowlist, not a discovery
+mechanism. The same `software-factory` concurrency group serializes project
+runs. Unlabelled legacy factory issues remain in the Portfolio queue; external
+project work must carry its exact `factory-project:<id>` label and the
+`factory-pilot-approved` label. Unknown projects, incomplete project reports,
+and ambiguous issue labels fail closed. Keep recurring AI disabled until
+multiple supervised cycles and billing behavior have been reviewed.
 
 An admitted run can take the rolling total above 10,000: admission checks do not
 reserve its entire possible allowance. Do not launch another run until the
@@ -568,13 +573,22 @@ Start with several reviewed portfolio cycles. Track reproducible findings,
 accepted vs rejected PRs, escaped regressions, review time, and credits per
 accepted fix. Improving those signals is more useful than increasing agent count.
 
-Next, choose **one** upstream project and read its contribution and AI policies.
-Run discovery in your own fork, reproduce an existing issue, and let the factory
-propose a fix to your fork first. A human should review evidence, comply with
-licensing/disclosure requirements, and explicitly approve each upstream PR.
-Do not automatically submit across projects or give the portfolio factory a token
-with broad access to other repositories. Cross-repository work requires a
-separately reviewed workflow and narrowly scoped credentials.
+The first candidate is `modelcontextprotocol/typescript-sdk`, using the owned
+fork `sidagarwal-labs/typescript-sdk` and a pinned public baseline. Its pilot
+workflow is intentionally read-only: it verifies contribution policy and
+baseline commands, searches for duplicate/eligible work, and stages a report.
+It does not build a code patch, modify the fork, comment upstream, or submit an
+upstream PR. Its AI policy requires disclosure and human understanding; obtain
+human approval before any upstream coordination. The hosted agent has no
+fork-write credential. Any later implementation workflow needs its own
+immutable-test, patch-scope, and review gates.
+
+Do not automatically submit across projects or give the portfolio factory a
+token with broad access to other repositories. The shared admission action uses
+the catalog's exact workflows and repositories and applies one combined daily
+budget; adding a project does not multiply the allowance. Read-only cross-repo
+access and staged outputs still require their own runtime validation before
+claiming the OSS pilot is operational.
 
 ## References
 

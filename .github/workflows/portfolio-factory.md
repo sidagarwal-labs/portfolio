@@ -41,7 +41,7 @@ max-turns: 60
 max-ai-credits: 150
 max-daily-ai-credits: 10000
 concurrency:
-  group: portfolio-factory
+  group: software-factory
   cancel-in-progress: false
   job-discriminator: ${{ github.run_id }}
 network:
@@ -51,6 +51,8 @@ network:
 tools:
   github:
     toolsets: [repos, issues, pull_requests]
+    allowed-repos: [sidagarwal-labs/portfolio]
+    min-integrity: approved
   edit:
   playwright:
   # Copilot CLI matches normalized identifiers, not full argument prefixes.
@@ -158,10 +160,13 @@ jobs:
   queue:
     runs-on: ubuntu-24.04
     outputs:
-      allow: ${{ steps.admission.outputs.allow }}
+      allow: ${{ steps.admission.outputs.allow == 'true' && steps.budget.outcome == 'success' }}
     steps:
       - name: Checkout trusted workflow revision
         uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
       - name: Check the factory backlog
         id: admission
         uses: actions/github-script@v7
@@ -174,6 +179,7 @@ jobs:
             const { pathToFileURL } = require('node:url');
             const { resolve } = require('node:path');
             const { decideFactoryAdmission } = await import(pathToFileURL(resolve('scripts/factory-quality-gate.mjs')).href);
+            const { projectItems } = await import(pathToFileURL(resolve('scripts/factory-projects.mjs')).href);
             const items = await github.paginate(github.rest.issues.listForRepo, {
               ...context.repo, state: 'open', labels: 'software-factory', per_page: 100
             });
@@ -181,10 +187,19 @@ jobs:
               mode: process.env.FACTORY_MODE,
               issue: process.env.FACTORY_ISSUE.trim(),
               publish: process.env.FACTORY_PUBLISH === 'true',
-              items
+              items: projectItems(items, 'portfolio')
             });
             core.setOutput('allow', String(result.allow));
             core.info(JSON.stringify(result));
+      - name: Enforce shared paid admission
+        id: budget
+        if: steps.admission.outputs.allow == 'true'
+        uses: ./.github/actions/factory-budget
+        with:
+          project: portfolio
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
   agent:
     needs: [queue]
     if: needs.queue.outputs.allow == 'true'

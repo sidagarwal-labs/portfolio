@@ -3,7 +3,7 @@ name: Refresh factory dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot"]
     types: [requested, in_progress, completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
@@ -45,14 +45,13 @@ jobs:
         run: gh extension install github/gh-aw --pin v1.4.8
       - name: Collect usage without running inference
         run: |
-          gh aw logs portfolio-factory --repo "$GITHUB_REPOSITORY" --start-date=-7d --count 100 --artifacts usage --output "$RUNNER_TEMP/factory-usage" --json > "$RUNNER_TEMP/factory-report.json"
-          node scripts/factory-dashboard.mjs "$RUNNER_TEMP/factory-report.json" "$RUNNER_TEMP/factory-usage" "$RUNNER_TEMP/factory-status.json"
+          node scripts/factory-projects.mjs collect "$RUNNER_TEMP/factory-usage"
       - name: Publish only sanitized metrics on the data branch
         uses: actions/github-script@v7
         with:
           script: |
             const fs = require('node:fs');
-            const content = fs.readFileSync(`${process.env.RUNNER_TEMP}/factory-status.json`, 'utf8');
+            const content = fs.readFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, 'utf8');
             const snapshot = JSON.parse(content);
             if (snapshot.version !== 1 || snapshot.repository !== process.env.GITHUB_REPOSITORY) {
               throw new Error('Unexpected public snapshot identity');

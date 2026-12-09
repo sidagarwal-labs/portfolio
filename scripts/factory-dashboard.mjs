@@ -61,7 +61,7 @@ export function calculateBudget(runs, { now, limit, windowComplete }) {
   };
 }
 
-export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsByRun = new Map(), items, policy, now = Date.now() }) {
+export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsByRun = new Map(), items, policy, now = Date.now(), runLimit = 100 }) {
   if (!Array.isArray(metadata?.workflow_runs) || !Array.isArray(report?.runs) || !Array.isArray(items) ||
       !Number.isFinite(now) || ![policy?.dailyLimit, policy?.jobLimit, policy?.detectionLimit].every(finite) ||
       policy.dailyLimit === 0 || typeof policy.recurring !== "boolean" || !Array.isArray(policy.roles)) {
@@ -80,8 +80,12 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     const matched = usage?.repository === repository && Number(usage.run_attempt) === run.run_attempt;
     const observed = modelsByRun.get(run.id) ?? { models: [], complete: false };
     const jobs = jobsByRun.get(run.id) ?? [];
-    const skipped = run.status === "completed" && run.conclusion === "skipped" && run.run_attempt === 1 &&
-      jobs.length > 0 && jobs.every((job) => job.conclusion === "skipped");
+    const inferenceJobs = jobs.filter((job) => ["agent", "detection"].includes(job.name));
+    const skipped = run.status === "completed" && run.run_attempt === 1 && (
+      (run.conclusion === "skipped" && jobs.length > 0 && jobs.every((job) => job.conclusion === "skipped")) ||
+      (inferenceJobs.length === 2 && new Set(inferenceJobs.map((job) => job.name)).size === 2 &&
+        inferenceJobs.every((job) => job.conclusion === "skipped"))
+    );
     if (skipped && ((matched && usage.aic > 0) || observed.models.some((model) => model.credits > 0))) {
       throw new Error("Skipped jobs contradict recorded inference charges.");
     }
@@ -130,7 +134,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       if (!positiveId(item.number)) throw new Error("Invalid factory backlog item.");
       return { number: item.number, title: text(item.title), kind: item.pull_request ? "pull" : "issues" };
     }),
-    runs: runs.slice(0, 100)
+    runs: runs.slice(0, runLimit)
   };
 }
 
@@ -151,7 +155,7 @@ export function collectRunMetadata(fetchPage) {
 const json = (contents) => JSON.parse(contents.replace(/^\uFEFF/, ""));
 const gh = (...args) => json(execFileSync("gh", ["api", ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
 
-async function readModels(directory) {
+export async function readModels(directory) {
   const records = [];
   let complete = true;
   for (const phase of ["agent", "detection"]) {
@@ -168,8 +172,8 @@ async function readModels(directory) {
   return { models: summarizeModels(records), complete };
 }
 
-async function readPolicy() {
-  const source = await readFile(".github/workflows/portfolio-factory.md", "utf8");
+export async function readPolicy(workflowSource = ".github/workflows/portfolio-factory.md", roleNames = ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]) {
+  const source = await readFile(workflowSource, "utf8");
   const number = (expression) => {
     const match = source.match(expression);
     if (!match) throw new Error("Factory budget policy was not found in the workflow source.");
@@ -177,7 +181,7 @@ async function readPolicy() {
   };
   if (!["true", "false"].includes(process.env.FACTORY_ENABLED)) throw new Error("FACTORY_ENABLED must explicitly be true or false.");
   const roles = [];
-  for (const role of ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]) {
+  for (const role of roleNames) {
     const profile = await readFile(`.github/agents/factory-${role}.agent.md`, "utf8");
     const model = profile.match(/^model: ([a-zA-Z0-9._-]+)\r?$/m)?.[1];
     if (!model) throw new Error(`Missing configured model for ${role}.`);
@@ -209,7 +213,7 @@ async function main() {
     if (!positiveId(run.id)) throw new Error("Invalid run ID.");
     const evidence = report.runs.find((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt);
     if (evidence) modelsByRun.set(run.id, await readModels(path.join(usageRoot, `run-${run.id}`)));
-    if (run.status !== "completed" || (run.conclusion === "skipped" && Date.parse(run.updated_at) > Date.now() - day)) {
+    if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - day) {
       const pages = gh("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
       jobsByRun.set(run.id, pages.flatMap((page) => page.jobs));
     }
