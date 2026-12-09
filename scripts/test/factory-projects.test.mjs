@@ -126,6 +126,29 @@ test("shared admission excludes only positively identified not-started runs that
   });
   assert.deepEqual(queueOnly.workflow_runs, []);
   assert.equal(queueOnly.total_count, 0);
+  const otherProject = admissionMetadata({ total_count: 2, workflow_runs: [
+    { id: 10, run_attempt: 1, status: "queued" },
+    active
+  ] }, {
+    currentRunId: queued.id,
+    currentJob: "queue",
+    requireCurrent: false,
+    jobsByRun: new Map([[10, [
+      { name: "agent", status: "queued" },
+      { name: "detection", status: "queued" }
+    ]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  });
+  assert.deepEqual(otherProject.workflow_runs, [active]);
+  assert.equal(otherProject.total_count, 1);
+  assert.throws(() => admissionMetadata({ total_count: 0, workflow_runs: [] }, {
+    currentRunId: queued.id,
+    currentJob: "queue",
+    jobsByRun: new Map(),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  }), /absent from authoritative metadata/);
   for (const status of ["pending", "requested", "waiting"]) {
     const filteredPending = admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
       currentRunId: queued.id,

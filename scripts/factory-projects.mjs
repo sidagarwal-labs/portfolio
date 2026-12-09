@@ -59,30 +59,32 @@ export function selectPilot({ catalog, projectId, issue, items }) {
   return project;
 }
 
-export function admissionMetadata(metadata, { currentRunId, currentJob, jobsByRun, report, modelsByRun }) {
+export function admissionMetadata(metadata, { currentRunId, currentJob, requireCurrent = true, jobsByRun, report, modelsByRun }) {
   const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
-  if (!current) throw new Error("The current admission run is absent from authoritative metadata.");
-  if (current.run_attempt !== 1 || current.status !== "in_progress") {
+  if (requireCurrent && !current) throw new Error("The current admission run is absent from authoritative metadata.");
+  if (current && (current.run_attempt !== 1 || current.status !== "in_progress")) {
     throw new Error("Admission cannot exclude a rerun or a completed run.");
   }
-  const currentJobs = jobsByRun.get(currentRunId);
-  const queueJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => job.name === "queue") : [];
-  const inferenceJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => ["agent", "detection"].includes(job.name)) : [];
-  const uniqueInferenceJobs = Array.isArray(currentJobs) &&
-    (inferenceJobs.length === 0 || inferenceJobs.length === 2) &&
-    ["agent", "detection"].every((name) => currentJobs.filter((job) => job.name === name).length <= 1);
-  const inferenceNotStarted = uniqueInferenceJobs && inferenceJobs.every((job) =>
-    notStartedJobStatuses.has(job.status) || (job.status === "completed" && job.conclusion === "skipped"));
-  if (currentJob !== "queue" || queueJobs.length !== 1 || queueJobs[0].status !== "in_progress" || !inferenceNotStarted) {
-    const jobStatus = (jobs, name) => {
-      const matches = Array.isArray(jobs) ? jobs.filter((job) => job.name === name) : [];
-      return matches.length === 1 ? matches[0].status : matches.length ? `duplicate(${matches.length})` : "missing";
-    };
-    throw new Error(
-      `Admission requires the current queue job in progress before inference starts ` +
-      `(run=${current.status}, job=${currentJob || "missing"}, queue=${jobStatus(currentJobs, "queue")}, ` +
-      `agent=${jobStatus(currentJobs, "agent")}, detection=${jobStatus(currentJobs, "detection")}).`
-    );
+  if (current) {
+    const currentJobs = jobsByRun.get(currentRunId);
+    const queueJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => job.name === "queue") : [];
+    const inferenceJobs = Array.isArray(currentJobs) ? currentJobs.filter((job) => ["agent", "detection"].includes(job.name)) : [];
+    const uniqueInferenceJobs = Array.isArray(currentJobs) &&
+      (inferenceJobs.length === 0 || inferenceJobs.length === 2) &&
+      ["agent", "detection"].every((name) => currentJobs.filter((job) => job.name === name).length <= 1);
+    const inferenceNotStarted = uniqueInferenceJobs && inferenceJobs.every((job) =>
+      notStartedJobStatuses.has(job.status) || (job.status === "completed" && job.conclusion === "skipped"));
+    if (currentJob !== "queue" || queueJobs.length !== 1 || queueJobs[0].status !== "in_progress" || !inferenceNotStarted) {
+      const jobStatus = (jobs, name) => {
+        const matches = Array.isArray(jobs) ? jobs.filter((job) => job.name === name) : [];
+        return matches.length === 1 ? matches[0].status : matches.length ? `duplicate(${matches.length})` : "missing";
+      };
+      throw new Error(
+        `Admission requires the current queue job in progress before inference starts ` +
+        `(run=${current.status}, job=${currentJob || "missing"}, queue=${jobStatus(currentJobs, "queue")}, ` +
+        `agent=${jobStatus(currentJobs, "agent")}, detection=${jobStatus(currentJobs, "detection")}).`
+      );
+    }
   }
   const assertNoInferenceCharges = (runId) => {
     const usage = report.runs.find((entry) => entry.run_id === runId);
@@ -191,7 +193,8 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
     }
     snapshots.push(buildSnapshot({
       metadata: admissionProject ? admissionMetadata(metadata, {
-        currentRunId, currentJob: process.env.GITHUB_JOB, jobsByRun, report, modelsByRun
+        currentRunId, currentJob: process.env.GITHUB_JOB, requireCurrent: project.id === admissionProject,
+        jobsByRun, report, modelsByRun
       }) : metadata,
       report, modelsByRun, jobsByRun, items: projectItems(items, project.id),
       policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
