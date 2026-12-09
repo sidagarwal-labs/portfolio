@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T18:19:46.340Z",
+  "generatedAt": "2026-12-09T18:32:03.404Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -36,8 +36,8 @@
   },
   "budget": {
     "knownCredits": 634.586037,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -1285,8 +1285,8 @@
       },
       "budget": {
         "knownCredits": 0,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1297,6 +1297,37 @@
         }
       ],
       "runs": [
+        {
+          "id": 48374820325,
+          "attempt": 1,
+          "createdAt": "2026-12-09T18:31:18Z",
+          "updatedAt": "2026-12-09T18:31:54Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "queue",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Enforce shared paid admission"
+              ]
+            }
+          ]
+        },
         {
           "id": 48371989918,
           "attempt": 1,
