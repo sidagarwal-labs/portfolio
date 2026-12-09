@@ -25,10 +25,14 @@ type Props = {
 function LivePageShell({ section, title, documentTitle, lede, meta, sources, children }: Props) {
   const navigation = useRef<HTMLElement>(null);
   useEffect(() => {
-    const revealActiveLink = () => navigation.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+    const nav = navigation.current;
+    if (!nav) return;
+    const revealActiveLink = () => nav.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
     revealActiveLink();
-    window.addEventListener("resize", revealActiveLink);
-    return () => window.removeEventListener("resize", revealActiveLink);
+    const observer = new ResizeObserver(revealActiveLink);
+    observer.observe(nav);
+    for (const link of nav.children) observer.observe(link);
+    return () => observer.disconnect();
   }, [section]);
 
   useEffect(() => {

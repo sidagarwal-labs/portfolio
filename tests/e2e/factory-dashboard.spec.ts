@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { isFactorySnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 const now = new Date("2026-12-09T15:00:00Z");
@@ -18,6 +18,14 @@ const snapshot: FactorySnapshot = {
     models: [{ model: "claude-haiku-5.5", phase: "agent", requests: 2, credits: 1.25 }]
   }]
 };
+
+async function expectActiveLinkVisible(page: Page) {
+  await expect.poll(() => page.getByRole("navigation", { name: "Live pages" }).evaluate((nav) => {
+    const active = nav.querySelector('[aria-current="page"]')?.getBoundingClientRect();
+    const bounds = nav.getBoundingClientRect();
+    return active !== undefined && active.left >= bounds.left - 1 && active.right <= bounds.right + 1;
+  }), { message: "Active navigation must fit inside its scroll container" }).toBe(true);
+}
 
 test.beforeEach(async ({ page }) => {
   await page.clock.install({ time: now });
@@ -89,13 +97,22 @@ for (const appearance of ["light", "dark", "system"]) {
       await expect(page.locator("html")).toHaveAttribute("data-theme", appearance === "light" ? "light" : "dark");
       await expect(page.getByRole("heading", { name: "Configured roles" })).toBeVisible();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${appearance} ${width}px overflow`).toBeLessThanOrEqual(0);
-      await expect.poll(async () => {
-        const bounds = await page.getByRole("navigation", { name: "Live pages" }).getByRole("link", { name: "Factory", exact: true }).boundingBox();
-        return bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= width;
-      }, { message: `Active navigation must be visible at ${width}px` }).toBe(true);
+      await expectActiveLinkVisible(page);
     }
   });
 }
+
+test("active navigation stays visible after container and link layout changes without a window resize", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.goto("./factory");
+  await expect(page.getByRole("heading", { name: "Configured roles" })).toBeVisible();
+  await expectActiveLinkVisible(page);
+  const nav = page.getByRole("navigation", { name: "Live pages" });
+  await nav.evaluate((element) => { element.style.maxWidth = `${element.clientWidth - 24}px`; });
+  await expectActiveLinkVisible(page);
+  await nav.getByRole("link", { name: "AI leaderboards", exact: true }).evaluate((element) => { element.style.letterSpacing = "2px"; });
+  await expectActiveLinkVisible(page);
+});
 
 test("telemetry validation rejects nested malformed values rather than crashing rendering", () => {
   expect(isFactorySnapshot(snapshot)).toBe(true);
