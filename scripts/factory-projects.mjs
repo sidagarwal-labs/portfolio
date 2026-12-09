@@ -71,7 +71,8 @@ export function admissionMetadata(metadata, { currentRunId, jobsByRun, report, m
       Array.isArray(jobs) && ["agent", "detection"].every((name) => {
         const matches = jobs.filter((job) => job.name === name);
         return matches.length === 1 &&
-          (matches[0].status === "queued" || (matches[0].status === "completed" && matches[0].conclusion === "skipped"));
+          (["queued", "pending"].includes(matches[0].status) ||
+            (matches[0].status === "completed" && matches[0].conclusion === "skipped"));
       });
     if (run.id !== currentRunId && !waiting) return false;
     if (!waiting) throw new Error("Admission cannot exclude a run without proof its inference jobs have not started.");

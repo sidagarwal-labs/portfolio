@@ -99,7 +99,7 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
   assert.throws(() => selectPilot({ catalog, projectId: "portfolio", issue: "23", items: [item] }), /not allowlisted/);
 });
 
-test("shared admission excludes only positively identified queued runs that have not started inference", () => {
+test("shared admission excludes only positively identified queued or pending runs that have not started inference", () => {
   const queued = { id: 8, run_attempt: 1, status: "in_progress" };
   const active = { id: 9, run_attempt: 1, status: "in_progress" };
   const currentJobs = [{ name: "agent", status: "queued" }, { name: "detection", status: "queued" }];
@@ -112,6 +112,14 @@ test("shared admission excludes only positively identified queued runs that have
   });
   assert.deepEqual(filtered.workflow_runs, [active]);
   assert.equal(filtered.total_count, 1);
+  const pending = admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    jobsByRun: new Map([[queued.id, [{ name: "agent", status: "pending" }, { name: "detection", status: "queued" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  });
+  assert.deepEqual(pending.workflow_runs, []);
+  assert.equal(pending.total_count, 0);
   assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
     currentRunId: queued.id,
     jobsByRun: new Map([[queued.id, [{ name: "agent", status: "in_progress" }, { name: "detection", status: "queued" }]]]),
