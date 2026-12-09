@@ -1,0 +1,222 @@
+import { execFileSync } from "node:child_process";
+import { createReadStream } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
+export const repository = "sidagarwal-labs/portfolio";
+const workflow = "portfolio-factory.lock.yml";
+const day = 86_400_000;
+const finite = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
+const rounded = (value) => Math.round(value * 1_000_000) / 1_000_000;
+const positiveId = (value) => Number.isSafeInteger(value) && value > 0;
+const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
+const text = (value, limit = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").slice(0, limit) : "";
+
+export function summarizeModels(records) {
+  const models = new Map();
+  const seen = new Set();
+  for (const { phase, entry } of records) {
+    if (entry.event !== "token_usage") continue;
+    if (!["agent", "detection"].includes(phase) || typeof entry.request_id !== "string" ||
+        typeof entry.model !== "string" || !/^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,99}$/.test(entry.model)) {
+      throw new Error("Unrecognized model usage record.");
+    }
+    const request = `${phase}:${entry.request_id}`;
+    if (seen.has(request)) continue;
+    seen.add(request);
+    const key = `${phase}:${entry.model}`;
+    const model = models.get(key) ?? { model: entry.model, phase, requests: 0, credits: 0 };
+    model.requests++;
+    // Per-response charges, never the running total or a guessed token price.
+    model.credits = finite(model.credits) && finite(entry.ai_credits_this_response)
+      ? model.credits + entry.ai_credits_this_response : null;
+    models.set(key, model);
+  }
+  return [...models.values()].sort((a, b) => a.model.localeCompare(b.model) || a.phase.localeCompare(b.phase));
+}
+
+export function calculateBudget(runs, { now, limit, windowComplete }) {
+  const recent = runs.filter((run) => run.status !== "completed" || Date.parse(run.updatedAt) > now - day);
+  const knownCredits = rounded(recent.reduce((sum, run) => sum + (run.knownCredits ?? run.credits ?? 0), 0));
+  const complete = windowComplete && recent.every((run) =>
+    run.status === "completed" && run.credits !== null && run.attempt === 1);
+  let nextEligibleAt = null;
+  if (complete && knownCredits >= limit) {
+    let remaining = knownCredits;
+    for (const run of [...recent].sort((a, b) => Date.parse(a.updatedAt) - Date.parse(b.updatedAt))) {
+      remaining = rounded(remaining - run.credits);
+      if (remaining < limit) {
+        nextEligibleAt = new Date(Date.parse(run.updatedAt) + day).toISOString();
+        break;
+      }
+    }
+  }
+  return {
+    knownCredits,
+    complete,
+    state: !complete ? "unknown" : knownCredits >= limit ? "over-limit" : "below-limit",
+    nextEligibleAt
+  };
+}
+
+export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsByRun = new Map(), items, policy, now = Date.now() }) {
+  if (!Array.isArray(metadata?.workflow_runs) || !Array.isArray(report?.runs) || !Array.isArray(items) ||
+      !Number.isFinite(now) || ![policy?.dailyLimit, policy?.jobLimit, policy?.detectionLimit].every(finite) ||
+      policy.dailyLimit === 0 || typeof policy.recurring !== "boolean" || !Array.isArray(policy.roles)) {
+    throw new Error("Incomplete factory dashboard inputs.");
+  }
+  const evidence = new Map(report.runs.map((run) => [run.run_id, run]));
+  const seen = new Set();
+  const runs = metadata.workflow_runs.map((run) => {
+    if (!positiveId(run.id) || seen.has(run.id) || !timestamp(run.created_at) ||
+        !timestamp(run.updated_at) || Date.parse(run.updated_at) < Date.parse(run.created_at) ||
+        Date.parse(run.created_at) > now || !positiveId(run.run_attempt)) {
+      throw new Error("Invalid or duplicate workflow run metadata.");
+    }
+    seen.add(run.id);
+    const usage = evidence.get(run.id);
+    const matched = usage?.repository === repository && Number(usage.run_attempt) === run.run_attempt;
+    const observed = modelsByRun.get(run.id) ?? { models: [], complete: false };
+    const jobs = jobsByRun.get(run.id) ?? [];
+    const skipped = run.status === "completed" && run.conclusion === "skipped" && run.run_attempt === 1 &&
+      jobs.length > 0 && jobs.every((job) => job.conclusion === "skipped");
+    if (skipped && ((matched && usage.aic > 0) || observed.models.some((model) => model.credits > 0))) {
+      throw new Error("Skipped jobs contradict recorded inference charges.");
+    }
+    const agentCredits = skipped ? 0 : matched && usage.aic_coverage === "available" && finite(usage.aic) ? usage.aic : null;
+    const detection = observed.models.filter((model) => model.phase === "detection");
+    const detectionCredits = skipped ? 0 : observed.complete && detection.every((model) => finite(model.credits))
+      ? rounded(detection.reduce((sum, model) => sum + model.credits, 0)) : null;
+    const knownCredits = rounded((agentCredits ?? 0) + (detectionCredits ?? 0));
+    const credits = agentCredits === null || detectionCredits === null ? null : knownCredits;
+    return {
+      id: run.id,
+      attempt: run.run_attempt,
+      createdAt: run.created_at,
+      updatedAt: run.updated_at,
+      status: text(run.status, 40),
+      conclusion: run.conclusion === null ? null : text(run.conclusion, 40),
+      branch: run.head_branch === "main" ? "main" : "non-main",
+      agentCredits,
+      detectionCredits,
+      knownCredits,
+      credits,
+      models: observed.models,
+      modelsComplete: skipped || observed.complete,
+      jobs: jobs.map((job) => ({
+        name: text(job.name),
+        status: text(job.status, 40),
+        conclusion: job.conclusion === null ? null : text(job.conclusion, 40),
+        currentSteps: (job.steps ?? []).filter((step) => step.status === "in_progress").map((step) => text(step.name))
+      }))
+    };
+  }).sort((a, b) => Number(b.status !== "completed") - Number(a.status !== "completed") || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
+  const windowComplete = metadata.total_count === runs.length;
+  return {
+    version: 1,
+    repository,
+    generatedAt: new Date(now).toISOString(),
+    policy: {
+      recurring: policy.recurring,
+      dailyLimit: policy.dailyLimit,
+      jobLimit: policy.jobLimit,
+      detectionLimit: policy.detectionLimit,
+      roles: policy.roles.map((role) => ({ role: text(role.role, 50), model: text(role.model, 100) }))
+    },
+    budget: calculateBudget(runs, { now, limit: policy.dailyLimit, windowComplete }),
+    backlog: items.map((item) => {
+      if (!positiveId(item.number)) throw new Error("Invalid factory backlog item.");
+      return { number: item.number, title: text(item.title), kind: item.pull_request ? "pull" : "issues" };
+    }),
+    runs: runs.slice(0, 100)
+  };
+}
+
+export function collectRunMetadata(fetchPage) {
+  const metadata = { total_count: 0, workflow_runs: [] };
+  for (let page = 1; page <= 100; page++) {
+    const result = fetchPage(page);
+    if (!Number.isSafeInteger(result?.total_count) || result.total_count < 0 || !Array.isArray(result.workflow_runs)) {
+      throw new Error("Invalid workflow metadata page.");
+    }
+    metadata.total_count = Math.max(metadata.total_count, result.total_count);
+    metadata.workflow_runs.push(...result.workflow_runs);
+    if (result.workflow_runs.length < 100) break;
+  }
+  return metadata;
+}
+
+const json = (contents) => JSON.parse(contents.replace(/^\uFEFF/, ""));
+const gh = (...args) => json(execFileSync("gh", ["api", ...args], { encoding: "utf8", maxBuffer: 8 * 1024 * 1024 }));
+
+async function readModels(directory) {
+  const records = [];
+  let complete = true;
+  for (const phase of ["agent", "detection"]) {
+    const file = path.join(directory, "usage", phase, "token_usage.jsonl");
+    try {
+      const lines = createInterface({ input: createReadStream(file), crlfDelay: Infinity });
+      for await (const line of lines) if (line.trim()) records.push({ phase, entry: json(line) });
+    } catch (error) {
+      if (error.code !== "ENOENT") throw error;
+      complete = false;
+      console.warn(`factory dashboard: ${phase} model telemetry unavailable for ${path.basename(directory)}`);
+    }
+  }
+  return { models: summarizeModels(records), complete };
+}
+
+async function readPolicy() {
+  const source = await readFile(".github/workflows/portfolio-factory.md", "utf8");
+  const number = (expression) => {
+    const match = source.match(expression);
+    if (!match) throw new Error("Factory budget policy was not found in the workflow source.");
+    return Number(match[1]);
+  };
+  if (!["true", "false"].includes(process.env.FACTORY_ENABLED)) throw new Error("FACTORY_ENABLED must explicitly be true or false.");
+  const roles = [];
+  for (const role of ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]) {
+    const profile = await readFile(`.github/agents/factory-${role}.agent.md`, "utf8");
+    const model = profile.match(/^model: ([a-zA-Z0-9._-]+)\r?$/m)?.[1];
+    if (!model) throw new Error(`Missing configured model for ${role}.`);
+    roles.push({ role, model });
+  }
+  return {
+    recurring: process.env.FACTORY_ENABLED === "true",
+    dailyLimit: number(/^max-daily-ai-credits: (\d+)\r?$/m),
+    jobLimit: number(/^max-ai-credits: (\d+)\r?$/m),
+    detectionLimit: number(/^  threat-detection:\r?\n    max-ai-credits: (\d+)\r?$/m),
+    roles
+  };
+}
+
+async function main() {
+  const [reportFile, usageRoot, outputFile] = process.argv.slice(2);
+  if (!reportFile || !usageRoot || !outputFile || process.argv.length !== 5) {
+    throw new Error("Usage: node scripts/factory-dashboard.mjs <gh-aw-report.json> <usage-directory> <output.json>");
+  }
+  const report = json(await readFile(reportFile, "utf8"));
+  const metadata = collectRunMetadata((page) => gh(
+    `repos/${repository}/actions/workflows/${workflow}/runs?per_page=100&page=${page}`,
+    "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch}]}"
+  ));
+  const items = gh("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
+  const modelsByRun = new Map();
+  const jobsByRun = new Map();
+  for (const run of metadata.workflow_runs) {
+    if (!positiveId(run.id)) throw new Error("Invalid run ID.");
+    const evidence = report.runs.find((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt);
+    if (evidence) modelsByRun.set(run.id, await readModels(path.join(usageRoot, `run-${run.id}`)));
+    if (run.status !== "completed" || (run.conclusion === "skipped" && Date.parse(run.updated_at) > Date.now() - day)) {
+      const pages = gh("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
+      jobsByRun.set(run.id, pages.flatMap((page) => page.jobs));
+    }
+  }
+  const snapshot = buildSnapshot({ metadata, report, modelsByRun, jobsByRun, items, policy: await readPolicy() });
+  await writeFile(outputFile, `${JSON.stringify(snapshot, null, 2)}\n`);
+  console.log(`factory dashboard: ${snapshot.runs.length} runs; rolling known credits ${snapshot.budget.knownCredits.toFixed(6)}; coverage ${snapshot.budget.complete ? "complete" : "incomplete"}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

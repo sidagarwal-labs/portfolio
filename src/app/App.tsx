@@ -14,6 +14,7 @@ import ViewSwitcher from "../features/views/ViewSwitcher";
 const MarketsPage = lazy(() => import("../features/live/MarketsPage"));
 const LaunchesPage = lazy(() => import("../features/live/LaunchesPage"));
 const LeaderboardsPage = lazy(() => import("../features/live/LeaderboardsPage"));
+const FactoryPage = lazy(() => import("../features/factory/FactoryPage"));
 
 /* Inside a Lab OS window the OS provides the ticker and the view menu. */
 const embedded = embeddedView !== undefined;
@@ -32,6 +33,7 @@ function App() {
         <Route path="/markets" element={<Suspense fallback={null}><MarketsPage /></Suspense>} />
         <Route path="/launches" element={<Suspense fallback={null}><LaunchesPage /></Suspense>} />
         <Route path="/leaderboards" element={<Suspense fallback={null}><LeaderboardsPage /></Suspense>} />
+        <Route path="/factory" element={<Suspense fallback={null}><FactoryPage /></Suspense>} />
         <Route path="/experience" element={<Navigate to="/#impact" replace />} />
         <Route path="/projects" element={<Navigate to="/#lab" replace />} />
         <Route path="/writing" element={<Navigate to="/#writing" replace />} />

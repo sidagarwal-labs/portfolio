@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { isFactorySnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
+
+const now = new Date("2026-12-09T15:00:00Z");
+const snapshot: FactorySnapshot = {
+  version: 1,
+  repository: "sidagarwal-labs/portfolio",
+  generatedAt: now.toISOString(),
+  policy: {
+    recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30,
+    roles: [{ role: "coordinator", model: "claude-opus-5.5" }, { role: "builder", model: "claude-sonnet-5.5" }]
+  },
+  budget: { knownCredits: 406.472823, complete: true, state: "over-limit", nextEligibleAt: "2026-12-09T22:43:30Z" },
+  backlog: [{ number: 138, title: "Keyboard focus finding", kind: "issues" }],
+  runs: [{
+    id: 48215913994, attempt: 1, createdAt: "2026-12-09T02:47:47Z", updatedAt: "2026-12-09T02:57:04Z", status: "completed", conclusion: "failure",
+    branch: "non-main", agentCredits: 117.539923, detectionCredits: 43.63056, credits: 161.170483, knownCredits: 161.170483, modelsComplete: true, jobs: [],
+    models: [{ model: "claude-haiku-5.5", phase: "agent", requests: 2, credits: 1.25 }]
+  }]
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.clock.install({ time: now });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1[:/])/, (route) => route.abort());
+  await page.route("https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json*", (route) => route.fulfill({ json: snapshot }));
+  await page.emulateMedia({ reducedMotion: "reduce" });
+});
+
+test("shows real-run outcomes separately from configured roles and budget, without write controls", async ({ page }) => {
+  await page.goto("./factory");
+  await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
+  await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
+  await expect(page.getByText("406.47", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Observed models" })).toContainText("claude-haiku-5.5");
+  await expect(page.getByRole("region", { name: "Observed models" })).not.toContainText("claude-opus-5.5");
+  await expect(page.getByRole("region", { name: "Configured roles" })).toContainText("claude-opus-5.5");
+  await expect(page.getByRole("link", { name: "#138 Keyboard focus finding" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/138");
+  await expect(page.locator(".factory-runs")).toContainText("failure");
+  await expect(page.getByRole("button", { name: /dispatch|merge|enable|start run/i })).toHaveCount(0);
+});
+
+test("unknown in-flight charges stay unknown while current job steps are visible", async ({ page }) => {
+  const active: FactorySnapshot = {
+    ...snapshot,
+    budget: { knownCredits: 0, complete: false, state: "unknown", nextEligibleAt: null },
+    runs: [{ ...snapshot.runs[0], status: "in_progress", conclusion: null, credits: null, agentCredits: null, detectionCredits: null, knownCredits: 0, models: [], modelsComplete: false,
+      jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }] }]
+  };
+  await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: active }));
+  await page.goto("./factory");
+  await expect(page.getByText("Usage incomplete", { exact: true })).toBeVisible();
+  await expect(page.getByText("0.00 + unknown", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Current work" })).toContainText("Run Copilot");
+  await expect(page.locator(".factory-runs")).toContainText("Unreported");
+});
+
+test("refresh failure retains but visibly disqualifies the last snapshot; malformed data is not accepted", async ({ page }) => {
+  await page.goto("./factory");
+  await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
+  await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: { ...snapshot, budget: { knownCredits: null } } }));
+  await page.getByRole("button", { name: "Refresh data", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText("unsupported or incomplete format");
+  await expect(page.getByRole("alert")).toContainText("Showing the last snapshot");
+  await expect(page.getByText("Recheck usage", { exact: true })).toBeVisible();
+  await expect(page.getByText("406.47", { exact: true })).toBeVisible();
+});
+
+test("stale snapshots never advertise current admission and initial errors do not invent zero usage", async ({ page }) => {
+  await page.route("**/factory-status/status.json*", (route) => route.fulfill({
+    json: { ...snapshot, generatedAt: "2026-12-09T14:00:00Z", budget: { ...snapshot.budget, state: "below-limit", knownCredits: 20 } }
+  }));
+  await page.goto("./factory");
+  await expect(page.getByRole("status")).toContainText("snapshot is stale");
+  await expect(page.getByText("Recheck usage", { exact: true })).toBeVisible();
+  await page.route("**/factory-status/status.json*", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
+  await page.reload();
+  await expect(page.getByRole("alert")).toContainText("HTTP 503");
+  await expect(page.getByRole("alert")).toContainText("No usage or activity is assumed");
+  await expect(page.locator(".factory-stats")).toHaveCount(0);
+});
+
+for (const appearance of ["light", "dark", "system"]) {
+  test(`dashboard fits desktop and narrow phones in ${appearance} appearance`, async ({ page }) => {
+    await page.emulateMedia({ colorScheme: "dark" });
+    await page.addInitScript((value) => localStorage.setItem("lab-os-settings-v1", JSON.stringify({ appearance: value })), appearance);
+    await page.goto("./factory");
+    for (const width of [1440, 390, 320]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(page.locator("html")).toHaveAttribute("data-theme", appearance === "light" ? "light" : "dark");
+      await expect(page.getByRole("heading", { name: "Configured roles" })).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${appearance} ${width}px overflow`).toBeLessThanOrEqual(0);
+      await expect.poll(async () => {
+        const bounds = await page.getByRole("navigation", { name: "Live pages" }).getByRole("link", { name: "Factory", exact: true }).boundingBox();
+        return bounds !== null && bounds.x >= 0 && bounds.x + bounds.width <= width;
+      }, { message: `Active navigation must be visible at ${width}px` }).toBe(true);
+    }
+  });
+}
+
+test("telemetry validation rejects nested malformed values rather than crashing rendering", () => {
+  expect(isFactorySnapshot(snapshot)).toBe(true);
+  expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], jobs: [{}] }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], models: [{ credits: -1 }] }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, repository: "another/repo" })).toBe(false);
+});

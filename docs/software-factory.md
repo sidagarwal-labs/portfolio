@@ -10,7 +10,7 @@ API subscription. The website itself is unchanged by installing the factory.
 manual run / opt-in daily schedule
   -> trusted backlog and spending checks
   -> host browser diagnostics + unchanged view tests (before AI)
-  -> coordinator chooses/adapts a team for ONE defect
+  -> read-only website review, or coordinator adapts a team for ONE defect
        thinkers / scouts / isolated builders / independent test authors
        <-> evidence, design decisions, tests, and independent reviewers
   -> integrated patch + frozen regressions + full validation + review
@@ -41,6 +41,62 @@ context duplication and integration also cost time and credits.
 
 The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
 not an unreviewed private agent diary.
+
+## Public dashboard
+
+Visit [the factory dashboard](https://agarwal-labs.com/factory), also linked from
+the live-data pages. It reuses their layout and the site's Light/Dark/System
+appearance. It is read-only: no token, dispatch, merge, or billing control is
+shipped to the browser.
+
+[Refresh factory dashboard](../.github/workflows/factory-dashboard.yml) runs
+deterministically on factory run transitions, factory issue changes, manual
+refresh, and a roughly 15-minute schedule. This is metadata collection, **not an
+AI run**; it remains useful while recurring AI is disabled. GitHub schedules can
+be delayed. The page polls the public snapshot each minute, labels its timestamp,
+and warns after 30 minutes or any refresh failure. It is not a live agent heartbeat.
+
+The pinned gh-aw reporting CLI reads usage artifacts; the
+[collector](../scripts/factory-dashboard.mjs) selects only public run identifiers,
+outcomes, current job steps, factory issue/PR titles, configured model IDs, and
+observed per-model request/credit aggregates. It never publishes prompts, tool
+arguments, transcripts, account-wide billing, or raw artifacts. Only sanitized
+`status.json` is committed to the separate `factory-status` branch. That branch
+does not deploy the site or trigger factory inference. The workflow always runs
+code from `main`, never a run's untrusted head revision or downloaded agent code.
+Failures leave the old snapshot to become visibly stale; they do not publish
+invented healthy or zero-usage states.
+
+Rolling usage counts reported agent credits **plus separately observed detection
+charges** for runs **active or updated** within the preceding 24 hours, across
+branches and including failures. Whole-run costs remain until 24 hours after
+the last update, conservatively including some earlier calls rather than
+dropping delayed work. This is not a timestamped account invoice. Admission is
+unknown while recent usage is missing, a run is active, earlier rerun attempts
+are not accounted for, or retrieval limits leave the window
+incomplete. The next eligible time is conditional on no additional spending,
+not a reservation or an automatically scheduled run. The browser does not
+replace the operator check below.
+Zero usage without an artifact requires trusted job metadata proving that every
+job in the first attempt was skipped; cancellation or missing data alone is not
+proof of zero cost.
+
+The pinned CLI's headline `aic` total covers the agent, not detection. This was
+verified against both phases' per-response records. The dashboard's combined
+estimate is therefore deliberately more conservative than that headline; do
+not add model totals to it again. The native daily guard should not be mistaken
+for this combined, last-activity-based manual-admission check.
+
+Observed model costs use per-response proxy records, not cumulative counters,
+configured profiles, guessed token prices, or agent self-reports. They are
+model/phase aggregates, not per-specialist invoices. Historical artifacts can
+expire, and in-flight usage is generally unavailable until upload; partial
+breakdowns are labeled accordingly. Metadata is paginated independently of
+original creation dates (bounded to 100 pages); incomplete metadata prevents
+complete admission. Usage retrieval is limited to 100 reports from seven days,
+so older reruns without retained evidence remain unknown rather than free.
+The public snapshot keeps 100 records ordered by active status and last update;
+the UI shows the latest 20. Detailed reports and evidence stay linked in Actions.
 
 ## Adaptive roles and model tiers
 
@@ -221,9 +277,13 @@ runs; inspect the first few runs in the real billing dashboard.
 daily guardrail for `workflow_dispatch`, including `verify-roles`. The per-job
 150-credit limit still applies. Before every manual dispatch, the operator must
 check the preceding 24 hours of factory usage, including staged and failed runs
-on all branches. Use `gh aw logs portfolio-factory --start-date=-1d --count 100
---json --output <temporary-directory>` and inspect the per-run credits and
-coverage. Do not dispatch if usage is already at least 300 credits, coverage is
+on all branches. Use `gh aw logs portfolio-factory --start-date=-7d --count 100
+--artifacts usage --json --output <temporary-directory>` to save a report and
+usage files, then run `node scripts/factory-dashboard.mjs <report.json>
+<temporary-directory> <status.json>` with `FACTORY_ENABLED` explicitly set to the
+current repository variable's `true`/`false` value. Inspect combined agent and
+detection charges and coverage, not just the CLI's agent-only `aic` total.
+Do not dispatch if usage is already at least 300 credits, coverage is
 incomplete, or the result limit leaves the window incomplete. This is an
 operator policy, not an automatically enforced manual-run limit.
 
@@ -280,6 +340,25 @@ can be checked before merging. It retains the sandbox and per-job limit, and
 requires the same operator budget check as every manual dispatch.
 It is the only mode allowed off `main`. Its fixed fixture checks verify the
 agent plumbing; normal investigation remains adaptively organized.
+
+### Reviewing the website without changing it
+
+After the manual budget check, dispatch `mode=review` on `main`, with `publish`
+unchecked and `issue` empty. The coordinator chooses read-only scouts, thinkers,
+and reviewers to assess the live portfolio and, where useful, the local preview.
+It produces at most five ranked defects/improvement proposals with reproduction,
+evidence, test gaps, design implications, and untested areas. Verified defects,
+subjective improvements, local-only evidence, and hypotheses must be separate.
+
+This mode is always staged. It cannot publish a product PR/finding, dispatch writers,
+change the checkout, or advance/close existing repairs. The trusted post-step
+checks HEAD and tracked/untracked changes. Existing findings are cited rather
+than duplicated, so a report-only review is permitted while repair discovery
+remains paused. Its report is retained with the run; it does not certify the
+website or automatically promote proposals into the backlog. The 150-credit
+agent allowance and manual 300-credit admission policy are unchanged.
+As with other previews, the framework can still open an `[aw]` operational
+failure issue when execution is incomplete; that is not a product finding.
 
 ### Review queue and stop switch
 

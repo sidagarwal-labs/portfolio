@@ -27,3 +27,11 @@ test("explicit role verification is backlog-independent but cannot publish or se
   assert.throws(() => decideFactoryAdmission(request({ mode: "verify-roles", issue: "138" })), /cannot publish/);
   assert.throws(() => decideFactoryAdmission(request({ mode: "unknown" })), /Invalid/);
 });
+
+test("read-only website review preserves the repair backlog and cannot publish or target a fix", () => {
+  const items = [{ number: 138 }, { number: 140, pull_request: {} }];
+  assert.deepEqual(decideFactoryAdmission(request({ mode: "review", items })), { allow: true, mode: "review", issue: null, blockers: [] });
+  assert.throws(() => decideFactoryAdmission(request({ mode: "review", publish: true, items })), /cannot publish/);
+  assert.throws(() => decideFactoryAdmission(request({ mode: "review", issue: "138", items })), /cannot publish/);
+  assert.equal(decideFactoryAdmission(request({ items })).allow, false);
+});

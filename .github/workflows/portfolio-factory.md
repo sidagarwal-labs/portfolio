@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
       mode:
-        description: Investigate product work, or verify role delegation without publishing or changing the checkout
+        description: Investigate one fix, review the website read-only, or verify role delegation
         type: choice
-        options: [investigate, verify-roles]
+        options: [investigate, review, verify-roles]
         default: investigate
       issue:
         description: Optional open software-factory issue number to work on instead of discovering new work
@@ -111,23 +111,23 @@ steps:
       printf 'FACTORY_START_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       npm run --silent factory:workspace -- init
 post-steps:
-  - name: Verify the role probe left the checkout unchanged
-    if: always() && inputs.mode == 'verify-roles'
+  - name: Verify read-only work left the checkout unchanged
+    if: always() && steps.factory-workspaces.outcome == 'success' && (inputs.mode == 'verify-roles' || inputs.mode == 'review')
     run: |
       if [ "$(git rev-parse HEAD)" != "$FACTORY_START_SHA" ]; then
-        echo "::error::Role verification moved the application checkout's HEAD."
+        echo "::error::Read-only factory work moved the application checkout's HEAD."
         exit 1
       fi
       git diff --exit-code "$FACTORY_START_SHA"
       if [ -n "$(git ls-files --others --exclude-standard)" ]; then
-        echo "::error::Role verification created untracked files in the application checkout."
+        echo "::error::Read-only factory work created untracked files in the application checkout."
         exit 1
       fi
   - name: Clean up registered factory workspaces
     if: always() && steps.factory-workspaces.outcome == 'success'
     run: npm run factory:workspace -- cleanup
 safe-outputs:
-  staged: ${{ inputs.mode == 'verify-roles' || (github.event_name != 'schedule' && inputs.publish != true) }}
+  staged: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || (github.event_name != 'schedule' && inputs.publish != true) }}
   upload-artifact:
     allowed-paths: [".playwright-cli/factory-*.png"]
     max-uploads: 1
@@ -204,6 +204,36 @@ sessions: use Copilot's native custom subagents and the maintained workspace hel
 Requested mode: `${{ github.event.inputs.mode }}` (empty means `investigate`).
 Selected issue: `${{ github.event.inputs.issue }}` (empty means discovery).
 
+## Read-only website review mode
+
+If the mode is `review`, follow the Trust and scope rules below, but perform only
+this assessment and then stop. The repair backlog remains intact; this mode
+cannot publish issues or PRs, select a repair, or change the checkout.
+
+- Use the browser to inspect https://agarwal-labs.com/ on desktop and phone.
+  Explore the main views and representative navigation, keyboard, layout,
+  loading/error, and accessibility behavior. Do not submit forms or download
+  model weights. Distinguish a failed external service or sandbox restriction
+  from a reproducible website defect.
+- Adapt the read-only team to the evidence: scouts for bounded lookups,
+  thinkers for implications, and a fresh reviewer to challenge conclusions.
+  Do not dispatch builders/test writers, prepare writer worktrees, edit files,
+  commit, or integrate a patch. Existing tests may be run unchanged.
+- Read open factory findings first. Cite duplicates such as #138 as existing
+  work, not new discoveries; do not close them or use this review to advance a fix.
+- Reproduce consequential observations on the local built preview where
+  useful, following the host/sandbox browser parity and preview-readiness
+  instructions below. Label live-site and local-only evidence separately.
+- Produce at most five ranked findings. For each, include the affected URL/view,
+  viewport/input, exact reproduction, expected/observed behavior, severity,
+  evidence, existing-test gap, design/codebase implications, and a proposed
+  validation plan. Separate verified defects from subjective improvements and
+  unverified hypotheses. Explicitly list untested areas and blocked checks.
+- Stop previews and await every specialist. Have a fresh reviewer challenge
+  the ranked report. Emit only noop with the report; use report_incomplete for
+  blocked execution rather than claiming the website passed. The report and
+  evidence remain in the run's retained output, not new backlog issues.
+
 ## Role verification mode
 
 If the mode is `verify-roles`, perform only this bounded transport/isolation
@@ -272,7 +302,7 @@ the host checks that the application checkout remains unchanged.
 
 ## Inspect and select
 
-1. Check recent open and closed factory issues/PRs. Do not repeat rejected work or
+1. For `investigate` mode, check recent open and closed factory issues/PRs. Do not repeat rejected work or
    duplicate existing work. Discovery stops for any open `software-factory` item.
    When a maintainer selected an issue, work only on that still-open labeled
    issue, and stop if any other factory issue/PR is open. The trusted queue job
