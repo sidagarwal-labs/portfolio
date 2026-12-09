@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T18:32:03.404Z",
+  "generatedAt": "2026-12-09T18:32:44.876Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -36,8 +36,8 @@
   },
   "budget": {
     "knownCredits": 634.586037,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -1285,8 +1285,8 @@
       },
       "budget": {
         "knownCredits": 0,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1301,16 +1301,16 @@
           "id": 48374820325,
           "attempt": 1,
           "createdAt": "2026-12-09T18:31:18Z",
-          "updatedAt": "2026-12-09T18:31:54Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-09T18:32:31Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "name": "activation",
@@ -1320,11 +1320,33 @@
             },
             {
               "name": "queue",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Enforce shared paid admission"
-              ]
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
             }
           ]
         },
