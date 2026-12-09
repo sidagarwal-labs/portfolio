@@ -1,0 +1,303 @@
+{
+  "version": 1,
+  "repository": "sidagarwal-labs/portfolio",
+  "generatedAt": "2026-12-09T16:21:25.812Z",
+  "policy": {
+    "recurring": false,
+    "dailyLimit": 300,
+    "jobLimit": 150,
+    "detectionLimit": 30,
+    "roles": [
+      {
+        "role": "coordinator",
+        "model": "claude-opus-5.5"
+      },
+      {
+        "role": "thinker",
+        "model": "claude-opus-5.5"
+      },
+      {
+        "role": "builder",
+        "model": "claude-sonnet-5.5"
+      },
+      {
+        "role": "test-author",
+        "model": "claude-sonnet-5.5"
+      },
+      {
+        "role": "reviewer",
+        "model": "claude-opus-5.5"
+      },
+      {
+        "role": "scout",
+        "model": "claude-haiku-5.5"
+      }
+    ]
+  },
+  "budget": {
+    "knownCredits": 455.821297,
+    "complete": true,
+    "state": "over-limit",
+    "nextEligibleAt": "2026-12-09T23:59:55.000Z"
+  },
+  "backlog": [
+    {
+      "number": 138,
+      "title": "[factory] Lab OS window actions drop keyboard focus",
+      "kind": "issues"
+    }
+  ],
+  "runs": [
+    {
+      "id": 48215913994,
+      "attempt": 1,
+      "createdAt": "2026-12-09T02:47:47Z",
+      "updatedAt": "2026-12-09T02:57:04Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "non-main",
+      "agentCredits": 117.539923,
+      "detectionCredits": 43.63056,
+      "knownCredits": 161.170483,
+      "credits": 161.170483,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 4,
+          "credits": 0.44106300000000004
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 26,
+          "credits": 90.41923999999999
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 43.63056
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 13,
+          "credits": 26.67962
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48188022267,
+      "attempt": 1,
+      "createdAt": "2026-12-08T23:34:43Z",
+      "updatedAt": "2026-12-08T23:59:55Z",
+      "status": "completed",
+      "conclusion": "success",
+      "branch": "main",
+      "agentCredits": 143.79975,
+      "detectionCredits": 0.990256,
+      "knownCredits": 144.790006,
+      "credits": 144.790006,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.08875
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.990256
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 40,
+          "credits": 143.71099999999998
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48183966738,
+      "attempt": 1,
+      "createdAt": "2026-12-08T23:10:08Z",
+      "updatedAt": "2026-12-08T23:20:44Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 31.58497,
+      "detectionCredits": 0.964357,
+      "knownCredits": 32.549327,
+      "credits": 32.549327,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.08951
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.9643569999999999
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 11,
+          "credits": 31.495459999999998
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48179418523,
+      "attempt": 1,
+      "createdAt": "2026-12-08T22:43:30Z",
+      "updatedAt": "2026-12-08T22:53:08Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 39.15401,
+      "detectionCredits": 0.975802,
+      "knownCredits": 40.129812,
+      "credits": 40.129812,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.08277
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.9758020000000001
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 17,
+          "credits": 39.071239999999996
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48175927012,
+      "attempt": 1,
+      "createdAt": "2026-12-08T22:23:56Z",
+      "updatedAt": "2026-12-08T22:31:41Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 18.80235,
+      "detectionCredits": 0.974599,
+      "knownCredits": 19.776949,
+      "credits": 19.776949,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.09088
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.974599
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 4,
+          "credits": 18.711470000000002
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48165010926,
+      "attempt": 1,
+      "createdAt": "2026-12-08T21:25:24Z",
+      "updatedAt": "2026-12-08T21:37:50Z",
+      "status": "completed",
+      "conclusion": "success",
+      "branch": "main",
+      "agentCredits": 36.39559,
+      "detectionCredits": 0.91926,
+      "knownCredits": 37.31485,
+      "credits": 37.31485,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.07528
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.91926
+        },
+        {
+          "model": "gpt-6.1-sol",
+          "phase": "agent",
+          "requests": 16,
+          "credits": 36.320310000000006
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    },
+    {
+      "id": 48152611508,
+      "attempt": 1,
+      "createdAt": "2026-12-08T20:20:27Z",
+      "updatedAt": "2026-12-08T20:27:17Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 19.19623,
+      "detectionCredits": 0.89364,
+      "knownCredits": 20.08987,
+      "credits": 20.08987,
+      "models": [
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "agent",
+          "requests": 1,
+          "credits": 0.08556
+        },
+        {
+          "model": "claude-haiku-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 0.89364
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 6,
+          "credits": 19.110670000000002
+        }
+      ],
+      "modelsComplete": true,
+      "jobs": []
+    }
+  ]
+}
