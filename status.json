@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T18:33:19.733Z",
+  "generatedAt": "2026-12-09T18:43:44.537Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -36,8 +36,8 @@
   },
   "budget": {
     "knownCredits": 634.586037,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -1285,8 +1285,8 @@
       },
       "budget": {
         "knownCredits": 0,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1297,6 +1297,31 @@
         }
       ],
       "runs": [
+        {
+          "id": 48377215439,
+          "attempt": 1,
+          "createdAt": "2026-12-09T18:43:10Z",
+          "updatedAt": "2026-12-09T18:43:15Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Upload activation artifact"
+              ]
+            }
+          ]
+        },
         {
           "id": 48374820325,
           "attempt": 1,
