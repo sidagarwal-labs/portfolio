@@ -265,7 +265,7 @@ Initial controls:
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
-| Daily workflow guard | 300 estimated AI credits over the preceding 24 hours for unattended admission; manual runs require the operator check below |
+| Daily workflow guard | 10,000 estimated AI credits over the preceding 24 hours for unattended admission; manual runs require the operator check below |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
 | Patch | At most 6 files / 64 KiB; only `src/**` and `tests/e2e/**` |
 
@@ -285,11 +285,11 @@ usage files, then run `node scripts/factory-dashboard.mjs <report.json>
 <temporary-directory> <status.json>` with `FACTORY_ENABLED` explicitly set to the
 current repository variable's `true`/`false` value. Inspect combined agent and
 detection charges and coverage, not just the CLI's agent-only `aic` total.
-Do not dispatch if usage is already at least 300 credits, coverage is
+Do not dispatch if usage is already at least 10,000 credits, coverage is
 incomplete, or the result limit leaves the window incomplete. This is an
 operator policy, not an automatically enforced manual-run limit.
 
-An admitted run can take the rolling total above 300: admission checks do not
+An admitted run can take the rolling total above 10,000: admission checks do not
 reserve its entire possible allowance. Do not launch another run until the
 window permits it. See the [upstream guardrail implementation](https://github.com/github/gh-aw/blob/v1.4.8/actions/setup/js/check_daily_aic_workflow_guardrail.cjs).
 
@@ -343,6 +343,37 @@ requires the same operator budget check as every manual dispatch.
 It is the only mode allowed off `main`. Its fixed fixture checks verify the
 agent plumbing; normal investigation remains adaptively organized.
 
+### Previewing an approved design
+
+Intentional UX changes can alter accepted test contracts. They use a supervised
+preview followed by an ordinary maintainer-reviewed PR, not an exception to the
+autonomous repair gates. A maintainer records the approved brief in an open
+`software-factory` issue and adds `factory-design-approved`. After the same fresh
+budget check, manually dispatch `mode=design-preview`, that issue number, and
+`publish=false` on `main`. Admission requires that approval on the selected issue;
+other repair findings stay queued and are not closed or relabeled.
+
+The current bounded prototype target is `/factory?view=projects`. The factory
+preserves the default UI and all accepted tests while independently testing and
+reviewing the opt-in proposal. Source/new-test ownership, six-file/64 KiB limits,
+and full validation still apply. Existing telemetry is the only activity source:
+unreported task/agent state is unknown, never simulated progress.
+
+Safe outputs are always staged: no product issue/PR publication or merge.
+Incomplete execution may still create a framework operational-failure issue.
+The maintainer reviews the retained patch and evidence, migrates intentionally
+changed UX assertions without dropping their behavioral coverage, removes the
+temporary opt-in, and validates CI and deployment in the ordinary PR. This does
+not permit an autonomous repair to evade its trusted-base guards by relabeling.
+
+The daily admission gate is 10,000 estimated credits as approved by the owner;
+the shared 150-agent and separate 30-detection stop controls are unchanged.
+Increasing admission does not enable recurring AI or create a billing ceiling.
+Only the portfolio is currently registered. The 10,000-credit policy is intended
+to be shared across future projects, not multiplied per repository. Do not
+activate another project until shared accounting and admission cover its runs;
+the current collector does not aggregate other workflows or account billing.
+
 ### Reviewing the website without changing it
 
 After the manual budget check, dispatch `mode=review` on `main`, with `publish`
@@ -358,7 +389,7 @@ checks HEAD and tracked/untracked changes. Existing findings are cited rather
 than duplicated, so a report-only review is permitted while repair discovery
 remains paused. Its report is retained with the run; it does not certify the
 website or automatically promote proposals into the backlog. The 150-credit
-agent allowance and manual 300-credit admission policy are unchanged.
+agent allowance and manual 10,000-credit admission policy also apply.
 As with other previews, the framework can still open an `[aw]` operational
 failure issue when execution is incomplete; that is not a product finding.
 

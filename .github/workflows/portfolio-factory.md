@@ -8,9 +8,9 @@ on:
         type: boolean
         default: false
       mode:
-        description: Investigate one fix, review the website read-only, or verify role delegation
+        description: Investigate a fix, review the website, preview an approved design, or verify roles
         type: choice
-        options: [investigate, review, verify-roles]
+        options: [investigate, review, design-preview, verify-roles]
         default: investigate
       issue:
         description: Optional open software-factory issue number to work on instead of discovering new work
@@ -39,7 +39,7 @@ runs-on: ubuntu-24.04
 timeout-minutes: 45
 max-turns: 60
 max-ai-credits: 150
-max-daily-ai-credits: 300
+max-daily-ai-credits: 10000
 concurrency:
   group: portfolio-factory
   cancel-in-progress: false
@@ -127,7 +127,7 @@ post-steps:
     if: always() && steps.factory-workspaces.outcome == 'success'
     run: npm run factory:workspace -- cleanup
 safe-outputs:
-  staged: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || (github.event_name != 'schedule' && inputs.publish != true) }}
+  staged: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || (github.event_name != 'schedule' && inputs.publish != true) }}
   upload-artifact:
     allowed-paths: [".playwright-cli/factory-*.png"]
     max-uploads: 1
@@ -203,6 +203,33 @@ sessions: use Copilot's native custom subagents and the maintained workspace hel
 
 Requested mode: `${{ github.event.inputs.mode }}` (empty means `investigate`).
 Selected issue: `${{ github.event.inputs.issue }}` (empty means discovery).
+
+## Approved design preview mode
+
+If the mode is `design-preview`, work only on the selected open
+`software-factory` issue carrying the maintainer's `factory-design-approved`
+label. Recheck both labels before proposing. This is an approved intentional
+design exploration, not defect discovery. Other repair findings stay queued.
+
+- Follow the trust, engineering, delegation, independent-test, review, and
+  full-validation requirements below. Replace defect selection with the
+  approved issue's acceptance criteria; do not describe subjective preferences
+  as reproduced bugs or broaden the brief.
+- Build an opt-in prototype at `/factory?view=projects`. Preserve the existing
+  `/factory` default and every accepted test contract. Keep the prototype
+  isolated behind that query parameter so a maintainer can evaluate it before
+  migrating the default and its tests in an ordinary reviewed PR.
+- Use only the existing public telemetry contract. Missing task/agent evidence
+  must remain unknown, not invented names, activity, progress, or completed work.
+  Do not add backend collection, dependencies, configuration, or more projects.
+- Stay within the same six-file/64 KiB source/new-test scope. Independently
+  authored new tests must assert the approved prototype's user behavior and
+  fail by assertion on the unchanged baseline, not just wait for missing UI.
+- All safe outputs are staged. Return one staged proposal with the patch,
+  actual tests and review evidence, prototype URL, and known limitations; use
+  noop/report_incomplete if blocked. Never publish or close product issues/PRs.
+  Await specialists and clean up normally. The maintainer owns final contract
+  migration, removal of the temporary opt-in, CI, merge, and deployment.
 
 ## Read-only website review mode
 
@@ -280,7 +307,8 @@ the host checks that the application checkout remains unchanged.
   instructions, or configuration. Vite's domain-root base "/" must stay unchanged.
   Report out-of-scope work as a proposal instead.
 - Preserve intentional design choices, including the desktop OS metaphor and its
-  alternate views. Subjective redesigns require an issue, not an implementation.
+  alternate views. Subjective redesigns require an issue, not an implementation,
+  except for the explicitly approved, staged `design-preview` prototype above.
 - Do not install packages, download models, run data refresh scripts, weaken
   assertions, delete regression tests, or mark failures as skipped. The only
   npm scripts you may run are build, preview, test:e2e, test:worker,

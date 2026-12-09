@@ -8,7 +8,7 @@ const git = (repository, ...args) => execFileSync("git", ["--literal-pathspecs",
 const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
 
 export function decideFactoryAdmission({ mode, issue, publish, items }) {
-  if (!["investigate", "review", "verify-roles"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
+  if (!["investigate", "review", "verify-roles", "design-preview"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
   if (mode === "verify-roles" || mode === "review") {
     if (publish || issue) throw new Error("Read-only review and role verification cannot publish or select a product issue.");
     return { allow: true, mode, issue: null, blockers: [] };
@@ -17,6 +17,14 @@ export function decideFactoryAdmission({ mode, issue, publish, items }) {
   const selected = issue ? Number(issue) : null;
   if (selected && !items.some((item) => item.number === selected && !item.pull_request)) {
     throw new Error("The selected issue must be an open software-factory issue in this repository.");
+  }
+  if (mode === "design-preview") {
+    if (publish) throw new Error("Design previews cannot publish product issues or pull requests.");
+    const item = items.find((item) => item.number === selected && !item.pull_request);
+    if (!item?.labels?.some((label) => (typeof label === "string" ? label : label.name) === "factory-design-approved")) {
+      throw new Error("Select an open software-factory issue with explicit factory-design-approved approval.");
+    }
+    return { allow: true, mode, issue: selected, blockers: [] };
   }
   const blockers = items.filter((item) => item.number !== selected).map((item) => item.number);
   return { allow: blockers.length === 0, mode, issue: selected, blockers };
