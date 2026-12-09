@@ -88,13 +88,22 @@ Every factory PR must contain:
   refactor rationale, compatibility/lifecycle checks, and debt removed,
   introduced, or deferred.
 - Passing final worker, script, and full browser suites; explicit limitations.
-- A final self-review of the whole diff against this contract, separate from the
-  test results. An unresolved design, architectural, or validation concern means
-  a finding, not a claim that the patch is ready.
+- Independent review of the integrated diff against this contract, separate
+  from the builder and test results. Tie the review to the patch digest; later
+  changes invalidate that approval. An unresolved design, architectural, or
+  validation concern means a finding, not a claim that the patch is ready.
 
-The factory's self-review is **not an independent evaluator**. Tests enforce
-assertions; threat detection examines security concerns. Neither certifies
-design consistency or maintainability. The human reviewer must inspect the
-impact assessment, screenshots/interactions, and final diff, mark the draft
+The factory uses separate test-author and reviewer contexts, but this does not
+make model judgments unbiased or certify correctness. Test authors work from
+requirements and an unfixed baseline, without the builder's proposed patch.
+Factory PRs add new regression files rather than editing accepted tests or
+fixtures. Independent CI uses the base commit's guard to enforce that rule,
+rerun the new regressions against unfixed source, and check actual candidate
+results without skipped tests, expected failures, or retries.
+
+Tests enforce assertions; threat detection examines security concerns. Neither
+certifies the completeness of requirements, design consistency, or
+maintainability. The human reviewer must inspect the impact assessment,
+screenshots/interactions, independent findings, and final diff, mark the draft
 Ready for review, and wait for independent CI before deciding to merge.
 Recurring automation and automatic merging are not prerequisites for this loop.

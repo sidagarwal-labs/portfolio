@@ -10,6 +10,7 @@
     "preview": "vite preview",
     "factory:browser-env": "node scripts/factory-browser-environment.mjs",
     "factory:preview-ready": "curl --fail --silent --show-error --retry 20 --retry-connrefused --retry-delay 1 --max-time 2 --retry-max-time 30 --output /dev/null http://127.0.0.1:4176/",
+    "factory:workspace": "node scripts/factory-workspace.mjs",
     "data:leaderboards": "node scripts/update-leaderboards.mjs",
     "data:github": "node scripts/fetch-github-insights.mjs",
     "data:stack": "node scripts/fetch-ai-stack.mjs",

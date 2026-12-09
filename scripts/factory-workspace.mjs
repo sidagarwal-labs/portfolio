@@ -1,0 +1,189 @@
+import { createHash } from "node:crypto";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const maxWorkspaces = 8;
+const maxFiles = 6;
+const maxPatchBytes = 64 * 1024;
+const digest = (value) => createHash("sha256").update(value).digest("hex");
+const git = (repository, ...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
+const entries = (value) => value.split("\0").filter(Boolean);
+
+function ownedPath(repository, name) {
+  if (!name || name.includes("\\") || path.posix.normalize(name) !== name || name.startsWith("/") || name.split("/").includes("..")) {
+    throw new Error(`Not a canonical repository-relative path: ${name}`);
+  }
+  const absolute = path.resolve(repository, ...name.split("/"));
+  const relative = path.relative(repository, absolute);
+  if (!relative || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) throw new Error(`Path escapes the repository: ${name}`);
+  let current = repository;
+  for (const part of name.split("/")) {
+    current = path.join(current, part);
+    if (existsSync(current) && lstatSync(current).isSymbolicLink()) throw new Error(`Symlinks are not workspace ownership: ${name}`);
+  }
+  return absolute;
+}
+
+function fingerprint(repository, name) {
+  const file = ownedPath(repository, name);
+  if (!existsSync(file)) return null;
+  if (!lstatSync(file).isFile()) throw new Error(`An owned path must be a regular file: ${name}`);
+  return digest(readFileSync(file));
+}
+
+function writeState(workRoot, state) {
+  const temporary = path.join(workRoot, "state.next.json");
+  writeFileSync(temporary, `${JSON.stringify(state, null, 2)}\n`);
+  renameSync(temporary, path.join(workRoot, "state.json"));
+}
+
+function withState(repository, workRoot, operation) {
+  const lock = path.join(workRoot, "operation.lock");
+  mkdirSync(lock);
+  try {
+    const state = JSON.parse(readFileSync(path.join(workRoot, "state.json"), "utf8"));
+    if (state.repository !== realpathSync(repository)) throw new Error("Workspace state belongs to another checkout.");
+    const result = operation(state);
+    writeState(workRoot, state);
+    return result;
+  } finally {
+    rmdirSync(lock);
+  }
+}
+
+export function initializeWorkspaces(repository, workRoot) {
+  const root = realpathSync(repository);
+  const workspaceRoot = realpathSync(workRoot);
+  const relative = path.relative(root, workspaceRoot);
+  if (!relative || (!relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative))) {
+    throw new Error("Factory workspaces must be outside the application checkout.");
+  }
+  if (existsSync(path.join(workspaceRoot, "state.json"))) throw new Error("Factory workspace state already exists; do not overwrite it.");
+  const state = { repository: root, base: git(root, "rev-parse", "HEAD").trim(), workspaces: [] };
+  mkdirSync(path.join(workspaceRoot, "worktrees"));
+  writeState(workspaceRoot, state);
+  return { base: state.base, workRoot: workspaceRoot };
+}
+
+export function prepareWorkspace(repository, workRoot, id, role, files) {
+  return withState(repository, workRoot, (state) => {
+    if (!/^[a-z][a-z0-9-]{0,39}$/.test(id)) throw new Error("Workspace IDs must be short lowercase slugs.");
+    if (!["builder", "test-author"].includes(role)) throw new Error(`Unknown writer role: ${role}`);
+    if (!Array.isArray(files) || files.length === 0 || new Set(files).size !== files.length) throw new Error("Assign a nonempty, unique list of files.");
+    if (state.workspaces.some((item) => item.id === id)) throw new Error(`Workspace already registered: ${id}`);
+    const active = state.workspaces.filter((item) => item.status === "active");
+    if (active.length >= maxWorkspaces) throw new Error(`At most ${maxWorkspaces} writer workspaces may be active.`);
+    const allFiles = new Set([...state.workspaces.filter((item) => item.status !== "discarded").flatMap((item) => item.files), ...files]);
+    if (allFiles.size > maxFiles) throw new Error(`Combined ownership exceeds the ${maxFiles}-file change limit.`);
+    for (const file of files) {
+      ownedPath(state.repository, file);
+      if (active.some((item) => item.files.some((claimed) => claimed.toLowerCase() === file.toLowerCase()))) {
+        throw new Error(`Another active writer owns ${file}.`);
+      }
+      if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
+        throw new Error(`Builders may own only non-generated source files: ${file}`);
+      }
+      if (role === "test-author") {
+        if (!file.startsWith("tests/e2e/")) throw new Error(`Test authors may own only new regression files: ${file}`);
+        const present = spawnSync("git", ["cat-file", "-e", `${state.base}:${file}`], { cwd: state.repository, encoding: "utf8" });
+        if (present.error) throw present.error;
+        if (present.status !== 0 && present.status !== 128) throw new Error(`Could not inspect baseline path: ${file}`);
+        if (present.status === 0 || existsSync(ownedPath(state.repository, file))) throw new Error(`Existing tests are frozen: ${file}`);
+      }
+    }
+    const directory = path.join(workRoot, "worktrees", id);
+    const original = Object.fromEntries(files.map((file) => [file, fingerprint(state.repository, file)]));
+    git(state.repository, "worktree", "add", "--detach", directory, state.base);
+    const item = { id, role, directory, files, original, status: "active", snapshot: state.base };
+    // Record ownership before further operations so cleanup can recover a failed preparation.
+    state.workspaces.push(item);
+    writeState(workRoot, state);
+    if (role === "builder") {
+      const candidate = git(state.repository, "diff", "--binary", "--full-index", state.base);
+      if (candidate) execFileSync("git", ["apply", "--index"], { cwd: directory, input: candidate, encoding: "utf8" });
+    }
+    item.snapshot = git(directory, "write-tree").trim();
+    return { id, role, directory, files, snapshot: item.snapshot };
+  });
+}
+
+export function integrateWorkspace(repository, workRoot, id) {
+  return withState(repository, workRoot, (state) => {
+    const item = state.workspaces.find((entry) => entry.id === id);
+    if (!item || item.status !== "active") throw new Error(`No active workspace: ${id}`);
+    const changed = [...new Set([
+      ...entries(git(item.directory, "diff", "--name-only", "-z", item.snapshot)),
+      ...entries(git(item.directory, "ls-files", "--others", "--exclude-standard", "-z"))
+    ])];
+    if (!changed.length) throw new Error(`Workspace ${id} has no changes to integrate.`);
+    for (const file of changed) {
+      if (!item.files.includes(file)) throw new Error(`Workspace ${id} changed an unowned file: ${file}`);
+      fingerprint(item.directory, file);
+      if (fingerprint(state.repository, file) !== item.original[file]) throw new Error(`Integration conflict: ${file} changed after assignment.`);
+    }
+    git(item.directory, "add", "--all", "--", ...changed);
+    const raw = git(item.directory, "diff", "--cached", "--raw", "--no-abbrev", item.snapshot);
+    if (raw.split("\n").some((line) => line && !/^:(100644|100755|000000) (100644|100755|000000) /.test(line))) throw new Error("Only regular source/test files may be integrated.");
+    const numstat = git(item.directory, "diff", "--cached", "--numstat", item.snapshot);
+    if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
+    const patch = git(item.directory, "diff", "--cached", "--binary", "--full-index", item.snapshot);
+    if (Buffer.byteLength(patch) > maxPatchBytes) throw new Error("Writer patch exceeds 64 KiB.");
+    execFileSync("git", ["apply", "--index", "--check"], { cwd: state.repository, input: patch, encoding: "utf8" });
+    execFileSync("git", ["apply", "--index"], { cwd: state.repository, input: patch, encoding: "utf8" });
+    item.status = "integrated";
+    item.accepted = Object.fromEntries(changed.map((file) => [file, fingerprint(state.repository, file)]));
+    return { id, integrated: changed, patchDigest: digest(patch) };
+  });
+}
+
+export function createReviewPatch(repository, workRoot) {
+  return withState(repository, workRoot, (state) => {
+    if (state.workspaces.some((item) => item.status === "active")) throw new Error("Await and integrate or discard every writer before review.");
+    for (const item of state.workspaces.filter((entry) => entry.role === "test-author" && entry.status === "integrated")) {
+      for (const [file, accepted] of Object.entries(item.accepted)) {
+        if (fingerprint(state.repository, file) !== accepted) throw new Error(`Accepted regression was changed: ${file}`);
+      }
+    }
+    const changed = entries(git(state.repository, "diff", "--name-only", "-z", state.base));
+    const accepted = new Set(state.workspaces.filter((item) => item.status === "integrated").flatMap((item) => Object.keys(item.accepted)));
+    if (!changed.length || changed.some((file) => !accepted.has(file))) throw new Error("The candidate contains missing or unowned changes.");
+    const patch = git(state.repository, "diff", "--binary", "--full-index", state.base);
+    if (changed.length > maxFiles || Buffer.byteLength(patch) > maxPatchBytes) throw new Error("The integrated candidate exceeds six files / 64 KiB.");
+    const patchPath = path.join(workRoot, "review.patch");
+    writeFileSync(patchPath, patch);
+    return { patchPath, patchDigest: digest(patch), changedFiles: changed };
+  });
+}
+
+export function cleanupWorkspaces(repository, workRoot, id) {
+  return withState(repository, workRoot, (state) => {
+    const selected = id ? state.workspaces.filter((item) => item.id === id) : state.workspaces;
+    if (id && !selected.length) throw new Error(`Unknown workspace: ${id}`);
+    for (const item of selected) {
+      const expected = path.join(workRoot, "worktrees", item.id);
+      if (item.directory !== expected || !/^[a-z][a-z0-9-]{0,39}$/.test(item.id)) throw new Error("Refusing to remove an unregistered workspace path.");
+      if (item.status === "discarded" || item.cleaned) continue;
+      git(state.repository, "worktree", "remove", "--force", expected);
+      item.cleaned = true;
+      if (item.status === "active") item.status = "discarded";
+    }
+    return { cleaned: selected.map((item) => item.id) };
+  });
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const repository = process.cwd();
+  const workRoot = process.env.FACTORY_WORK_ROOT;
+  if (!workRoot || !path.isAbsolute(workRoot)) throw new Error("FACTORY_WORK_ROOT must name the trusted setup's absolute temporary directory.");
+  const [command, id, role, ...files] = process.argv.slice(2);
+  let result;
+  if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot);
+  else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
+  else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
+  else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
+  else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
+  else throw new Error("Use init, prepare <id> <builder|test-author> <files...>, integrate <id>, review, or cleanup [id].");
+  console.log(JSON.stringify(result));
+}

@@ -1,0 +1,182 @@
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+
+const git = (repository, ...args) => execFileSync("git", ["--literal-pathspecs", ...args], { cwd: repository, maxBuffer: 8 * 1024 * 1024 });
+const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
+
+export function decideFactoryAdmission({ mode, issue, publish, items }) {
+  if (!["investigate", "verify-roles"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
+  if (mode === "verify-roles") {
+    if (publish || issue) throw new Error("Role verification cannot publish or select a product issue.");
+    return { allow: true, mode, issue: null, blockers: [] };
+  }
+  if (issue && (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue)))) throw new Error("Select an issue using its positive integer number.");
+  const selected = issue ? Number(issue) : null;
+  if (selected && !items.some((item) => item.number === selected && !item.pull_request)) {
+    throw new Error("The selected issue must be an open software-factory issue in this repository.");
+  }
+  const blockers = items.filter((item) => item.number !== selected).map((item) => item.number);
+  return { allow: blockers.length === 0, mode, issue: selected, blockers };
+}
+
+export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
+  const before = git(repository, "rev-parse", "--verify", "--end-of-options", `${base}^{commit}`).toString("utf8").trim();
+  const after = git(repository, "rev-parse", "--verify", "--end-of-options", `${head}^{commit}`).toString("utf8").trim();
+  const changes = fields(git(repository, "diff", "--name-status", "-z", "--no-renames", before, after, "--"));
+  const changedFiles = [];
+  const regressionFiles = [];
+  for (let i = 0; i < changes.length; i += 2) {
+    const [status, file] = changes.slice(i, i + 2);
+    if (!["A", "M", "D", "T"].includes(status) || !file) throw new Error("Unrecognized Git change record.");
+    if (file.startsWith("src/content/generated/")) throw new Error(`Generated content is protected: ${file}`);
+    if (file.startsWith("tests/e2e/")) {
+      if (status !== "A") throw new Error(`Existing tests and helpers are immutable for factory PRs: ${file}`);
+      if (file.endsWith(".spec.ts")) regressionFiles.push(file);
+    } else if (!file.startsWith("src/")) {
+      throw new Error(`Factory changes cannot modify this path: ${file}`);
+    }
+    for (const revision of [before, after]) {
+      for (const entry of fields(git(repository, "ls-tree", "-z", revision, "--", file))) {
+        const mode = entry.split(" ", 1)[0];
+        if (!["100644", "100755"].includes(mode)) throw new Error(`Only regular text files are permitted: ${file} (${mode})`);
+      }
+    }
+    changedFiles.push(file);
+  }
+  if (!regressionFiles.length) throw new Error("A factory fix requires at least one new regression .spec.ts file.");
+  if (changedFiles.length > 6) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is six.`);
+  const numstat = git(repository, "diff", "--numstat", "--no-renames", before, after, "--").toString("utf8");
+  if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
+  const patchBytes = git(repository, "diff", "--binary", "--full-index", "--no-renames", before, after, "--").length;
+  if (patchBytes > 65536) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is 65536.`);
+  return { changedFiles, regressionFiles, patchBytes };
+}
+
+function reportFile(file, rootDir) {
+  if (typeof file !== "string" || typeof rootDir !== "string") throw new Error("A report must identify its test files and rootDir.");
+  const root = rootDir.replaceAll("\\", "/").replace(/\/$/, "");
+  const normalized = file.replaceAll("\\", "/");
+  if (!root.endsWith("/tests/e2e") || path.posix.normalize(root) !== root) throw new Error(`Unexpected test root: ${rootDir}`);
+  let relative = normalized;
+  if (/^(?:\/|[a-zA-Z]:\/)/.test(relative)) {
+    if (!relative.startsWith(`${root}/`)) throw new Error(`Reported test is outside rootDir: ${file}`);
+    relative = relative.slice(root.length + 1);
+  } else if (relative.startsWith("tests/e2e/")) {
+    relative = relative.slice("tests/e2e/".length);
+  }
+  if (!relative || relative.startsWith("/") || relative.split("/").includes("..") || path.posix.normalize(relative) !== relative) {
+    throw new Error(`Invalid reported test path: ${file}`);
+  }
+  return `tests/e2e/${relative}`;
+}
+
+export function verifyRegressionResults(report, regressionFiles, { phase = "candidate" } = {}) {
+  if (!["candidate", "baseline"].includes(phase)) throw new Error(`Unknown validation phase: ${phase}`);
+  if (!Array.isArray(regressionFiles) || !regressionFiles.length || regressionFiles.some((file) => !/^tests\/e2e\/.+\.spec\.ts$/.test(file))) {
+    throw new Error("Specify the new regression files to verify.");
+  }
+  if (!report || !Array.isArray(report.suites) || !Array.isArray(report.errors) || report.errors.length) {
+    throw new Error("The test report is missing, malformed, or contains infrastructure errors.");
+  }
+  const executed = new Set();
+  let totalTests = 0;
+  let regressionTests = 0;
+  let failingAssertions = 0;
+  function visit(suites) {
+    if (!Array.isArray(suites)) throw new Error("Malformed test suites.");
+    for (const suite of suites) {
+      if (!suite || !Array.isArray(suite.specs)) throw new Error("Malformed test suite.");
+      for (const spec of suite.specs) {
+        if (!spec || !Array.isArray(spec.tests)) throw new Error("Malformed test specification.");
+        const file = reportFile(spec.file, report.config?.rootDir);
+        const regression = regressionFiles.includes(file);
+        for (const test of spec.tests) {
+          totalTests++;
+          if (regression) {
+            executed.add(file);
+            regressionTests++;
+          }
+          if (test.expectedStatus !== "passed" || !Array.isArray(test.results) || test.results.length !== 1) {
+            throw new Error(`Test was skipped, expected to fail, retried, or never executed: ${file}`);
+          }
+          const result = test.results[0];
+          if (!result || (result.retry !== undefined && result.retry !== 0)) throw new Error(`Retried or malformed test result: ${file}`);
+          if (result.errors !== undefined && !Array.isArray(result.errors)) throw new Error(`Malformed test errors: ${file}`);
+          const errors = [...(result.errors || []), ...(result.error ? [result.error] : [])];
+          if (result.status === "passed" && test.status === "expected" && !errors.length) continue;
+          if (phase !== "baseline" || !regression || result.status !== "failed" || test.status !== "unexpected") {
+            throw new Error(`Test did not pass cleanly: ${file} (${result.status}, ${test.status})`);
+          }
+          if (!errors.some((error) => typeof error?.message === "string" && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(error.message))) {
+            throw new Error(`Baseline failure is not an observed assertion about the regression: ${file}`);
+          }
+          failingAssertions++;
+        }
+      }
+      visit(suite.suites || []);
+    }
+  }
+  visit(report.suites);
+  if (!totalTests || regressionFiles.some((file) => !executed.has(file))) throw new Error("Every new regression file must actually execute.");
+  if (phase === "baseline" && !failingAssertions) throw new Error("The unfixed baseline did not fail a regression assertion.");
+  return { totalTests, regressionTests, failingAssertions };
+}
+
+function run(repository, args, env = process.env) {
+  const result = spawnSync("npm", args, { cwd: repository, env, stdio: "inherit" });
+  if (result.error) throw result.error;
+  if (result.signal || result.status === null) throw new Error(`npm was terminated: ${result.signal}`);
+  return result.status;
+}
+
+function verifyBaseline(repository, base) {
+  if (process.platform !== "linux") throw new Error("The baseline execution command is for the Linux CI runner; inspection and unit tests are portable.");
+  const patch = inspectFactoryPatch({ repository, base });
+  const temporary = mkdtempSync(path.join(os.tmpdir(), "portfolio-regression-"));
+  const checkout = path.join(temporary, "baseline");
+  const reportPath = path.join(temporary, "baseline.json");
+  let created = false;
+  try {
+    git(repository, "worktree", "add", "--detach", checkout, base);
+    created = true;
+    for (const file of patch.changedFiles.filter((name) => name.startsWith("tests/e2e/"))) {
+      const destination = path.join(checkout, ...file.split("/"));
+      mkdirSync(path.dirname(destination), { recursive: true });
+      copyFileSync(path.join(repository, ...file.split("/")), destination);
+    }
+    if (run(checkout, ["ci", "--legacy-peer-deps"]) !== 0) throw new Error("Could not install the unchanged baseline's locked dependencies.");
+    const selectors = patch.regressionFiles.map((file) => path.join(checkout, ...file.split("/")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    const status = run(checkout, ["run", "test:e2e", "--", ...selectors, "--workers=2", "--reporter=list,json"], {
+      ...process.env,
+      PLAYWRIGHT_JSON_OUTPUT_NAME: reportPath
+    });
+    if (process.env.FACTORY_EVIDENCE_ROOT && existsSync(reportPath)) {
+      mkdirSync(process.env.FACTORY_EVIDENCE_ROOT, { recursive: true });
+      copyFileSync(reportPath, path.join(process.env.FACTORY_EVIDENCE_ROOT, "baseline.json"));
+    }
+    if (![0, 1].includes(status)) throw new Error(`Baseline test process failed unexpectedly with exit ${status}.`);
+    const evidence = verifyRegressionResults(JSON.parse(readFileSync(reportPath, "utf8")), patch.regressionFiles, { phase: "baseline" });
+    if (status !== 1) throw new Error("The baseline assertion report did not agree with the test process exit code.");
+    return { phase: "baseline", ...evidence, regressionFiles: patch.regressionFiles };
+  } finally {
+    if (created) git(repository, "worktree", "remove", "--force", checkout);
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const [command, base, reportPath] = process.argv.slice(2);
+  if (!base) throw new Error("Use scope <base>, baseline <base>, or results <base> <report.json>.");
+  const repository = process.cwd();
+  let result;
+  if (command === "scope" && !reportPath) result = inspectFactoryPatch({ repository, base });
+  else if (command === "baseline" && !reportPath) result = verifyBaseline(repository, base);
+  else if (command === "results" && reportPath) {
+    const patch = inspectFactoryPatch({ repository, base });
+    result = { phase: "candidate", ...verifyRegressionResults(JSON.parse(readFileSync(reportPath, "utf8")), patch.regressionFiles) };
+  } else throw new Error("Use scope <base>, baseline <base>, or results <base> <report.json>.");
+  console.log(JSON.stringify(result));
+}
