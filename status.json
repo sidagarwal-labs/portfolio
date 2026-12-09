@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T18:43:44.537Z",
+  "generatedAt": "2026-12-09T18:44:21.709Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -1301,7 +1301,7 @@
           "id": 48377215439,
           "attempt": 1,
           "createdAt": "2026-12-09T18:43:10Z",
-          "updatedAt": "2026-12-09T18:43:15Z",
+          "updatedAt": "2026-12-09T18:43:50Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -1314,10 +1314,16 @@
           "jobs": [
             {
               "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "queue",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Upload activation artifact"
+                "Enforce shared paid admission"
               ]
             }
           ]
