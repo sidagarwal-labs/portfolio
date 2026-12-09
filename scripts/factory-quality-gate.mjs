@@ -8,9 +8,9 @@ const git = (repository, ...args) => execFileSync("git", ["--literal-pathspecs",
 const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
 
 export function decideFactoryAdmission({ mode, issue, publish, items }) {
-  if (!["investigate", "verify-roles"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
-  if (mode === "verify-roles") {
-    if (publish || issue) throw new Error("Role verification cannot publish or select a product issue.");
+  if (!["investigate", "review", "verify-roles"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
+  if (mode === "verify-roles" || mode === "review") {
+    if (publish || issue) throw new Error("Read-only review and role verification cannot publish or select a product issue.");
     return { allow: true, mode, issue: null, blockers: [] };
   }
   if (issue && (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue)))) throw new Error("Select an issue using its positive integer number.");

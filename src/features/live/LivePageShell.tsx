@@ -1,5 +1,5 @@
-import { useEffect, type ReactNode } from "react";
-import { ChartCandlestick, Rocket, Trophy } from "lucide-react";
+import { useEffect, useRef, type ReactNode } from "react";
+import { ChartCandlestick, Factory, Rocket, Trophy } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
 import { profileContent } from "../../content/siteContent";
 import "./live.css";
@@ -7,11 +7,12 @@ import "./live.css";
 const sections = [
   { to: "/markets", label: "Markets", icon: ChartCandlestick },
   { to: "/launches", label: "Launches", icon: Rocket },
-  { to: "/leaderboards", label: "AI leaderboards", icon: Trophy }
+  { to: "/leaderboards", label: "AI leaderboards", icon: Trophy },
+  { to: "/factory", label: "Factory", icon: Factory }
 ];
 
 type Props = {
-  section: "markets" | "launches" | "leaderboards";
+  section: "markets" | "launches" | "leaderboards" | "factory";
   title: string;
   documentTitle: string;
   lede: ReactNode;
@@ -22,6 +23,14 @@ type Props = {
 
 /* Shared chrome for the live data pages, so they read as one small web app inside or outside Lab OS. */
 function LivePageShell({ section, title, documentTitle, lede, meta, sources, children }: Props) {
+  const navigation = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const revealActiveLink = () => navigation.current?.querySelector('[aria-current="page"]')?.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "auto" });
+    revealActiveLink();
+    window.addEventListener("resize", revealActiveLink);
+    return () => window.removeEventListener("resize", revealActiveLink);
+  }, [section]);
+
   useEffect(() => {
     const previousTitle = document.title;
     document.title = `${documentTitle} | ${profileContent.shortName}`;
@@ -37,7 +46,7 @@ function LivePageShell({ section, title, documentTitle, lede, meta, sources, chi
             <img src={profileContent.avatarUrl} alt="" width="28" height="28" />
             <span>agarwal-labs</span>
           </Link>
-          <nav className="live-nav" aria-label="Live pages">
+          <nav className="live-nav" aria-label="Live pages" ref={navigation}>
             {sections.map(({ to, label, icon: Icon }) => (
               <NavLink key={to} to={to} className={({ isActive }) => `live-nav__link${isActive ? " is-active" : ""}`}>
                 <Icon size={16} aria-hidden="true" />

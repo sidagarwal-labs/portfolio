@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { buildSnapshot, calculateBudget, repository, summarizeModels } from "../factory-dashboard.mjs";
+
+const now = Date.parse("2026-12-09T15:00:00Z");
+const policy = { recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30, roles: [{ role: "builder", model: "claude-sonnet-5.5", secret: "DO_NOT_PUBLISH" }] };
+const run = (overrides = {}) => ({ id: 1, run_attempt: 1, created_at: "2026-12-09T02:00:00Z", status: "completed", conclusion: "failure", head_branch: "main", ...overrides });
+const usage = (overrides = {}) => ({ run_id: 1, run_attempt: "1", repository, aic: 117.5, aic_coverage: "available", ...overrides });
+const snapshot = (overrides = {}) => buildSnapshot({
+  metadata: { total_count: 1, workflow_runs: [run()] },
+  report: { runs: [usage()] },
+  modelsByRun: new Map([[1, { complete: true, models: [
+    { model: "claude-opus-5.5", phase: "agent", requests: 2, credits: 117.5 },
+    { model: "claude-opus-5.5", phase: "detection", requests: 1, credits: 1.5 }
+  ] }]]),
+  items: [],
+  policy,
+  now,
+  ...overrides
+});
+
+test("publishes only selected metadata, including failed-run charges, not logs or credentials", () => {
+  const result = snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({ token: "DO_NOT_PUBLISH", html_url: "javascript:DO_NOT_PUBLISH" })] },
+    report: { runs: [usage({ transcript: "DO_NOT_PUBLISH", logs_path: "DO_NOT_PUBLISH" })] },
+    items: [{ number: 138, title: "Focus finding", body: "DO_NOT_PUBLISH" }]
+  });
+  assert.equal(result.runs[0].agentCredits, 117.5);
+  assert.equal(result.runs[0].detectionCredits, 1.5);
+  assert.equal(result.budget.knownCredits, 119);
+  assert.equal(result.budget.complete, true);
+  assert.equal(result.runs[0].conclusion, "failure");
+  assert.deepEqual(result.backlog, [{ number: 138, title: "Focus finding", kind: "issues" }]);
+  assert.equal(JSON.stringify(result).includes("DO_NOT_PUBLISH"), false);
+});
+
+test("missing usage, mismatched attempts, active work and truncated windows never imply a zero-cost ready state", () => {
+  for (const entry of [usage({ aic: null }), usage({ aic_coverage: "unknown" }), usage({ repository: "another/repo" }), usage({ run_attempt: "2" })]) {
+    const result = snapshot({ report: { runs: [entry] } });
+    assert.equal(result.runs[0].credits, null);
+    assert.equal(result.budget.state, "unknown");
+  }
+  assert.equal(snapshot({ metadata: { total_count: 2, workflow_runs: [run()] } }).budget.complete, false);
+  const missingDetection = snapshot({ modelsByRun: new Map() });
+  assert.equal(missingDetection.runs[0].detectionCredits, null);
+  assert.equal(missingDetection.budget.knownCredits, 117.5);
+  assert.equal(missingDetection.budget.complete, false);
+  assert.equal(snapshot({ metadata: { total_count: 1, workflow_runs: [run({ status: "in_progress", conclusion: null })] } }).budget.complete, false);
+  assert.equal(snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({ run_attempt: 2 })] },
+    report: { runs: [usage({ run_attempt: "2" })] }
+  }).budget.complete, false);
+});
+
+test("rolling admission uses a strict threshold, excludes exactly expired runs and predicts eligibility conditionally", () => {
+  const rows = [
+    { createdAt: "2026-12-08T15:00:00Z", credits: 999, status: "completed", attempt: 1 },
+    { createdAt: "2026-12-08T20:00:00Z", credits: 100, status: "completed", attempt: 1 },
+    { createdAt: "2026-12-09T02:00:00Z", credits: 200, status: "completed", attempt: 1 }
+  ];
+  const result = calculateBudget(rows, { now, limit: 300, windowComplete: true });
+  assert.equal(result.knownCredits, 300);
+  assert.equal(result.state, "over-limit");
+  assert.equal(result.nextEligibleAt, "2026-12-09T20:00:00.000Z");
+  assert.equal(calculateBudget(rows, { now: now + 5 * 3600000, limit: 300, windowComplete: true }).state, "below-limit");
+  assert.equal(calculateBudget(rows, { now, limit: 300, windowComplete: false }).nextEligibleAt, null);
+});
+
+test("model costs come from deduplicated response evidence, not cumulative totals or configured model names", () => {
+  const record = (request_id, model, credits, phase = "agent") => ({
+    phase, entry: { event: "token_usage", request_id, model, ai_credits_this_response: credits, ai_credits_total: 9999, prompt: "DO_NOT_PUBLISH" }
+  });
+  const first = record("a", "claude-sonnet-5.5", 2);
+  const models = summarizeModels([first, first, record("b", "claude-sonnet-5.5", 3), record("a", "claude-sonnet-5.5", 1, "detection")]);
+  assert.deepEqual(models, [
+    { model: "claude-sonnet-5.5", phase: "agent", requests: 2, credits: 5 },
+    { model: "claude-sonnet-5.5", phase: "detection", requests: 1, credits: 1 }
+  ]);
+  assert.equal(summarizeModels([record("a", "claude-opus-5.5", undefined)])[0].credits, null);
+  assert.equal(JSON.stringify(models).includes("DO_NOT_PUBLISH"), false);
+});
+
+test("invalid or duplicate run identities are rejected instead of double-counted", () => {
+  assert.throws(() => snapshot({ metadata: { total_count: 2, workflow_runs: [run(), run()] } }), /duplicate/);
+  assert.throws(() => snapshot({ metadata: { total_count: 1, workflow_runs: [run({ created_at: "not a date" })] } }), /Invalid/);
+  assert.throws(() => snapshot({ metadata: { total_count: 1, workflow_runs: [run({ created_at: "2027-01-01T00:00:00Z" })] } }), /Invalid/);
+});
+
+test("a missing report is zero only when trusted job metadata proves the first attempt was entirely skipped", () => {
+  const options = {
+    metadata: { total_count: 1, workflow_runs: [run({ conclusion: "skipped" })] },
+    report: { runs: [] },
+    modelsByRun: new Map(),
+    jobsByRun: new Map([[1, [{ name: "agent", status: "completed", conclusion: "skipped" }]]])
+  };
+  assert.equal(snapshot(options).budget.knownCredits, 0);
+  assert.equal(snapshot(options).budget.complete, true);
+  assert.equal(snapshot({ ...options, jobsByRun: new Map() }).budget.complete, false);
+  assert.equal(snapshot({ ...options, metadata: { total_count: 1, workflow_runs: [run({ conclusion: "cancelled" })] } }).budget.complete, false);
+  assert.throws(() => snapshot({ ...options, report: { runs: [usage()] } }), /contradict/);
+});
