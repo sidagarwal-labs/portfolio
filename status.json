@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-09T19:20:39.669Z",
+  "generatedAt": "2026-12-09T19:22:07.210Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -1301,7 +1301,7 @@
           "id": 48383494331,
           "attempt": 1,
           "createdAt": "2026-12-09T19:14:26Z",
-          "updatedAt": "2026-12-09T19:20:02Z",
+          "updatedAt": "2026-12-09T19:21:49Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -1332,10 +1332,22 @@
             },
             {
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute threat detection with AWF"
+                "Setup Scripts"
               ]
             }
           ]
