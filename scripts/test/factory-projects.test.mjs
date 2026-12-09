@@ -1,0 +1,179 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
+import { admissionMetadata, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const catalog = JSON.parse(readFileSync(path.join(root, ".github/factory-projects.json"), "utf8"));
+const now = Date.parse("2026-12-09T18:00:00Z");
+const policy = { recurring: false, dailyLimit: 10000, jobLimit: 150, detectionLimit: 30, roles: [{ role: "coordinator", model: "claude-opus-5.5" }] };
+
+function projectSnapshot(id, runId, credits = 0) {
+  const metadata = {
+    total_count: 1,
+    workflow_runs: [{
+      id: runId,
+      run_attempt: 1,
+      created_at: "2026-12-09T17:00:00Z",
+      updated_at: "2026-12-09T17:05:00Z",
+      status: "completed",
+      conclusion: "success",
+      head_branch: "main"
+    }]
+  };
+  return buildSnapshot({
+    metadata,
+    report: { runs: [{ run_id: runId, run_attempt: "1", repository, aic: credits, aic_coverage: "available" }] },
+    modelsByRun: new Map([[runId, { complete: true, models: [] }]]),
+    items: [],
+    policy,
+    now
+  });
+}
+
+test("validates the explicit project catalog and rejects duplicate or unowned destinations", () => {
+  assert.equal(validateProjects(catalog), catalog);
+  assert.throws(() => validateProjects({ ...catalog, projects: [...catalog.projects, catalog.projects[1]] }), /unique/);
+  assert.throws(() => validateProjects({
+    ...catalog,
+    projects: catalog.projects.map((project) => project.id === "mcp-typescript-sdk"
+      ? { ...project, repository: "someone-else/repo" }
+      : project)
+  }), /unique, explicit owned repositories/);
+  assert.throws(() => validateProjects({
+    ...catalog,
+    projects: catalog.projects.map((project) => project.id === "mcp-typescript-sdk"
+      ? { ...project, baseline: "main" }
+      : project)
+  }), /pinned baseline/);
+});
+
+test("reads the OSS workflow's actual shared budget controls and configured role models", async () => {
+  const previous = process.env.FACTORY_ENABLED;
+  process.env.FACTORY_ENABLED = "false";
+  try {
+    const project = catalog.projects.find((entry) => entry.id === "mcp-typescript-sdk");
+    const policy = await readPolicy(
+      path.join(root, ".github/workflows/mcp-sdk-factory.md"),
+      project.roles
+    );
+    assert.deepEqual(policy, {
+      recurring: false,
+      dailyLimit: 10000,
+      jobLimit: 150,
+      detectionLimit: 30,
+      roles: [
+        { role: "oss-coordinator", model: "claude-opus-5.5" },
+        { role: "oss-validator", model: "claude-sonnet-5.5" },
+        { role: "scout", model: "claude-haiku-5.5" }
+      ]
+    });
+  } finally {
+    if (previous === undefined) delete process.env.FACTORY_ENABLED;
+    else process.env.FACTORY_ENABLED = previous;
+  }
+});
+
+test("unlabelled legacy issues stay in the portfolio queue and project labels never cross queues", () => {
+  const items = [
+    { number: 10, labels: [] },
+    { number: 11, labels: [{ name: "factory-project:mcp-typescript-sdk" }] },
+    { number: 12, labels: [{ name: "factory-project:unknown" }] },
+    { number: 13, labels: [{ name: "factory-project:mcp-typescript-sdk" }, { name: "factory-project:portfolio" }] }
+  ];
+  assert.deepEqual(projectItems(items, "portfolio").map((item) => item.number), [10]);
+  assert.deepEqual(projectItems(items, "mcp-typescript-sdk").map((item) => item.number), [11]);
+});
+
+test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {
+  const item = {
+    number: 23, state: "open", pull_request: false,
+    labels: [{ name: "software-factory" }, { name: "factory-project:mcp-typescript-sdk" }, { name: "factory-pilot-approved" }]
+  };
+  assert.equal(selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [item] }).repository, "sidagarwal-labs/typescript-sdk");
+  assert.throws(() => selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, labels: item.labels.slice(0, 2) }] }), /explicitly approved/);
+  assert.throws(() => selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, state: "closed" }] }), /explicitly approved/);
+  assert.throws(() => selectPilot({ catalog, projectId: "portfolio", issue: "23", items: [item] }), /not allowlisted/);
+});
+
+test("shared admission excludes only positively identified queued runs that have not started inference", () => {
+  const queued = { id: 8, run_attempt: 1, status: "in_progress" };
+  const active = { id: 9, run_attempt: 1, status: "in_progress" };
+  const currentJobs = [{ name: "agent", status: "queued" }, { name: "detection", status: "queued" }];
+  const metadata = { total_count: 2, workflow_runs: [queued, active] };
+  const filtered = admissionMetadata(metadata, {
+    currentRunId: queued.id,
+    jobsByRun: new Map([[queued.id, currentJobs], [active.id, [{ name: "agent", status: "in_progress" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  });
+  assert.deepEqual(filtered.workflow_runs, [active]);
+  assert.equal(filtered.total_count, 1);
+  assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    jobsByRun: new Map([[queued.id, [{ name: "agent", status: "in_progress" }, { name: "detection", status: "queued" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  }), /without proof/);
+  assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    jobsByRun: new Map([[queued.id, [{ name: "agent", status: "queued" }]]]),
+    report: { runs: [] },
+    modelsByRun: new Map()
+  }), /Admission cannot exclude/);
+  for (const usage of [
+    { run_id: 8, aic: null, aic_coverage: "unknown" },
+    { run_id: 8, aic: 1, aic_coverage: "available" }
+  ]) {
+    assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+      currentRunId: queued.id,
+      jobsByRun: new Map([[queued.id, currentJobs]]),
+      report: { runs: [usage] },
+      modelsByRun: new Map()
+    }), /contradicts/);
+  }
+  assert.throws(() => admissionMetadata({ total_count: 1, workflow_runs: [queued] }, {
+    currentRunId: queued.id,
+    jobsByRun: new Map([[queued.id, currentJobs]]),
+    report: { runs: [] },
+    modelsByRun: new Map([[queued.id, { models: [{ credits: null }] }]])
+  }), /contradicts/);
+});
+
+test("shared ledger sums all allowlisted projects and fails closed on missing coverage or duplicate run IDs", () => {
+  const portfolio = projectSnapshot("portfolio", 100, 2);
+  const oss = projectSnapshot("mcp-typescript-sdk", 101, 3);
+  const result = sharedSnapshot({ catalog, snapshots: [portfolio, oss], now });
+  assert.equal(result.budget.knownCredits, 5);
+  assert.equal(result.budget.state, "below-limit");
+  assert.equal(result.budget.complete, true);
+  assert.equal(result.projects.length, 2);
+  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio] }), /Every allowlisted/);
+  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, projectSnapshot("mcp-typescript-sdk", 100)] }), /Duplicate/);
+  assert.equal(sharedSnapshot({ catalog, snapshots: [portfolio, { ...oss, budget: { ...oss.budget, complete: false } }] }).budget.complete, false);
+});
+
+test("successful workflows with queued inference jobs are counted as zero only when both jobs are verified skipped", () => {
+  const result = buildSnapshot({
+    metadata: {
+      total_count: 1,
+      workflow_runs: [{
+        id: 31, run_attempt: 1, created_at: "2026-12-09T17:00:00Z", updated_at: "2026-12-09T17:05:00Z",
+        status: "completed", conclusion: "success", head_branch: "main"
+      }]
+    },
+    report: { runs: [] },
+    jobsByRun: new Map([[31, [
+      { name: "agent", status: "completed", conclusion: "skipped" },
+      { name: "detection", status: "completed", conclusion: "skipped" }
+    ]]]),
+    items: [],
+    policy,
+    now
+  });
+  assert.equal(result.runs[0].credits, 0);
+  assert.equal(result.budget.complete, true);
+});
