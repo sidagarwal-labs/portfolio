@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-10T23:36:52.159Z",
+  "generatedAt": "2026-12-10T23:37:28.102Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -35,9 +35,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 0,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 123.653,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -798,9 +798,9 @@
         ]
       },
       "budget": {
-        "knownCredits": 0,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 123.653,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -815,16 +815,35 @@
           "id": 48672681820,
           "attempt": 1,
           "createdAt": "2026-12-10T23:28:26Z",
-          "updatedAt": "2026-12-10T23:36:25Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-10T23:36:51Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 92.34356,
+          "detectionCredits": 31.30944,
+          "knownCredits": 123.653,
+          "credits": 123.653,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 23,
+              "credits": 73.82141999999999
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 31.309440000000002
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 12,
+              "credits": 18.52214
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "name": "activation",
