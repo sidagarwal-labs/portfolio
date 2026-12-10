@@ -454,6 +454,13 @@ that command and its subcommands; it is not an argument-filtering mechanism.
   `node scripts/factory-browser-environment.mjs` command as `node`, so a rule
   containing the script path did not authorize it. The npm entrypoint avoids
   granting arbitrary `node` execution; it does not broaden the npm permission.
+- Put the package subcommand before path options. For example,
+  `pnpm --dir factory-target install` is identified as `pnpm --dir`, not
+  `pnpm install`; use `cd factory-target && pnpm install` with the separate
+  `cd:*` and `pnpm install:*` rules. Similarly,
+  `git -C factory-target rev-parse` is identified as `git -C`; use
+  `cd factory-target && git rev-parse` with the read-only `git rev-parse:*`
+  rule. Do not solve these mismatches by allowing every `git` or `pnpm` command.
 - Copilot's permission help also makes clear that flags are not part of `curl`'s
   command identifier.
   Consequently, `curl --fail --silent --show-error:*` did not authorize `curl`.
@@ -475,6 +482,12 @@ exploratory Playwright CLI can require different Chromium revisions. Both instal
 into the compiler's `PLAYWRIGHT_BROWSERS_PATH`, which is available inside the
 agent sandbox. Do not remove the test runner's browser merely because the
 exploratory CLI has a browser.
+
+Strict custom-agent profiles must list the read-only MCP tools they need by
+server and tool name (for example, `github/search_issues`); configuring the
+server in the workflow alone does not grant those tools to every profile. Keep
+write tools out of the OSS pilot profiles and verify tool discovery during a
+supervised run.
 
 ### Browser discrepancies and readiness
 

@@ -24,16 +24,16 @@ Do not automatically sign attestations or submit upstream on the user's behalf.
 ## Baseline checks
 
 Use Node 24 and the repository's pinned `pnpm@10.26.1`. From the controller's
-working directory, inside the agent sandbox:
+working directory, inside the agent sandbox, run each line separately:
 
 ```sh
-git -C factory-target rev-parse HEAD
-pnpm --dir factory-target install --frozen-lockfile
-pnpm --dir factory-target build:all
-pnpm --dir factory-target test:all
-pnpm --dir factory-target lint:all
-git -C factory-target diff --exit-code HEAD
-git -C factory-target status --short
+cd factory-target && git rev-parse HEAD
+cd factory-target && pnpm install --frozen-lockfile
+cd factory-target && pnpm run build:all
+cd factory-target && pnpm run test:all
+cd factory-target && pnpm run lint:all
+cd factory-target && git diff --exit-code HEAD
+cd factory-target && git status --short
 ```
 
 Capture actual exit results and test counts. Never treat missing dependencies,
