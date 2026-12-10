@@ -43,10 +43,12 @@ tools:
     - "cat:*"
     - "ls:*"
     - "rg:*"
+    - "cd:*"
     - "git status:*"
     - "git diff:*"
     - "git rev-parse:*"
-    - "pnpm:*"
+    - "pnpm install:*"
+    - "pnpm run:*"
 steps:
   - name: Fetch the pinned public fork without credentials
     run: |
@@ -103,10 +105,7 @@ post-steps:
       test -z "$(git -C factory-target ls-files --others --exclude-standard)"
 safe-outputs:
   staged: true
-  create-issue:
-    target-repo: sidagarwal-labs/typescript-sdk
-    title-prefix: "[factory pilot] "
-    max: 1
+  create-issue: false
   report-failed-jobs: false
   threat-detection:
     max-ai-credits: 30
@@ -178,9 +177,11 @@ AI disclosure rules, repository structure, and a small set of possible issues.
 Exclude issues already covered by proposed fixes, assigned work, or unresolved
 design/reproduction requirements. Do not label an unexecuted hypothesis a bug.
 
-Stage one issue-shaped report for the **owned fork only**. Include baseline SHA,
-exact commands/results, actual roles/models, any failed or unavailable checks,
-candidate evidence and duplicate searches, and the human approvals needed next.
-If the baseline or eligibility checks fail, report blocked instead of inventing
-successful completion. Do not create a patch, modify accepted tests, or sign any
-legal attestation. Stop all commands and await specialists before finishing.
+Return one evidence-based readiness report for the approved controller issue.
+Include baseline SHA, exact commands/results, actual roles/models, any failed or
+unavailable checks, candidate evidence and duplicate searches, and the human
+approvals needed next. If the baseline or eligibility checks fail, report
+blocked instead of inventing successful completion. Do not create a patch,
+modify accepted tests, open issues, or sign any legal attestation. A human will
+post the final report to the controller issue after reviewing the run. Stop all
+commands and await specialists before finishing.

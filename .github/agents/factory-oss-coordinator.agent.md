@@ -3,7 +3,7 @@ description: Coordinate an explicitly approved, read-only, fork-only open-source
 model: claude-opus-5.5
 model-policy: required
 reasoning-effort: high
-tools: [read, search, execute, agent, "github/*", "safeoutputs/*"]
+tools: [read, search, execute, agent, "github/get_file_contents", "github/issue_read", "github/pull_request_read", "github/search_issues", "github/search_pull_requests", "safeoutputs/noop", "safeoutputs/report_incomplete", "safeoutputs/report_missing_tool"]
 strict-tools-list: true
 include-custom-instructions: true
 ---
@@ -21,6 +21,10 @@ not merely approve your interpretation. Await its actual command results.
 
 Report observed behavior separately from hypotheses and untested possibilities.
 Check for duplicate work and project eligibility before recommending an issue.
+Use the configured read-only GitHub tools for current upstream policy and
+issue/PR searches. If a required tool is unavailable, report its exact name and
+failure instead of claiming no access without checking.
 An independent approval is not a substitute for passing deterministic tests.
-Stage one evidence-based report, including actual roles/models, commands,
-failures, remaining uncertainties, and the human approvals needed next.
+Return one evidence-based report, including actual roles/models, commands,
+failures, remaining uncertainties, and the human approvals needed next. Do not
+open issues; a human will post the reviewed report to the controller issue.
