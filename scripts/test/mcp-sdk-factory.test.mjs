@@ -19,12 +19,11 @@ function inlineList(frontmatter, name) {
   return match[1].split(",").map((item) => item.trim().replace(/^["']|["']$/g, ""));
 }
 
-function readCompiledProfiles() {
+function readCompiledManifest() {
   const lock = readFileSync(path.join(root, ".github/workflows/mcp-sdk-factory.lock.yml"), "utf8");
   const manifestLine = lock.split(/\r?\n/).find((line) => line.startsWith("# gh-aw-manifest: "));
   assert.ok(manifestLine, "compiled workflow must include its gh-aw manifest");
-  const manifest = JSON.parse(manifestLine.slice("# gh-aw-manifest: ".length));
-  return Object.values(manifest.agent_metadata ?? {}).map((profile) => profile.tools ?? []);
+  return JSON.parse(manifestLine.slice("# gh-aw-manifest: ".length));
 }
 
 test("OSS pilot only allows the specific sandbox baseline commands and read-only outputs", () => {
@@ -54,7 +53,8 @@ test("OSS pilot only allows the specific sandbox baseline commands and read-only
 
   const safeOutputs = frontmatter.match(/^safe-outputs:\r?\n((?:  .*(?:\r?\n|$))+)/m)?.[1];
   assert.ok(safeOutputs, "workflow must declare safe outputs");
-  assert.doesNotMatch(safeOutputs, /create-issue|create-pull-request|push-to/);
+  assert.match(safeOutputs, /^\s+create-issue:\s+false$/m);
+  assert.doesNotMatch(safeOutputs, /create-pull-request|push-to/);
   assert.match(source, /A human will\s+post the final report to the controller issue/);
 });
 
@@ -91,7 +91,8 @@ test("OSS agent profiles expose only the read-only GitHub tools needed for the p
   assert.match(coordinator, /"safeoutputs\/report_missing_tool"/);
   assert.doesNotMatch(coordinator, /safeoutputs\/\*|safeoutputs\/create_issue/);
 
-  const compiledProfiles = readCompiledProfiles();
+  const manifest = readCompiledManifest();
+  const compiledProfiles = Object.values(manifest.agent_metadata ?? {}).map((profile) => profile.tools ?? []);
   const compiledCoordinator = compiledProfiles.find((tools) => tools.includes("safeoutputs/noop"));
   const compiledValidator = compiledProfiles.find((tools) =>
     tools.includes("github/search_issues") && tools.includes("execute") && !tools.includes("agent")
@@ -100,4 +101,6 @@ test("OSS agent profiles expose only the read-only GitHub tools needed for the p
   assert.ok(compiledValidator, "compiled workflow must retain the restricted validator profile");
   assert.equal(compiledCoordinator.includes("safeoutputs/create_issue"), false);
   assert.equal(compiledValidator.includes("github/*"), false);
+  const safeOutputs = manifest.mcp_servers.find((server) => server.name === "safeoutputs")?.tools ?? [];
+  assert.equal(safeOutputs.includes("create_issue"), false);
 });

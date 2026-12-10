@@ -105,6 +105,7 @@ post-steps:
       test -z "$(git -C factory-target ls-files --others --exclude-standard)"
 safe-outputs:
   staged: true
+  create-issue: false
   report-failed-jobs: false
   threat-detection:
     max-ai-credits: 30
