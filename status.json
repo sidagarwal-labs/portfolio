@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-10T23:29:00.676Z",
+  "generatedAt": "2026-12-10T23:29:35.829Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -834,11 +834,15 @@
             },
             {
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
-              "currentSteps": [
-                "Checkout trusted controller policy"
-              ]
+              "currentSteps": []
             }
           ]
         },
