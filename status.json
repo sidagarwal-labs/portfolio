@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-10T23:30:04.054Z",
+  "generatedAt": "2026-12-10T23:35:23.218Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -815,7 +815,7 @@
           "id": 48672681820,
           "attempt": 1,
           "createdAt": "2026-12-10T23:28:26Z",
-          "updatedAt": "2026-12-10T23:29:35Z",
+          "updatedAt": "2026-12-10T23:34:47Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -840,10 +840,16 @@
             },
             {
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Download container images"
+                "Execute threat detection with AWF"
               ]
             }
           ]
