@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-10T23:37:28.102Z",
+  "generatedAt": "2026-12-11T07:20:42.570Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -49,10 +49,10 @@
   ],
   "runs": [
     {
-      "id": 48478360358,
+      "id": 48735454529,
       "attempt": 1,
-      "createdAt": "2026-12-10T05:17:06Z",
-      "updatedAt": "2026-12-10T05:17:08Z",
+      "createdAt": "2026-12-11T07:20:04Z",
+      "updatedAt": "2026-12-11T07:20:06Z",
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
@@ -70,19 +70,7 @@
           "currentSteps": []
         },
         {
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
           "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "name": "detection",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
@@ -94,12 +82,40 @@
           "currentSteps": []
         },
         {
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
           "name": "conclusion",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         }
       ]
+    },
+    {
+      "id": 48478360358,
+      "attempt": 1,
+      "createdAt": "2026-12-10T05:17:06Z",
+      "updatedAt": "2026-12-10T05:17:08Z",
+      "status": "completed",
+      "conclusion": "skipped",
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 48364316073,
@@ -436,10 +452,10 @@
       ],
       "runs": [
         {
-          "id": 48478360358,
+          "id": 48735454529,
           "attempt": 1,
-          "createdAt": "2026-12-10T05:17:06Z",
-          "updatedAt": "2026-12-10T05:17:08Z",
+          "createdAt": "2026-12-11T07:20:04Z",
+          "updatedAt": "2026-12-11T07:20:06Z",
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
@@ -457,19 +473,7 @@
               "currentSteps": []
             },
             {
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
               "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "name": "detection",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
@@ -481,12 +485,40 @@
               "currentSteps": []
             },
             {
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
               "name": "conclusion",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             }
           ]
+        },
+        {
+          "id": 48478360358,
+          "attempt": 1,
+          "createdAt": "2026-12-10T05:17:06Z",
+          "updatedAt": "2026-12-10T05:17:08Z",
+          "status": "completed",
+          "conclusion": "skipped",
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 48364316073,
