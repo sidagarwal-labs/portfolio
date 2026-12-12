@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T22:06:36.264Z",
+  "generatedAt": "2026-12-12T22:17:57.582Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -40,18 +40,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 158,
-      "title": "[factory] /factory: stop claiming \"Loading\" after the initial snapshot fetch fails",
-      "kind": "pull"
-    },
-    {
-      "number": 155,
-      "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
-      "kind": "issues"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 49029943314,
@@ -740,18 +729,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 158,
-          "title": "[factory] /factory: stop claiming \"Loading\" after the initial snapshot fetch fails",
-          "kind": "pull"
-        },
-        {
-          "number": 155,
-          "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
-          "kind": "issues"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 49029943314,
