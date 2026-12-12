@@ -263,7 +263,7 @@ Initial controls:
 | Overlap | One run at a time |
 | Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
-| Agent budget | 45-minute agent step (60-minute job), 60 main turns, 500 estimated AI credits shared across the job |
+| Agent budget | 45-minute agent step (60-minute job), 150 LLM invocations pooled across the coordinator and every specialist, 500 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -380,6 +380,11 @@ detection is charged on top (nominally 530, or 5.3%, per job) and, as a stop
 control rather than a hard cap, has been observed above its allowance (51.87
 credits on run 49021409133). Budget for the observed combined cost. Increasing
 admission does not enable recurring AI or create a billing ceiling.
+`max-turns` is not a coordinator-only turn count: gh-aw enforces it as one
+LLM-invocation cap pooled across the coordinator and every specialist. Repair
+run 49026733307 for #155 used all 60 at about 238 agent credits. It had a green
+independent regression and reviewer approval, then stopped before publishing.
+The cap is now 150; the credit allowance remains the binding spend control.
 Only the portfolio is currently registered. The 10,000-credit policy is intended
 to be shared across future projects, not multiplied per repository. Do not
 activate another project until shared accounting and admission cover its runs;
