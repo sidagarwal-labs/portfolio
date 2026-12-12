@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:24:29.603Z",
+  "generatedAt": "2026-12-12T20:25:26.701Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49021409133,
       "attempt": 1,
       "createdAt": "2026-12-12T20:18:19Z",
-      "updatedAt": "2026-12-12T20:23:51Z",
+      "updatedAt": "2026-12-12T20:24:56Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -77,11 +77,21 @@
         },
         {
           "name": "detection",
-          "status": "in_progress",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "conclusion",
+          "status": "queued",
           "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "currentSteps": []
         }
       ]
     },
@@ -502,7 +512,7 @@
           "id": 49021409133,
           "attempt": 1,
           "createdAt": "2026-12-12T20:18:19Z",
-          "updatedAt": "2026-12-12T20:23:51Z",
+          "updatedAt": "2026-12-12T20:24:56Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -533,11 +543,21 @@
             },
             {
               "name": "detection",
-              "status": "in_progress",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
+              "status": "queued",
               "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "currentSteps": []
             }
           ]
         },
