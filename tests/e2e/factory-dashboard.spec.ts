@@ -1,22 +1,38 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isFactorySnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
+import { isFactorySnapshot, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 const now = new Date("2026-12-09T15:00:00Z");
+const roles = [
+  { role: "coordinator", model: "claude-opus-5.5" },
+  { role: "builder", model: "claude-sonnet-5.5" }
+];
+const policy = { recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30, roles };
+const portfolioRun = {
+  id: 48215913994, attempt: 1, createdAt: "2026-12-09T02:47:47Z", updatedAt: "2026-12-09T02:57:04Z", status: "completed", conclusion: "failure",
+  branch: "non-main", agentCredits: 117.539923, detectionCredits: 43.63056, credits: 161.170483, knownCredits: 161.170483, modelsComplete: true, jobs: [],
+  models: [{ model: "claude-haiku-5.5", phase: "agent", requests: 2, credits: 1.25 }]
+};
+const sdkRun = {
+  id: 48672681820, attempt: 1, createdAt: "2026-12-09T14:40:00Z", updatedAt: "2026-12-09T14:55:00Z", status: "completed", conclusion: "failure",
+  branch: "main", agentCredits: 245.30234, detectionCredits: 0, credits: 245.30234, knownCredits: 245.30234, modelsComplete: false, jobs: [],
+  models: [{ model: "claude-opus-5.5", phase: "agent", requests: 1, credits: 245.30234 }]
+};
+const portfolioProject: FactoryProjectSnapshot = {
+  id: "portfolio", name: "Portfolio", repository: "sidagarwal-labs/portfolio", upstream: null, mode: "reviewed-repair",
+  policy, budget: { knownCredits: 161.170483, complete: true, state: "below-limit", nextEligibleAt: null },
+  backlog: [{ number: 138, title: "Keyboard focus finding", kind: "issues" }], runs: [portfolioRun]
+};
+const sdkProject: FactoryProjectSnapshot = {
+  id: "mcp-typescript-sdk", name: "MCP TypeScript SDK", repository: "sidagarwal-labs/typescript-sdk",
+  upstream: "modelcontextprotocol/typescript-sdk", mode: "staged-review", baseline: "afbf9de8303246c7af7a60fa5baa5c85fe6e20db",
+  policy: { ...policy, roles: [{ role: "oss-coordinator", model: "claude-opus-5.5" }, { role: "oss-validator", model: "claude-sonnet-5.5" }] },
+  budget: { knownCredits: 245.30234, complete: true, state: "below-limit", nextEligibleAt: null },
+  backlog: [{ number: 146, title: "MCP SDK readiness review", kind: "issues" }], runs: [sdkRun]
+};
 const snapshot: FactorySnapshot = {
-  version: 1,
-  repository: "sidagarwal-labs/portfolio",
-  generatedAt: now.toISOString(),
-  policy: {
-    recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30,
-    roles: [{ role: "coordinator", model: "claude-opus-5.5" }, { role: "builder", model: "claude-sonnet-5.5" }]
-  },
+  version: 1, repository: "sidagarwal-labs/portfolio", generatedAt: now.toISOString(), policy,
   budget: { knownCredits: 406.472823, complete: true, state: "over-limit", nextEligibleAt: "2026-12-09T22:43:30Z" },
-  backlog: [{ number: 138, title: "Keyboard focus finding", kind: "issues" }],
-  runs: [{
-    id: 48215913994, attempt: 1, createdAt: "2026-12-09T02:47:47Z", updatedAt: "2026-12-09T02:57:04Z", status: "completed", conclusion: "failure",
-    branch: "non-main", agentCredits: 117.539923, detectionCredits: 43.63056, credits: 161.170483, knownCredits: 161.170483, modelsComplete: true, jobs: [],
-    models: [{ model: "claude-haiku-5.5", phase: "agent", requests: 2, credits: 1.25 }]
-  }]
+  backlog: portfolioProject.backlog, runs: [portfolioRun], projects: [portfolioProject, sdkProject]
 };
 
 async function expectActiveLinkVisible(page: Page) {
@@ -34,25 +50,45 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("shows real-run outcomes separately from configured roles and budget, without write controls", async ({ page }) => {
+test("shows project-level work and aggregate metrics without write controls", async ({ page }) => {
   await page.goto("./factory");
   await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
   await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
   await expect(page.getByText("406.47", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Observed models" })).toContainText("claude-haiku-5.5");
-  await expect(page.getByRole("region", { name: "Observed models" })).not.toContainText("claude-opus-5.5");
+  await expect(page.getByRole("region", { name: "Observed models" })).toContainText("claude-opus-5.5");
+  await expect(page.getByRole("region", { name: "Observed models" })).toContainText("Some run/phase model records are unavailable");
   await expect(page.getByRole("region", { name: "Configured roles" })).toContainText("claude-opus-5.5");
   await expect(page.getByRole("link", { name: "#138 Keyboard focus finding" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/138");
   await expect(page.locator(".factory-runs")).toContainText("failure");
+  const projects = page.getByRole("region", { name: "Projects" });
+  const sdk = projects.locator("details").filter({ hasText: "MCP TypeScript SDK" });
+  await expect(sdk.locator("summary")).toContainText("failure");
+  await sdk.locator("summary").click();
+  await expect(sdk).toContainText("#146 MCP SDK readiness review");
+  await expect(sdk).toContainText("Run 48672681820");
+  await expect(sdk).toContainText("oss validator");
   await expect(page.getByRole("button", { name: /dispatch|merge|enable|start run/i })).toHaveCount(0);
 });
 
 test("unknown in-flight charges stay unknown while current job steps are visible", async ({ page }) => {
+  const activeRun = {
+    ...portfolioRun,
+    status: "in_progress",
+    conclusion: null,
+    credits: null,
+    agentCredits: null,
+    detectionCredits: null,
+    knownCredits: 0,
+    models: [],
+    modelsComplete: false,
+    jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }]
+  };
   const active: FactorySnapshot = {
     ...snapshot,
     budget: { knownCredits: 0, complete: false, state: "unknown", nextEligibleAt: null },
-    runs: [{ ...snapshot.runs[0], status: "in_progress", conclusion: null, credits: null, agentCredits: null, detectionCredits: null, knownCredits: 0, models: [], modelsComplete: false,
-      jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }] }]
+    runs: [activeRun],
+    projects: [{ ...portfolioProject, runs: [activeRun] }, sdkProject]
   };
   await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: active }));
   await page.goto("./factory");
@@ -118,5 +154,7 @@ test("telemetry validation rejects nested malformed values rather than crashing 
   expect(isFactorySnapshot(snapshot)).toBe(true);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], jobs: [{}] }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], models: [{ credits: -1 }] }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...sdkProject, runs: [{ ...sdkRun, models: [{ credits: -1 }] }] }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...sdkProject }, { ...sdkProject }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, repository: "another/repo" })).toBe(false);
 });

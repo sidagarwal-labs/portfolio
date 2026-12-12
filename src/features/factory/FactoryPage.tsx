@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink, RefreshCw } from "lucide-react";
+import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import LivePageShell from "../live/LivePageShell";
-import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactorySnapshot } from "./factoryData";
+import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
 const credits = (value: number | null) => value === null ? "Unreported" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -49,8 +49,26 @@ function FactoryPage() {
   }, [refresh]);
 
   const stale = snapshot !== null && (clock - Date.parse(snapshot.generatedAt) > 30 * 60000 || Date.parse(snapshot.generatedAt) > clock + 60000);
-  const active = snapshot?.runs.filter((run) => run.status !== "completed") ?? [];
-  const models = snapshot ? observedModels(snapshot.runs) : [];
+  const projectSnapshots: FactoryProjectSnapshot[] = snapshot
+    ? snapshot.projects ?? [{
+      id: "portfolio",
+      name: "Portfolio",
+      repository: "sidagarwal-labs/portfolio",
+      upstream: null,
+      mode: "reviewed-repair",
+      policy: snapshot.policy,
+      budget: snapshot.budget,
+      backlog: snapshot.backlog,
+      runs: snapshot.runs
+    }]
+    : [];
+  const runEntries = projectSnapshots.flatMap((project) => project.runs.map((run) => ({ project, run })));
+  const recentRuns = [...runEntries].sort((left, right) =>
+    Number(right.run.status !== "completed") - Number(left.run.status !== "completed") ||
+    Date.parse(right.run.updatedAt) - Date.parse(left.run.updatedAt));
+  const activeRuns = recentRuns.filter(({ run }) => run.status !== "completed");
+  const backlogEntries = projectSnapshots.flatMap((project) => project.backlog.map((item) => ({ project, item })));
+  const models = observedModels(recentRuns.map(({ run }) => run));
   const budgetState = error || stale ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
 
@@ -74,9 +92,9 @@ function FactoryPage() {
       {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
       {snapshot && <>
         <dl className="factory-stats">
-          <div><dt>Activity in snapshot</dt><dd>{active.length ? `${active.length} active run${active.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
+          <div><dt>Activity in snapshot</dt><dd>{activeRuns.length ? `${activeRuns.length} active run${activeRuns.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
           <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
-          <div><dt>Open factory work</dt><dd>{snapshot.backlog.length}</dd><small>Reviewed findings and proposed changes</small></div>
+          <div><dt>Open factory work</dt><dd>{backlogEntries.length}</dd><small>Reviewed findings and proposed changes</small></div>
           <div><dt>Recurring AI</dt><dd>{snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>No controls or credentials in this page</small></div>
         </dl>
 
@@ -90,11 +108,50 @@ function FactoryPage() {
           <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. Unlike the CLI's agent-only headline, this indicator includes observed detection charges. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
         </section>
 
+        <section className="live-section" aria-labelledby="factory-projects-title">
+          <h2 className="live-section__title" id="factory-projects-title">Projects</h2>
+          <div className="factory-projects">
+            {projectSnapshots.map((project) => {
+              const projectActiveRuns = project.runs.filter((run) => run.status !== "completed");
+              const latestRun = project.runs[0];
+              const outcome = projectActiveRuns.length ? "active" : latestRun?.conclusion ?? "no runs";
+              return <details className="factory-project live-card" key={project.id}>
+                <summary className="factory-project__summary">
+                  <strong>{project.name}</strong>
+                  <span className="factory-badge" data-outcome={outcome}>{outcome.replace(/_/g, " ")}</span>
+                  <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" />
+                  <small>{project.repository} · {project.mode === "staged-review" ? "staged review" : "reviewed repair"}</small>
+                </summary>
+                <div className="factory-project__body">
+                  {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
+                  {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
+                  <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
+                  <h3>Current task and agents</h3>
+                  {projectActiveRuns.length ? projectActiveRuns.map((run) => <div className="factory-project__run" key={run.id}>
+                    <a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a>
+                    {run.jobs.filter((job) => job.status !== "completed").map((job) =>
+                      <p key={job.name}><strong>{job.name}</strong>: {job.currentSteps.length ? job.currentSteps.join(", ") : job.status.replace(/_/g, " ")}</p>)}
+                  </div>) : <p>No active agent.</p>}
+                  <h3>Latest run</h3>
+                  {latestRun ? <p><a href={`${factoryRepository}/actions/runs/${latestRun.id}`}>Run {latestRun.id}: {latestRun.conclusion ?? latestRun.status}</a> · Updated {time(latestRun.updatedAt)}</p> : <p>No run recorded.</p>}
+                  <h3>Factory queue</h3>
+                  {project.backlog.length ? <ul className="factory-project__list">{project.backlog.map((item) =>
+                    <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>No open factory work.</p>}
+                  <h3>Configured roles</h3>
+                  <ul className="factory-project__list">{project.policy.roles.map((role) =>
+                    <li key={role.role}>{role.role.replace(/-/g, " ")} · {role.model}</li>)}</ul>
+                  <p className="factory-muted">Configured roles are not proof that each role ran.</p>
+                </div>
+              </details>;
+            })}
+          </div>
+        </section>
+
         <div className="factory-columns">
           <section className="live-card" aria-labelledby="factory-active-title">
             <h2 className="live-card__title" id="factory-active-title">Current work</h2>
-            {active.length ? active.map((run) => <div className="factory-work" key={run.id}>
-              <a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id} <ExternalLink size={13} aria-hidden="true" /></a>
+            {activeRuns.length ? activeRuns.map(({ project, run }) => <div className="factory-work" key={`${project.id}:${run.id}`}>
+              <a href={`${factoryRepository}/actions/runs/${run.id}`}>{project.name} · Run {run.id} <ExternalLink size={13} aria-hidden="true" /></a>
               <p>{run.status.replace(/_/g, " ")} / started {time(run.createdAt)}</p>
               {run.jobs.filter((job) => job.status !== "completed").map((job, index) => <p key={index}><strong>{job.name}</strong>: {job.currentSteps.length ? job.currentSteps.join(", ") : job.status.replace(/_/g, " ")}</p>)}
               <p className="factory-muted">Model usage arrives after artifact upload, not while agents are reasoning.</p>
@@ -102,8 +159,8 @@ function FactoryPage() {
           </section>
           <section className="live-card" aria-labelledby="factory-queue-title">
             <h2 className="live-card__title" id="factory-queue-title">Review queue</h2>
-            {snapshot.backlog.length ? <ul className="factory-queue">{snapshot.backlog.map((item) => <li key={item.number}>
-              <span className="factory-badge">{item.kind === "pull" ? "Pull request" : "Finding"}</span>
+            {backlogEntries.length ? <ul className="factory-queue">{backlogEntries.map(({ project, item }) => <li key={`${project.id}:${item.kind}:${item.number}`}>
+              <span className="factory-badge">{project.name} · {item.kind === "pull" ? "Pull request" : "Finding"}</span>
               <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
             </li>)}</ul> : <p>No open factory-labeled work in this snapshot.</p>}
             <p className="factory-muted">Open work pauses automatic repair discovery. Read-only website reviews do not close findings, publish patches, or bypass repair validation.</p>
@@ -113,12 +170,12 @@ function FactoryPage() {
         <section className="live-section" aria-labelledby="factory-runs-title">
           <h2 className="live-section__title" id="factory-runs-title">Recent runs</h2>
           <p className="live-section__intro">Workflow outcomes are not website-quality verdicts. Failed and staged runs still consume credits. Open a run for its report, tests, and retained evidence.</p>
-          <ol className="factory-runs">{snapshot.runs.slice(0, 20).map((run) => <li key={run.id}>
-            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
+          <ol className="factory-runs">{recentRuns.slice(0, 20).map(({ project, run }) => <li key={`${project.id}:${run.id}`}>
+            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>{project.name} / Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
             <span className="factory-badge" data-outcome={run.conclusion}>{(run.conclusion ?? run.status).replace(/_/g, " ")}</span>
             <div className="factory-run-credits"><strong>{credits(run.credits)}</strong><small>agent {credits(run.agentCredits)} + detection {credits(run.detectionCredits)}{run.attempt > 1 ? "; rerun total unverified" : ""}</small></div>
           </li>)}</ol>
-          {!snapshot.runs.length && <p className="live-empty">No factory runs have been recorded.</p>}
+          {!recentRuns.length && <p className="live-empty">No factory runs have been recorded.</p>}
         </section>
 
         <div className="factory-columns live-section">
@@ -130,12 +187,15 @@ function FactoryPage() {
               <thead><tr><th scope="col">Model / phase</th><th scope="col">Requests</th><th scope="col">Credits</th></tr></thead>
               <tbody>{models.map((model) => <tr key={`${model.phase}:${model.model}`}><th scope="row">{model.model}<small>{model.phase}</small></th><td>{model.requests}</td><td>{credits(model.credits)}</td></tr>)}</tbody>
             </table> : <p>Model-level telemetry is not available yet.</p>}
-            {snapshot.runs.some((run) => !run.modelsComplete) && <p className="factory-muted">Some run/phase model records are unavailable; this breakdown is partial.</p>}
+            {runEntries.some(({ run }) => !run.modelsComplete) && <p className="factory-muted">Some run/phase model records are unavailable; this breakdown is partial.</p>}
           </section>
           <section className="live-card" aria-labelledby="factory-roles-title">
             <h2 className="live-card__title" id="factory-roles-title">Configured roles</h2>
             <p className="factory-muted">The coordinator chooses team size, order, and parallelism. This configuration is not proof that every role ran.</p>
-            <dl className="factory-roles">{snapshot.policy.roles.map((role) => <div key={role.role}><dt>{role.role.replace(/-/g, " ")}</dt><dd>{role.model}</dd></div>)}</dl>
+            <dl className="factory-roles">{projectSnapshots.map((project) => <div key={project.id}>
+              <dt>{project.name}</dt>
+              <dd>{project.policy.roles.map((role) => `${role.role.replace(/-/g, " ")}: ${role.model}`).join("; ")}</dd>
+            </div>)}</dl>
           </section>
         </div>
       </>}

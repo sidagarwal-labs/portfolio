@@ -27,6 +27,8 @@ Use Node 24 and the repository's pinned `pnpm@10.26.1`. From the controller's
 working directory, inside the agent sandbox, run each line separately:
 
 ```sh
+node --version
+pnpm --version
 cd factory-target && git rev-parse HEAD
 cd factory-target && pnpm install --frozen-lockfile
 cd factory-target && pnpm run build:all
@@ -36,6 +38,9 @@ cd factory-target && git diff --exit-code HEAD
 cd factory-target && git status --short
 ```
 
+Require Node 24 and pnpm 10.26.1. If either version check fails or the command
+is unavailable inside the sandbox, report blocked; do not enable Corepack or
+install another package manager.
 Capture actual exit results and test counts. Never treat missing dependencies,
 network restrictions, skipped suites, or an infrastructure timeout as a passing
 baseline. Do not repair a failing upstream baseline during this read-only pilot.
@@ -50,8 +55,12 @@ This pilot does not yet authorize builders or modifying either checkout.
 
 ## Candidate selection and handoff
 
-Search both issues and open/recently merged PRs before recommending a small,
-reproducible, unassigned task. Exclude authentication/security-feature changes
+Before authorizing a run, a human must record the vetted upstream issue URL and
+duplicate-check evidence in the approved controller issue. The agent checks that
+candidate against issues and open/recently merged PRs using the existing
+approved-integrity filter. If the candidate is missing or the filtered evidence
+is insufficient, report blocked rather than choosing a substitute. The task
+must be small, reproducible, and unassigned. Exclude authentication/security-feature changes
 from this first pilot. Do not duplicate the already-covered SSE chunking issue
 modelcontextprotocol/typescript-sdk#2661 or the cancellation issue
 modelcontextprotocol/typescript-sdk#2165 without new, independently verified
