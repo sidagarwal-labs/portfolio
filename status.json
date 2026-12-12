@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T22:03:53.627Z",
+  "generatedAt": "2026-12-12T22:05:19.007Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -52,7 +52,7 @@
       "id": 49029943314,
       "attempt": 1,
       "createdAt": "2026-12-12T21:42:45Z",
-      "updatedAt": "2026-12-12T22:03:17Z",
+      "updatedAt": "2026-12-12T22:04:38Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -83,11 +83,21 @@
         },
         {
           "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
-          "currentSteps": [
-            "Setup Node.js"
-          ]
+          "currentSteps": []
         }
       ]
     },
@@ -718,7 +728,7 @@
           "id": 49029943314,
           "attempt": 1,
           "createdAt": "2026-12-12T21:42:45Z",
-          "updatedAt": "2026-12-12T22:03:17Z",
+          "updatedAt": "2026-12-12T22:04:38Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -749,11 +759,21 @@
             },
             {
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
-              "currentSteps": [
-                "Setup Node.js"
-              ]
+              "currentSteps": []
             }
           ]
         },
