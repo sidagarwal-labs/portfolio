@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T21:27:55.622Z",
+  "generatedAt": "2026-12-12T21:29:04.228Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -52,7 +52,7 @@
       "id": 49026733307,
       "attempt": 1,
       "createdAt": "2026-12-12T21:10:56Z",
-      "updatedAt": "2026-12-12T21:27:21Z",
+      "updatedAt": "2026-12-12T21:28:31Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -83,10 +83,22 @@
         },
         {
           "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute threat detection with AWF"
+            "Set up job"
           ]
         }
       ]
@@ -646,7 +658,7 @@
           "id": 49026733307,
           "attempt": 1,
           "createdAt": "2026-12-12T21:10:56Z",
-          "updatedAt": "2026-12-12T21:27:21Z",
+          "updatedAt": "2026-12-12T21:28:31Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -677,10 +689,22 @@
             },
             {
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute threat detection with AWF"
+                "Set up job"
               ]
             }
           ]
