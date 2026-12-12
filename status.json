@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T21:29:04.228Z",
+  "generatedAt": "2026-12-12T21:29:43.569Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -35,7 +35,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 275.64538,
+    "knownCredits": 559.14233,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
@@ -52,16 +52,35 @@
       "id": 49026733307,
       "attempt": 1,
       "createdAt": "2026-12-12T21:10:56Z",
-      "updatedAt": "2026-12-12T21:28:31Z",
+      "updatedAt": "2026-12-12T21:28:50Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 237.03571,
+      "detectionCredits": 46.46124,
+      "knownCredits": 283.49695,
+      "credits": 283.49695,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 50,
+          "credits": 221.19603999999995
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 46.461240000000004
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 10,
+          "credits": 15.839670000000002
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "name": "activation",
@@ -95,11 +114,9 @@
         },
         {
           "name": "conclusion",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Set up job"
-          ]
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
         }
       ]
     },
@@ -641,7 +658,7 @@
         ]
       },
       "budget": {
-        "knownCredits": 275.64538,
+        "knownCredits": 559.14233,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
@@ -658,16 +675,35 @@
           "id": 49026733307,
           "attempt": 1,
           "createdAt": "2026-12-12T21:10:56Z",
-          "updatedAt": "2026-12-12T21:28:31Z",
+          "updatedAt": "2026-12-12T21:28:50Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 237.03571,
+          "detectionCredits": 46.46124,
+          "knownCredits": 283.49695,
+          "credits": 283.49695,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 50,
+              "credits": 221.19603999999995
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 46.461240000000004
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 10,
+              "credits": 15.839670000000002
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "name": "activation",
@@ -701,11 +737,9 @@
             },
             {
               "name": "conclusion",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Set up job"
-              ]
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
             }
           ]
         },
