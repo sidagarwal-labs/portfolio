@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T21:29:43.569Z",
+  "generatedAt": "2026-12-12T21:30:24.827Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -36,8 +36,8 @@
   },
   "budget": {
     "knownCredits": 559.14233,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -52,9 +52,9 @@
       "id": 49026733307,
       "attempt": 1,
       "createdAt": "2026-12-12T21:10:56Z",
-      "updatedAt": "2026-12-12T21:28:50Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-12T21:29:25Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
       "agentCredits": 237.03571,
       "detectionCredits": 46.46124,
@@ -659,8 +659,8 @@
       },
       "budget": {
         "knownCredits": 559.14233,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -675,9 +675,9 @@
           "id": 49026733307,
           "attempt": 1,
           "createdAt": "2026-12-12T21:10:56Z",
-          "updatedAt": "2026-12-12T21:28:50Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-12T21:29:25Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
           "agentCredits": 237.03571,
           "detectionCredits": 46.46124,
