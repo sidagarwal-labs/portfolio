@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:19:47.915Z",
+  "generatedAt": "2026-12-12T20:20:26.727Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -74,7 +74,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Setup Node"
+            "Compare view baseline outside the agent sandbox"
           ]
         }
       ]
@@ -524,7 +524,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Setup Node"
+                "Compare view baseline outside the agent sandbox"
               ]
             }
           ]
