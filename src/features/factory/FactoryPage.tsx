@@ -72,13 +72,15 @@ function FactoryPage() {
   const budgetState = error || stale ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
 
+  const noSnapshotMeta = error ? "No factory snapshot is available." : "Loading public factory telemetry.";
+
   return (
     <LivePageShell
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
       lede="An adaptive Copilot team, with independent tests and review. A read-only view of its work, evidence, and estimated usage."
-      meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : "Loading public factory telemetry."}
+      meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
       <div className="factory-toolbar">
