@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:19:09.854Z",
+  "generatedAt": "2026-12-12T20:19:47.915Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49021409133,
       "attempt": 1,
       "createdAt": "2026-12-12T20:18:19Z",
-      "updatedAt": "2026-12-12T20:18:50Z",
+      "updatedAt": "2026-12-12T20:19:29Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -65,10 +65,16 @@
         },
         {
           "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Enforce shared paid admission"
+            "Setup Node"
           ]
         }
       ]
@@ -490,7 +496,7 @@
           "id": 49021409133,
           "attempt": 1,
           "createdAt": "2026-12-12T20:18:19Z",
-          "updatedAt": "2026-12-12T20:18:50Z",
+          "updatedAt": "2026-12-12T20:19:29Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -509,10 +515,16 @@
             },
             {
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Enforce shared paid admission"
+                "Setup Node"
               ]
             }
           ]
