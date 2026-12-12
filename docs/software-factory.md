@@ -261,7 +261,7 @@ Initial controls:
 | Schedule when enabled | Daily at 14:43 UTC; GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
-| Backlog | Open factory work pauses discovery; a manually selected issue is allowed only if no other factory item is open |
+| Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |

@@ -346,10 +346,14 @@ the host checks that the application checkout remains unchanged.
 ## Inspect and select
 
 1. For `investigate` mode, check recent open and closed factory issues/PRs. Do not repeat rejected work or
-   duplicate existing work. Discovery stops for any open `software-factory` item.
-   When a maintainer selected an issue, work only on that still-open labeled
-   issue, and stop if any other factory issue/PR is open. The trusted queue job
-   enforces this admission rule before the agent job. Recheck before proposing.
+   duplicate existing work. Discovery stops for any open Portfolio
+   `software-factory` item: one with no `factory-project:*` label, or exactly
+   `factory-project:portfolio`. Items labelled for another project (for example
+   `factory-project:mcp-typescript-sdk`) belong to that project's queue and do
+   not pause Portfolio discovery. When a maintainer selected an issue, work only
+   on that still-open labeled issue, and stop if any other Portfolio factory
+   issue/PR is open. The trusted queue job enforces this admission rule before
+   the agent job. Recheck before proposing.
 2. Read `/tmp/gh-aw/portfolio-browser-host.json` and run
    `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
