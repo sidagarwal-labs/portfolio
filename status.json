@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:20:26.727Z",
+  "generatedAt": "2026-12-12T20:24:29.603Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49021409133,
       "attempt": 1,
       "createdAt": "2026-12-12T20:18:19Z",
-      "updatedAt": "2026-12-12T20:19:29Z",
+      "updatedAt": "2026-12-12T20:23:51Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -71,10 +71,16 @@
         },
         {
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Compare view baseline outside the agent sandbox"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -496,7 +502,7 @@
           "id": 49021409133,
           "attempt": 1,
           "createdAt": "2026-12-12T20:18:19Z",
-          "updatedAt": "2026-12-12T20:19:29Z",
+          "updatedAt": "2026-12-12T20:23:51Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -521,10 +527,16 @@
             },
             {
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Compare view baseline outside the agent sandbox"
+                "Execute threat detection with AWF"
               ]
             }
           ]
