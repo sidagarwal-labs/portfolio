@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:49:50.773Z",
+  "generatedAt": "2026-12-12T20:50:56.424Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49023622263,
       "attempt": 1,
       "createdAt": "2026-12-12T20:40:08Z",
-      "updatedAt": "2026-12-12T20:49:16Z",
+      "updatedAt": "2026-12-12T20:50:24Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -77,11 +77,21 @@
         },
         {
           "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "currentSteps": []
         }
       ]
     },
@@ -568,7 +578,7 @@
           "id": 49023622263,
           "attempt": 1,
           "createdAt": "2026-12-12T20:40:08Z",
-          "updatedAt": "2026-12-12T20:49:16Z",
+          "updatedAt": "2026-12-12T20:50:24Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -599,11 +609,21 @@
             },
             {
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "currentSteps": []
             }
           ]
         },
