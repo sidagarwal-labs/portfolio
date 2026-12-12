@@ -375,8 +375,11 @@ The daily admission gate is 10,000 estimated credits as approved by the owner;
 the separate 30-detection stop control is unchanged. The shared per-job agent
 allowance was raised from 150 to 500 after two discovery runs (49023622263 and
 the #142 design preview) exhausted 150 before delegating a test author, builder,
-or reviewer; one job remains at most 5% of the daily admission threshold.
-Increasing admission does not enable recurring AI or create a billing ceiling.
+or reviewer. The agent allowance alone is 5% of the daily admission threshold;
+detection is charged on top (nominally 530, or 5.3%, per job) and, as a stop
+control rather than a hard cap, has been observed above its allowance (51.87
+credits on run 49021409133). Budget for the observed combined cost. Increasing
+admission does not enable recurring AI or create a billing ceiling.
 Only the portfolio is currently registered. The 10,000-credit policy is intended
 to be shared across future projects, not multiplied per repository. Do not
 activate another project until shared accounting and admission cover its runs;
