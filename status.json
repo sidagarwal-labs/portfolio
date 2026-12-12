@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:41:43.104Z",
+  "generatedAt": "2026-12-12T20:49:50.773Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49023622263,
       "attempt": 1,
       "createdAt": "2026-12-12T20:40:08Z",
-      "updatedAt": "2026-12-12T20:40:58Z",
+      "updatedAt": "2026-12-12T20:49:16Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -71,10 +71,16 @@
         },
         {
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Install the test suite's Chromium"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -562,7 +568,7 @@
           "id": 49023622263,
           "attempt": 1,
           "createdAt": "2026-12-12T20:40:08Z",
-          "updatedAt": "2026-12-12T20:40:58Z",
+          "updatedAt": "2026-12-12T20:49:16Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -587,10 +593,16 @@
             },
             {
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Install the test suite's Chromium"
+                "Execute threat detection with AWF"
               ]
             }
           ]
