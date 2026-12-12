@@ -38,7 +38,7 @@ engine:
 runs-on: ubuntu-24.04
 timeout-minutes: 45
 max-turns: 60
-max-ai-credits: 150
+max-ai-credits: 500
 max-daily-ai-credits: 10000
 concurrency:
   group: software-factory
@@ -398,7 +398,7 @@ writing the fix. Available profiles are `factory-thinker`, `factory-builder`,
 instances when warranted. Keep at most eight specialists active; this is a
 coordination instruction, not a claim that CLI billing-mode-dependent
 concurrency settings enforce a hard limit in AWF. All calls share the existing
-150-credit job budget. No specialist may recursively delegate.
+500-credit job budget. No specialist may recursively delegate.
 
 Assign precise questions and stop conditions. Use smaller read-only scouts for
 bounded lookups, stronger thinkers for uncertain or coupled changes, and

@@ -122,7 +122,7 @@ blocker, not permission for an agent to invent a fallback.
 
 The coordinator may use multiple instances of a role and adapt its plan.
 Its initial policy ceiling is eight active specialists; the budget is still
-150 estimated credits shared by the job, not 150 per specialist. Specialists
+500 estimated credits shared by the job, not 500 per specialist. Specialists
 have no delegation tools and must not start separate CLI sessions. Their
 scoped tools and explicit shared-contract instructions are in the profiles.
 
@@ -263,7 +263,7 @@ Initial controls:
 | Overlap | One run at a time |
 | Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
-| Agent budget | 45-minute agent step (60-minute job), 60 main turns, 150 estimated AI credits shared across the job |
+| Agent budget | 45-minute agent step (60-minute job), 60 main turns, 500 estimated AI credits shared across the job |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -372,8 +372,14 @@ temporary opt-in, and validates CI and deployment in the ordinary PR. This does
 not permit an autonomous repair to evade its trusted-base guards by relabeling.
 
 The daily admission gate is 10,000 estimated credits as approved by the owner;
-the shared 150-agent and separate 30-detection stop controls are unchanged.
-Increasing admission does not enable recurring AI or create a billing ceiling.
+the separate 30-detection stop control is unchanged. The shared per-job agent
+allowance was raised from 150 to 500 after two discovery runs (49023622263 and
+the #142 design preview) exhausted 150 before delegating a test author, builder,
+or reviewer. The agent allowance alone is 5% of the daily admission threshold;
+detection is charged on top (nominally 530, or 5.3%, per job) and, as a stop
+control rather than a hard cap, has been observed above its allowance (51.87
+credits on run 49021409133). Budget for the observed combined cost. Increasing
+admission does not enable recurring AI or create a billing ceiling.
 Only the portfolio is currently registered. The 10,000-credit policy is intended
 to be shared across future projects, not multiplied per repository. Do not
 activate another project until shared accounting and admission cover its runs;
@@ -393,7 +399,7 @@ change the checkout, or advance/close existing repairs. The trusted post-step
 checks HEAD and tracked/untracked changes. Existing findings are cited rather
 than duplicated, so a report-only review is permitted while repair discovery
 remains paused. Its report is retained with the run; it does not certify the
-website or automatically promote proposals into the backlog. The 150-credit
+website or automatically promote proposals into the backlog. The 500-credit
 agent allowance and manual 10,000-credit admission policy also apply.
 As with other previews, the framework can still open an `[aw]` operational
 failure issue when execution is incomplete; that is not a product finding.
