@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T21:43:19.306Z",
+  "generatedAt": "2026-12-12T21:43:59.823Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -52,7 +52,7 @@
       "id": 49029943314,
       "attempt": 1,
       "createdAt": "2026-12-12T21:42:45Z",
-      "updatedAt": "2026-12-12T21:42:50Z",
+      "updatedAt": "2026-12-12T21:43:21Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -65,11 +65,21 @@
       "jobs": [
         {
           "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
-          "currentSteps": [
-            "Check workflow lock file"
-          ]
+          "currentSteps": []
         }
       ]
     },
@@ -700,7 +710,7 @@
           "id": 49029943314,
           "attempt": 1,
           "createdAt": "2026-12-12T21:42:45Z",
-          "updatedAt": "2026-12-12T21:42:50Z",
+          "updatedAt": "2026-12-12T21:43:21Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -713,11 +723,21 @@
           "jobs": [
             {
               "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
-              "currentSteps": [
-                "Check workflow lock file"
-              ]
+              "currentSteps": []
             }
           ]
         },
