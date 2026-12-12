@@ -2,6 +2,20 @@ export const factoryRepository = "https://github.com/sidagarwal-labs/portfolio";
 export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json";
 
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
+type FactoryPolicy = {
+  recurring: boolean;
+  dailyLimit: number;
+  jobLimit: number;
+  detectionLimit: number;
+  roles: { role: string; model: string }[];
+};
+type FactoryBudget = {
+  knownCredits: number;
+  complete: boolean;
+  state: "unknown" | "over-limit" | "below-limit";
+  nextEligibleAt: string | null;
+};
+type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issues" };
 export type FactoryRun = {
   id: number;
   attempt: number;
@@ -18,25 +32,27 @@ export type FactoryRun = {
   modelsComplete: boolean;
   jobs: { name: string; status: string; conclusion: string | null; currentSteps: string[] }[];
 };
+export type FactoryProjectSnapshot = {
+  id: string;
+  name: string;
+  repository: string;
+  upstream: string | null;
+  mode: "reviewed-repair" | "staged-review";
+  baseline?: string;
+  policy: FactoryPolicy;
+  budget: FactoryBudget;
+  backlog: FactoryBacklogItem[];
+  runs: FactoryRun[];
+};
 export type FactorySnapshot = {
   version: 1;
   repository: "sidagarwal-labs/portfolio";
   generatedAt: string;
-  policy: {
-    recurring: boolean;
-    dailyLimit: number;
-    jobLimit: number;
-    detectionLimit: number;
-    roles: { role: string; model: string }[];
-  };
-  budget: {
-    knownCredits: number;
-    complete: boolean;
-    state: "unknown" | "over-limit" | "below-limit";
-    nextEligibleAt: string | null;
-  };
-  backlog: { number: number; title: string; kind: "pull" | "issues" }[];
+  policy: FactoryPolicy;
+  budget: FactoryBudget;
+  backlog: FactoryBacklogItem[];
   runs: FactoryRun[];
+  projects?: FactoryProjectSnapshot[];
 };
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -45,29 +61,60 @@ const id = (value: unknown) => numeric(value) && Number.isSafeInteger(value) && 
 const date = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
 const charge = (value: unknown) => value === null || numeric(value);
 const nullableText = (value: unknown) => value === null || typeof value === "string";
+const repositoryName = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(value);
+
+function isPolicy(value: unknown): value is FactoryPolicy {
+  return record(value) && typeof value.recurring === "boolean" &&
+    numeric(value.dailyLimit) && value.dailyLimit > 0 && numeric(value.jobLimit) && numeric(value.detectionLimit) &&
+    Array.isArray(value.roles) && value.roles.every((role: unknown) =>
+      record(role) && typeof role.role === "string" && typeof role.model === "string");
+}
+
+function isBudget(value: unknown): value is FactoryBudget {
+  return record(value) && numeric(value.knownCredits) && typeof value.complete === "boolean" &&
+    typeof value.state === "string" && ["unknown", "over-limit", "below-limit"].includes(value.state) &&
+    (value.nextEligibleAt === null || date(value.nextEligibleAt));
+}
+
+function isBacklogItem(value: unknown): value is FactoryBacklogItem {
+  return record(value) && id(value.number) && typeof value.title === "string" &&
+    (value.kind === "pull" || value.kind === "issues");
+}
+
+function isRun(value: unknown): value is FactoryRun {
+  return record(value) && id(value.id) && id(value.attempt) && date(value.createdAt) && date(value.updatedAt) &&
+    typeof value.status === "string" && nullableText(value.conclusion) && typeof value.branch === "string" &&
+    charge(value.credits) && charge(value.agentCredits) && charge(value.detectionCredits) && numeric(value.knownCredits) &&
+    typeof value.modelsComplete === "boolean" && Array.isArray(value.models) &&
+    value.models.every((model: unknown) => record(model) && typeof model.model === "string" &&
+      typeof model.phase === "string" && ["agent", "detection"].includes(model.phase) && id(model.requests) && charge(model.credits)) &&
+    Array.isArray(value.jobs) && value.jobs.every((job: unknown) => record(job) &&
+      typeof job.name === "string" && typeof job.status === "string" && nullableText(job.conclusion) &&
+      Array.isArray(job.currentSteps) && job.currentSteps.every((step: unknown) => typeof step === "string"));
+}
+
+function isProject(value: unknown): value is FactoryProjectSnapshot {
+  return record(value) && typeof value.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.id) &&
+    typeof value.name === "string" && repositoryName(value.repository) &&
+    (value.upstream === null || repositoryName(value.upstream)) &&
+    (value.mode === "reviewed-repair" || value.mode === "staged-review") &&
+    (value.baseline === undefined || (typeof value.baseline === "string" && /^[a-f0-9]{40}$/.test(value.baseline))) &&
+    isPolicy(value.policy) && isBudget(value.budget) &&
+    Array.isArray(value.backlog) && value.backlog.every(isBacklogItem) &&
+    Array.isArray(value.runs) && value.runs.every(isRun);
+}
+
+function isProjectList(value: unknown): value is FactoryProjectSnapshot[] {
+  return Array.isArray(value) && value.length > 0 && value.every(isProject) &&
+    new Set(value.map((project) => project.id)).size === value.length;
+}
 
 export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (!record(value) || value.version !== 1 || value.repository !== "sidagarwal-labs/portfolio" ||
-      !date(value.generatedAt) || !record(value.policy) || !record(value.budget)) return false;
-  const { policy, budget } = value;
-  return typeof policy.recurring === "boolean" &&
-    numeric(policy.dailyLimit) && policy.dailyLimit > 0 && numeric(policy.jobLimit) && numeric(policy.detectionLimit) &&
-    Array.isArray(policy.roles) && policy.roles.every((role: unknown) => record(role) && typeof role.role === "string" && typeof role.model === "string") &&
-    numeric(budget.knownCredits) && typeof budget.complete === "boolean" &&
-    typeof budget.state === "string" && ["unknown", "over-limit", "below-limit"].includes(budget.state) &&
-    (budget.nextEligibleAt === null || date(budget.nextEligibleAt)) &&
-    Array.isArray(value.backlog) && value.backlog.every((item: unknown) =>
-      record(item) && id(item.number) && typeof item.title === "string" && typeof item.kind === "string" && ["pull", "issues"].includes(item.kind)) &&
-    Array.isArray(value.runs) && value.runs.every((run: unknown) => record(run) &&
-      id(run.id) && id(run.attempt) && date(run.createdAt) && date(run.updatedAt) && typeof run.status === "string" &&
-      nullableText(run.conclusion) && typeof run.branch === "string" && charge(run.credits) &&
-      charge(run.agentCredits) && charge(run.detectionCredits) && numeric(run.knownCredits) &&
-      typeof run.modelsComplete === "boolean" && Array.isArray(run.models) &&
-      run.models.every((model: unknown) => record(model) && typeof model.model === "string" &&
-        typeof model.phase === "string" && ["agent", "detection"].includes(model.phase) && id(model.requests) && charge(model.credits)) &&
-      Array.isArray(run.jobs) && run.jobs.every((job: unknown) => record(job) &&
-        typeof job.name === "string" && typeof job.status === "string" && nullableText(job.conclusion) &&
-        Array.isArray(job.currentSteps) && job.currentSteps.every((step: unknown) => typeof step === "string")));
+      !date(value.generatedAt) || !isPolicy(value.policy) || !isBudget(value.budget) ||
+      !Array.isArray(value.backlog) || !value.backlog.every(isBacklogItem) ||
+      !Array.isArray(value.runs) || !value.runs.every(isRun)) return false;
+  return value.projects === undefined || isProjectList(value.projects);
 }
 
 export function observedModels(runs: FactoryRun[]): ModelUsage[] {

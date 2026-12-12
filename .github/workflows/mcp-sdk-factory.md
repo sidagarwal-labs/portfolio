@@ -47,6 +47,8 @@ tools:
     - "git status:*"
     - "git diff:*"
     - "git rev-parse:*"
+    - "node --version"
+    - "pnpm --version"
     - "pnpm install:*"
     - "pnpm run:*"
 steps:
@@ -73,6 +75,13 @@ steps:
     with:
       version: 10.26.1
       run_install: false
+      dest: ${{ runner.temp }}/gh-aw/pnpm-10.26.1
+  - name: Expose pinned pnpm on the sandbox tool-cache search path
+    run: |
+      bin="$RUNNER_TOOL_CACHE/factory-pnpm/10.26.1/bin"
+      mkdir -p "$bin"
+      ln -s "$RUNNER_TEMP/gh-aw/pnpm-10.26.1/node_modules/pnpm/bin/pnpm.cjs" "$bin/pnpm"
+      test "$("$bin/pnpm" --version)" = 10.26.1
   - name: Verify the approved target without executing its code
     id: target
     run: |
@@ -172,8 +181,10 @@ upstream comments. Do not run checkout-controlled scripts on the host: dependenc
 installation, build, lint, and tests run only inside the agent sandbox.
 
 Delegate independent baseline validation to `factory-oss-validator`. Use scouts
-only for useful bounded lookups. Investigate current contribution eligibility,
-AI disclosure rules, repository structure, and a small set of possible issues.
+only for useful bounded lookups. Evaluate only the upstream issue a human vetted
+and named in the approved controller issue. If there is no such candidate, or
+the approved-integrity filter prevents verification, report blocked; do not
+search for a substitute. Check current contribution eligibility and AI disclosure rules.
 Exclude issues already covered by proposed fixes, assigned work, or unresolved
 design/reproduction requirements. Do not label an unexecuted hypothesis a bug.
 

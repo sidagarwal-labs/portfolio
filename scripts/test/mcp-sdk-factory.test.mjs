@@ -39,10 +39,17 @@ test("OSS pilot only allows the specific sandbox baseline commands and read-only
     "git status:*",
     "git diff:*",
     "git rev-parse:*",
+    "node --version",
+    "pnpm --version",
     "pnpm install:*",
     "pnpm run:*"
   ]);
   assert.doesNotMatch(commands.join("\n"), /(?:^|[\n ])(?:git -C|git:\*|pnpm:\*|node:\*|github:\*|gh:\*)/);
+  assert.match(frontmatter, /dest: \$\{\{ runner\.temp \}\}\/gh-aw\/pnpm-10\.26\.1/);
+  const lock = readFileSync(path.join(root, ".github/workflows/mcp-sdk-factory.lock.yml"), "utf8");
+  assert.match(lock, /dest: \$\{\{ runner\.temp \}\}\/gh-aw\/pnpm-10\.26\.1/);
+  assert.match(lock, /--allow-tool shell\(node --version\)/);
+  assert.match(lock, /--allow-tool shell\(pnpm --version\)/);
 
   const permissions = frontmatter.match(/^permissions:\r?\n((?:  .*(?:\r?\n|$))+)/m)?.[1];
   assert.ok(permissions, "workflow must declare token permissions");
