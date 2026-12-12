@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T22:05:19.007Z",
+  "generatedAt": "2026-12-12T22:05:59.299Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -35,12 +35,17 @@
     ]
   },
   "budget": {
-    "knownCredits": 559.14233,
+    "knownCredits": 877.36904,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 158,
+      "title": "[factory] /factory: stop claiming \"Loading\" after the initial snapshot fetch fails",
+      "kind": "pull"
+    },
     {
       "number": 155,
       "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
@@ -52,16 +57,35 @@
       "id": 49029943314,
       "attempt": 1,
       "createdAt": "2026-12-12T21:42:45Z",
-      "updatedAt": "2026-12-12T22:04:38Z",
+      "updatedAt": "2026-12-12T22:05:07Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 267.48481,
+      "detectionCredits": 50.7419,
+      "knownCredits": 318.22671,
+      "credits": 318.22671,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 56,
+          "credits": 248.49119999999996
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 50.7419
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 12,
+          "credits": 18.99361
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "name": "activation",
@@ -95,8 +119,8 @@
         },
         {
           "name": "conclusion",
-          "status": "in_progress",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "currentSteps": []
         }
       ]
@@ -711,12 +735,17 @@
         ]
       },
       "budget": {
-        "knownCredits": 559.14233,
+        "knownCredits": 877.36904,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 158,
+          "title": "[factory] /factory: stop claiming \"Loading\" after the initial snapshot fetch fails",
+          "kind": "pull"
+        },
         {
           "number": 155,
           "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
@@ -728,16 +757,35 @@
           "id": 49029943314,
           "attempt": 1,
           "createdAt": "2026-12-12T21:42:45Z",
-          "updatedAt": "2026-12-12T22:04:38Z",
+          "updatedAt": "2026-12-12T22:05:07Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 267.48481,
+          "detectionCredits": 50.7419,
+          "knownCredits": 318.22671,
+          "credits": 318.22671,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 56,
+              "credits": 248.49119999999996
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 50.7419
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 12,
+              "credits": 18.99361
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "name": "activation",
@@ -771,8 +819,8 @@
             },
             {
               "name": "conclusion",
-              "status": "in_progress",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "currentSteps": []
             }
           ]
