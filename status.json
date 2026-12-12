@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:25:58.758Z",
+  "generatedAt": "2026-12-12T20:26:33.493Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -35,9 +35,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 0,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 86.91912,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [],
@@ -46,16 +46,29 @@
       "id": 49021409133,
       "attempt": 1,
       "createdAt": "2026-12-12T20:18:19Z",
-      "updatedAt": "2026-12-12T20:25:23Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-12T20:25:52Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 35.04854,
+      "detectionCredits": 51.87058,
+      "knownCredits": 86.91912,
+      "credits": 86.91912,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 4,
+          "credits": 35.048539999999996
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 51.870580000000004
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "name": "activation",
@@ -501,9 +514,9 @@
         ]
       },
       "budget": {
-        "knownCredits": 0,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 86.91912,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -512,16 +525,29 @@
           "id": 49021409133,
           "attempt": 1,
           "createdAt": "2026-12-12T20:18:19Z",
-          "updatedAt": "2026-12-12T20:25:23Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-12T20:25:52Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 35.04854,
+          "detectionCredits": 51.87058,
+          "knownCredits": 86.91912,
+          "credits": 86.91912,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 4,
+              "credits": 35.048539999999996
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 51.870580000000004
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "name": "activation",
