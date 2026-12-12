@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-11T12:05:44.550Z",
+  "generatedAt": "2026-12-12T05:46:10.925Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -35,7 +35,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 123.653,
+    "knownCredits": 0,
     "complete": true,
     "state": "below-limit",
     "nextEligibleAt": null
@@ -830,7 +830,7 @@
         ]
       },
       "budget": {
-        "knownCredits": 123.653,
+        "knownCredits": 0,
         "complete": true,
         "state": "below-limit",
         "nextEligibleAt": null
@@ -876,44 +876,7 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": [
-            {
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "failure",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 48383494331,
