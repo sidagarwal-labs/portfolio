@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:25:26.701Z",
+  "generatedAt": "2026-12-12T20:25:58.758Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -46,7 +46,7 @@
       "id": 49021409133,
       "attempt": 1,
       "createdAt": "2026-12-12T20:18:19Z",
-      "updatedAt": "2026-12-12T20:24:56Z",
+      "updatedAt": "2026-12-12T20:25:23Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -89,8 +89,8 @@
         },
         {
           "name": "conclusion",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "currentSteps": []
         }
       ]
@@ -512,7 +512,7 @@
           "id": 49021409133,
           "attempt": 1,
           "createdAt": "2026-12-12T20:18:19Z",
-          "updatedAt": "2026-12-12T20:24:56Z",
+          "updatedAt": "2026-12-12T20:25:23Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -555,8 +555,8 @@
             },
             {
               "name": "conclusion",
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "currentSteps": []
             }
           ]
