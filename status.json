@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-12T20:52:00.561Z",
+  "generatedAt": "2026-12-12T20:54:37.851Z",
   "policy": {
     "recurring": false,
     "dailyLimit": 10000,
@@ -40,7 +40,13 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 155,
+      "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
+      "kind": "issues"
+    }
+  ],
   "runs": [
     {
       "id": 49023622263,
@@ -585,7 +591,13 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 155,
+          "title": "[factory] /factory header says 'Loading public factory telemetry.' after the initial fetch fails",
+          "kind": "issues"
+        }
+      ],
       "runs": [
         {
           "id": 49023622263,
