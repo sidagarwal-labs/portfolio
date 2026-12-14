@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
+import { ExternalLink, RefreshCw } from "lucide-react";
 import LivePageShell from "../live/LivePageShell";
 import FactoryWorkshop from "./FactoryWorkshop";
 import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactorySnapshot } from "./factoryData";
@@ -50,6 +50,7 @@ function FactoryPage() {
   }, [refresh]);
 
   const stale = snapshot !== null && (clock - Date.parse(snapshot.generatedAt) > 30 * 60000 || Date.parse(snapshot.generatedAt) > clock + 60000);
+  const unverified = stale || error !== null;
   const projectSnapshots: FactoryProjectSnapshot[] = snapshot
     ? snapshot.projects ?? [{
       id: "portfolio",
@@ -70,7 +71,7 @@ function FactoryPage() {
   const activeRuns = recentRuns.filter(({ run }) => run.status !== "completed");
   const backlogEntries = projectSnapshots.flatMap((project) => project.backlog.map((item) => ({ project, item })));
   const models = observedModels(recentRuns.map(({ run }) => run));
-  const budgetState = error || stale ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
+  const budgetState = unverified ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
 
   const noSnapshotMeta = error ? "No factory snapshot is available." : "Loading public factory telemetry.";
@@ -80,68 +81,46 @@ function FactoryPage() {
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
-      lede="Explore each project’s factory floor, current work, and reviewed results."
+      lede="Open a room for run details and agent roles."
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
-      <div className="factory-toolbar">
-        <p>Snapshots refresh on run transitions and about every 15 minutes; GitHub can delay them. This page checks every minute.</p>
-        <button type="button" onClick={() => { void refresh(); }} disabled={loading}>
-          <RefreshCw size={15} aria-hidden="true" /> {loading ? "Refreshing..." : "Refresh data"}
-        </button>
-      </div>
-      {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
-      {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
-      {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
-      {snapshot && <>
-        <section className="live-section" aria-labelledby="factory-projects-title">
-          <h2 className="live-section__title" id="factory-projects-title">Your projects</h2>
-          <div className="factory-projects">
-            {projectSnapshots.map((project) => {
-              const projectActiveRuns = project.runs.filter((run) => run.status !== "completed");
-              const latestRun = project.runs[0];
-              const outcome = stale || error ? "unverified" : projectActiveRuns.length ? "active" : latestRun?.conclusion ?? "no runs";
-              return <details className="factory-project live-card" key={project.id}>
-                <summary className="factory-project__summary">
-                  <strong>{project.name}</strong>
-                  <span className="factory-badge" data-outcome={outcome}>{outcome.replace(/_/g, " ")}</span>
-                  <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" />
-                  <small>{project.repository} · {project.mode === "staged-review" ? "staged review" : "reviewed repair"}</small>
-                  <small>{projectActiveRuns.length ? `${projectActiveRuns.length} active workflow${projectActiveRuns.length === 1 ? "" : "s"}` : `${project.backlog.length} queued item${project.backlog.length === 1 ? "" : "s"}`}</small>
-                </summary>
-                <div className="factory-project__body">
-                  <FactoryWorkshop project={project} activeRuns={projectActiveRuns} unverified={stale || Boolean(error)} />
-                  <h3>Latest result</h3>
-                  {latestRun ? <p><a href={`${factoryRepository}/actions/runs/${latestRun.id}`}>Run {latestRun.id}: {latestRun.conclusion ?? latestRun.status}</a> · Updated {time(latestRun.updatedAt)}</p> : <p>No run recorded.</p>}
-                  <h3>Queued work</h3>
-                  {project.backlog.length ? <ul className="factory-project__list">{project.backlog.map((item) =>
-                    <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>No open factory work.</p>}
-                  <details className="factory-project__more">
-                    <summary>Project usage and setup</summary>
-                    {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
-                    {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
-                    <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
-                    <h4>Configured roles</h4>
-                    <ul className="factory-project__list">{project.policy.roles.map((role, index) =>
-                      <li key={`${role.role}:${index}`}>{role.role.replace(/-/g, " ")} · {role.model}</li>)}</ul>
-                    <p className="factory-muted">Configured roles are not proof that each role ran.</p>
-                  </details>
-                </div>
-              </details>;
-            })}
-          </div>
-        </section>
+      <section aria-labelledby="factory-projects-title">
+        <div className="factory-toolbar">
+          <h2 id="factory-projects-title">Your projects</h2>
+          <button type="button" onClick={() => { void refresh(); }} disabled={loading}>
+            <RefreshCw size={15} aria-hidden="true" /> {loading ? "Refreshing..." : "Refresh data"}
+          </button>
+        </div>
+        {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
+        {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
+        {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
+        {snapshot && <div className="factory-projects">
+          {projectSnapshots.map((project, index) => (
+            <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} key={project.id}>
+              <details className="factory-project__more">
+                <summary>Project usage and setup</summary>
+                <p>{project.repository} · {project.mode === "staged-review" ? "read-only pilot" : "reviewed repair"}</p>
+                {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
+                {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
+                <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
+              </details>
+            </FactoryWorkshop>
+          ))}
+        </div>}
+      </section>
 
-        <details className="factory-details">
+      {snapshot && <details className="factory-details">
           <summary>
             <span>Run history, usage &amp; guardrails</span>
-            <span className="factory-details__hint">{budgetState} · recurring AI {snapshot.policy.recurring ? "enabled" : "disabled"}</span>
+            <span className="factory-details__hint">{budgetState} · {unverified ? "Activity unverified" : `Portfolio schedule ${snapshot.policy.recurring ? "on" : "off"}`}</span>
           </summary>
+          <p className="factory-muted">Snapshots refresh on run transitions and about every 15 minutes; GitHub can delay them. This page checks every minute. Refreshing does not run an agent.</p>
           <dl className="factory-stats">
-            <div><dt>Activity in snapshot</dt><dd>{activeRuns.length ? `${activeRuns.length} active run${activeRuns.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
+            <div><dt>Activity in snapshot</dt><dd>{unverified ? "Unverified" : activeRuns.length ? `${activeRuns.length} active run${activeRuns.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
             <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
             <div><dt>Open factory work</dt><dd>{backlogEntries.length}</dd><small>Reviewed findings and proposed changes</small></div>
-            <div><dt>Recurring AI</dt><dd>{snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>No controls or credentials in this page</small></div>
+            <div><dt>Portfolio schedule</dt><dd>{unverified ? "Unverified" : snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>Read-only pilots require a manual run</small></div>
           </dl>
 
           <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
@@ -157,7 +136,7 @@ function FactoryPage() {
           <div className="factory-columns">
           <section className="live-card" aria-labelledby="factory-active-title">
             <h2 className="live-card__title" id="factory-active-title">Current work</h2>
-            {activeRuns.length ? activeRuns.map(({ project, run }) => <div className="factory-work" key={`${project.id}:${run.id}`}>
+            {unverified ? <p>Check Actions for current work.</p> : activeRuns.length ? activeRuns.map(({ project, run }) => <div className="factory-work" key={`${project.id}:${run.id}`}>
               <a href={`${factoryRepository}/actions/runs/${run.id}`}>{project.name} · Run {run.id} <ExternalLink size={13} aria-hidden="true" /></a>
               <p>{run.status.replace(/_/g, " ")} / started {time(run.createdAt)}</p>
               {run.jobs.filter((job) => job.status !== "completed").map((job, index) => <p key={index}><strong>{job.name}</strong>: {job.currentSteps.length ? job.currentSteps.join(", ") : job.status.replace(/_/g, " ")}</p>)}
@@ -167,10 +146,10 @@ function FactoryPage() {
           <section className="live-card" aria-labelledby="factory-queue-title">
             <h2 className="live-card__title" id="factory-queue-title">Review queue</h2>
             {backlogEntries.length ? <ul className="factory-queue">{backlogEntries.map(({ project, item }) => <li key={`${project.id}:${item.kind}:${item.number}`}>
-              <span className="factory-badge">{project.name} · {item.kind === "pull" ? "Pull request" : "Finding"}</span>
+              <span className="factory-badge">{project.name} · {item.kind === "pull" ? "Pull request" : project.mode === "staged-review" ? "Pilot" : "Finding"}</span>
               <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
             </li>)}</ul> : <p>No open factory-labeled work in this snapshot.</p>}
-            <p className="factory-muted">Open work pauses automatic repair discovery. Read-only website reviews do not close findings, publish patches, or bypass repair validation.</p>
+            <p className="factory-muted">Only open Portfolio work pauses automatic repair discovery. Read-only reviews do not close findings or publish patches.</p>
           </section>
         </div>
 
@@ -205,8 +184,7 @@ function FactoryPage() {
             </div>)}</dl>
           </section>
         </div>
-        </details>
-      </>}
+        </details>}
     </LivePageShell>
   );
 }
