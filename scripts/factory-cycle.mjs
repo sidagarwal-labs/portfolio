@@ -39,17 +39,30 @@ const topics = [
   ["loading and error states", /\b(load\w*|failure|error|unavailable|offline)\b/i]
 ];
 
-export function learningBrief(items, now) {
-  const outcomes = projectItems(items, "portfolio")
+export async function readLearningBrief(github, now = Date.now()) {
+  const { data } = await github.rest.issues.listForRepo({
+    ...repo, state: "closed", labels: "software-factory", sort: "updated", direction: "desc", per_page: 50
+  });
+  const items = projectItems(data, "portfolio")
     .filter((item) => item.state === "closed" && positive(item.number) &&
       [repo.owner, bot].includes(item.user?.login) && !item.labels.some((tag) => tag.name === "factory-design-approved"))
-    .slice(0, 12)
-    .map((item) => ({
-      number: item.number,
-      outcome: item.pull_request ? (item.pull_request.merged_at ? "merged" : "declined")
-        : item.state_reason === "completed" ? "resolved" : "declined",
-      areas: topics.filter(([, pattern]) => pattern.test(item.title)).map(([area]) => area)
-    }));
+    .slice(0, 12);
+  const outcomes = [];
+  for (const item of items) {
+    let outcome = item.state_reason === "completed" ? "resolved" : "declined";
+    if (item.pull_request) {
+      let mergedAt = item.pull_request.merged_at;
+      if (mergedAt === undefined) {
+        const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: item.number });
+        if (pr.state !== "closed") continue;
+        mergedAt = pr.merged_at;
+      }
+      if (mergedAt !== null && !Number.isFinite(Date.parse(mergedAt))) throw new Error("Unknown factory PR outcome.");
+      outcome = mergedAt === null ? "declined" : "merged";
+    }
+    const areas = topics.filter(([, pattern]) => pattern.test(item.title)).map(([area]) => area);
+    outcomes.push({ number: item.number, outcome, areas });
+  }
   // Alternate coverage gaps with a full rotation so no area is permanently excluded.
   const slot = Math.floor(slotStart(now) / slotLength);
   const start = Math.floor(slot / 2) % topics.length;
@@ -57,13 +70,6 @@ export function learningBrief(items, now) {
   const cost = (area) => outcomes.reduce((sum, item) =>
     sum + (item.areas.includes(area) ? (item.outcome === "declined" ? 3 : 1) : 0), 0);
   return { focus: slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0], outcomes };
-}
-
-export async function readLearningBrief(github, now = Date.now()) {
-  const { data } = await github.rest.issues.listForRepo({
-    ...repo, state: "closed", labels: "software-factory", sort: "updated", direction: "desc", per_page: 50
-  });
-  return learningBrief(data, now);
 }
 
 export async function requestMissedSlot(github, now = Date.now()) {

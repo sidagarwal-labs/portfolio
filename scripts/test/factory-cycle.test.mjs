@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { automaticSlot, checkNewDraft, learningBrief, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { automaticSlot, checkNewDraft, readLearningBrief, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -18,7 +18,7 @@ function client({ runs = [], total = runs.length, status = snapshot, items = [] 
     paginate: () => items,
     rest: {
       repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify(status)).toString("base64") } }) },
-      issues: {}, pulls: {},
+      issues: { listForRepo: () => ({ data: items }) }, pulls: {},
       actions: {
         listWorkflowRuns: () => ({ data: { total_count: total, workflow_runs: runs } }),
         createWorkflowDispatch: (call) => calls.push(call)
@@ -59,7 +59,20 @@ test("missed-slot recovery refuses stale, active, partial and over-limit evidenc
     [["portfolio-factory.lock.yml", "main", { mode: "investigate", publish: "true" }]]);
 });
 
-test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", () => {
+test("a sparse issue summary cannot turn an accepted PR into a rejection", async () => {
+  const { github } = client({ items: [
+    { number: 158, state: "closed", title: "Loading state", labels: [], user: bot, pull_request: { url: "untrusted" } }
+  ] });
+  github.rest.pulls.get = (params) => {
+    assert.deepEqual(params, { owner: owner.login, repo: "portfolio", pull_number: 158 });
+    return { data: { state: "closed", merged_at: "2026-12-12T22:17:20Z" } };
+  };
+  assert.equal((await readLearningBrief(github, now)).outcomes[0].outcome, "merged");
+  github.rest.pulls.get = () => ({ data: { state: "closed" } });
+  await assert.rejects(readLearningBrief(github, now), /Unknown factory PR outcome/);
+});
+
+test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {
   const item = { number: 41, state: "closed", labels: [], user: owner, title: "Keyboard focus: DO_NOT_COPY" };
   const results = [
     { ...item, state_reason: "not_planned" },
@@ -68,9 +81,10 @@ test("reviewed outcomes shift the next focus without importing arbitrary text or
     { ...item, number: 44, labels: ["factory-project:mcp-typescript-sdk"] }
   ];
   const slots = Array.from({ length: 12 }, (_, i) => now + i * 6 * 3_600_000);
-  const briefs = slots.map((time) => learningBrief(results, time));
+  const briefs = await Promise.all(slots.map((time) => readLearningBrief(client({ items: results }).github, time)));
+  const empty = await Promise.all(slots.map((time) => readLearningBrief(client().github, time)));
   assert.deepEqual(briefs[0].outcomes.map(({ number, outcome }) => [number, outcome]), [[41, "declined"], [42, "merged"]]);
-  assert.ok(briefs.some((brief, index) => brief.focus !== learningBrief([], slots[index]).focus));
+  assert.ok(briefs.some((brief, index) => brief.focus !== empty[index].focus));
   assert.equal(new Set(briefs.map((brief) => brief.focus)).size, 6);
   assert.equal(JSON.stringify(briefs).includes("DO_NOT_COPY"), false);
 });
