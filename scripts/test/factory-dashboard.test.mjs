@@ -34,6 +34,26 @@ test("publishes only selected metadata, including failed-run charges, not logs o
   assert.equal(JSON.stringify(result).includes("DO_NOT_PUBLISH"), false);
 });
 
+test("active work carries a known trigger and numeric job link, never a raw title, URL, or past step", () => {
+  const job = {
+    id: 42, name: "agent", status: "in_progress", conclusion: null, html_url: "DO_NOT_PUBLISH",
+    steps: [{ name: "Setup", status: "completed" }, { name: "Execute GitHub Copilot CLI", status: "in_progress" }]
+  };
+  const active = (event, id) => snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({ event, display_title: "DO_NOT_PUBLISH", status: "in_progress", conclusion: null })] },
+    jobsByRun: new Map([[1, [{ ...job, id }]]])
+  }).runs[0];
+  const result = active("schedule", job.id);
+  assert.equal(result.event, "schedule");
+  assert.equal(result.jobs[0].id, 42);
+  assert.deepEqual(result.jobs[0].currentSteps, ["Execute GitHub Copilot CLI"]);
+  assert.equal(JSON.stringify(result).includes("DO_NOT_PUBLISH"), false);
+  assert.equal(active("workflow_dispatch", 43).event, "workflow_dispatch");
+  const unknown = active("DO_NOT_PUBLISH", "DO_NOT_PUBLISH");
+  assert.equal(unknown.event, undefined);
+  assert.equal(unknown.jobs[0].id, undefined);
+});
+
 test("missing usage, mismatched attempts, active work and truncated windows never imply a zero-cost ready state", () => {
   for (const entry of [usage({ aic: null }), usage({ aic_coverage: "unknown" }), usage({ repository: "another/repo" }), usage({ run_attempt: "2" })]) {
     const result = snapshot({ report: { runs: [entry] } });

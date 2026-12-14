@@ -55,20 +55,18 @@ function WallDecor({ night }: { night: boolean }) {
 
 function Operator({ night, right }: { night: boolean; right: boolean }) {
   const glasses = night === right;
-  const skin = glasses ? "#ffc597" : "#c67c59";
   const hair = glasses ? (night ? "#be6744" : "#773f39") : "#342c46";
   const shirt = right ? (night ? "#e39449" : "#42b2a1") : night ? "#a38de0" : "#e4745f";
   return (
-    <g>
-      <path fill="#1d1c2e" d="M51 69V56h3v-3h24v3h2v13z" />
-      <path fill="#45405d" d="M53 67V56h25v11z" />
+    <g className="factory-worker">
       <path fill="#201c2a" d="M53 70v-7h2v-3h4v-3h14v3h4v3h2v7z" />
       <path fill={shirt} d="M55 69v-5h2v-2h5v-2h8v2h5v2h2v5z" />
       <path fill="#fff1cb" d="M61 61h10v2h-2v2h-2v2h-2v-2h-2v-2h-2z" />
       <path fill="#211d30" d="M53 54v-9h2v-5h3v-2h4v-2h9v2h4v2h2v4h2v11h-3v3h-4v3H60v-2h-3v-5z" />
-      <path fill={skin} d="M56 46h17v4h3v4h-3v3h-2v2H60v-2h-2v-4h-2z" />
+      <path fill="currentColor" d="M56 46h17v4h3v4h-3v3h-2v2H60v-2h-2v-4h-2z" />
       <path fill="#913f45" opacity=".4" d="M58 53h3v2h-3zM69 53h3v2h-3zM61 58h10v1H61z" />
-      <path fill="#2a2234" d="M60 50h2v3h-2zM68 50h2v3h-2zM64 55h3v1h-3z" />
+      <path className="factory-worker__eyes" fill="#2a2234" d="M60 50h2v3h-2zM68 50h2v3h-2z" />
+      <path fill="#2a2234" d="M64 55h3v1h-3z" />
       <path fill={hair} d="M55 48v-4h2v-3h3v-2h4v-1h6v2h4v2h2v3h1v4h-4v-2h-3v-2h-2v2h-6v-2h-2v2h-2v1z" />
       {glasses ? <>
         <path fill="#412736" d="M54 45h2v-3h1v-2h3v-3h9v1h5v2h2v3h-3v-1h-9v1h-6v2z" />
@@ -91,8 +89,9 @@ function Operator({ night, right }: { night: boolean; right: boolean }) {
 }
 
 function Desk({ night, right }: { night: boolean; right: boolean }) {
+  const skin = night === right ? "#ffc597" : "#c67c59";
   return (
-    <g transform={right ? "translate(200 0) scale(-1 1)" : undefined}>
+    <g className="factory-desk" color={skin} data-side={right ? "right" : "left"} transform={right ? "translate(200 0) scale(-1 1)" : undefined}>
       <path fill="#211c33" d="M10 85h80v3H10zM13 76h74v11H13z" />
       <path fill="#985757" d="M15 78h18v7H15zM82 78h3v7h-3z" />
       <path fill="#57364b" d="M15 81h18v1H15zM35 78h44v2H35z" />
@@ -117,13 +116,25 @@ function Desk({ night, right }: { night: boolean; right: boolean }) {
         <path fill="#ffce87" d="M26 51h2v2h-2zM41 52h3v1h-3z" />
       </>}
       <path fill="#90dec6" d="M44 61h2v1h-2z" />
+      <path fill="#1d1c2e" d="M51 69V56h3v-3h24v3h2v13z" />
+      <path fill="#45405d" d="M53 67V56h25v11z" />
       <Operator night={night} right={right} />
-      <path fill="#46344b" d="M48 68h25v4H48zM78 63h8v2h2v4h-2v2h-8z" />
-      <path fill="#d7c8c0" d="M49 69h23v2H49zM79 64h6v1h2v3h-2v2h-6z" />
-      <path fill="#fff4cc" d="M79 64h6v1h-6zM79 65h3v4h-3z" />
-      <path fill="#795252" d="M80 65h4v1h-4zM86 66h1v2h-1z" />
-      <path fill="#29273d" d="M53 66h4v-1h5v2h2v3H53zM68 66h5v-1h3v5h-9v-3h1z" />
-      <path fill={night === right ? "#ffc597" : "#c67c59"} d="M56 67h6v2h-6zM69 67h5v2h-5z" />
+      <path fill="#46344b" d="M48 68h25v4H48z" />
+      <path fill="#d7c8c0" d="M49 69h23v2H49z" />
+      <g className="factory-worker__typing">
+        <path fill="#29273d" d="M53 66h4v-1h5v2h2v3H53z" />
+        <path fill="currentColor" d="M56 67h6v2h-6z" />
+      </g>
+      <g className="factory-worker__reach">
+        <path fill="#29273d" d="M68 66h5v-1h3v5h-9v-3h1z" />
+        <path fill="currentColor" d="M69 67h5v2h-5z" />
+      </g>
+      <g className="factory-worker__cup">
+        <path fill="#46344b" d="M78 63h8v2h2v4h-2v2h-8z" />
+        <path fill="#d7c8c0" d="M79 64h6v1h2v3h-2v2h-6z" />
+        <path fill="#fff4cc" d="M79 64h6v1h-6zM79 65h3v4h-3z" />
+        <path fill="#795252" d="M80 65h4v1h-4zM86 66h1v2h-1z" />
+      </g>
       <path fill="#242135" d="M11 59h5v4h4v6h-9z" />
       <path fill="#74ad8f" d="M12 60h3v5h-3zM16 63h2v2h-2z" />
       <path fill="#f6c585" d="M12 65h7v1h-7z" />

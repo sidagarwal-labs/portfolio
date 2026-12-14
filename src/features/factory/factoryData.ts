@@ -19,6 +19,7 @@ type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issue
 export type FactoryRun = {
   id: number;
   attempt: number;
+  event?: "schedule" | "workflow_dispatch";
   createdAt: string;
   updatedAt: string;
   status: string;
@@ -30,7 +31,7 @@ export type FactoryRun = {
   credits: number | null;
   models: ModelUsage[];
   modelsComplete: boolean;
-  jobs: { name: string; status: string; conclusion: string | null; currentSteps: string[] }[];
+  jobs: { id?: number; name: string; status: string; conclusion: string | null; currentSteps: string[] }[];
 };
 export type FactoryProjectSnapshot = {
   id: string;
@@ -83,12 +84,13 @@ function isBacklogItem(value: unknown): value is FactoryBacklogItem {
 
 function isRun(value: unknown): value is FactoryRun {
   return record(value) && id(value.id) && id(value.attempt) && date(value.createdAt) && date(value.updatedAt) &&
+    (value.event === undefined || value.event === "schedule" || value.event === "workflow_dispatch") &&
     typeof value.status === "string" && nullableText(value.conclusion) && typeof value.branch === "string" &&
     charge(value.credits) && charge(value.agentCredits) && charge(value.detectionCredits) && numeric(value.knownCredits) &&
     typeof value.modelsComplete === "boolean" && Array.isArray(value.models) &&
     value.models.every((model: unknown) => record(model) && typeof model.model === "string" &&
       typeof model.phase === "string" && ["agent", "detection"].includes(model.phase) && id(model.requests) && charge(model.credits)) &&
-    Array.isArray(value.jobs) && value.jobs.every((job: unknown) => record(job) &&
+    Array.isArray(value.jobs) && value.jobs.every((job: unknown) => record(job) && (job.id === undefined || id(job.id)) &&
       typeof job.name === "string" && typeof job.status === "string" && nullableText(job.conclusion) &&
       Array.isArray(job.currentSteps) && job.currentSteps.every((step: unknown) => typeof step === "string"));
 }
