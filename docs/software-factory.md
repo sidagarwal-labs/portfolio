@@ -15,13 +15,47 @@ manual run / opt-in six-hour schedule
        <-> evidence, design decisions, tests, and independent reviewers
   -> integrated patch + frozen regressions + full validation + review
   -> preview, or a draft PR
-  -> human marks Ready -> independent baseline/candidate CI -> human review/merge
-  -> existing Pages deployment -> next cycle
+  -> automatic draft validation on the verified head and base
+  -> human marks Ready -> PR-bound CI -> human review/merge
+  -> existing Pages deployment -> decisions and regressions inform the next cycle
 ```
 
 An uncertain or subjective improvement becomes a finding issue instead of a
-code change. "Nothing worth changing" is a valid result. No automatic merging,
-deployment, upstream contributions, or infinite repair loop is configured.
+code change. "Nothing worth changing" is a valid result. The factory does not
+merge its own work, contact upstream or run an unbounded repair loop.
+
+### What runs without an operator
+
+[Factory cycle](../.github/workflows/factory-cycle.yml) listens for a successful
+15-minute dashboard heartbeat on `main`. The dashboard refresh itself never
+dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
+
+- **Portfolio:** cron gets the first 30 minutes of each six-hour slot starting
+  at 00:21, 06:21, 12:21 and 18:21 UTC. If there is no Portfolio attempt on
+  `main` in that slot, fresh complete below-limit usage, no active projects
+  and no open Portfolio work, the controller can request one catch-up run.
+  The trusted queue checks the slot again before inference. An earlier attempt
+  (including manual, skipped or failed) suppresses recovery. Late cron events
+  do not authorize a second paid run. Keep the [slot offset](../scripts/factory-cycle.mjs)
+  aligned with the compiled schedule. Recovery uses dispatch, so the shared
+  queue check, not gh-aw's native daily guard, is mandatory.
+- **Feedback:** the controller selects up to twelve recent closed Portfolio
+  factory items authored by the owner or Actions. It passes only IDs, outcomes
+  and recognized topic names to the coordinator, not issue text. Alternate
+  slots favor areas with fewer recent resolutions and penalize declined
+  proposals; a full rotation prevents starvation. The agent must use prior
+  regressions and avoid repeating rejected proposals. The dashboard shows
+  this suggestion, not an assignment. This is feedback through GitHub history
+  and tests, not model retraining or self-editing permissions.
+- **Draft CI:** after successful Portfolio execution, a new same-repository
+  bot draft linked to that run can trigger `Test portfolio` on trusted `main`.
+  It validates the draft identity and both merge parents before running the
+  existing frozen-test and baseline/candidate checks without write credentials.
+  This early result does not replace the PR-bound check on Ready for review.
+- **SDK:** deterministic scouting and duplicate checks cost no AI credits.
+  [One owner decision in #146](factory-projects/mcp-typescript-sdk.md#candidate-selection-and-handoff)
+  can authorize a single read-only pilot. Manually running **Factory cycle**
+  requests a scout pass, not a paid Portfolio run or an approval.
 
 The workflow source is
 [portfolio-factory.md](../.github/workflows/portfolio-factory.md).
@@ -53,9 +87,10 @@ public feed. An open issue is not proof that a run is working on it.
 
 Each pixel-art room separates the current state from the last outcome, such
 as **skipped** or **failure**. Open it for the queue and configured roles.
-**Needs input** means a manual pilot ticket is open with no active run, not
-that someone is reviewing a PR. An actual open PR is marked **PR review**.
-The Portfolio schedule never starts the read-only SDK pilot.
+**Watching** means the SDK scout is looking and nobody needs to respond.
+Only a fresh screened lead gets **Owner decision**, with the exact commands
+and a link to the owner's ticket. An open pilot ticket alone never counts
+as a pending approval. An actual open PR is marked **PR review**.
 
 Idle characters blink, shift and take coffee breaks. Only a fresh snapshot
 with an `agent` job `in_progress` triggers typing, the robot and conveyor.
@@ -84,7 +119,8 @@ refresh failure. It is not a live agent heartbeat.
 
 The pinned gh-aw reporting CLI reads usage artifacts; the
 [collector](../scripts/factory-dashboard.mjs) selects only public run and job IDs,
-scheduled/manual triggers, outcomes, current job steps, factory issue/PR titles, configured model IDs, and
+scheduled/dispatch triggers, outcomes, current job steps, factory issue/PR titles, configured model IDs,
+scout status and counts, decision IDs, topic guidance and
 observed per-model request/credit aggregates. It never publishes prompts, tool
 arguments, transcripts, account-wide billing, or raw artifacts. Only sanitized
 `status.json` is committed to the separate `factory-status` branch. That branch
@@ -343,8 +379,8 @@ window permits it. See the [upstream guardrail implementation](https://github.co
 7. Once satisfied, run manually with **publish** checked. Review the draft PR or
    finding. On a PR, mark **Ready for review** yourself to trigger
    [Test portfolio](../.github/workflows/test-portfolio.yml), then wait for its
-   `test` check before merging. **The Actions-token-created PR does not
-   automatically start CI on creation.**
+   `test` check before merging. The separate draft check is dispatched by
+   Factory cycle, not the Actions-token-created `pull_request` event.
 8. Configure a branch rule for `main` requiring the `test` check and human review
    if available for your repository. The setup files do not install branch rules
    or prevent a maintainer from bypassing them.
@@ -411,10 +447,8 @@ LLM-invocation cap pooled across the coordinator and every specialist. Repair
 run 49026733307 for #155 used all 60 at about 238 agent credits. It had a green
 independent regression and reviewer approval, then stopped before publishing.
 The cap is now 150; the credit allowance remains the binding spend control.
-Only the portfolio is currently registered. The 10,000-credit policy is intended
-to be shared across future projects, not multiplied per repository. Do not
-activate another project until shared accounting and admission cover its runs;
-the current collector does not aggregate other workflows or account billing.
+Portfolio and the read-only SDK pilot share the same 10,000-credit admission
+threshold. It is not multiplied per repository or an account-wide invoice cap.
 
 ### Reviewing the website without changing it
 
@@ -446,9 +480,11 @@ failure issue when execution is incomplete; that is not a product finding.
   removing a label does not approve a proposal.
 - An open draft PR also pauses new investigations. Fix/review it rather than
   accumulating automated PRs. Closed/rejected items inform later runs.
-- Disable recurring runs by deleting the variable or setting it to `false`.
-  Manual dispatch still works. To stop everything, disable **Portfolio software factory**
-  in Actions and cancel any running job. Disabling a workflow does not cancel an
+- Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`
+  or setting it to `false`. Manual Portfolio dispatch still works. Closing
+  #146 or removing its pilot approval label stops SDK scouting. To stop
+  everything, disable **Factory cycle** and the paid workflows in Actions
+  and cancel running jobs. Disabling a workflow does not cancel an
   already-running job; it may still publish until cancelled.
 - If auth, networking, accounting, or browser provisioning fails, inspect the
   Actions logs. Do not widen permissions or disable the firewall/detection to get

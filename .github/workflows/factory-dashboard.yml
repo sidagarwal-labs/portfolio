@@ -51,11 +51,16 @@ jobs:
         with:
           script: |
             const fs = require('node:fs');
-            const content = fs.readFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, 'utf8');
-            const snapshot = JSON.parse(content);
+            const snapshot = JSON.parse(fs.readFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, 'utf8'));
             if (snapshot.version !== 1 || snapshot.repository !== process.env.GITHUB_REPOSITORY) {
               throw new Error('Unexpected public snapshot identity');
             }
+            const { readLearningBrief } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const { focus, outcomes } = await readLearningBrief(github);
+            snapshot.projects.find(project => project.id === 'portfolio').learning = {
+              focus, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
+            };
+            const content = `${JSON.stringify(snapshot, null, 2)}\n`;
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;

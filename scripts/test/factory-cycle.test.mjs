@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { automaticSlot, checkNewDraft, readLearningBrief, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { repository } from "../factory-dashboard.mjs";
+
+const now = Date.parse("2026-12-14T13:00:00Z");
+const bot = { login: "github-actions[bot]" };
+const owner = { login: "sidagarwal-labs" };
+const snapshot = {
+  version: 1, repository, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000 },
+  budget: { state: "below-limit", complete: true, knownCredits: 45 },
+  projects: ["portfolio", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
+};
+
+function client({ runs = [], total = runs.length, status = snapshot, items = [] } = {}) {
+  const calls = [];
+  const github = {
+    paginate: () => items,
+    rest: {
+      repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify(status)).toString("base64") } }) },
+      issues: { listForRepo: () => ({ data: items }) }, pulls: {},
+      actions: {
+        listWorkflowRuns: () => ({ data: { total_count: total, workflow_runs: runs } }),
+        createWorkflowDispatch: (call) => calls.push(call)
+      }
+    }
+  };
+  return { github, calls };
+}
+
+test("only the first attempt in a UTC slot is admitted, including late cron and heartbeat races", async () => {
+  const start = Date.parse("2026-12-14T12:21:00Z");
+  assert.equal(slotStart(start), start);
+  assert.equal(slotStart(start - 1), start - 6 * 3_600_000);
+  assert.equal(await automaticSlot(client().github, null, start + 29 * 60_000), false);
+  const { github } = client({ runs: [{ id: 20 }, { id: 19 }] });
+  assert.equal(await automaticSlot(github, 19, now), true);
+  assert.equal(await automaticSlot(github, 20, now), false);
+  await assert.rejects(automaticSlot(github, 21, now), /not visible/);
+  await assert.rejects(automaticSlot(client({ total: 1 }).github, null, now), /Incomplete/);
+});
+
+test("missed-slot recovery refuses stale, active, partial and over-limit evidence or an open Portfolio item", async () => {
+  for (const override of [
+    { runs: [{ id: 55 }] }, { items: [{ number: 5, labels: [] }] },
+    { status: { ...snapshot, generatedAt: new Date(now - 31 * 60_000).toISOString() } },
+    { status: { ...snapshot, policy: { ...snapshot.policy, recurring: false } } },
+    { status: { ...snapshot, budget: { ...snapshot.budget, knownCredits: 10000 } } },
+    { status: { ...snapshot, budget: { ...snapshot.budget, complete: false } } },
+    { status: { ...snapshot, projects: [snapshot.projects[0], { ...snapshot.projects[1], runs: [{ status: "queued" }] }] } }
+  ]) {
+    const { github, calls } = client(override);
+    await requestMissedSlot(github, now);
+    assert.deepEqual(calls, []);
+  }
+  const { github, calls } = client({ items: [{ number: 146, labels: ["factory-project:mcp-typescript-sdk"] }] });
+  await requestMissedSlot(github, now);
+  assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),
+    [["portfolio-factory.lock.yml", "main", { mode: "investigate", publish: "true" }]]);
+});
+
+test("a sparse issue summary cannot turn an accepted PR into a rejection", async () => {
+  const { github } = client({ items: [
+    { number: 158, state: "closed", title: "Loading state", labels: [], user: bot, pull_request: { url: "untrusted" } }
+  ] });
+  github.rest.pulls.get = (params) => {
+    assert.deepEqual(params, { owner: owner.login, repo: "portfolio", pull_number: 158 });
+    return { data: { state: "closed", merged_at: "2026-12-12T22:17:20Z" } };
+  };
+  assert.equal((await readLearningBrief(github, now)).outcomes[0].outcome, "merged");
+  github.rest.pulls.get = () => ({ data: { state: "closed" } });
+  await assert.rejects(readLearningBrief(github, now), /Unknown factory PR outcome/);
+});
+
+test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {
+  const item = { number: 41, state: "closed", labels: [], user: owner, title: "Keyboard focus: DO_NOT_COPY" };
+  const results = [
+    { ...item, state_reason: "not_planned" },
+    { ...item, number: 42, title: "Mobile display", user: bot, pull_request: { merged_at: "2026-11-07T12:00:00Z" } },
+    { ...item, number: 43, user: { login: "other" } },
+    { ...item, number: 44, labels: ["factory-project:mcp-typescript-sdk"] }
+  ];
+  const slots = Array.from({ length: 12 }, (_, i) => now + i * 6 * 3_600_000);
+  const briefs = await Promise.all(slots.map((time) => readLearningBrief(client({ items: results }).github, time)));
+  const empty = await Promise.all(slots.map((time) => readLearningBrief(client().github, time)));
+  assert.deepEqual(briefs[0].outcomes.map(({ number, outcome }) => [number, outcome]), [[41, "declined"], [42, "merged"]]);
+  assert.ok(briefs.some((brief, index) => brief.focus !== empty[index].focus));
+  assert.equal(new Set(briefs.map((brief) => brief.focus)).size, 6);
+  assert.equal(JSON.stringify(briefs).includes("DO_NOT_COPY"), false);
+});
+
+test("draft CI is dispatched only for an owned, fresh, matching bot proposal at its exact revision", async () => {
+  const run = { id: 37, head_branch: "main", conclusion: "success", created_at: "2026-12-14T04:00:00Z", updated_at: "2026-12-14T04:30:00Z" };
+  const draft = {
+    number: 78, user: bot, state: "open", draft: true, base: { ref: "main" },
+    head: { repo: { full_name: repository }, ref: "factory/fix", sha: "1".repeat(40) },
+    title: "[factory] Fix", body: `Factory run: https://github.com/${repository}/actions/runs/37`,
+    labels: [{ name: "software-factory" }], created_at: "2026-12-14T04:25:00Z"
+  };
+  const { github, calls } = client({ items: [
+    { ...draft, number: 11, user: owner }, { ...draft, number: 12, head: { ...draft.head, repo: { full_name: "other/project" } } },
+    { ...draft, number: 13, created_at: "2026-12-13T04:00:00Z" }, { ...draft, number: 14, body: `${draft.body}0` }, draft
+  ] });
+  await checkNewDraft(github, { ...run, conclusion: "failure" });
+  await checkNewDraft(github, run);
+  assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),
+    [["test-portfolio.yml", "main", { factory_pr: "78", factory_head: draft.head.sha }]]);
+});

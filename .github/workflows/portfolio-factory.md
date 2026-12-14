@@ -21,7 +21,8 @@ if: >-
   github.repository == 'sidagarwal-labs/portfolio' &&
   (github.ref == 'refs/heads/main' ||
    (github.event_name == 'workflow_dispatch' && inputs.mode == 'verify-roles' && inputs.publish != true)) &&
-  (github.event_name == 'workflow_dispatch' || vars.SOFTWARE_FACTORY_ENABLED == 'true')
+  ((github.event_name == 'workflow_dispatch' && github.actor != 'github-actions[bot]') ||
+   vars.SOFTWARE_FACTORY_ENABLED == 'true')
 permissions:
   contents: read
   issues: read
@@ -85,8 +86,10 @@ steps:
   - name: Record host browser environment
     run: |
       mkdir -p /tmp/gh-aw
+      printf '%s\n' "$FACTORY_LEARNING" > /tmp/gh-aw/portfolio-learning.json
       npm run --silent factory:browser-env | tee /tmp/gh-aw/portfolio-browser-host.json
     env:
+      FACTORY_LEARNING: ${{ needs.queue.outputs.learning }}
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Preserve host font configuration in sandbox
     run: |
@@ -160,6 +163,7 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       allow: ${{ steps.admission.outputs.allow == 'true' && steps.budget.outcome == 'success' }}
+      learning: ${{ steps.admission.outputs.learning }}
     steps:
       - name: Checkout trusted workflow revision
         uses: actions/checkout@v4
@@ -179,6 +183,13 @@ jobs:
             const { resolve } = require('node:path');
             const { decideFactoryAdmission } = await import(pathToFileURL(resolve('scripts/factory-quality-gate.mjs')).href);
             const { projectItems } = await import(pathToFileURL(resolve('scripts/factory-projects.mjs')).href);
+            const { automaticSlot, readLearningBrief } = await import(pathToFileURL(resolve('scripts/factory-cycle.mjs')).href);
+            if ((context.eventName === 'schedule' || context.actor === 'github-actions[bot]') &&
+                !await automaticSlot(github, context.runId)) {
+              core.setOutput('allow', 'false');
+              core.info('This Portfolio slot already has an attempt.');
+              return;
+            }
             const items = await github.paginate(github.rest.issues.listForRepo, {
               ...context.repo, state: 'open', labels: 'software-factory', per_page: 100
             });
@@ -188,6 +199,11 @@ jobs:
               publish: process.env.FACTORY_PUBLISH === 'true',
               items: projectItems(items, 'portfolio')
             });
+            if (result.allow && result.mode === 'investigate') {
+              const brief = await readLearningBrief(github);
+              core.setOutput('learning', JSON.stringify(brief));
+              core.info(JSON.stringify(brief));
+            }
             core.setOutput('allow', String(result.allow));
             core.info(JSON.stringify(result));
       - name: Enforce shared paid admission
@@ -370,7 +386,12 @@ the host checks that the application checkout remains unchanged.
    CSS, tests, font configuration, or proxy settings to hide the discrepancy;
    report an environment blocker if you cannot establish a product defect.
 3. Use the prepared Playwright tool to inspect a small part of the public site
-   and its local build. Rotate among navigation, keyboard/focus behavior, phone
+   and its local build. For discovery read `/tmp/gh-aw/portfolio-learning.json`.
+   Start with its suggested focus. Use the recent merged/resolved IDs to locate
+   existing regression tests and exercise an adjacent uncovered case. Do not
+   reopen declined work or repeat a proposal without new evidence. Describe how
+   a past result informed this cycle, including on noop. A selected issue always
+   takes priority. Rotate among navigation, keyboard/focus behavior, phone
    layout (390px), desktop layout (1440px), storage/reload behavior, and error
    states. Do not try to audit every app in one run.
 4. For local exploration, start the built preview on 127.0.0.1:4176 with
@@ -495,7 +516,7 @@ A PR is eligible only with independently authored red-before/green-after
 regressions, passing final checks, and independent design/codebase-impact review.
 Its body must contain:
 
-- Problem and reproduction, including public-site vs local-only observations.
+- The current factory Actions run URL and problem/reproduction, including public-site vs local-only observations.
 - Root cause and minimal fix.
 - Design impact: reused patterns/tokens, preserved view identities, visual
   evidence for UI changes, and relevant viewport/theme/input checks. Explain
@@ -510,8 +531,9 @@ Its body must contain:
 - Full validation results and any limitations (never call untested behavior safe).
 - A short explanation of what this cycle teaches about agentic workflows.
 - Review checklist: review the design and codebase-impact evidence and inspect
-  the diff; mark the draft **Ready for review** to
-  trigger independent `Test portfolio` CI; wait for its `test` check; test the UI;
+  the diff. The controller requests an independent draft validation; mark the
+  draft **Ready for review** to trigger PR-bound `Test portfolio` CI as well.
+  Wait for its `test` check; test the UI;
   merge only as a human. The default Actions token does not trigger PR CI on
   creation, so a draft without checks must never be treated as validated by CI.
   Independent CI uses a guard from the trusted base commit: it rejects edits

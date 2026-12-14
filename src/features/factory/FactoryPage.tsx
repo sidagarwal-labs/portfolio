@@ -16,7 +16,7 @@ function ActiveRun({ project, run }: { project: FactoryProjectSnapshot; run: Fac
     (run.status === "in_progress" || job.status !== "in_progress"));
   const purpose = project.mode === "staged-review" ? "Read-only pilot"
     : run.event === "schedule" ? "Scheduled bug hunt"
-    : run.event === "workflow_dispatch" ? "Manual run" : "Factory run";
+    : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run";
 
   return (
     <li className="factory-work">
@@ -153,7 +153,7 @@ function FactoryPage() {
         {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
         {snapshot && <div className="factory-projects" data-motion={reducedMotion ? "off" : paused ? "paused" : "on"}>
           {projectSnapshots.map((project, index) => (
-            <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} key={project.id}>
+            <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} now={clock} key={project.id}>
               <details className="factory-project__more">
                 <summary>Project usage and setup</summary>
                 <p>{project.repository} · {project.mode === "staged-review" ? "read-only pilot" : "reviewed repair"}</p>
@@ -175,8 +175,8 @@ function FactoryPage() {
           <dl className="factory-stats">
             <div><dt>Activity in snapshot</dt><dd>{unverified || activeRuns.length ? activity : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
             <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
-            <div><dt>Open factory work</dt><dd>{backlogEntries.length}</dd><small>Reviewed findings and proposed changes</small></div>
-            <div><dt>Portfolio schedule</dt><dd>{unverified ? "Unverified" : snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>Read-only pilots require a manual run</small></div>
+            <div><dt>Open items</dt><dd>{backlogEntries.length}</dd><small>Findings, proposals and pilot tickets</small></div>
+            <div><dt>Portfolio schedule</dt><dd>{unverified ? "Unverified" : snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>SDK scouting uses no AI. Validation needs owner approval.</small></div>
           </dl>
 
           <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
@@ -190,7 +190,7 @@ function FactoryPage() {
           </section>
 
           <section className="live-card factory-review" aria-labelledby="factory-queue-title">
-            <h2 className="live-card__title" id="factory-queue-title">Review queue</h2>
+            <h2 className="live-card__title" id="factory-queue-title">Tickets and proposals</h2>
             {backlogEntries.length ? <ul className="factory-queue">{backlogEntries.map(({ project, item }) => <li key={`${project.id}:${item.kind}:${item.number}`}>
               <span className="factory-badge">{project.name} · {item.kind === "pull" ? "Pull request" : project.mode === "staged-review" ? "Pilot" : "Finding"}</span>
               <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
