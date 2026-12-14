@@ -7,7 +7,17 @@ on:
         description: Approved controller pilot issue number
         type: string
         required: true
-if: github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main'
+      candidate:
+        description: Screened upstream issue number
+        type: string
+        required: true
+      approval:
+        description: Fresh owner approval comment ID on the controller issue
+        type: string
+        required: true
+if: >-
+  github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+  github.actor == 'github-actions[bot]' && github.run_attempt == 1 && vars.SOFTWARE_FACTORY_ENABLED == 'true'
 permissions:
   contents: read
   issues: read
@@ -134,12 +144,18 @@ jobs:
         uses: actions/github-script@v7
         env:
           FACTORY_ISSUE: ${{ inputs.issue }}
+          FACTORY_CANDIDATE: ${{ inputs.candidate }}
+          FACTORY_APPROVAL: ${{ inputs.approval }}
         with:
           script: |
             const { readFileSync } = require('node:fs');
             const { pathToFileURL } = require('node:url');
             const { resolve } = require('node:path');
             const { selectPilot } = await import(pathToFileURL(resolve('scripts/factory-projects.mjs')).href);
+            const { verifyPilotApproval } = await import(pathToFileURL(resolve('scripts/factory-pilot.mjs')).href);
+            await verifyPilotApproval(github, {
+              issue: process.env.FACTORY_ISSUE, candidate: process.env.FACTORY_CANDIDATE, approval: process.env.FACTORY_APPROVAL
+            });
             const items = await github.paginate(github.rest.issues.listForRepo, {
               ...context.repo, state: 'open', labels: 'software-factory', per_page: 100
             });
@@ -169,6 +185,7 @@ jobs:
 # MCP SDK factory pilot
 
 Run the explicitly approved controller pilot issue `${{ github.event.inputs.issue }}`
+for upstream issue `modelcontextprotocol/typescript-sdk#${{ github.event.inputs.candidate }}`
 using GitHub Copilot CLI and the trusted adapter
 `docs/factory-projects/mcp-typescript-sdk.md`.
 The controller checkout is the working directory and supplies trusted profiles;
@@ -182,7 +199,8 @@ installation, build, lint, and tests run only inside the agent sandbox.
 
 Delegate independent baseline validation to `factory-oss-validator`. Use scouts
 only for useful bounded lookups. Evaluate only the upstream issue a human vetted
-and named in the approved controller issue. If there is no such candidate, or
+and named via the owner approval command in the controller issue. The scout is
+only a prefilter, not evidence that a task is ready. If there is no such candidate, or
 the approved-integrity filter prevents verification, report blocked; do not
 search for a substitute. Check current contribution eligibility and AI disclosure rules.
 Exclude issues already covered by proposed fixes, assigned work, or unresolved

@@ -60,6 +60,16 @@ const snapshot: FactorySnapshot = {
   runs: portfolio.runs,
   projects: [portfolio]
 };
+const pilot: FactoryProjectSnapshot = {
+  ...portfolio,
+  id: "mcp-typescript-sdk",
+  name: "MCP TypeScript SDK",
+  repository: "sidagarwal-labs/typescript-sdk",
+  upstream: "modelcontextprotocol/typescript-sdk",
+  mode: "staged-review",
+  backlog: [{ number: 146, title: "Readiness review", kind: "issues" }],
+  runs: [{ ...idleRun, id: 48672681820, conclusion: "failure" }]
+};
 const snapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json*";
 
 async function openPortfolio(page: Page) {
@@ -77,15 +87,6 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("closed rooms distinguish current work and scheduling from past outcomes", async ({ page }) => {
-  const pilot: FactoryProjectSnapshot = {
-    ...portfolio,
-    id: "mcp-typescript-sdk",
-    name: "MCP TypeScript SDK",
-    repository: "sidagarwal-labs/typescript-sdk",
-    mode: "staged-review",
-    backlog: [{ number: 146, title: "Readiness review", kind: "issues" }],
-    runs: [{ ...idleRun, id: 48672681820, conclusion: "failure" }]
-  };
   const empty = { ...portfolio, backlog: [], runs: [{ ...idleRun, conclusion: "skipped" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [empty, pilot] } }));
   await page.setViewportSize({ width: 320, height: 900 });
@@ -96,7 +97,7 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   await expect(regular.getByText("Idle", { exact: true })).toBeVisible();
   await expect(regular).toContainText("6h schedule");
   await expect(regular).toContainText("Last run: skipped");
-  await expect(manual.getByText("Needs input", { exact: true })).toBeVisible();
+  await expect(manual.getByText("Pilot open", { exact: true })).toBeVisible();
   await expect(manual).toContainText("Manual only");
   await expect(manual).toContainText("1 open item");
   await expect(manual).not.toContainText(/queued|review/i);
@@ -105,10 +106,54 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   await expect(page.locator(".factory-project[open]")).toHaveCount(0);
   await manual.click();
   await expect(page.getByRole("link", { name: "#146 Readiness review" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Factory floor" })).toContainText("duplicate check");
+  await expect(page.getByRole("region", { name: "Factory floor" })).toContainText("No verified scout decision");
+  await expect(page.getByRole("region", { name: "Factory floor" })).not.toContainText("/factory approve-sdk");
   await regular.click();
   await expect(page.getByText(/up to four times a day/i)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("the scout asks the owner only about a fresh lead and sends them to the exact local ticket", async ({ page }) => {
+  const scout = { issue: 146, commentId: 123, checkedAt: now.toISOString(), checked: 7 };
+  const show = async (status: NonNullable<FactoryProjectSnapshot["scout"]>) => {
+    await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...pilot, scout: status }] } }));
+  };
+  await show({ ...scout, state: "watching", candidate: null });
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("./factory");
+  const summary = page.locator(".factory-project__summary");
+  await expect(summary).toContainText("Watching");
+  await expect(summary).toContainText("No action needed");
+  await summary.click();
+  const room = page.getByRole("region", { name: "Factory floor" });
+  await expect(room).not.toContainText("/factory approve-sdk");
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  await show({ ...scout, state: "candidate", candidate: 1234 });
+  await refresh.click();
+  await expect(summary).toContainText("Owner decision");
+  await expect(room.getByRole("link", { name: "Portfolio #146" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/146#issuecomment-123");
+  await expect(room.getByRole("link", { name: "modelcontextprotocol/typescript-sdk#1234" })).toHaveAttribute("href", "https://github.com/modelcontextprotocol/typescript-sdk/issues/1234");
+  await expect(room).toContainText("Repository owner");
+  await expect(room).toContainText("/factory approve-sdk 1234");
+  await expect(room).toContainText("/factory skip-sdk 1234");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await show({ ...scout, checkedAt: "2026-12-12T23:59:00Z", state: "candidate", candidate: 1234 });
+  await refresh.click();
+  await expect(summary).toContainText("Scan out of date");
+  await expect(room).not.toContainText("/factory approve-sdk");
+  await show({ ...scout, state: "report", candidate: 1234, runId: 777 });
+  await refresh.click();
+  await expect(room.getByRole("link", { name: "Check Actions" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/actions/runs/777");
+  await expect(room).not.toContainText("/factory approve-sdk");
+});
+
+test("learning shows reviewed evidence as a suggestion, never a live assignment", async ({ page }) => {
+  const learning = { focus: "mobile layout", outcomes: [{ number: 158, outcome: "merged" }] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning }] } }));
+  const project = await openPortfolio(page);
+  await expect(project).toContainText("Suggested focus: mobile layout");
+  await expect(project.getByRole("link", { name: "#158" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/158");
+  await expect(page.getByRole("region", { name: "Active work" })).not.toContainText("mobile layout");
 });
 
 test("idle workers take breaks without typing, with a pause button and reduced-motion support", async ({ page }) => {

@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
+import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
 
 const day = 86_400_000;
 const notStartedJobStatuses = new Set(["queued", "pending", "requested", "waiting"]);
@@ -203,6 +204,16 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   }
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
   const snapshot = sharedSnapshot({ catalog, snapshots });
+  const pilot = snapshot.projects.find((project) => project.id === "mcp-typescript-sdk");
+  if (!admissionProject && pilot?.policy.recurring && pilot.backlog.some((item) => item.number === pilotIssue) &&
+      items.some((item) => item.number === pilotIssue && item.labels.some((label) => label.name === "factory-pilot-approved"))) {
+    const comments = api("--paginate", "--slurp", `repos/${repository}/issues/${pilotIssue}/comments?per_page=100`).flat();
+    const record = scoutRecord(comments);
+    if (record) {
+      const { state, checkedAt, checked, candidate, runId } = record.status;
+      pilot.scout = { issue: pilotIssue, commentId: record.commentId, state, checkedAt, checked, candidate, runId };
+    }
+  }
   await writeFile(path.join(outputRoot, "status.json"), `${JSON.stringify(snapshot, null, 2)}\n`);
   console.log(`factory projects: ${catalog.projects.length} projects; rolling known credits ${snapshot.budget.knownCredits.toFixed(6)}; coverage ${snapshot.budget.complete ? "complete" : "incomplete"}`);
   return snapshot;

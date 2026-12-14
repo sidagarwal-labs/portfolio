@@ -1,13 +1,22 @@
 name: Test portfolio
+run-name: ${{ inputs.factory_pr && format('Validate factory draft {0} at {1}', inputs.factory_pr, inputs.factory_head) || github.event.pull_request.title || 'Test portfolio' }}
 
 on:
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review, labeled]
   workflow_dispatch:
+    inputs:
+      factory_pr:
+        description: Factory draft number for independent validation on main
+        type: string
+      factory_head:
+        description: Exact factory head commit (required with factory_pr)
+        type: string
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   test:
@@ -16,11 +25,39 @@ jobs:
     timeout-minutes: 15
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
-      FACTORY_PR: ${{ github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] ')) }}
-      FACTORY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+      FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '')) }}
+      FACTORY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Verify the factory draft from trusted main
+        if: github.event_name == 'workflow_dispatch' && env.FACTORY_PR == 'true'
+        uses: actions/github-script@v7
+        env:
+          PR: ${{ inputs.factory_pr }}
+          HEAD_SHA: ${{ inputs.factory_head }}
+        with:
+          script: |
+            if (context.ref !== 'refs/heads/main' || !/^[1-9]\d*$/.test(process.env.PR)) throw new Error('Invalid factory draft request.');
+            const { factoryDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PR) });
+            if (!factoryDraft(pr) || pr.base.sha !== context.sha || pr.head.sha !== process.env.HEAD_SHA) {
+              throw new Error('Factory draft identity or revision changed.');
+            }
+
+      - name: Check out the exact draft merge without write credentials
+        if: github.event_name == 'workflow_dispatch' && env.FACTORY_PR == 'true'
+        env:
+          PR: ${{ inputs.factory_pr }}
+          HEAD_SHA: ${{ inputs.factory_head }}
+        run: |
+          git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
+          test "$(git rev-parse FETCH_HEAD^1)" = "$FACTORY_BASE_SHA"
+          test "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA"
+          git switch --detach FETCH_HEAD
 
       - name: Setup Node
         uses: actions/setup-node@v4

@@ -16,6 +16,19 @@ type FactoryBudget = {
   nextEligibleAt: string | null;
 };
 type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issues" };
+export type PilotScout = {
+  issue: number;
+  commentId: number;
+  state: "watching" | "candidate" | "validating" | "report" | "blocked" | "unavailable";
+  checkedAt: string;
+  checked: number;
+  candidate: number | null;
+  runId?: number;
+};
+type LearningBrief = {
+  focus: string;
+  outcomes: { number: number; outcome: "merged" | "resolved" | "declined" }[];
+};
 export type FactoryRun = {
   id: number;
   attempt: number;
@@ -40,6 +53,8 @@ export type FactoryProjectSnapshot = {
   upstream: string | null;
   mode: "reviewed-repair" | "staged-review";
   baseline?: string;
+  scout?: PilotScout;
+  learning?: LearningBrief;
   policy: FactoryPolicy;
   budget: FactoryBudget;
   backlog: FactoryBacklogItem[];
@@ -95,6 +110,20 @@ function isRun(value: unknown): value is FactoryRun {
       Array.isArray(job.currentSteps) && job.currentSteps.every((step: unknown) => typeof step === "string"));
 }
 
+function isScout(value: unknown): value is PilotScout {
+  return record(value) && value.issue === 146 && id(value.commentId) && date(value.checkedAt) &&
+    numeric(value.checked) && Number.isInteger(value.checked) && value.checked <= 10 &&
+    typeof value.state === "string" && ["watching", "candidate", "validating", "report", "blocked", "unavailable"].includes(value.state) &&
+    (["watching", "unavailable"].includes(value.state) ? value.candidate === null : id(value.candidate)) &&
+    (value.runId === undefined ? value.state !== "report" : id(value.runId));
+}
+
+function isLearningBrief(value: unknown): value is LearningBrief {
+  return record(value) && typeof value.focus === "string" && value.focus.length > 0 && value.focus.length <= 60 &&
+    Array.isArray(value.outcomes) && value.outcomes.length <= 12 && value.outcomes.every((item: unknown) =>
+      record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined"));
+}
+
 function isProject(value: unknown): value is FactoryProjectSnapshot {
   return record(value) && typeof value.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.id) &&
     typeof value.name === "string" && repositoryName(value.repository) &&
@@ -103,6 +132,10 @@ function isProject(value: unknown): value is FactoryProjectSnapshot {
     (value.baseline === undefined || (typeof value.baseline === "string" && /^[a-f0-9]{40}$/.test(value.baseline))) &&
     isPolicy(value.policy) && isBudget(value.budget) &&
     Array.isArray(value.backlog) && value.backlog.every(isBacklogItem) &&
+    (value.scout === undefined || (value.id === "mcp-typescript-sdk" && value.mode === "staged-review" &&
+      value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
+      value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&
+    (value.learning === undefined || (value.id === "portfolio" && isLearningBrief(value.learning))) &&
     Array.isArray(value.runs) && value.runs.every(isRun);
 }
 
