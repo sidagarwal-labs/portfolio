@@ -104,10 +104,14 @@ excluded. **Test portfolio** runs three isolated jobs:
    owned draft ready, and waits up to 15 minutes for the installed Codex GitHub
    app's completed, finding-free review on this exact head. Requested changes,
    open threads, required reviews, failed checks, changed revisions, missing
-   evidence or extra labels prevent delivery. The job uses a normal GitHub
-   merge commit pinned to the head SHA, checks both resulting parents, then
-   explicitly dispatches **Deploy Portfolio** for that merge and checks the
-   deployment result. Pushes by `GITHUB_TOKEN` do not trigger ordinary push CI.
+   evidence or extra labels prevent delivery. On this unprotected Portfolio
+   branch the controller builds a regular two-parent merge commit from the
+   exact tested tree. GitHub's PR merge endpoint pins only the head, so the
+   controller uses [atomic ref comparisons](https://docs.github.com/en/graphql/reference/git#updaterefs---mutation)
+   for **both** base and head, without force. Protected branches stop automatic
+   delivery rather than bypassing a rule. GitHub must confirm the PR as merged
+   and `main` at that commit before the controller dispatches **Deploy Portfolio**
+   and checks the result. `GITHUB_TOKEN` pushes do not trigger ordinary push CI.
 
 To hold a draft, add an extra label before the merge. To stop automatic
 merges while keeping discovery, set `SOFTWARE_FACTORY_AUTO_MERGE=false` and

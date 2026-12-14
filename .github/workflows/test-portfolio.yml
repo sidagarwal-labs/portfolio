@@ -56,10 +56,14 @@ jobs:
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
+          AUTOMATIC_RUN: ${{ inputs.factory_run }}
         run: |
           git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
           test "$(git rev-parse FETCH_HEAD^1)" = "$FACTORY_BASE_SHA"
           test "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA"
+          if [ -n "$AUTOMATIC_RUN" ]; then
+            test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^2^{tree})"
+          fi
           git switch --detach FETCH_HEAD
 
       - name: Setup Node

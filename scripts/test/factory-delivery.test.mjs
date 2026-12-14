@@ -8,6 +8,7 @@ const bot = "github-actions[bot]";
 const base = "a".repeat(40);
 const head = "b".repeat(40);
 const merged = "c".repeat(40);
+const tree = "d".repeat(40);
 const context = {
   actor: bot, ref: "refs/heads/main", sha: base, runId: 33, eventName: "workflow_dispatch",
   payload: { repository: { full_name: name }, inputs: { factory_pr: "21", factory_head: head, factory_run: "19" } }
@@ -42,7 +43,7 @@ function fixture() {
   };
   const review = { commit_sha: head, status: "completed", has_any_findings: false, has_unresolved_findings: false };
   const app = { login: "chatgpt-codex-connector[bot]", type: "Bot" };
-  const main = { commit: { sha: base } };
+  const main = { commit: { sha: base }, protected: false };
   const checks = [{ name: "test", status: "completed", conclusion: "success" }];
   const statuses = [];
   const reviews = [];
@@ -60,14 +61,18 @@ function fixture() {
           { id: 52, actor: { login: bot }, head_sha: merged, status: "completed", conclusion: "success" }
         ] } })
       },
-      pulls: {
-        get: () => ({ data: pr }), listReviews() {},
-        merge: (options) => { calls.push(["merge", options]); return { data: { merged: true, sha: merged } }; }
+      pulls: { get: () => ({ data: pr }), listReviews() {} },
+      git: {
+        getCommit: () => ({ data: { sha: head, parents: [{ sha: base }], tree: { sha: tree } } }),
+        createCommit: (options) => {
+          calls.push(["prepare", options]);
+          return { data: { sha: merged, parents: options.parents.map((sha) => ({ sha })), tree: { sha: options.tree } } };
+        }
       },
       issues: { listComments() {} },
       repos: {
+        get: () => ({ data: { full_name: name, default_branch: "main", allow_merge_commit: true, node_id: "repo" } }),
         getBranch: () => ({ data: main }),
-        getCommit: () => ({ data: { parents: [{ sha: base }, { sha: head }] } }),
         getCombinedStatusForRef: () => ({ data: { statuses, total_count: statuses.length } })
       },
       checks: { listForRef: () => ({ data: { check_runs: checks, total_count: checks.length } }) }
@@ -77,6 +82,14 @@ function fixture() {
       body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: review })} -->`
     }],
     graphql: (query, params) => {
+      if (query.includes("updateRefs(")) {
+        const [candidate, primary] = params.input.refUpdates;
+        if (candidate.beforeOid !== pr.head.sha || primary.beforeOid !== main.commit.sha) throw new Error("Stale ref");
+        calls.push(["merge", params.input]);
+        main.commit.sha = primary.afterOid;
+        pr.merged = true;
+        return { updateRefs: { clientMutationId: params.input.clientMutationId } };
+      }
       if (query.startsWith("mutation")) {
         assert.equal(params.id, pr.node_id);
         calls.push(["ready"]);
@@ -124,12 +137,14 @@ test("verified controller promotes once, waits for review, makes a pinned regula
   review.status = "in_progress";
   checks.push({ name: "deliver", app: { slug: "github-actions" }, status: "completed", conclusion: "skipped" });
   const result = await deliverPortfolio(github, target, () => { review.status = "completed"; });
-  assert.deepEqual(calls.map(([name]) => name), ["ready", "merge", "deploy"]);
-  assert.deepEqual(calls[1][1], {
-    owner: "sidagarwal-labs", repo: "portfolio", pull_number: 21, sha: head, merge_method: "merge",
-    commit_message: `Validated Portfolio factory repair #21\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
-  });
-  assert.deepEqual(calls[2][1].inputs, { factory_merge: merged });
+  assert.deepEqual(calls.map(([name]) => name), ["ready", "prepare", "merge", "deploy"]);
+  assert.deepEqual(calls[1][1].parents, [base, head]);
+  assert.equal(calls[1][1].tree, tree);
+  assert.deepEqual(calls[2][1].refUpdates, [
+    { name: "refs/heads/factory/fix", beforeOid: head, afterOid: head, force: false },
+    { name: "refs/heads/main", beforeOid: base, afterOid: merged, force: false }
+  ]);
+  assert.deepEqual(calls[3][1].inputs, { factory_merge: merged });
   assert.deepEqual(result, { merge: merged, deployment: 52 });
 });
 
@@ -159,7 +174,7 @@ test("stale, missing or negative app review, pending checks and branch changes n
     ({ decision }) => { decision.reviewDecision = "REVIEW_REQUIRED"; }, ({ decision }) => { decision.headRefOid = merged; },
     ({ reviews }) => { reviews.push({ state: "CHANGES_REQUESTED" }); },
     ({ checks }) => { checks[0].conclusion = "failure"; }, ({ statuses }) => { statuses.push({ state: "pending" }); },
-    ({ main }) => { main.commit.sha = merged; }
+    ({ main }) => { main.commit.sha = merged; }, ({ main }) => { main.protected = true; }
   ]) {
     const f = fixture();
     change(f);
@@ -168,11 +183,28 @@ test("stale, missing or negative app review, pending checks and branch changes n
   }
 });
 
+test("a base or head movement during the merge transaction cannot publish the prepared commit", async () => {
+  for (const ref of ["main", "head"]) {
+    const f = fixture();
+    const graphql = f.github.graphql;
+    f.github.graphql = (query, params) => {
+      if (query.includes("updateRefs(")) {
+        if (ref === "main") f.main.commit.sha = "e".repeat(40);
+        else f.pr.head.sha = "f".repeat(40);
+      }
+      return graphql(query, params);
+    };
+    await assert.rejects(deliverPortfolio(f.github, target, () => {}), /Stale ref/);
+    assert.deepEqual(f.calls.map(([name]) => name), ["ready", "prepare"]);
+    assert.notEqual(f.main.commit.sha, merged);
+  }
+});
+
 test("never dispatch Pages for an unexpected merge, and never report a failed deployment as delivered", async () => {
   const f = fixture();
-  f.github.rest.repos.getCommit = () => ({ data: { parents: [{ sha: base }] } });
-  await assert.rejects(deliverPortfolio(f.github, target, () => {}), /Unexpected merge parents/);
-  assert.equal(f.calls.some(([name]) => name === "deploy"), false);
+  f.github.rest.git.createCommit = () => ({ data: { sha: merged, tree: { sha: tree }, parents: [{ sha: base }] } });
+  await assert.rejects(deliverPortfolio(f.github, target, () => {}), /Unexpected merge tree/);
+  assert.deepEqual(f.calls, [["ready"]]);
   const failed = fixture();
   failed.github.rest.actions.listWorkflowRuns = () => ({ data: { workflow_runs: [
     { id: 34, head_sha: merged, actor: { login: bot }, status: "completed", conclusion: "failure" }

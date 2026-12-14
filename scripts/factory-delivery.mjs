@@ -109,6 +109,51 @@ async function readyToMerge(github, target) {
     statuses.statuses.every((status) => status.state === "success");
 }
 
+async function mergeValidatedTree(github, target, pause) {
+  const { data: config } = await github.rest.repos.get(repo);
+  const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+  if (config.full_name !== repository || config.default_branch !== "main" || !config.allow_merge_commit ||
+      main.protected !== false || main.commit.sha !== target.base) {
+    throw new Error("Main changed, is protected or does not allow regular merge commits. No automatic update.");
+  }
+  const { data: head } = await github.rest.git.getCommit({ ...repo, commit_sha: target.head });
+  if (head.sha !== target.head || head.parents.length !== 1 || head.parents[0].sha !== target.base || !sha.test(head.tree.sha)) {
+    throw new Error("The validated head must descend directly from the tested base.");
+  }
+  // GitHub's PR merge endpoint can pin only the head. Prepare the regular two-parent
+  // merge without moving any ref, then compare both refs in one non-forced transaction.
+  const { data: merge } = await github.rest.git.createCommit({
+    ...repo, parents: [target.base, target.head], tree: head.tree.sha,
+    message: `Merge pull request #${target.number} from the Portfolio factory\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+  });
+  if (!sha.test(merge.sha) || merge.tree.sha !== head.tree.sha || merge.parents.length !== 2 ||
+      merge.parents[0].sha !== target.base || merge.parents[1].sha !== target.head) {
+    throw new Error("Unexpected merge tree or parents. No refs updated.");
+  }
+  const pr = await proposal(github, target, false);
+  const id = `factory-${target.validation}`;
+  const { updateRefs } = await github.graphql(`mutation($input:UpdateRefsInput!) {
+    updateRefs(input:$input) { clientMutationId }
+  }`, { input: {
+    repositoryId: config.node_id, clientMutationId: id,
+    refUpdates: [
+      { name: `refs/heads/${pr.head.ref}`, beforeOid: target.head, afterOid: target.head, force: false },
+      { name: "refs/heads/main", beforeOid: target.base, afterOid: merge.sha, force: false }
+    ]
+  } });
+  if (updateRefs?.clientMutationId !== id) throw new Error("GitHub did not confirm the atomic update.");
+  for (let attempt = 0; attempt < 12; attempt++) {
+    const { data: result } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
+    if (result.merged && result.head.sha === target.head && result.base.ref === "main") {
+      const { data: branch } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+      if (branch.commit.sha !== merge.sha) throw new Error("Main moved after delivery; not deploying an unverified revision.");
+      return merge.sha;
+    }
+    await pause(5000);
+  }
+  throw new Error("GitHub has not confirmed the PR as merged; deployment stopped.");
+}
+
 export async function deliverPortfolio(github, target, pause = sleep) {
   const nodeId = await verifyOrigin(github, target);
   const [test] = await completedJobs(github, target.validation, ["test", "attest"], target.base);
@@ -125,30 +170,19 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     if (attempt >= 30) throw new Error("Timed out waiting for clean exact-head review and checks. No merge.");
     await pause(30_000);
   }
-  await proposal(github, target, false);
-  const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
-  if (main.commit.sha !== target.base) throw new Error("Main advanced after validation.");
-  const { data: merge } = await github.rest.pulls.merge({
-    ...repo, pull_number: target.number, sha: target.head, merge_method: "merge",
-    commit_message: `Validated Portfolio factory repair #${target.number}\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
-  });
-  if (!merge.merged || !sha.test(merge.sha)) throw new Error("GitHub did not confirm the merge.");
-  const { data: commit } = await github.rest.repos.getCommit({ ...repo, ref: merge.sha });
-  if (commit.parents.length !== 2 || commit.parents[0].sha !== target.base || commit.parents[1].sha !== target.head) {
-    throw new Error("Unexpected merge parents; deployment stopped.");
-  }
+  const merge = await mergeValidatedTree(github, target, pause);
 
   // A merge made by GITHUB_TOKEN does not trigger the normal push deployment.
-  await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge.sha } });
+  await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge } });
   for (let attempt = 0; attempt < 40; attempt++) {
     await pause(15_000);
     const { data } = await github.rest.actions.listWorkflowRuns({
-      ...repo, workflow_id: "deploy.yml", event: "workflow_dispatch", branch: "main", head_sha: merge.sha, per_page: 5
+      ...repo, workflow_id: "deploy.yml", event: "workflow_dispatch", branch: "main", head_sha: merge, per_page: 5
     });
-    const deployment = data.workflow_runs.find((run) => run.actor.login === bot && run.head_sha === merge.sha);
+    const deployment = data.workflow_runs.find((run) => run.actor.login === bot && run.head_sha === merge);
     if (deployment?.status !== "completed") continue;
     if (deployment.conclusion !== "success") throw new Error(`Pages deployment ${deployment.id} failed.`);
-    return { merge: merge.sha, deployment: deployment.id };
+    return { merge, deployment: deployment.id };
   }
-  throw new Error(`Could not confirm Pages deployment of ${merge.sha}.`);
+  throw new Error(`Could not confirm Pages deployment of ${merge}.`);
 }
