@@ -90,7 +90,7 @@ test("reviewed outcomes shift the next focus without importing arbitrary text or
 });
 
 test("draft CI is dispatched only for an owned, fresh, matching bot proposal at its exact revision", async () => {
-  const run = { id: 37, head_branch: "main", conclusion: "success", created_at: "2026-12-14T04:00:00Z", updated_at: "2026-12-14T04:30:00Z" };
+  const run = { id: 37, event: "schedule", head_branch: "main", conclusion: "success", created_at: "2026-12-14T04:00:00Z", updated_at: "2026-12-14T04:30:00Z" };
   const draft = {
     number: 78, user: bot, state: "open", draft: true, base: { ref: "main" },
     head: { repo: { full_name: repository }, ref: "factory/fix", sha: "1".repeat(40) },
@@ -116,5 +116,8 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
   await checkNewDraft(github, run);
   await reconcilePortfolio(github, now);
   assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),
-    [["test-portfolio.yml", "main", { factory_pr: "78", factory_head: draft.head.sha }]]);
+    [["test-portfolio.yml", "main", { factory_pr: "78", factory_head: draft.head.sha, factory_run: "37" }]]);
+  checks.length = 0;
+  await checkNewDraft(github, { ...run, event: "workflow_dispatch", actor: owner });
+  assert.deepEqual(calls[1].inputs, { factory_pr: "78", factory_head: draft.head.sha });
 });

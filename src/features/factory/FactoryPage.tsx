@@ -106,6 +106,7 @@ function FactoryPage() {
   const activity = unverified ? "Unverified" : activeRuns.length
     ? `${running} running · ${activeRuns.length - running} waiting` : "No active runs in this snapshot.";
   const backlogEntries = projectSnapshots.flatMap((project) => project.backlog.map((item) => ({ project, item })));
+  const autoMerge = projectSnapshots.some((project) => project.id === "portfolio" && project.policy.recurring && project.policy.autoMerge);
   const models = observedModels(recentRuns.map(({ run }) => run));
   const budgetState = unverified ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
@@ -169,7 +170,7 @@ function FactoryPage() {
       {snapshot && <details className="factory-details">
           <summary>
             <span>Run history, usage &amp; guardrails</span>
-            <span className="factory-details__hint">{budgetState} · {unverified ? "Activity unverified" : `Portfolio schedule ${snapshot.policy.recurring ? "on" : "off"}`}</span>
+            <span className="factory-details__hint">{budgetState} · {unverified ? "Activity unverified" : `Portfolio auto-merge ${autoMerge ? "on" : "off"}`}</span>
           </summary>
           <p className="factory-muted">Snapshots refresh on run transitions and about every 15 minutes; GitHub can delay them. This page checks every minute. Refreshing does not run an agent.</p>
           <dl className="factory-stats">

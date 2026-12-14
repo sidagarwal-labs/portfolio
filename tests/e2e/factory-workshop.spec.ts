@@ -110,7 +110,27 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   await expect(page.getByRole("region", { name: "Factory floor" })).not.toContainText("/factory approve-sdk");
   await regular.click();
   await expect(page.getByText(/up to four times a day/i)).toBeVisible();
+  await expect(page.getByText("Automatic delivery off.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test("only an enabled Portfolio reports automatic delivery and a failed refresh withdraws it", async ({ page }) => {
+  const enabled = { ...policy, autoMerge: true };
+  await page.route(snapshotUrl, (route) => route.fulfill({
+    json: { ...snapshot, projects: [{ ...portfolio, policy: enabled }, { ...pilot, policy: enabled }] }
+  }));
+  const project = await openPortfolio(page);
+  await expect(project).toContainText("Automatic delivery on.");
+  await expect(project).toContainText("merge and deploy after independent review");
+  await expect(page.locator(".factory-details__hint")).toContainText("Portfolio auto-merge on");
+  const sdk = page.locator(".factory-project").filter({ hasText: pilot.name });
+  await sdk.locator(".factory-project__summary").click();
+  await expect(sdk).not.toContainText("Automatic delivery");
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("alert")).toContainText("HTTP 503");
+  await expect(project).not.toContainText("Automatic delivery on");
+  await expect(page.locator(".factory-details__hint")).not.toContainText("auto-merge on");
 });
 
 test("the scout asks the owner only about a fresh lead and sends them to the exact local ticket", async ({ page }) => {

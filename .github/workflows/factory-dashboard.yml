@@ -32,6 +32,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
+      FACTORY_AUTO_MERGE: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && 'true' || 'false' }}
     steps:
       # Never execute a workflow_run's head revision or any downloaded agent code.
       - uses: actions/checkout@v4
@@ -57,7 +58,9 @@ jobs:
             }
             const { readLearningBrief } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
             const { focus, outcomes } = await readLearningBrief(github);
-            snapshot.projects.find(project => project.id === 'portfolio').learning = {
+            const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
+            portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
+            portfolio.learning = {
               focus, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
             };
             const content = `${JSON.stringify(snapshot, null, 2)}\n`;

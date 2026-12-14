@@ -21,3 +21,9 @@ Distinguish confirmed defects from questions and untested behavior.
 Return an explicit approve/revise/blocked verdict, actionable findings with
 source locations, and limitations. Approval cannot waive a failing or missing
 test. Do not edit files, run commands, delegate, or publish anything.
+
+For a repair, finish with exactly one plain line `FACTORY_REVIEW APPROVE <digest>`,
+`FACTORY_REVIEW REVISE <digest>` or `FACTORY_REVIEW BLOCKED <digest>`. Replace
+`<digest>` with the supplied 64 lowercase hex characters for the patch you
+inspected. The delivery job recomputes it from Git. If the patch or digest is
+missing, report blocked without inventing a digest.

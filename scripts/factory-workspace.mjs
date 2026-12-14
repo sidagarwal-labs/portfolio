@@ -164,7 +164,7 @@ export function createReviewPatch(repository, workRoot) {
     const changed = entries(git(state.repository, "diff", "--name-only", "-z", state.base));
     const accepted = new Set(state.workspaces.filter((item) => item.status === "integrated").flatMap((item) => Object.keys(item.accepted)));
     if (!changed.length || changed.some((file) => !accepted.has(file))) throw new Error("The candidate contains missing or unowned changes.");
-    const patch = git(state.repository, "diff", "--binary", "--full-index", state.base);
+    const patch = git(state.repository, "diff", "--binary", "--full-index", "--no-renames", state.base, "--");
     if (changed.length > maxFiles || Buffer.byteLength(patch) > maxPatchBytes) throw new Error("The integrated candidate exceeds six files / 64 KiB.");
     const patchPath = path.join(workRoot, "review.patch");
     writeFileSync(patchPath, patch);

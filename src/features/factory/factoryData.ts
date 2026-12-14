@@ -4,6 +4,7 @@ export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
 type FactoryPolicy = {
   recurring: boolean;
+  autoMerge?: boolean;
   dailyLimit: number;
   jobLimit: number;
   detectionLimit: number;
@@ -81,6 +82,7 @@ const repositoryName = (value: unknown): value is string => typeof value === "st
 
 function isPolicy(value: unknown): value is FactoryPolicy {
   return record(value) && typeof value.recurring === "boolean" &&
+    (value.autoMerge === undefined || typeof value.autoMerge === "boolean") &&
     numeric(value.dailyLimit) && value.dailyLimit > 0 && numeric(value.jobLimit) && numeric(value.detectionLimit) &&
     Array.isArray(value.roles) && value.roles.every((role: unknown) =>
       record(role) && typeof role.role === "string" && typeof role.model === "string");

@@ -5,6 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace } from "../factory-workspace.mjs";
+import { verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 
 function fixture(t) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -71,6 +72,45 @@ test("ownership rejects overlapping writers, existing tests, and scope escapes",
   assert.throws(() => f.prepare("escape", "builder", ["src/../../outside.ts"]), /canonical/);
   assert.throws(() => f.prepare("../escape", "builder", ["src/two.ts"]), /slugs/);
   assert.throws(() => f.prepare("too-many", "builder", Array.from({ length: 7 }, (_, i) => `src/new${i}.ts`)), /6-file/);
+});
+
+test("delivery binds the published commit and independent verdict to the actual integrated patch", async (t) => {
+  const f = fixture(t);
+  const base = f.git("rev-parse", "HEAD").trim();
+  const author = f.prepare("regression", "test-author", ["tests/e2e/fix.spec.ts"]);
+  f.write(author.directory, "tests/e2e/fix.spec.ts", "// independent regression\n");
+  f.integrate("regression");
+  const builder = f.prepare("fix", "builder", ["src/one.ts"]);
+  f.write(builder.directory, "src/one.ts", "export const one = 2;\n");
+  f.integrate("fix");
+  const { patchDigest } = createReviewPatch(f.repository, f.workRoot);
+  f.git("commit", "-qm", "Fixture fix\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  const head = f.git("rev-parse", "HEAD").trim();
+  const target = { base, head, number: 38 };
+  const repo = "sidagarwal-labs/portfolio";
+  const url = `https://github.com/${repo}/pull/38`;
+  const publication = { type: "create_pull_request", status: "success", url };
+  const item = { ...publication, provider: "github", repo, head_repo: repo, number: 38, head_sha: head, commit_sha: head, revision_status: "confirmed" };
+  const events = [];
+  for (const role of ["factory-test-author", "factory-builder", "factory-reviewer"]) {
+    const agentId = `id-${role}`;
+    const data = { agentName: role, toolCallId: `call-${role}` };
+    events.push({ type: "subagent.started", agentId, data });
+    if (role === "factory-reviewer") events.push({ type: "assistant.message", agentId, data: { content: `Review complete\nFACTORY_REVIEW APPROVE ${patchDigest}` } });
+    events.push({ type: "subagent.completed", agentId, data });
+  }
+  events.push({ type: "session.shutdown" });
+  const receipt = "safe-outputs-items/safe-output-items.jsonl";
+  const execution = "safe-outputs-items/safe-output-executions.jsonl";
+  f.write(f.workRoot, "agent/sandbox/agent/logs/copilot-session-state/session/events.jsonl", events.map((e) => JSON.stringify(e)).join("\n"));
+  f.write(f.workRoot, receipt, JSON.stringify(item));
+  f.write(f.workRoot, execution, JSON.stringify({ ...publication, staged: false }));
+  assert.equal(await verifyDeliveryEvidence(f.workRoot, target, f.repository), patchDigest);
+  f.write(f.workRoot, receipt, JSON.stringify({ ...item, head_sha: base }));
+  await assert.rejects(verifyDeliveryEvidence(f.workRoot, target, f.repository), /does not match/);
+  f.write(f.workRoot, receipt, JSON.stringify(item));
+  f.write(f.workRoot, execution, JSON.stringify({ ...publication, staged: true }));
+  await assert.rejects(verifyDeliveryEvidence(f.workRoot, target, f.repository), /does not match/);
 });
 
 test("inspection checks tracked and new writer changes without staging or integrating them", (t) => {
