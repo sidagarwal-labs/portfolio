@@ -96,17 +96,44 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   await expect(regular.getByText("Idle", { exact: true })).toBeVisible();
   await expect(regular).toContainText("6h schedule");
   await expect(regular).toContainText("Last run: skipped");
-  await expect(manual.getByText("Review", { exact: true })).toBeVisible();
+  await expect(manual.getByText("Needs input", { exact: true })).toBeVisible();
   await expect(manual).toContainText("Manual only");
-  await expect(manual).toContainText("1 queued");
+  await expect(manual).toContainText("1 open item");
+  await expect(manual).not.toContainText(/queued|review/i);
   await expect(manual).toContainText("Last run: failure");
   for (const room of [regular, manual]) await expect(room.locator(".factory-workshop__scene")).toBeVisible();
   await expect(page.locator(".factory-project[open]")).toHaveCount(0);
   await manual.click();
   await expect(page.getByRole("link", { name: "#146 Readiness review" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Factory floor" })).toContainText("duplicate check");
+  await regular.click();
+  await expect(page.getByText(/up to four times a day/i)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test("the project opens to a truthful, still factory floor and its queued work", async ({ page }) => {
+test("idle workers take breaks without typing, with a pause button and reduced-motion support", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./factory");
+  const room = page.locator(".factory-workshop__scene");
+  const workers = room.locator(".factory-worker");
+  const animationStates = () => room.evaluate((el) => [...new Set(el.getAnimations({ subtree: true }).map((a) => a.playState))]);
+  await expect(workers).toHaveCount(2);
+  for (const worker of await workers.all()) {
+    await expect(worker.locator(".factory-worker__eyes")).not.toHaveCSS("animation-name", "none");
+  }
+  await expect(room.locator(".factory-worker__cup").first()).not.toHaveCSS("animation-name", "none");
+  await expect(room.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  await expect(room.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await page.getByRole("button", { name: "Pause animations" }).press("Enter");
+  await expect.poll(animationStates).toEqual(["paused"]);
+  await page.getByRole("button", { name: "Resume animations" }).press("Enter");
+  await expect.poll(animationStates).toEqual(["running"]);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(animationStates).toEqual([]);
+  await expect(page.getByRole("button", { name: "Pause animations" })).toHaveCount(0);
+});
+
+test("the project opens to a truthful factory floor and its queued work", async ({ page }) => {
   const project = await openPortfolio(page);
   const floor = project.getByRole("region", { name: "Factory floor" });
 
@@ -135,7 +162,7 @@ test("project cards open and close by keyboard while retaining focus", async ({ 
   await expect(summary).toBeFocused();
 });
 
-test("only a fresh, reported agent job animates the factory floor", async ({ page }) => {
+test("only a fresh, reported agent job makes the workers type and the conveyor move", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   const waiting = { ...activeRun, id: activeRun.id + 1, status: "queued", jobs: [] };
   const runs = [waiting, activeRun];
@@ -150,6 +177,14 @@ test("only a fresh, reported agent job animates the factory floor", async ({ pag
   await expect(summary).toContainText("Agent active");
   await expect(summary).toContainText("Run Copilot");
   await expect(belt).toHaveCSS("animation-duration", "1.2s");
+  const work = page.getByRole("region", { name: "Active work" });
+  await expect(work).toContainText("1 running");
+  await expect(work).toContainText("1 waiting");
+  await expect(work.getByRole("link", { name: `Run ${activeRun.id}` })).toBeVisible();
+  const hands = summary.locator(".factory-worker__typing");
+  await expect(hands).toHaveCount(2);
+  for (const hand of await hands.all()) await expect(hand).not.toHaveCSS("animation-name", "none");
+  await expect(summary.locator(".factory-worker__cup").first()).toHaveCSS("animation-name", "none");
   await summary.click();
   const floor = project.getByRole("region", { name: "Factory floor" });
 
@@ -160,12 +195,16 @@ test("only a fresh, reported agent job animates the factory floor", async ({ pag
   await expect(floor).toContainText("Specialist-by-specialist status is unavailable");
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(belt).toHaveCSS("animation-name", "none");
+  await expect(hands.first()).toHaveCSS("animation-name", "none");
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect(summary).toContainText("Unverified");
   await expect(summary).not.toContainText(/Agent active|Run Copilot|active workflow/i);
   await expect(belt).toHaveCSS("animation-name", "none");
+  await expect(work).toContainText("Unverified");
+  await expect(work).not.toContainText(/Run Copilot|No active runs/);
+  await expect.poll(() => summary.locator("svg.factory-workshop__scene").evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   await expect(project).toHaveAttribute("open", "");
 });
 
@@ -179,6 +218,16 @@ test("a workflow with a queued agent shows its status without animating", async 
   await expect(project.locator(".factory-project__summary")).toContainText("Workflow: queued");
   await expect(project.getByRole("region", { name: "Factory floor" })).toHaveAttribute("data-activity", "workflow");
   await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await expect(project.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  // Run metadata and its jobs are fetched separately and can straddle a transition.
+  const mixed = { ...waiting, jobs: activeRun.jobs };
+  await page.route(snapshotUrl, (route) => route.fulfill({
+    json: { ...snapshot, runs: [mixed], projects: [{ ...portfolio, runs: [mixed] }] }
+  }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("No job details reported yet");
+  await expect(project.locator(".factory-project__summary")).not.toContainText("Run Copilot");
+  await expect(project.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
 });
 
 test("stale activity never animates and the workshop fits narrow screens", async ({ page }) => {
@@ -199,6 +248,8 @@ test("stale activity never animates and the workshop fits narrow screens", async
   await expect(floor).toContainText("Activity is unverified");
   await expect(project.locator(".factory-project__summary")).not.toContainText(/Run Copilot|active workflow/i);
   await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await expect(page.getByRole("region", { name: "Active work" })).not.toContainText(/Run Copilot|No active runs/);
+  await expect(project.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });

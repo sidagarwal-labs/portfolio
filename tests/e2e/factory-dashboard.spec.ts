@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { isFactorySnapshot, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
+import { isFactorySnapshot, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 const now = new Date("2026-12-09T15:00:00Z");
 const roles = [
@@ -55,6 +55,7 @@ test("shows project-level work and aggregate metrics without write controls", as
   await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Your projects", exact: true })).toBeVisible();
   await expect(page.locator(".factory-details")).not.toHaveAttribute("open", "");
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs in this snapshot");
   await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
   await expect(page.getByText("406.47", { exact: true })).toBeVisible();
@@ -74,9 +75,11 @@ test("shows project-level work and aggregate metrics without write controls", as
   await expect(page.getByRole("button", { name: /dispatch|merge|enable|start run/i })).toHaveCount(0);
 });
 
-test("unknown in-flight charges stay unknown while current job steps are visible", async ({ page }) => {
-  const activeRun = {
+test("active jobs and steps are visible before opening any details, without treating the backlog as an assignment", async ({ page }) => {
+  const activeRun: FactoryRun = {
     ...portfolioRun,
+    event: "schedule",
+    branch: "main",
     status: "in_progress",
     conclusion: null,
     credits: null,
@@ -85,7 +88,10 @@ test("unknown in-flight charges stay unknown while current job steps are visible
     knownCredits: 0,
     models: [],
     modelsComplete: false,
-    jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }]
+    jobs: [
+      { id: 100, name: "queue", status: "completed", conclusion: "success", currentSteps: [] },
+      { id: 101, name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }
+    ]
   };
   const active: FactorySnapshot = {
     ...snapshot,
@@ -95,11 +101,23 @@ test("unknown in-flight charges stay unknown while current job steps are visible
   };
   await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: active }));
   await page.goto("./factory");
+  const work = page.getByRole("region", { name: "Active work" });
+  await expect(work).toBeVisible();
+  await expect(work).toContainText("Portfolio");
+  await expect(work).toContainText("Scheduled bug hunt");
+  await expect(work).toContainText("Run Copilot");
+  await expect(work).not.toContainText(/Keyboard focus finding|MCP SDK readiness review/);
+  await expect(work.getByRole("link", { name: /agent/i })).toHaveAttribute("href", `https://github.com/sidagarwal-labs/portfolio/actions/runs/${activeRun.id}/job/101`);
+  await expect(work.getByRole("link", { name: /queue/i })).toHaveCount(0);
+  await expect(page.locator("details[open]")).toHaveCount(0);
   await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Usage incomplete", { exact: true })).toBeVisible();
   await expect(page.getByText("0.00 + unknown", { exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Current work" })).toContainText("Run Copilot");
   await expect(page.locator(".factory-runs")).toContainText("Unreported");
+  await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: snapshot }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(work).toContainText("No active runs in this snapshot");
+  await expect(work).not.toContainText("Run Copilot");
 });
 
 test("refresh failure retains but visibly disqualifies the last snapshot; malformed data is not accepted", async ({ page }) => {
@@ -160,6 +178,10 @@ test("active navigation stays visible after container and link layout changes wi
 
 test("telemetry validation rejects nested malformed values rather than crashing rendering", () => {
   expect(isFactorySnapshot(snapshot)).toBe(true);
+  expect(isFactorySnapshot({ ...snapshot, runs: [{ ...portfolioRun, event: "pull_request" }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, runs: [{ ...portfolioRun, jobs: [
+    { id: "../other", name: "agent", status: "in_progress", conclusion: null, currentSteps: [] }
+  ] }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], jobs: [{}] }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...snapshot.runs[0], models: [{ credits: -1 }] }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, projects: [{ ...sdkProject, runs: [{ ...sdkRun, models: [{ credits: -1 }] }] }] })).toBe(false);

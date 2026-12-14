@@ -6,6 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const repository = "sidagarwal-labs/portfolio";
+export const runMetadataQuery = "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch, event}]}";
 const workflow = "portfolio-factory.lock.yml";
 const day = 86_400_000;
 const finite = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -98,6 +99,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     return {
       id: run.id,
       attempt: run.run_attempt,
+      ...(run.event === "schedule" || run.event === "workflow_dispatch" ? { event: run.event } : {}),
       createdAt: run.created_at,
       updatedAt: run.updated_at,
       status: text(run.status, 40),
@@ -110,6 +112,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       models: observed.models,
       modelsComplete: skipped || observed.complete,
       jobs: jobs.map((job) => ({
+        ...(positiveId(job.id) ? { id: job.id } : {}),
         name: text(job.name),
         status: text(job.status, 40),
         conclusion: job.conclusion === null ? null : text(job.conclusion, 40),
@@ -204,7 +207,7 @@ async function main() {
   const report = json(await readFile(reportFile, "utf8"));
   const metadata = collectRunMetadata((page) => gh(
     `repos/${repository}/actions/workflows/${workflow}/runs?per_page=100&page=${page}`,
-    "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch}]}"
+    "--jq", runMetadataQuery
   ));
   const items = gh("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
   const modelsByRun = new Map();

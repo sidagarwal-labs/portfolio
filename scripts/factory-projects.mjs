@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
 
 const day = 86_400_000;
 const notStartedJobStatuses = new Set(["queued", "pending", "requested", "waiting"]);
@@ -162,7 +162,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
     await mkdir(directory, { recursive: true });
     const metadata = collectRunMetadata((page) => api(
       `repos/${repository}/actions/workflows/${project.workflow}/runs?per_page=100&page=${page}`,
-      "--jq", "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch}]}"
+      "--jq", runMetadataQuery
     ));
     const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
     if (current) {

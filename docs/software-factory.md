@@ -44,20 +44,26 @@ not an unreviewed private agent diary.
 
 ## Public dashboard
 
-Visit [the factory dashboard](https://agarwal-labs.com/factory), also linked from
-the live-data pages. Each numbered pixel-art room shows the project's schedule,
-queue and current step or last run result. **Idle** describes current activity;
-**skipped** or **failure** describes a previous run. **Review** means an open
-pilot item or PR needs attention, not that an agent is reviewing it. The
-Portfolio schedule does not start the manual, read-only SDK pilot.
+Visit [the factory dashboard](https://agarwal-labs.com/factory). **Active work**
+shows running and waiting workflows before any room is opened. Each row links
+to the Actions run and, when reported, its unfinished jobs and current steps.
+Use those links for live progress. A scheduled Portfolio run is a bug hunt;
+manual run inputs, a precise defect and individual assignments are not in the
+public feed. An open issue is not proof that a run is working on it.
 
-Open a room for the matching Actions run, queued items and configured roles.
-The characters are illustrations, not a count of agents or assignments. Only a
-fresh snapshot with an `agent` job `in_progress` animates the room's robot and
-conveyor. Queued workflows, stale snapshots and refresh failures never animate
-as work. The page respects reduced motion and the site's Light/Dark/System
-appearance. It is read-only: no token, dispatch, merge, or billing control is
-shipped to the browser.
+Each pixel-art room separates the current state from the last outcome, such
+as **skipped** or **failure**. Open it for the queue and configured roles.
+**Needs input** means a manual pilot ticket is open with no active run, not
+that someone is reviewing a PR. An actual open PR is marked **PR review**.
+The Portfolio schedule never starts the read-only SDK pilot.
+
+Idle characters blink, shift and take coffee breaks. Only a fresh snapshot
+with an `agent` job `in_progress` triggers typing, the robot and conveyor.
+The characters do not count or identify specialists. Queued workflows, stale
+snapshots and refresh failures stay still. **Pause animations** affects only
+the room artwork, not telemetry or jobs. Reduced motion disables the animation.
+The page respects Light/Dark/System appearance and is read-only: no token,
+dispatch, merge, or billing control is shipped to the browser.
 The shared navigation keeps the active page visible inside its scroll container,
 including after content changes the available width without a window resize.
 
@@ -77,8 +83,8 @@ snapshot each minute, labels its timestamp, and warns after 30 minutes or any
 refresh failure. It is not a live agent heartbeat.
 
 The pinned gh-aw reporting CLI reads usage artifacts; the
-[collector](../scripts/factory-dashboard.mjs) selects only public run identifiers,
-outcomes, current job steps, factory issue/PR titles, configured model IDs, and
+[collector](../scripts/factory-dashboard.mjs) selects only public run and job IDs,
+scheduled/manual triggers, outcomes, current job steps, factory issue/PR titles, configured model IDs, and
 observed per-model request/credit aggregates. It never publishes prompts, tool
 arguments, transcripts, account-wide billing, or raw artifacts. Only sanitized
 `status.json` is committed to the separate `factory-status` branch. That branch
