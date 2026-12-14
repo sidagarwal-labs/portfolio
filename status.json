@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-14T20:47:07.940Z",
+  "generatedAt": "2026-12-14T20:55:26.966Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -1186,7 +1186,24 @@
           "modelsComplete": true,
           "jobs": []
         }
-      ]
+      ],
+      "learning": {
+        "focus": "loading and error states",
+        "outcomes": [
+          {
+            "number": 158,
+            "outcome": "merged"
+          },
+          {
+            "number": 155,
+            "outcome": "resolved"
+          },
+          {
+            "number": 138,
+            "outcome": "resolved"
+          }
+        ]
+      }
     },
     {
       "id": "mcp-typescript-sdk",
@@ -1352,7 +1369,15 @@
           "modelsComplete": false,
           "jobs": []
         }
-      ]
+      ],
+      "scout": {
+        "issue": 146,
+        "commentId": 7713587528,
+        "state": "watching",
+        "checkedAt": "2026-12-14T20:54:44.234Z",
+        "checked": 10,
+        "candidate": null
+      }
     }
   ]
 }
