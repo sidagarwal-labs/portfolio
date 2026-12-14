@@ -26,8 +26,8 @@ merge its own work, contact upstream or run an unbounded repair loop.
 
 ### What runs without an operator
 
-[Factory cycle](../.github/workflows/factory-cycle.yml) listens for a successful
-15-minute dashboard heartbeat on `main`. The dashboard refresh itself never
+[Factory cycle](../.github/workflows/factory-cycle.yml) is explicitly dispatched by
+the 15-minute heartbeat on `main`. The dashboard refresh itself never
 dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
 
 - **Portfolio:** cron gets the first 30 minutes of each six-hour slot starting
@@ -51,7 +51,10 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   bot draft linked to that run can trigger `Test portfolio` on trusted `main`.
   It validates the draft identity and both merge parents before running the
   existing frozen-test and baseline/candidate checks without write credentials.
-  This early result does not replace the PR-bound check on Ready for review.
+  Each beat also checks successful runs from the last day in case a completion
+  event was missed. Incomplete history stops recovery. A requested check for that
+  exact head is not retried. This early result does not replace the PR-bound
+  check on Ready for review.
 - **SDK:** deterministic scouting and duplicate checks cost no AI credits.
   [One owner decision in #146](factory-projects/mcp-typescript-sdk.md#candidate-selection-and-handoff)
   can authorize a single read-only pilot. Manually running **Factory cycle**
@@ -109,8 +112,10 @@ AI run**; it remains useful while recurring AI is disabled. GitHub dropped most
 of the dashboard's 15-minute cron events (about 1-2 of 96 fired per day), so
 [Factory dashboard heartbeat](../.github/workflows/factory-dashboard-heartbeat.yml)
 supplies the cadence: each beat waits on the `factory-heartbeat` environment's
-15-minute wait timer (no runner is held), then dispatches the next beat and one
-refresh. A beat that starts less than 10 minutes after it was queued stops the
+15-minute wait timer (no runner is held), then dispatches the next beat, a
+refresh and, when enabled, the controller. The explicit `workflow_dispatch`
+does not rely on a bot-initiated beat emitting `workflow_run`. A beat that
+starts less than 10 minutes after it was queued stops the
 chain instead of looping, and a six-hour cron revives a broken chain on a best-effort basis.
 Start it with `gh workflow run factory-dashboard-heartbeat.yml`; stop it with
 `gh workflow disable factory-dashboard-heartbeat.yml`. The page polls the public

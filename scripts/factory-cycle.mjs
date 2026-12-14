@@ -95,15 +95,41 @@ export function factoryDraft(pr) {
     pr.labels.some(({ name }) => name === "software-factory");
 }
 
-export async function checkNewDraft(github, run) {
-  if (run.head_branch !== "main" || run.conclusion !== "success" || !positive(run.id)) return "No successful main run.";
+async function openDrafts(github) {
   const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: "open", base: "main", per_page: 100 });
+  return prs.filter(factoryDraft);
+}
+
+export async function reconcilePortfolio(github, now = Date.now()) {
+  // The completion event may be missing when the controller itself started the run.
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: workflow, branch: "main", status: "success",
+    created: `>=${new Date(now - 24 * hour).toISOString()}`, per_page: 100
+  });
+  if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete factory completion history.");
+  if (data.workflow_runs.length) {
+    const drafts = await openDrafts(github);
+    for (const run of data.workflow_runs) await checkNewDraft(github, run, drafts);
+  }
+  return requestMissedSlot(github, now);
+}
+
+export async function checkNewDraft(github, run, proposals) {
+  if (run.head_branch !== "main" || run.conclusion !== "success" || !positive(run.id)) return "No successful main run.";
+  const prs = proposals ?? await openDrafts(github);
   const source = new RegExp(`https://github\\.com/${repository}/actions/runs/${run.id}(?!\\d)`);
-  const drafts = prs.filter((pr) => factoryDraft(pr) && Date.parse(pr.created_at) >= Date.parse(run.created_at) &&
+  const drafts = prs.filter((pr) => Date.parse(pr.created_at) >= Date.parse(run.created_at) &&
     Date.parse(pr.created_at) <= Date.parse(run.updated_at) && source.test(pr.body));
   if (!drafts.length) return "No new factory draft.";
   if (drafts.length !== 1) throw new Error("Ambiguous factory proposals.");
   const [pr] = drafts;
+  const { data: checks } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: "test-portfolio.yml", branch: "main", event: "workflow_dispatch",
+    created: `>=${pr.created_at}`, per_page: 100
+  });
+  if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
+  const name = `Validate factory draft ${pr.number} at ${pr.head.sha}`;
+  if (checks.workflow_runs.some((check) => check.display_title === name)) return "Draft revision already checked or queued.";
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",
     inputs: { factory_pr: String(pr.number), factory_head: pr.head.sha }
