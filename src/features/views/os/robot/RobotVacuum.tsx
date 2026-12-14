@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
 import { AlertTriangle, Check, ExternalLink, LoaderCircle, RefreshCw, ShieldCheck } from "lucide-react";
 import { robotVacuumDone, robotVacuumLog, robotVacuumRoadmap } from "../../../../content/robotVacuum";
 import ArticleBlocks from "../../../writing/ArticleBlocks";
@@ -156,7 +156,7 @@ function BatteryChart({ history }: { history: BatteryReading[] }) {
   );
 }
 
-function StatusView({ status, now, onRefresh }: { status: RobotStatus; now: number; onRefresh: () => void }) {
+function StatusView({ status, now, onRefresh }: { status: RobotStatus; now: number; onRefresh: (event: MouseEvent<HTMLButtonElement>) => void }) {
   const id = useId();
   const { robot, maintenance, lifetime, battery, uptime } = status;
   const relative = relativeTime(status.updatedAt, now);
@@ -275,8 +275,17 @@ export default function RobotVacuum({ target }: { target?: OsTarget; actions: Os
   const baseId = useId();
   const [active, setActive] = useState<TabId>("status");
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  const statusPanelRef = useRef<HTMLDivElement>(null);
   const { load, reload } = useRobotStatus();
   const now = useNow();
+
+  /* Reloading unmounts the focused Refresh / Try again button, which would drop focus to body. When a keyboard user
+     activates it, move focus once, synchronously, to the status panel they are already in. Nothing refocuses later,
+     so a late response never steals focus or raises the window if the user has moved on. */
+  const retry = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) statusPanelRef.current?.focus({ preventScroll: true });
+    reload();
+  };
 
   useEffect(() => {
     const match = tabs.find((tab) => tab.id === target?.value);
@@ -339,7 +348,7 @@ export default function RobotVacuum({ target }: { target?: OsTarget; actions: Os
         </div>
       </header>
 
-      <div className="rv-panel" {...panel("status")}>
+      <div className="rv-panel" ref={statusPanelRef} {...panel("status")}>
         <div className="rv-page">
           <p className="rv-notice">
             <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
@@ -358,14 +367,14 @@ export default function RobotVacuum({ target }: { target?: OsTarget; actions: Os
                 <h3>Status unavailable</h3>
                 <p>{load.message}</p>
                 <p>The build log and roadmap still work.</p>
-                <button type="button" className="os-button" onClick={reload}>
+                <button type="button" className="os-button" onClick={retry}>
                   <RefreshCw size={14} strokeWidth={2} aria-hidden="true" />
                   Try again
                 </button>
               </div>
             </div>
           )}
-          {load.state === "ready" && <StatusView status={load.status} now={now} onRefresh={reload} />}
+          {load.state === "ready" && <StatusView status={load.status} now={now} onRefresh={retry} />}
         </div>
       </div>
 
