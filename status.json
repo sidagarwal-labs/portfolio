@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-14T22:48:55.926Z",
+  "generatedAt": "2026-12-14T22:56:18.251Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -707,7 +707,8 @@
             "role": "scout",
             "model": "claude-haiku-5.5"
           }
-        ]
+        ],
+        "autoMerge": true
       },
       "budget": {
         "knownCredits": 420.66359,
