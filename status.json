@@ -1,9 +1,9 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-14T14:57:28.939Z",
+  "generatedAt": "2026-12-14T17:40:00.502Z",
   "policy": {
-    "recurring": false,
+    "recurring": true,
     "dailyLimit": 10000,
     "jobLimit": 500,
     "detectionLimit": 30,
@@ -576,7 +576,7 @@
       "upstream": null,
       "mode": "reviewed-repair",
       "policy": {
-        "recurring": false,
+        "recurring": true,
         "dailyLimit": 10000,
         "jobLimit": 500,
         "detectionLimit": 30,
@@ -1150,7 +1150,7 @@
       "mode": "staged-review",
       "baseline": "afbf9de8303246c7af7a60fa5baa5c85fe6e20db",
       "policy": {
-        "recurring": false,
+        "recurring": true,
         "dailyLimit": 10000,
         "jobLimit": 150,
         "detectionLimit": 30,
