@@ -16,8 +16,7 @@ on:
         description: Optional open software-factory issue number to work on instead of discovering new work
         type: string
         default: ""
-  schedule:
-    - cron: "43 14 * * *"
+  schedule: every 6h
 if: >-
   github.repository == 'sidagarwal-labs/portfolio' &&
   (github.ref == 'refs/heads/main' ||
@@ -230,10 +229,10 @@ design exploration, not defect discovery. Other repair findings stay queued.
   full-validation requirements below. Replace defect selection with the
   approved issue's acceptance criteria; do not describe subjective preferences
   as reproduced bugs or broaden the brief.
-- Build an opt-in prototype at `/factory?view=projects`. Preserve the existing
-  `/factory` default and every accepted test contract. Keep the prototype
-  isolated behind that query parameter so a maintainer can evaluate it before
-  migrating the default and its tests in an ordinary reviewed PR.
+- Build an opt-in prototype at a query-gated route specified by the approved
+  issue. Preserve the existing `/factory` default and every accepted test
+  contract so a maintainer can evaluate the proposal before migrating the
+  default and its tests in an ordinary reviewed PR.
 - Use only the existing public telemetry contract. Missing task/agent evidence
   must remain unknown, not invented names, activity, progress, or completed work.
   Do not add backend collection, dependencies, configuration, or more projects.

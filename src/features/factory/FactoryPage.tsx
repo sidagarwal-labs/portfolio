@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ChevronDown, ExternalLink, RefreshCw } from "lucide-react";
 import LivePageShell from "../live/LivePageShell";
+import FactoryWorkshop from "./FactoryWorkshop";
 import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
@@ -79,7 +80,7 @@ function FactoryPage() {
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
-      lede="An adaptive Copilot team, with independent tests and review. A read-only view of its work, evidence, and estimated usage."
+      lede="Explore each project’s factory floor, current work, and reviewed results."
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
@@ -93,63 +94,67 @@ function FactoryPage() {
       {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
       {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
       {snapshot && <>
-        <dl className="factory-stats">
-          <div><dt>Activity in snapshot</dt><dd>{activeRuns.length ? `${activeRuns.length} active run${activeRuns.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
-          <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
-          <div><dt>Open factory work</dt><dd>{backlogEntries.length}</dd><small>Reviewed findings and proposed changes</small></div>
-          <div><dt>Recurring AI</dt><dd>{snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>No controls or credentials in this page</small></div>
-        </dl>
-
-        <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
-          <div className="factory-section-head"><h2 id="factory-budget-title">Budget admission</h2><span className="factory-badge">{budgetState}</span></div>
-          <p>{credits(snapshot.budget.knownCredits)} known / {credits(snapshot.policy.dailyLimit)} rolling admission threshold.</p>
-          <p className="factory-muted">Whole-run costs stay in the window until 24 hours after the run's last update. Older active or recently rerun work cannot disappear just because it was created earlier.</p>
-          <meter min={0} max={snapshot.policy.dailyLimit} value={Math.min(snapshot.budget.knownCredits, snapshot.policy.dailyLimit)} aria-label="Known usage relative to the admission threshold" aria-valuetext={`${credits(snapshot.budget.knownCredits)} estimated credits; threshold ${snapshot.policy.dailyLimit}`} />
-          {!snapshot.budget.complete && <p>Coverage is incomplete: active runs, missing artifacts, unverified rerun totals, or a truncated window can hide additional usage. Missing does not mean zero.</p>}
-          {snapshot.budget.nextEligibleAt && <p>Earliest projected budget opening: <strong>{time(snapshot.budget.nextEligibleAt)}</strong>, only if no additional usage occurs. This does not schedule a run.</p>}
-          <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. Unlike the CLI's agent-only headline, this indicator includes observed detection charges. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
-        </section>
-
         <section className="live-section" aria-labelledby="factory-projects-title">
-          <h2 className="live-section__title" id="factory-projects-title">Projects</h2>
+          <h2 className="live-section__title" id="factory-projects-title">Your projects</h2>
           <div className="factory-projects">
             {projectSnapshots.map((project) => {
               const projectActiveRuns = project.runs.filter((run) => run.status !== "completed");
               const latestRun = project.runs[0];
-              const outcome = projectActiveRuns.length ? "active" : latestRun?.conclusion ?? "no runs";
+              const outcome = stale || error ? "unverified" : projectActiveRuns.length ? "active" : latestRun?.conclusion ?? "no runs";
               return <details className="factory-project live-card" key={project.id}>
                 <summary className="factory-project__summary">
                   <strong>{project.name}</strong>
                   <span className="factory-badge" data-outcome={outcome}>{outcome.replace(/_/g, " ")}</span>
                   <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" />
                   <small>{project.repository} · {project.mode === "staged-review" ? "staged review" : "reviewed repair"}</small>
+                  <small>{projectActiveRuns.length ? `${projectActiveRuns.length} active workflow${projectActiveRuns.length === 1 ? "" : "s"}` : `${project.backlog.length} queued item${project.backlog.length === 1 ? "" : "s"}`}</small>
                 </summary>
                 <div className="factory-project__body">
-                  {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
-                  {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
-                  <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
-                  <h3>Current task and agents</h3>
-                  {projectActiveRuns.length ? projectActiveRuns.map((run) => <div className="factory-project__run" key={run.id}>
-                    <a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a>
-                    {run.jobs.filter((job) => job.status !== "completed").map((job) =>
-                      <p key={job.name}><strong>{job.name}</strong>: {job.currentSteps.length ? job.currentSteps.join(", ") : job.status.replace(/_/g, " ")}</p>)}
-                  </div>) : <p>No active agent.</p>}
-                  <h3>Latest run</h3>
+                  <FactoryWorkshop project={project} activeRuns={projectActiveRuns} unverified={stale || Boolean(error)} />
+                  <h3>Latest result</h3>
                   {latestRun ? <p><a href={`${factoryRepository}/actions/runs/${latestRun.id}`}>Run {latestRun.id}: {latestRun.conclusion ?? latestRun.status}</a> · Updated {time(latestRun.updatedAt)}</p> : <p>No run recorded.</p>}
-                  <h3>Factory queue</h3>
+                  <h3>Queued work</h3>
                   {project.backlog.length ? <ul className="factory-project__list">{project.backlog.map((item) =>
                     <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>No open factory work.</p>}
-                  <h3>Configured roles</h3>
-                  <ul className="factory-project__list">{project.policy.roles.map((role) =>
-                    <li key={role.role}>{role.role.replace(/-/g, " ")} · {role.model}</li>)}</ul>
-                  <p className="factory-muted">Configured roles are not proof that each role ran.</p>
+                  <details className="factory-project__more">
+                    <summary>Project usage and setup</summary>
+                    {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
+                    {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
+                    <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
+                    <h4>Configured roles</h4>
+                    <ul className="factory-project__list">{project.policy.roles.map((role, index) =>
+                      <li key={`${role.role}:${index}`}>{role.role.replace(/-/g, " ")} · {role.model}</li>)}</ul>
+                    <p className="factory-muted">Configured roles are not proof that each role ran.</p>
+                  </details>
                 </div>
               </details>;
             })}
           </div>
         </section>
 
-        <div className="factory-columns">
+        <details className="factory-details">
+          <summary>
+            <span>Run history, usage &amp; guardrails</span>
+            <span className="factory-details__hint">{budgetState} · recurring AI {snapshot.policy.recurring ? "enabled" : "disabled"}</span>
+          </summary>
+          <dl className="factory-stats">
+            <div><dt>Activity in snapshot</dt><dd>{activeRuns.length ? `${activeRuns.length} active run${activeRuns.length === 1 ? "" : "s"}` : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
+            <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
+            <div><dt>Open factory work</dt><dd>{backlogEntries.length}</dd><small>Reviewed findings and proposed changes</small></div>
+            <div><dt>Recurring AI</dt><dd>{snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>No controls or credentials in this page</small></div>
+          </dl>
+
+          <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
+            <div className="factory-section-head"><h2 id="factory-budget-title">Budget admission</h2><span className="factory-badge">{budgetState}</span></div>
+            <p>{credits(snapshot.budget.knownCredits)} known / {credits(snapshot.policy.dailyLimit)} rolling admission threshold.</p>
+            <p className="factory-muted">Whole-run costs stay in the window until 24 hours after the run's last update. Older active or recently rerun work cannot disappear just because it was created earlier.</p>
+            <meter min={0} max={snapshot.policy.dailyLimit} value={Math.min(snapshot.budget.knownCredits, snapshot.policy.dailyLimit)} aria-label="Known usage relative to the admission threshold" aria-valuetext={`${credits(snapshot.budget.knownCredits)} estimated credits; threshold ${snapshot.policy.dailyLimit}`} />
+            {!snapshot.budget.complete && <p>Coverage is incomplete: active runs, missing artifacts, unverified rerun totals, or a truncated window can hide additional usage. Missing does not mean zero.</p>}
+            {snapshot.budget.nextEligibleAt && <p>Earliest projected budget opening: <strong>{time(snapshot.budget.nextEligibleAt)}</strong>, only if no additional usage occurs. This does not schedule a run.</p>}
+            <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. Unlike the CLI's agent-only headline, this indicator includes observed detection charges. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
+          </section>
+
+          <div className="factory-columns">
           <section className="live-card" aria-labelledby="factory-active-title">
             <h2 className="live-card__title" id="factory-active-title">Current work</h2>
             {activeRuns.length ? activeRuns.map(({ project, run }) => <div className="factory-work" key={`${project.id}:${run.id}`}>
@@ -200,6 +205,7 @@ function FactoryPage() {
             </div>)}</dl>
           </section>
         </div>
+        </details>
       </>}
     </LivePageShell>
   );

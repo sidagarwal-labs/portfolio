@@ -72,6 +72,7 @@ test("hero meta says loading while the initial request is pending, then reports 
 test("hero meta reports the snapshot time once a snapshot loads", async ({ page }) => {
   await page.route(snapshotUrl, (route) => route.fulfill({ json: snapshot }));
   await page.goto("./factory");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Below threshold", { exact: true })).toBeVisible();
   const meta = page.locator(".live-hero__meta");
   await expect(meta).toContainText("Snapshot:");
