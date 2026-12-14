@@ -95,22 +95,30 @@ export function factoryDraft(pr) {
     pr.labels.some(({ name }) => name === "software-factory");
 }
 
+async function openDrafts(github) {
+  const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: "open", base: "main", per_page: 100 });
+  return prs.filter(factoryDraft);
+}
+
 export async function reconcilePortfolio(github, now = Date.now()) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, branch: "main", status: "success",
-    created: `>=${new Date(now - 24 * hour).toISOString()}`, per_page: 1
+    created: `>=${new Date(now - 24 * hour).toISOString()}`, per_page: 100
   });
-  const latest = data.workflow_runs[0];
-  if (latest) await checkNewDraft(github, latest);
+  if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete factory completion history.");
+  if (data.workflow_runs.length) {
+    const drafts = await openDrafts(github);
+    for (const run of data.workflow_runs) await checkNewDraft(github, run, drafts);
+  }
   return requestMissedSlot(github, now);
 }
 
-export async function checkNewDraft(github, run) {
+export async function checkNewDraft(github, run, proposals) {
   if (run.head_branch !== "main" || run.conclusion !== "success" || !positive(run.id)) return "No successful main run.";
-  const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: "open", base: "main", per_page: 100 });
+  const prs = proposals ?? await openDrafts(github);
   const source = new RegExp(`https://github\\.com/${repository}/actions/runs/${run.id}(?!\\d)`);
-  const drafts = prs.filter((pr) => factoryDraft(pr) && Date.parse(pr.created_at) >= Date.parse(run.created_at) &&
+  const drafts = prs.filter((pr) => Date.parse(pr.created_at) >= Date.parse(run.created_at) &&
     Date.parse(pr.created_at) <= Date.parse(run.updated_at) && source.test(pr.body));
   if (!drafts.length) return "No new factory draft.";
   if (drafts.length !== 1) throw new Error("Ambiguous factory proposals.");

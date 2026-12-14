@@ -102,11 +102,18 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
     { ...draft, number: 13, created_at: "2026-12-13T04:00:00Z" }, { ...draft, number: 14, body: `${draft.body}0` }, draft
   ] });
   await checkNewDraft(github, { ...run, conclusion: "failure" });
+  assert.equal(calls.length, 0);
+  const history = [{ ...run, id: 38, created_at: "2026-12-14T05:00:00Z", updated_at: "2026-12-14T05:30:00Z" }, run];
+  const checks = [];
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const runs = workflow_id === "test-portfolio.yml" ? checks : history;
+    return { data: { total_count: runs.length, workflow_runs: runs } };
+  };
+  // The older run produced the draft, the newer one did not.
+  await reconcilePortfolio(github, now);
+  assert.equal(calls.length, 1);
+  checks.push({ display_title: `Validate factory draft 78 at ${draft.head.sha}` });
   await checkNewDraft(github, run);
-  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => ({
-    data: { total_count: 1, workflow_runs: [workflow_id === "test-portfolio.yml"
-      ? { display_title: `Validate factory draft 78 at ${draft.head.sha}` } : run] }
-  });
   await reconcilePortfolio(github, now);
   assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),
     [["test-portfolio.yml", "main", { factory_pr: "78", factory_head: draft.head.sha }]]);

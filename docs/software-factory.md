@@ -51,8 +51,8 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   bot draft linked to that run can trigger `Test portfolio` on trusted `main`.
   It validates the draft identity and both merge parents before running the
   existing frozen-test and baseline/candidate checks without write credentials.
-  Each beat also checks the most recent successful run in the last day in
-  case a completion event was missed. A previously requested check for that
+  Each beat also checks successful runs from the last day in case a completion
+  event was missed. Incomplete history stops recovery. A requested check for that
   exact head is not retried. This early result does not replace the PR-bound
   check on Ready for review.
 - **SDK:** deterministic scouting and duplicate checks cost no AI credits.
