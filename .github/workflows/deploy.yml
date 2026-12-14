@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      factory_merge:
+        description: Expected merge commit for an automatic Portfolio deployment
+        type: string
   # Daily rebuild so the AI leaderboards (Epoch AI benchmarks) and the GitHub app snapshot pick up new data.
   schedule:
     - cron: "17 9 * * *"
@@ -21,6 +25,14 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Check automatic deployment revision
+        if: inputs.factory_merge != ''
+        env:
+          EXPECTED_MERGE: ${{ inputs.factory_merge }}
+        run: |
+          test "$GITHUB_REF" = refs/heads/main
+          test "$GITHUB_SHA" = "$EXPECTED_MERGE"
+
       - name: Checkout
         uses: actions/checkout@v4
 

@@ -50,6 +50,7 @@ function PilotDecision({ scout }: { scout: PilotScout }) {
 function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Props) {
   const pilot = project.mode === "staged-review";
   const scheduled = !pilot && project.policy.recurring;
+  const automaticDelivery = scheduled && project.policy.autoMerge === true;
   const queued = project.backlog.length;
   const review = project.backlog.some((item) => item.kind === "pull");
   const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
@@ -64,7 +65,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const overdue = scout && (age < -60_000 || (scout.state === "candidate" && age >= 6 * 3_600_000) ||
     (scout.state === "watching" && age > 7 * 3_600_000));
   const [pilotLabel, pilotCaption] = overdue ? ["Check status", "Scan out of date"] : scout ? scoutLabels[scout.state] : [];
-  const idleState = !queued ? "Idle" : review ? "PR review" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
+  const idleState = !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
   const state = {
     unverified: "Unverified",
     reported: "Agent active",
@@ -114,7 +115,12 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           {scout && !overdue && <PilotDecision scout={scout} />}
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
           {pilot && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
-          {scheduled && <p className="factory-muted">Up to four times a day, the factory checks the queue and budget before looking for one reproducible bug. It can propose a tested fix, not merge it.</p>}
+          {scheduled && !unverified && <>
+            <p className="factory-muted">Up to four times a day, the factory checks the queue and budget before looking for one reproducible bug.</p>
+            <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
+              {automaticDelivery ? "Eligible fixes merge and deploy after independent review and tests pass. Blocked fixes stay open."
+                : "Fixes stay in draft for a maintainer to review."}</p>
+          </>}
           {scheduled && activity === "idle" && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
           {project.learning && !unverified && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>

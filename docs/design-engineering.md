@@ -103,7 +103,9 @@ results without skipped tests, expected failures, or retries.
 
 Tests enforce assertions; threat detection examines security concerns. Neither
 certifies the completeness of requirements, design consistency, or
-maintainability. The human reviewer must inspect the impact assessment,
-screenshots/interactions, independent findings, and final diff, mark the draft
-Ready for review, and wait for independent CI before deciding to merge.
-Recurring automation and automatic merging are not prerequisites for this loop.
+maintainability. For an automatic Portfolio repair the independent reviewer
+must inspect the impact assessment, screenshots/interactions and final diff
+and explicitly approve that patch digest. The [delivery controller](software-factory.md#automatic-portfolio-delivery)
+requires independent CI and a clean exact-head GitHub review before merging.
+Manual proposals, changes to the contract, intentional redesigns and blocked
+repairs still need a maintainer. Agents have no approval or merge tool.

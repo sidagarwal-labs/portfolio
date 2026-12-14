@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -58,9 +59,10 @@ export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
   if (changedFiles.length > 6) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is six.`);
   const numstat = git(repository, "diff", "--numstat", "--no-renames", before, after, "--").toString("utf8");
   if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
-  const patchBytes = git(repository, "diff", "--binary", "--full-index", "--no-renames", before, after, "--").length;
+  const patch = git(repository, "diff", "--binary", "--full-index", "--no-renames", before, after, "--");
+  const patchBytes = patch.length;
   if (patchBytes > 65536) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is 65536.`);
-  return { changedFiles, regressionFiles, patchBytes };
+  return { changedFiles, regressionFiles, patchBytes, patchDigest: createHash("sha256").update(patch).digest("hex") };
 }
 
 function reportFile(file, rootDir) {

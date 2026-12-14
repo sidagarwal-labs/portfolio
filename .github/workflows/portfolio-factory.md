@@ -33,6 +33,8 @@ engine:
   id: copilot
   model: claude-opus-5.5
   agent: factory-coordinator
+  env:
+    COPILOT_TASK_WAIT_TIMEOUT_SECONDS: "1800"
   args:
     - "--allow-url=http://127.0.0.1:4176"
 runs-on: ubuntu-24.04
@@ -57,7 +59,7 @@ tools:
   playwright:
   # Copilot CLI matches normalized identifiers, not full argument prefixes.
   # npm's identifier is "npm run"; script names and curl flags are not included.
-  # The sandbox, safe outputs, and human review are the boundary; tests execute code.
+  # The sandbox, safe outputs, independent validation and delivery gate are the boundary.
   bash:
     - "cat:*"
     - "ls:*"
@@ -422,6 +424,9 @@ concurrency settings enforce a hard limit in AWF. All calls share the existing
 coordinator and specialist call; exhausting it ends the job without publishing.
 Avoid redundant reruns and re-verification, and reserve invocations for final
 validation and the safe output. No specialist may recursively delegate.
+Use foreground calls for long tests and a single reviewer. Finish independent
+review before spending time on the full suite. A background wait timeout
+can end the session even if the credit and job budgets have time left.
 
 Assign precise questions and stop conditions. Use smaller read-only scouts for
 bounded lookups, stronger thinkers for uncertain or coupled changes, and
@@ -491,13 +496,17 @@ Before editing, apply docs/design-engineering.md to the selected defect:
    do not substitute a screenshot for keyboard, focus, or accessibility checks.
    Re-run the regression using `npm run test:e2e -- <test-file> --workers=2`
    so the test uses a newly built app, not stale dist output.
-3. Run `npm run test:worker`, `npm run test:scripts`, and the FULL browser suite:
-   `npm run test:e2e -- --workers=2`. Do not claim validation if any command failed,
-   timed out, or was not run. Allow at most two fix attempts. Stop with a finding
-   if full validation cannot finish within the run's budget.
-4. Have independent reviewers inspect the entire integrated diff against the design/engineering contract, including
-   affected consumers and technical debt. Passing tests alone is insufficient.
-   An unresolved quality concern requires a finding, not an eligible PR.
+3. Have an independent reviewer inspect the entire integrated diff against the
+   design/engineering contract, including affected consumers and technical debt.
+   Give it the patch and full SHA-256 from `factory:workspace review`. Require
+   its final line `FACTORY_REVIEW APPROVE <digest>` for that revision. Address
+   blockers with the writers and get fresh review of the new digest, or stop
+   with a finding. Allow at most two fix attempts. Never waive a blocker.
+4. After approval run `npm run test:worker`, `npm run test:scripts`, and the FULL
+   browser suite `npm run test:e2e -- --workers=2` in the foreground. Do not
+   claim validation if any command failed, timed out, or was not run. Verify
+   the reviewed digest is unchanged. If time or credits are tight, finish with
+   a finding or report_incomplete instead of starting another long operation.
    Inspect the final diff for unrelated edits and generated build artifacts.
    Commit only the intended source and tests; never commit dist, test output, or
    TypeScript build metadata. Stop preview processes and browser sessions and
@@ -530,16 +539,11 @@ Its body must contain:
 - Regression test, exact commands, failing assertion before, and results after.
 - Full validation results and any limitations (never call untested behavior safe).
 - A short explanation of what this cycle teaches about agentic workflows.
-- Review checklist: review the design and codebase-impact evidence and inspect
-  the diff. The controller requests an independent draft validation; mark the
-  draft **Ready for review** to trigger PR-bound `Test portfolio` CI as well.
-  Wait for its `test` check; test the UI;
-  merge only as a human. The default Actions token does not trigger PR CI on
-  creation, so a draft without checks must never be treated as validated by CI.
-  Independent CI uses a guard from the trusted base commit: it rejects edits
-  to existing tests, verifies new regressions fail by assertion on the unfixed
-  source, and rejects skipped/retried/expected-failure results on the candidate.
-  Neither agent review nor threat detection replaces human approval.
+- Delivery checklist: the separate controller validates the exact draft
+  against the trusted base, including immutable tests and red-before/green-after
+  assertions. Only eligible Portfolio repairs with verified independent review
+  and passing checks can be merged and deployed by that controller. Never
+  approve, merge or deploy from this agent, or describe a draft as delivered.
 
 If the change is subjective, out of scope, blocked, or cannot be validated, create
 one issue describing evidence, uncertainty, and the next human decision. For an

@@ -88,11 +88,15 @@ export async function requestMissedSlot(github, now = Date.now()) {
   return "Requested one missed Portfolio investigation.";
 }
 
-export function factoryDraft(pr) {
-  return positive(pr.number) && pr.user?.login === bot && pr.state === "open" && pr.draft === true &&
+export function factoryProposal(pr) {
+  return positive(pr.number) && pr.user?.login === bot && pr.state === "open" &&
     pr.base.ref === "main" && pr.head.repo?.full_name === repository && pr.head.ref.startsWith("factory/") &&
     /^[a-f0-9]{40}$/.test(pr.head.sha) && pr.title.startsWith("[factory] ") &&
     pr.labels.some(({ name }) => name === "software-factory");
+}
+
+export function factoryDraft(pr) {
+  return pr.draft === true && factoryProposal(pr);
 }
 
 async function openDrafts(github) {
@@ -130,9 +134,10 @@ export async function checkNewDraft(github, run, proposals) {
   if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
   const name = `Validate factory draft ${pr.number} at ${pr.head.sha}`;
   if (checks.workflow_runs.some((check) => check.display_title === name)) return "Draft revision already checked or queued.";
+  const automatic = run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor?.login === bot);
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",
-    inputs: { factory_pr: String(pr.number), factory_head: pr.head.sha }
+    inputs: { factory_pr: String(pr.number), factory_head: pr.head.sha, ...(automatic ? { factory_run: String(run.id) } : {}) }
   });
   return `Requested independent checks on draft ${pr.number} at ${pr.head.sha}.`;
 }

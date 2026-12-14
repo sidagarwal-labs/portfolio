@@ -16,13 +16,15 @@ manual run / opt-in six-hour schedule
   -> integrated patch + frozen regressions + full validation + review
   -> preview, or a draft PR
   -> automatic draft validation on the verified head and base
-  -> human marks Ready -> PR-bound CI -> human review/merge
-  -> existing Pages deployment -> decisions and regressions inform the next cycle
+  -> verify origin, publication and independent review of that patch
+  -> automated Ready -> independent GitHub review -> regular merge
+  -> verify Pages deployment -> decisions and regressions inform the next cycle
 ```
 
 An uncertain or subjective improvement becomes a finding issue instead of a
-code change. "Nothing worth changing" is a valid result. The factory does not
-merge its own work, contact upstream or run an unbounded repair loop.
+code change. "Nothing worth changing" is a valid result. The coding agent cannot
+merge its own work. Only the trusted release job can deliver an eligible fix.
+The factory does not contact upstream or run an unbounded repair loop.
 
 ### What runs without an operator
 
@@ -53,8 +55,7 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   existing frozen-test and baseline/candidate checks without write credentials.
   Each beat also checks successful runs from the last day in case a completion
   event was missed. Incomplete history stops recovery. A requested check for that
-  exact head is not retried. This early result does not replace the PR-bound
-  check on Ready for review.
+  exact head is not retried. The test job never gets merge credentials.
 - **SDK:** deterministic scouting and duplicate checks cost no AI credits.
   [One owner decision in #146](factory-projects/mcp-typescript-sdk.md#candidate-selection-and-handoff)
   can authorize a single read-only pilot. Manually running **Factory cycle**
@@ -78,6 +79,45 @@ context duplication and integration also cost time and credits.
 
 The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
 not an unreviewed private agent diary.
+
+### Automatic Portfolio delivery
+
+Set both repository Actions variables `SOFTWARE_FACTORY_ENABLED=true` and
+`SOFTWARE_FACTORY_AUTO_MERGE=true` for unattended delivery. No GitHub
+auto-merge repository setting, write PAT, self-approval or branch-rule
+bypass is used. Only Portfolio cron and bot recovery proposals are eligible.
+Manual dispatches by people, ordinary PRs, SDK work and design previews are
+excluded. **Test portfolio** runs three isolated jobs:
+
+1. **test** starts on trusted `main`, verifies the draft, checks both parents
+   of the merge ref and runs the independent baseline and full candidate
+   suites. This is the only job that runs candidate code.
+2. **attest** uses a fresh read-only runner. It verifies successful first-attempt
+   source jobs on the same base, the confirmed safe-output PR number and commit,
+   the builder and test-author completions, and the independent reviewer's final
+   `FACTORY_REVIEW APPROVE <sha256>` line. It recomputes the digest from Git
+   without checking out the proposed branch. Automatic scope is TS/TSX/CSS
+   under `src/` excluding content, plus new TypeScript browser tests/helpers.
+   The agent evidence is read as data, never executed or republished.
+3. **deliver** uses another clean runner with only trusted base code and no
+   downloaded artifacts. It verifies successful CI steps, marks the single
+   owned draft ready, and waits up to 15 minutes for the installed Codex GitHub
+   app's completed, finding-free review on this exact head. Requested changes,
+   open threads, required reviews, failed checks, changed revisions, missing
+   evidence or extra labels prevent delivery. On this unprotected Portfolio
+   branch the controller builds a regular two-parent merge commit from the
+   exact tested tree. GitHub's PR merge endpoint pins only the head, so the
+   controller uses [atomic ref comparisons](https://docs.github.com/en/graphql/reference/git#updaterefs---mutation)
+   for **both** base and head, without force. Protected branches stop automatic
+   delivery rather than bypassing a rule. GitHub must confirm the PR as merged
+   and `main` at that commit before the controller dispatches **Deploy Portfolio**
+   and checks the result. `GITHUB_TOKEN` pushes do not trigger ordinary push CI.
+
+To hold a draft, add an extra label before the merge. To stop automatic
+merges while keeping discovery, set `SOFTWARE_FACTORY_AUTO_MERGE=false` and
+cancel any running delivery job. A blocked proposal remains available for
+inspection. A failed deploy after a confirmed merge is reported as a failure;
+it is not silently retried or reported as live.
 
 ## Public dashboard
 
@@ -277,9 +317,8 @@ continue to run independently. Fixed inputs, existing network fixtures, and
 appropriate clock control are preferred over live-data assertions.
 
 Changing an accepted test contract requires an ordinary maintainer-reviewed PR,
-not an autonomous exception. Branch rules and human review still matter:
-these files do not prevent a maintainer from bypassing checks. Threat detection
-is not a maintainability review. A human still reviews the final change.
+not an autonomous exception. Branch rules still apply. Threat detection is not
+a maintainability review; separate patch and GitHub reviews are required.
 Visual evidence can be uploaded once per run from
 `.playwright-cli/factory-*.png` with seven-day retention; it is not part of the
 source patch. A previewed upload request is not a published artifact.
@@ -323,12 +362,14 @@ Initial controls:
 | Control | Setting |
 | --- | --- |
 | Recurring AI | Off unless `SOFTWARE_FACTORY_ENABLED=true` |
+| Automatic delivery | Off unless recurring AI and `SOFTWARE_FACTORY_AUTO_MERGE=true` are both enabled |
 | Schedule when enabled | Every six hours at a consistently scattered UTC time (up to four attempts/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
 | Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 150 LLM invocations pooled across the coordinator and every specialist, 500 estimated AI credits shared across the job |
+| Copilot background work | 1,800-second wait limit inside the existing agent budget. Review before the full suite; reserve time for the terminal output. |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -371,7 +412,7 @@ window permits it. See the [upstream guardrail implementation](https://github.co
    GitHub/Actions actions are allowed by repository/organization policy.
 3. For publishing, enable **Settings -> Actions -> General -> Workflow
    permissions -> Allow GitHub Actions to create and approve pull requests**.
-   This setting permits creation; the factory has no approve or merge output.
+   This setting permits creation; the coding agent has no approve or merge output.
 4. Create the label **`software-factory`** if it does not exist.
 5. Perform the manual budget check above. Leave `SOFTWARE_FACTORY_ENABLED` unset
    or `false`. In **Actions -> Portfolio software factory ->
@@ -382,7 +423,7 @@ window permits it. See the [upstream guardrail implementation](https://github.co
    agent job fails, gh-aw opens an `[aw] ...` issue labeled `agentic-workflows`.
    That issue does not pause the factory; close it once the cause is fixed.
 7. Once satisfied, run manually with **publish** checked. Review the draft PR or
-   finding. On a PR, mark **Ready for review** yourself to trigger
+   finding. On a manually published PR, mark **Ready for review** yourself to trigger
    [Test portfolio](../.github/workflows/test-portfolio.yml), then wait for its
    `test` check before merging. The separate draft check is dispatched by
    Factory cycle, not the Actions-token-created `pull_request` event.
@@ -391,7 +432,8 @@ window permits it. See the [upstream guardrail implementation](https://github.co
    or prevent a maintainer from bypassing them.
 9. After confirming billing and several useful runs, add the Actions repository
    variable **`SOFTWARE_FACTORY_ENABLED=true`** to enable scheduled publishing
-   every six hours (up to four attempts per day).
+   every six hours (up to four attempts per day). Enable the separate automatic
+   delivery variable only after configuring the independent review app.
 
 Run summaries and retained agent artifacts are the audit trail; never rely only
 on the agent saying "tests pass." The independent CI job has read-only repository permissions and no Copilot
@@ -483,8 +525,9 @@ failure issue when execution is incomplete; that is not a product finding.
   fix is ready, it records new evidence as noop rather than duplicating the issue.
   Alternatively, resolve it manually or remove its label to resume discovery;
   removing a label does not approve a proposal.
-- An open draft PR also pauses new investigations. Fix/review it rather than
-  accumulating automated PRs. Closed/rejected items inform later runs.
+- An open PR also pauses new investigations while checks and delivery run.
+  Inspect a blocked proposal rather than accumulating automated PRs.
+  Closed/rejected items inform later runs.
 - Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`
   or setting it to `false`. Manual Portfolio dispatch still works. Closing
   #146 or removing its pilot approval label stops SDK scouting. To stop

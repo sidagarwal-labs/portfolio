@@ -13,6 +13,9 @@ on:
       factory_head:
         description: Exact factory head commit (required with factory_pr)
         type: string
+      factory_run:
+        description: Originating automatic Portfolio run (controller only)
+        type: string
 
 permissions:
   contents: read
@@ -25,7 +28,7 @@ jobs:
     timeout-minutes: 15
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
-      FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '')) }}
+      FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '' || inputs.factory_run != '')) }}
       FACTORY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
     steps:
       - name: Checkout
@@ -53,10 +56,14 @@ jobs:
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
+          AUTOMATIC_RUN: ${{ inputs.factory_run }}
         run: |
           git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
           test "$(git rev-parse FETCH_HEAD^1)" = "$FACTORY_BASE_SHA"
           test "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA"
+          if [ -n "$AUTOMATIC_RUN" ]; then
+            test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^2^{tree})"
+          fi
           git switch --detach FETCH_HEAD
 
       - name: Setup Node
@@ -123,3 +130,79 @@ jobs:
           name: portfolio-test-results
           path: test-results/
           retention-days: 7
+
+  attest:
+    needs: test
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      github.run_attempt == 1 && inputs.factory_run != '' &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify originating workflow before reading its evidence
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { deliveryTarget, verifyOrigin } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
+            await verifyOrigin(github, deliveryTarget(context));
+      - name: Download the source run's publication and reviewer evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RUN: ${{ inputs.factory_run }}
+        run: gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n safe-outputs-items -n agent --dir "$RUNNER_TEMP/factory-proof"
+      - name: Recompute the patch digest without checking out the proposal
+        env:
+          PR: ${{ inputs.factory_pr }}
+          HEAD_SHA: ${{ inputs.factory_head }}
+        run: |
+          git fetch --no-tags --depth=2 origin "refs/pull/$PR/head"
+          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+          test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+          node --input-type=module <<'JS'
+          import { verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
+          const digest = await verifyDeliveryEvidence(`${process.env.RUNNER_TEMP}/factory-proof`, {
+            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.GITHUB_SHA
+          });
+          console.log(`Independent review verified for patch ${digest}`);
+          JS
+
+  deliver:
+    needs: [test, attest]
+    if: >-
+      needs.test.result == 'success' && needs.attest.result == 'success' &&
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      github.run_attempt == 1 && inputs.factory_run != '' &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'
+    concurrency: portfolio-factory-delivery
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+      checks: read
+      statuses: read
+    steps:
+      # Fresh runner: only trusted main code, never the proposed tree or a downloaded artifact.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Promote the verified draft, require clean review, merge and confirm Pages
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { deliveryTarget, deliverPortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
+            const result = await deliverPortfolio(github, deliveryTarget(context));
+            core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);
