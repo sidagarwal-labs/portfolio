@@ -1,0 +1,55 @@
+name: Factory dashboard heartbeat
+
+# GitHub drops most high-frequency cron events for this repository (in December 2026
+# about 1-2 of the dashboard's 96 daily scheduled refreshes fired), so the public
+# snapshot went stale between factory runs. Each beat waits on the factory-heartbeat
+# environment's 15-minute wait timer, which holds no runner, then requests the next
+# beat and one dashboard refresh. workflow_dispatch is the GITHUB_TOKEN event GitHub
+# allows to start new runs. Disable this workflow to stop the chain.
+on:
+  workflow_dispatch:
+  schedule:
+    # Best-effort revival if the chain breaks; a live chain absorbs these runs.
+    - cron: "41 */6 * * *"
+
+permissions:
+  actions: write
+
+# At most one beat runs and one waits, so the chain cannot multiply.
+concurrency:
+  group: factory-dashboard-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  beat:
+    if: github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment:
+      name: factory-heartbeat
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Request the next beat and a dashboard refresh
+        run: |
+          # A missing or zero wait timer would otherwise become a tight dispatch loop.
+          created=$(gh api "repos/$GH_REPO/actions/runs/$GITHUB_RUN_ID" --jq .created_at)
+          elapsed=$(( $(date -u +%s) - $(date -u -d "$created" +%s) ))
+          if [ "$elapsed" -lt 600 ]; then
+            echo "::error::Beat started ${elapsed}s after it was queued; the factory-heartbeat environment needs its 15-minute wait timer. Stopping the chain."
+            exit 1
+          fi
+          dispatch() {
+            for attempt in 1 2 3; do
+              gh workflow run "$1" --ref main && return 0
+              sleep $((attempt * 15))
+            done
+            echo "::error::Could not dispatch $1"
+            return 1
+          }
+          status=0
+          dispatch factory-dashboard-heartbeat.yml || status=1
+          dispatch factory-dashboard.yml || status=1
+          exit "$status"

@@ -57,10 +57,18 @@ including after content changes the available width without a window resize.
 
 [Refresh factory dashboard](../.github/workflows/factory-dashboard.yml) runs
 deterministically on factory run transitions, factory issue changes, manual
-refresh, and a roughly 15-minute schedule. This is metadata collection, **not an
-AI run**; it remains useful while recurring AI is disabled. GitHub schedules can
-be delayed. The page polls the public snapshot each minute, labels its timestamp,
-and warns after 30 minutes or any refresh failure. It is not a live agent heartbeat.
+refresh, and a roughly 15-minute cadence. This is metadata collection, **not an
+AI run**; it remains useful while recurring AI is disabled. GitHub dropped most
+of the dashboard's 15-minute cron events (about 1-2 of 96 fired per day), so
+[Factory dashboard heartbeat](../.github/workflows/factory-dashboard-heartbeat.yml)
+supplies the cadence: each beat waits on the `factory-heartbeat` environment's
+15-minute wait timer (no runner is held), then dispatches the next beat and one
+refresh. A beat that starts less than 10 minutes after it was queued stops the
+chain instead of looping, and a six-hour cron revives a broken chain on a best-effort basis.
+Start it with `gh workflow run factory-dashboard-heartbeat.yml`; stop it with
+`gh workflow disable factory-dashboard-heartbeat.yml`. The page polls the public
+snapshot each minute, labels its timestamp, and warns after 30 minutes or any
+refresh failure. It is not a live agent heartbeat.
 
 The pinned gh-aw reporting CLI reads usage artifacts; the
 [collector](../scripts/factory-dashboard.mjs) selects only public run identifiers,
