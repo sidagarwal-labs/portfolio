@@ -7,7 +7,7 @@ API subscription. The website itself is unchanged by installing the factory.
 ## The loop
 
 ```text
-manual run / opt-in daily schedule
+manual run / opt-in six-hour schedule
   -> trusted backlog and spending checks
   -> host browser diagnostics + unchanged view tests (before AI)
   -> read-only website review, or coordinator adapts a team for ONE defect
@@ -45,8 +45,12 @@ not an unreviewed private agent diary.
 ## Public dashboard
 
 Visit [the factory dashboard](https://agarwal-labs.com/factory), also linked from
-the live-data pages. It reuses their layout and the site's Light/Dark/System
-appearance. It is read-only: no token, dispatch, merge, or billing control is
+the live-data pages. Open a project to see its illustrated factory floor, latest
+result, and queued work. The floor lists configured roles, not proof that each
+agent ran; its conveyor animates only when a fresh snapshot reports an active
+agent job. Unknown, stale, and failed telemetry never animates as work. The page
+reuses the site's Light/Dark/System appearance and respects reduced-motion
+settings. It is read-only: no token, dispatch, merge, or billing control is
 shipped to the browser.
 The shared navigation keeps the active page visible inside its scroll container,
 including after content changes the available width without a window resize.
@@ -258,7 +262,7 @@ Initial controls:
 | Control | Setting |
 | --- | --- |
 | Recurring AI | Off unless `SOFTWARE_FACTORY_ENABLED=true` |
-| Schedule when enabled | Daily at 14:43 UTC; GitHub may delay scheduled runs |
+| Schedule when enabled | Every six hours at a consistently scattered UTC time (up to four attempts/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
 | Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
@@ -325,7 +329,8 @@ window permits it. See the [upstream guardrail implementation](https://github.co
    if available for your repository. The setup files do not install branch rules
    or prevent a maintainer from bypassing them.
 9. After confirming billing and several useful runs, add the Actions repository
-   variable **`SOFTWARE_FACTORY_ENABLED=true`** to enable daily publishing.
+   variable **`SOFTWARE_FACTORY_ENABLED=true`** to enable scheduled publishing
+   every six hours (up to four attempts per day).
 
 Run summaries and retained agent artifacts are the audit trail; never rely only
 on the agent saying "tests pass." The independent CI job has read-only repository permissions and no Copilot
@@ -358,10 +363,11 @@ budget check, manually dispatch `mode=design-preview`, that issue number, and
 `publish=false` on `main`. Admission requires that approval on the selected issue;
 other repair findings stay queued and are not closed or relabeled.
 
-The current bounded prototype target is `/factory?view=projects`. The factory
-preserves the default UI and all accepted tests while independently testing and
-reviewing the opt-in proposal. Source/new-test ownership, six-file/64 KiB limits,
-and full validation still apply. Existing telemetry is the only activity source:
+The project-first workshop is part of the default `/factory` view. Future design
+previews use a query-gated route named in the approved issue. They preserve the
+default UI and all accepted tests while independently testing and reviewing the
+opt-in proposal. Source/new-test ownership, six-file/64 KiB limits, and full
+validation still apply. Existing telemetry is the only activity source:
 unreported task/agent state is unknown, never simulated progress.
 
 Safe outputs are always staged: no product issue/PR publication or merge.

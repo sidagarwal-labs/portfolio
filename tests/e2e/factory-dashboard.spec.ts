@@ -53,6 +53,9 @@ test.beforeEach(async ({ page }) => {
 test("shows project-level work and aggregate metrics without write controls", async ({ page }) => {
   await page.goto("./factory");
   await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Your projects", exact: true })).toBeVisible();
+  await expect(page.locator(".factory-details")).not.toHaveAttribute("open", "");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
   await expect(page.getByText("406.47", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Observed models" })).toContainText("claude-haiku-5.5");
@@ -61,13 +64,13 @@ test("shows project-level work and aggregate metrics without write controls", as
   await expect(page.getByRole("region", { name: "Configured roles" })).toContainText("claude-opus-5.5");
   await expect(page.getByRole("link", { name: "#138 Keyboard focus finding" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/138");
   await expect(page.locator(".factory-runs")).toContainText("failure");
-  const projects = page.getByRole("region", { name: "Projects" });
-  const sdk = projects.locator("details").filter({ hasText: "MCP TypeScript SDK" });
-  await expect(sdk.locator("summary")).toContainText("failure");
-  await sdk.locator("summary").click();
+  const projects = page.getByRole("region", { name: "Your projects" });
+  const sdk = projects.locator(".factory-project").filter({ hasText: "MCP TypeScript SDK" });
+  await expect(sdk.locator("summary.factory-project__summary")).toContainText("failure");
+  await sdk.locator("summary.factory-project__summary").click();
   await expect(sdk).toContainText("#146 MCP SDK readiness review");
   await expect(sdk).toContainText("Run 48672681820");
-  await expect(sdk).toContainText("oss validator");
+  await expect(sdk).toContainText(/oss validator/i);
   await expect(page.getByRole("button", { name: /dispatch|merge|enable|start run/i })).toHaveCount(0);
 });
 
@@ -92,6 +95,7 @@ test("unknown in-flight charges stay unknown while current job steps are visible
   };
   await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: active }));
   await page.goto("./factory");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Usage incomplete", { exact: true })).toBeVisible();
   await expect(page.getByText("0.00 + unknown", { exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Current work" })).toContainText("Run Copilot");
@@ -100,6 +104,7 @@ test("unknown in-flight charges stay unknown while current job steps are visible
 
 test("refresh failure retains but visibly disqualifies the last snapshot; malformed data is not accepted", async ({ page }) => {
   await page.goto("./factory");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Admission paused", { exact: true })).toBeVisible();
   await page.route("**/factory-status/status.json*", (route) => route.fulfill({ json: { ...snapshot, budget: { knownCredits: null } } }));
   await page.getByRole("button", { name: "Refresh data", exact: true }).click();
@@ -114,7 +119,8 @@ test("stale snapshots never advertise current admission and initial errors do no
     json: { ...snapshot, generatedAt: "2026-12-09T14:00:00Z", budget: { ...snapshot.budget, state: "below-limit", knownCredits: 20 } }
   }));
   await page.goto("./factory");
-  await expect(page.getByRole("status")).toContainText("snapshot is stale");
+  await expect(page.locator(".factory-notice[role='status']")).toContainText("snapshot is stale");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByText("Recheck usage", { exact: true })).toBeVisible();
   await page.route("**/factory-status/status.json*", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
   await page.reload();
@@ -128,6 +134,7 @@ for (const appearance of ["light", "dark", "system"]) {
     await page.emulateMedia({ colorScheme: "dark" });
     await page.addInitScript((value) => localStorage.setItem("lab-os-settings-v1", JSON.stringify({ appearance: value })), appearance);
     await page.goto("./factory");
+    await page.locator(".factory-details > summary").click();
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 900 });
       await expect(page.locator("html")).toHaveAttribute("data-theme", appearance === "light" ? "light" : "dark");
@@ -141,6 +148,7 @@ for (const appearance of ["light", "dark", "system"]) {
 test("active navigation stays visible after container and link layout changes without a window resize", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });
   await page.goto("./factory");
+  await page.locator(".factory-details > summary").click();
   await expect(page.getByRole("heading", { name: "Configured roles" })).toBeVisible();
   await expectActiveLinkVisible(page);
   const nav = page.getByRole("navigation", { name: "Live pages" });
