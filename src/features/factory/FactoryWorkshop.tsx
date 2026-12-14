@@ -1,68 +1,93 @@
-import type { FactoryProjectSnapshot, FactoryRun } from "./factoryData";
+import type { ReactNode } from "react";
+import { ChevronDown, Clock3, Inbox, MousePointerClick } from "lucide-react";
+import { factoryRepository, type FactoryProjectSnapshot } from "./factoryData";
+import FactoryRoom from "./FactoryRoom";
 
 type Props = {
   project: FactoryProjectSnapshot;
-  activeRuns: FactoryRun[];
+  roomNumber: number;
   unverified: boolean;
+  children: ReactNode;
 };
 
-const roleName = (value: string) => value.replace(/-/g, " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
+const roleName = (value: string) => value.split("-").map((part) =>
+  part === "oss" ? "OSS" : part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
 
-function FactoryWorkshop({ project, activeRuns, unverified }: Props) {
-  const activeJob = activeRuns
-    .flatMap((run) => run.jobs)
-    .find((job) => job.name === "agent" && job.status === "in_progress");
-  const activity = unverified ? "unverified" : activeJob ? "reported" : activeRuns.length ? "workflow" : "idle";
+function FactoryWorkshop({ project, roomNumber, unverified, children }: Props) {
+  const pilot = project.mode === "staged-review";
+  const scheduled = !pilot && project.policy.recurring;
+  const queued = project.backlog.length;
+  const review = pilot || project.backlog.some((item) => item.kind === "pull");
+  const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
+  const runningJobs = activeRuns.flatMap((run) => run.jobs
+    .filter((job) => job.status === "in_progress").map((job) => ({ job, run })));
+  const current = runningJobs.find(({ job }) => job.name === "agent") ?? runningJobs[0];
+  const run = current?.run ?? activeRuns[0] ?? project.runs[0];
+  const job = current?.job;
+  const activity = unverified ? "unverified" : job?.name === "agent" ? "reported" : activeRuns.length ? "workflow" : "idle";
+  const state = {
+    unverified: "Unverified",
+    reported: "Agent active",
+    workflow: "Workflow",
+    idle: queued ? (review ? "Review" : "Queued") : "Idle"
+  }[activity];
+  const caption = unverified ? "Check Actions for updates"
+    : job ? job.currentSteps.join(", ") || `In progress: ${job.name}`
+    : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}`
+    : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
+    : "No runs recorded";
 
   return (
-    <section className="factory-workshop" aria-labelledby={`${project.id}-workshop-title`} aria-describedby={`${project.id}-workshop-note`} data-activity={activity}>
-      <div className="factory-workshop__heading">
-        <div>
-          <h4 id={`${project.id}-workshop-title`}>Factory floor</h4>
-          <p id={`${project.id}-workshop-note`}>Configured stations · not evidence of live agent activity.</p>
-        </div>
-        <span className="factory-workshop__state" data-activity={activity}>
-          {activity === "reported" ? "Agent job reported" : activity === "workflow" ? "Workflow active" : activity === "unverified" ? "Activity unverified" : "At rest"}
+    <details className="factory-project live-card" data-mode={project.mode}>
+      <summary className="factory-project__summary" data-activity={activity}>
+        <span className="factory-project__heading">
+          <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
+          <strong>{project.name}</strong>
+          <span className="factory-workshop__state" data-state={state}>{state}</span>
         </span>
-      </div>
-
-      <svg className="factory-workshop__scene" viewBox="0 0 720 156" role="img" aria-label="Illustrated software workshop with a conveyor">
-        <rect width="720" height="156" rx="14" fill="var(--cp-surface-soft)" />
-        <path d="M0 128H720" stroke="var(--line)" strokeWidth="2" />
-        <circle cx="92" cy="40" r="20" fill="var(--cp-accent)" opacity=".16" />
-        <path d="M35 105V64l34-26 35 26v41M48 105V73h43v32M54 82h11v13H54zm21 0h11v13H75z" fill="none" stroke="var(--cp-accent)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="4" opacity=".7" />
-        <path d="M165 111V60h112v51m-112-39h112m-82-12v102m54-102v102" fill="none" stroke="var(--line)" strokeWidth="3" />
-        <path d="M181 89h19m16 0h18m16 0h18" stroke="var(--cp-accent)" strokeLinecap="round" strokeWidth="4" opacity=".45" />
-        <path d="M320 95h350l-20 27H300z" fill="var(--cp-surface)" stroke="var(--line)" strokeWidth="3" />
-        <path className="factory-workshop__belt" d="M321 108h337" fill="none" stroke="var(--cp-accent)" strokeDasharray="2 12" strokeLinecap="round" strokeWidth="5" />
-        <circle cx="326" cy="121" r="7" fill="var(--cp-surface)" stroke="var(--muted)" strokeWidth="3" />
-        <circle cx="642" cy="121" r="7" fill="var(--cp-surface)" stroke="var(--muted)" strokeWidth="3" />
-        <path d="M356 93V76h31v17m-23-17V63h15v13m26 17V70h33v23m-23-23v-9h13v9" fill="none" stroke="var(--cp-success)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" opacity=".75" />
-        <path d="M482 92V72l15-12 15 12v20m-22-9h14m-7-10v20" fill="none" stroke="var(--cp-warning)" strokeLinecap="round" strokeLinejoin="round" strokeWidth="3" opacity=".75" />
-      </svg>
-
-      <p className="factory-workshop__activity" role="status" data-activity={activity}>
-        {activity === "unverified"
-          ? "Activity is unverified. Recheck Actions before treating this project as idle."
-          : activeJob
-            ? <>Agent job reported by Actions{activeJob.currentSteps.length > 0 && <> · {activeJob.currentSteps.join(", ")}</>}</>
-            : activeRuns.length
-              ? "An Actions run is active, but no running agent job is reported."
+        <FactoryRoom night={pilot} />
+        <span className="factory-project__plates">
+          <span>
+            {scheduled ? <Clock3 size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
+            {unverified ? "Schedule unknown" : scheduled ? "6h schedule" : "Manual only"}
+          </span>
+          <span><Inbox size={14} aria-hidden="true" />{unverified ? "Queue unknown" : queued ? `${queued} queued` : "Queue empty"}</span>
+        </span>
+        <span className="factory-project__caption">
+          <span>{caption}</span>
+          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
+        </span>
+      </summary>
+      <div className="factory-project__body">
+        <section className="factory-workshop" aria-labelledby={`${project.id}-workshop-title`} data-activity={activity}>
+          <h3 id={`${project.id}-workshop-title`}>Factory floor</h3>
+          <p role="status">
+            {unverified ? "Activity is unverified. Recheck Actions before treating this project as idle."
+              : activity === "reported" ? <>Agent job reported by Actions · {caption}</>
+              : activeRuns.length ? <>{caption}. No running agent job reported.</>
               : "No active workflow reported by Actions."}
-      </p>
-      {activity === "reported" && <p className="factory-workshop__limitation">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
-
-      <ol className="factory-workshop__stations" aria-label="Configured agent stations">
-        {project.policy.roles.map((role, index) => (
-          <li className="factory-workshop__station" key={`${role.role}:${index}`}>
-            <span className="factory-workshop__avatar" aria-hidden="true">{roleName(role.role).split(" ").map((word) => word[0]).join("").slice(0, 2)}</span>
-            <span className="factory-workshop__role">{roleName(role.role)}</span>
-            <span className="factory-workshop__model">{role.model}</span>
-            <span className="factory-workshop__configured">Configured role</span>
-          </li>
-        ))}
-      </ol>
-    </section>
+          </p>
+          {activity === "reported" && <p className="factory-muted">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
+          {pilot && <p className="factory-muted">Read-only pilot. A person must approve and start each run.</p>}
+          {scheduled && activity === "idle" && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
+          {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a> · Updated {new Date(run.updatedAt).toLocaleString()}</p>}
+          <h4>{unverified ? "Queue at last refresh" : "Queued work"}</h4>
+          {queued ? <ul className="factory-project__list">{project.backlog.map((item) =>
+            <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>No open factory work.</p>}
+          <h4>Configured stations</h4>
+          <p className="factory-muted">The desks illustrate the team, not who is running.</p>
+          <ul className="factory-workshop__stations" aria-label="Configured agent stations">
+            {project.policy.roles.map((role, index) => (
+              <li key={`${role.role}:${index}`}>
+                <strong>{roleName(role.role)}</strong>
+                <span>{role.model}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+        {children}
+      </div>
+    </details>
   );
 }
 

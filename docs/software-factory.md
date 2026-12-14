@@ -45,12 +45,18 @@ not an unreviewed private agent diary.
 ## Public dashboard
 
 Visit [the factory dashboard](https://agarwal-labs.com/factory), also linked from
-the live-data pages. Open a project to see its illustrated factory floor, latest
-result, and queued work. The floor lists configured roles, not proof that each
-agent ran; its conveyor animates only when a fresh snapshot reports an active
-agent job. Unknown, stale, and failed telemetry never animates as work. The page
-reuses the site's Light/Dark/System appearance and respects reduced-motion
-settings. It is read-only: no token, dispatch, merge, or billing control is
+the live-data pages. Each numbered pixel-art room shows the project's schedule,
+queue and current step or last run result. **Idle** describes current activity;
+**skipped** or **failure** describes a previous run. **Review** means an open
+pilot item or PR needs attention, not that an agent is reviewing it. The
+Portfolio schedule does not start the manual, read-only SDK pilot.
+
+Open a room for the matching Actions run, queued items and configured roles.
+The characters are illustrations, not a count of agents or assignments. Only a
+fresh snapshot with an `agent` job `in_progress` animates the room's robot and
+conveyor. Queued workflows, stale snapshots and refresh failures never animate
+as work. The page respects reduced motion and the site's Light/Dark/System
+appearance. It is read-only: no token, dispatch, merge, or billing control is
 shipped to the browser.
 The shared navigation keeps the active page visible inside its scroll container,
 including after content changes the available width without a window resize.

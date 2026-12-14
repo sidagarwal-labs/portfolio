@@ -27,6 +27,18 @@ const idleRun = {
   models: [{ model: "claude-opus-5.5", phase: "agent", requests: 1, credits: 267.48481 }],
   jobs: []
 };
+const activeRun = {
+  ...idleRun,
+  status: "in_progress",
+  conclusion: null,
+  credits: null,
+  agentCredits: null,
+  detectionCredits: null,
+  knownCredits: 0,
+  modelsComplete: false,
+  models: [],
+  jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }]
+};
 const portfolio: FactoryProjectSnapshot = {
   id: "portfolio",
   name: "Portfolio",
@@ -64,6 +76,36 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+test("closed rooms distinguish current work and scheduling from past outcomes", async ({ page }) => {
+  const pilot: FactoryProjectSnapshot = {
+    ...portfolio,
+    id: "mcp-typescript-sdk",
+    name: "MCP TypeScript SDK",
+    repository: "sidagarwal-labs/typescript-sdk",
+    mode: "staged-review",
+    backlog: [{ number: 146, title: "Readiness review", kind: "issues" }],
+    runs: [{ ...idleRun, id: 48672681820, conclusion: "failure" }]
+  };
+  const empty = { ...portfolio, backlog: [], runs: [{ ...idleRun, conclusion: "skipped" }] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [empty, pilot] } }));
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.goto("./factory");
+  const rooms = page.locator(".factory-project__summary");
+  const regular = rooms.filter({ hasText: "Portfolio" });
+  const manual = rooms.filter({ hasText: pilot.name });
+  await expect(regular.getByText("Idle", { exact: true })).toBeVisible();
+  await expect(regular).toContainText("6h schedule");
+  await expect(regular).toContainText("Last run: skipped");
+  await expect(manual.getByText("Review", { exact: true })).toBeVisible();
+  await expect(manual).toContainText("Manual only");
+  await expect(manual).toContainText("1 queued");
+  await expect(manual).toContainText("Last run: failure");
+  for (const room of [regular, manual]) await expect(room.locator(".factory-workshop__scene")).toBeVisible();
+  await expect(page.locator(".factory-project[open]")).toHaveCount(0);
+  await manual.click();
+  await expect(page.getByRole("link", { name: "#146 Readiness review" })).toBeVisible();
+});
+
 test("the project opens to a truthful, still factory floor and its queued work", async ({ page }) => {
   const project = await openPortfolio(page);
   const floor = project.getByRole("region", { name: "Factory floor" });
@@ -95,47 +137,52 @@ test("project cards open and close by keyboard while retaining focus", async ({ 
 
 test("only a fresh, reported agent job animates the factory floor", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
-  const activeRun = {
-    ...idleRun,
-    status: "in_progress",
-    conclusion: null,
-    credits: null,
-    agentCredits: null,
-    detectionCredits: null,
-    modelsComplete: false,
-    models: [],
-    jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }]
-  };
+  const waiting = { ...activeRun, id: activeRun.id + 1, status: "queued", jobs: [] };
+  const runs = [waiting, activeRun];
+  const budget: FactorySnapshot["budget"] = { knownCredits: 0, complete: false, state: "unknown", nextEligibleAt: null };
   await page.route(snapshotUrl, (route) => route.fulfill({
-    json: {
-      ...snapshot,
-      budget: { knownCredits: 0, complete: false, state: "unknown", nextEligibleAt: null },
-      runs: [activeRun],
-      projects: [{ ...portfolio, budget: { knownCredits: 0, complete: false, state: "unknown", nextEligibleAt: null }, runs: [activeRun] }]
-    }
+    json: { ...snapshot, budget, runs, projects: [{ ...portfolio, budget, runs }] }
   }));
-  const project = await openPortfolio(page);
+  await page.goto("./factory");
+  const project = page.locator(".factory-project");
+  const summary = project.locator(".factory-project__summary");
+  const belt = summary.locator(".factory-workshop__belt");
+  await expect(summary).toContainText("Agent active");
+  await expect(summary).toContainText("Run Copilot");
+  await expect(belt).toHaveCSS("animation-duration", "1.2s");
+  await summary.click();
   const floor = project.getByRole("region", { name: "Factory floor" });
 
   await expect(floor).toHaveAttribute("data-activity", "reported");
   await expect(floor).toContainText("Agent job reported by Actions");
   await expect(floor).toContainText("Run Copilot");
+  await expect(floor.getByRole("link", { name: /Run \d+/ })).toHaveAttribute("href", `https://github.com/sidagarwal-labs/portfolio/actions/runs/${activeRun.id}`);
   await expect(floor).toContainText("Specialist-by-specialist status is unavailable");
-  await expect(floor.locator(".factory-workshop__belt")).toHaveCSS("animation-duration", "1.2s");
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(belt).toHaveCSS("animation-name", "none");
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(summary).toContainText("Unverified");
+  await expect(summary).not.toContainText(/Agent active|Run Copilot|active workflow/i);
+  await expect(belt).toHaveCSS("animation-name", "none");
+  await expect(project).toHaveAttribute("open", "");
+});
+
+test("a workflow with a queued agent shows its status without animating", async ({ page }) => {
+  const waiting = { ...activeRun, status: "queued", jobs: [{ ...activeRun.jobs[0], status: "queued", currentSteps: [] }] };
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.route(snapshotUrl, (route) => route.fulfill({
+    json: { ...snapshot, runs: [waiting], projects: [{ ...portfolio, runs: [waiting] }] }
+  }));
+  const project = await openPortfolio(page);
+  await expect(project.locator(".factory-project__summary")).toContainText("Workflow: queued");
+  await expect(project.getByRole("region", { name: "Factory floor" })).toHaveAttribute("data-activity", "workflow");
+  await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
 });
 
 test("stale activity never animates and the workshop fits narrow screens", async ({ page }) => {
-  const activeRun = {
-    ...idleRun,
-    status: "in_progress",
-    conclusion: null,
-    credits: null,
-    agentCredits: null,
-    detectionCredits: null,
-    modelsComplete: false,
-    models: [],
-    jobs: [{ name: "agent", status: "in_progress", conclusion: null, currentSteps: ["Run Copilot"] }]
-  };
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.route(snapshotUrl, (route) => route.fulfill({
     json: {
       ...snapshot,
@@ -150,7 +197,8 @@ test("stale activity never animates and the workshop fits narrow screens", async
   await expect(page.locator(".factory-notice[role='status']")).toContainText("snapshot is stale");
   await expect(floor).toHaveAttribute("data-activity", "unverified");
   await expect(floor).toContainText("Activity is unverified");
-  await expect(floor.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await expect(project.locator(".factory-project__summary")).not.toContainText(/Run Copilot|active workflow/i);
+  await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
 
   for (const width of [320, 390, 1440]) {
     await page.setViewportSize({ width, height: 900 });
