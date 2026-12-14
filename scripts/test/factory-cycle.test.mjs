@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { automaticSlot, checkNewDraft, readLearningBrief, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -103,6 +103,11 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
   ] });
   await checkNewDraft(github, { ...run, conclusion: "failure" });
   await checkNewDraft(github, run);
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => ({
+    data: { total_count: 1, workflow_runs: [workflow_id === "test-portfolio.yml"
+      ? { display_title: `Validate factory draft 78 at ${draft.head.sha}` } : run] }
+  });
+  await reconcilePortfolio(github, now);
   assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),
     [["test-portfolio.yml", "main", { factory_pr: "78", factory_head: draft.head.sha }]]);
 });

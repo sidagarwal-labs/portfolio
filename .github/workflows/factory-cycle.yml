@@ -3,7 +3,7 @@ name: Factory cycle
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Factory dashboard heartbeat", "Portfolio software factory", "MCP SDK factory pilot"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot"]
     types: [completed]
     branches: [main]
   issue_comment:
@@ -17,9 +17,7 @@ jobs:
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 && vars.SOFTWARE_FACTORY_ENABLED == 'true' &&
       (github.event_name == 'workflow_dispatch' ||
-       (github.event_name == 'workflow_run' &&
-        (github.event.workflow_run.name == 'MCP SDK factory pilot' ||
-         (github.event.workflow_run.name == 'Factory dashboard heartbeat' && github.event.workflow_run.conclusion == 'success'))) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.name == 'MCP SDK factory pilot') ||
        (github.event_name == 'issue_comment' && github.actor == github.repository_owner &&
         github.event.issue.number == 146 && !github.event.issue.pull_request &&
         startsWith(github.event.comment.body, '/factory ')))
@@ -49,10 +47,11 @@ jobs:
   portfolio:
     if: >-
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
-      github.run_attempt == 1 && github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      (github.event.workflow_run.name == 'Portfolio software factory' ||
-       (github.event.workflow_run.name == 'Factory dashboard heartbeat' && vars.SOFTWARE_FACTORY_ENABLED == 'true'))
+      github.run_attempt == 1 &&
+      ((github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Portfolio software factory' &&
+        github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+        vars.SOFTWARE_FACTORY_ENABLED == 'true'))
     concurrency: factory-portfolio-cycle
     permissions:
       contents: read
@@ -69,7 +68,6 @@ jobs:
       - uses: actions/github-script@v7
         with:
           script: |
-            const { requestMissedSlot, checkNewDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const { reconcilePortfolio, checkNewDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
             const run = context.payload.workflow_run;
-            core.info(run.name === 'Portfolio software factory'
-              ? await checkNewDraft(github, run) : await requestMissedSlot(github));
+            core.info(run ? await checkNewDraft(github, run) : await reconcilePortfolio(github));

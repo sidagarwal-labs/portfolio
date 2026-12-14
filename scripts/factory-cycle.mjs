@@ -95,6 +95,17 @@ export function factoryDraft(pr) {
     pr.labels.some(({ name }) => name === "software-factory");
 }
 
+export async function reconcilePortfolio(github, now = Date.now()) {
+  // The completion event may be missing when the controller itself started the run.
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: workflow, branch: "main", status: "success",
+    created: `>=${new Date(now - 24 * hour).toISOString()}`, per_page: 1
+  });
+  const latest = data.workflow_runs[0];
+  if (latest) await checkNewDraft(github, latest);
+  return requestMissedSlot(github, now);
+}
+
 export async function checkNewDraft(github, run) {
   if (run.head_branch !== "main" || run.conclusion !== "success" || !positive(run.id)) return "No successful main run.";
   const prs = await github.paginate(github.rest.pulls.list, { ...repo, state: "open", base: "main", per_page: 100 });
@@ -104,6 +115,13 @@ export async function checkNewDraft(github, run) {
   if (!drafts.length) return "No new factory draft.";
   if (drafts.length !== 1) throw new Error("Ambiguous factory proposals.");
   const [pr] = drafts;
+  const { data: checks } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: "test-portfolio.yml", branch: "main", event: "workflow_dispatch",
+    created: `>=${pr.created_at}`, per_page: 100
+  });
+  if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
+  const name = `Validate factory draft ${pr.number} at ${pr.head.sha}`;
+  if (checks.workflow_runs.some((check) => check.display_title === name)) return "Draft revision already checked or queued.";
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",
     inputs: { factory_pr: String(pr.number), factory_head: pr.head.sha }

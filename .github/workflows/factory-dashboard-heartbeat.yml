@@ -3,9 +3,8 @@ name: Factory dashboard heartbeat
 # GitHub drops most high-frequency cron events for this repository (in December 2026
 # about 1-2 of the dashboard's 96 daily scheduled refreshes fired), so the public
 # snapshot went stale between factory runs. Each beat waits on the factory-heartbeat
-# environment's 15-minute wait timer, which holds no runner, then requests the next
-# beat and one dashboard refresh. workflow_dispatch is the GITHUB_TOKEN event GitHub
-# allows to start new runs. Disable this workflow to stop the chain.
+# environment's 15-minute wait timer, which holds no runner. Explicit dispatch
+# also works when GitHub suppresses completion events for bot-initiated runs.
 on:
   workflow_dispatch:
   schedule:
@@ -31,6 +30,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
+      FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED }}
     steps:
       - name: Request the next beat and a dashboard refresh
         run: |
@@ -52,4 +52,7 @@ jobs:
           status=0
           dispatch factory-dashboard-heartbeat.yml || status=1
           dispatch factory-dashboard.yml || status=1
+          if [ "$FACTORY_ENABLED" = true ]; then
+            dispatch factory-cycle.yml || status=1
+          fi
           exit "$status"

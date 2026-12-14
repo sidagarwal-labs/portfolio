@@ -191,7 +191,8 @@ export async function reconcilePilot(github, context, now = Date.now()) {
       return "One owner-approved read-only pilot requested.";
     }
   } else if (previous && (["report", "blocked"].includes(previous.state) ||
-      (context.eventName !== "workflow_dispatch" && now - Date.parse(previous.checkedAt) < interval))) {
+      ((context.eventName !== "workflow_dispatch" || context.actor === "github-actions[bot]") &&
+        now - Date.parse(previous.checkedAt) < interval))) {
     return "No new scout pass due.";
   }
   let status;

@@ -9,7 +9,7 @@ const lead = (number) => ({
   number, state: "open", title: "Missing input value DO_NOT_PUBLISH", comments: 0, assignees: [],
   labels: tags("ready for work", "v2", "bug"), updated_at: "2026-12-14T11:00:00Z"
 });
-const beat = { eventName: "workflow_run", payload: { workflow_run: { name: "Factory dashboard heartbeat" } } };
+const beat = { eventName: "workflow_dispatch", actor: "github-actions[bot]", payload: {} };
 
 function fixture() {
   const ticket = { number: 146, state: "open", user: owner, labels: tags("software-factory", "factory-project:mcp-typescript-sdk", "factory-pilot-approved") };
@@ -89,6 +89,8 @@ test("one sticky controller comment, no inference on discovery, owner skip survi
   await reconcilePilot(github, reply("/factory skip-sdk 29"), now + 6000);
   assert.equal(scoutRecord(comments).status.candidate, 28);
   pool.pop();
+  await reconcilePilot(github, beat, now + 15 * 60_000);
+  assert.equal(scoutRecord(comments).status.candidate, 28);
   await reconcilePilot(github, beat, now + 7 * 3_600_000);
   assert.equal(scoutRecord(comments).status.state, "watching");
   assert.match(comments[0].body, /No action needed/);
@@ -137,7 +139,7 @@ test("an incomplete search is not an empty queue; a failed dispatch is never aut
   await assert.rejects(reconcilePilot(github, beat, now), /Incomplete/);
   assert.equal(scoutRecord(comments).status.state, "unavailable");
   github.rest.search.issuesAndPullRequests = () => ({ data: { total_count: 0, incomplete_results: false } });
-  await reconcilePilot(github, { ...beat, eventName: "workflow_dispatch" }, now + 1000);
+  await reconcilePilot(github, { ...beat, actor: owner.login }, now + 1000);
   let calls = 0;
   github.rest.actions.createWorkflowDispatch = () => { calls++; throw new Error("No response"); };
   await assert.rejects(reconcilePilot(github, reply("/factory approve-sdk 29"), now + 6000), /No response/);
