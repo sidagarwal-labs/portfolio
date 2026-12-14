@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-14T20:01:34.833Z",
+  "generatedAt": "2026-12-14T20:04:48.250Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,7 @@
     {
       "id": 49218655783,
       "attempt": 1,
+      "event": "schedule",
       "createdAt": "2026-12-14T05:20:27Z",
       "updatedAt": "2026-12-14T05:20:29Z",
       "status": "completed",
@@ -58,36 +59,42 @@
       "modelsComplete": true,
       "jobs": [
         {
+          "id": 151414910948,
           "name": "activation",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         },
         {
+          "id": 151414911482,
           "name": "queue",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         },
         {
+          "id": 151414911826,
           "name": "agent",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         },
         {
+          "id": 151414912611,
           "name": "detection",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         },
         {
+          "id": 151414913181,
           "name": "safe_outputs",
           "status": "completed",
           "conclusion": "skipped",
           "currentSteps": []
         },
         {
+          "id": 151414913881,
           "name": "conclusion",
           "status": "completed",
           "conclusion": "skipped",
@@ -98,6 +105,7 @@
     {
       "id": 49073181550,
       "attempt": 1,
+      "event": "schedule",
       "createdAt": "2026-12-13T05:45:12Z",
       "updatedAt": "2026-12-13T05:45:14Z",
       "status": "completed",
@@ -114,6 +122,7 @@
     {
       "id": 49029943314,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-12T21:42:45Z",
       "updatedAt": "2026-12-12T22:05:41Z",
       "status": "completed",
@@ -149,6 +158,7 @@
     {
       "id": 49026733307,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-12T21:10:56Z",
       "updatedAt": "2026-12-12T21:29:25Z",
       "status": "completed",
@@ -184,6 +194,7 @@
     {
       "id": 49023622263,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-12T20:40:08Z",
       "updatedAt": "2026-12-12T20:51:07Z",
       "status": "completed",
@@ -213,6 +224,7 @@
     {
       "id": 49021409133,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-12T20:18:19Z",
       "updatedAt": "2026-12-12T20:25:52Z",
       "status": "completed",
@@ -242,6 +254,7 @@
     {
       "id": 48946008764,
       "attempt": 1,
+      "event": "schedule",
       "createdAt": "2026-12-12T07:16:05Z",
       "updatedAt": "2026-12-12T07:16:07Z",
       "status": "completed",
@@ -258,6 +271,7 @@
     {
       "id": 48735454529,
       "attempt": 1,
+      "event": "schedule",
       "createdAt": "2026-12-11T07:20:04Z",
       "updatedAt": "2026-12-11T07:20:06Z",
       "status": "completed",
@@ -274,6 +288,7 @@
     {
       "id": 48478360358,
       "attempt": 1,
+      "event": "schedule",
       "createdAt": "2026-12-10T05:17:06Z",
       "updatedAt": "2026-12-10T05:17:08Z",
       "status": "completed",
@@ -290,6 +305,7 @@
     {
       "id": 48364316073,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-09T17:39:32Z",
       "updatedAt": "2026-12-09T17:53:54Z",
       "status": "completed",
@@ -319,6 +335,7 @@
     {
       "id": 48215913994,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-09T02:47:47Z",
       "updatedAt": "2026-12-09T02:57:04Z",
       "status": "completed",
@@ -360,6 +377,7 @@
     {
       "id": 48188022267,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T23:34:43Z",
       "updatedAt": "2026-12-08T23:59:55Z",
       "status": "completed",
@@ -395,6 +413,7 @@
     {
       "id": 48183966738,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T23:10:08Z",
       "updatedAt": "2026-12-08T23:20:44Z",
       "status": "completed",
@@ -430,6 +449,7 @@
     {
       "id": 48179418523,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T22:43:30Z",
       "updatedAt": "2026-12-08T22:53:08Z",
       "status": "completed",
@@ -465,6 +485,7 @@
     {
       "id": 48175927012,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T22:23:56Z",
       "updatedAt": "2026-12-08T22:31:41Z",
       "status": "completed",
@@ -500,6 +521,7 @@
     {
       "id": 48165010926,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T21:25:24Z",
       "updatedAt": "2026-12-08T21:37:50Z",
       "status": "completed",
@@ -535,6 +557,7 @@
     {
       "id": 48152611508,
       "attempt": 1,
+      "event": "workflow_dispatch",
       "createdAt": "2026-12-08T20:20:27Z",
       "updatedAt": "2026-12-08T20:27:17Z",
       "status": "completed",
@@ -618,6 +641,7 @@
         {
           "id": 49218655783,
           "attempt": 1,
+          "event": "schedule",
           "createdAt": "2026-12-14T05:20:27Z",
           "updatedAt": "2026-12-14T05:20:29Z",
           "status": "completed",
@@ -631,36 +655,42 @@
           "modelsComplete": true,
           "jobs": [
             {
+              "id": 151414910948,
               "name": "activation",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             },
             {
+              "id": 151414911482,
               "name": "queue",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             },
             {
+              "id": 151414911826,
               "name": "agent",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             },
             {
+              "id": 151414912611,
               "name": "detection",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             },
             {
+              "id": 151414913181,
               "name": "safe_outputs",
               "status": "completed",
               "conclusion": "skipped",
               "currentSteps": []
             },
             {
+              "id": 151414913881,
               "name": "conclusion",
               "status": "completed",
               "conclusion": "skipped",
@@ -671,6 +701,7 @@
         {
           "id": 49073181550,
           "attempt": 1,
+          "event": "schedule",
           "createdAt": "2026-12-13T05:45:12Z",
           "updatedAt": "2026-12-13T05:45:14Z",
           "status": "completed",
@@ -687,6 +718,7 @@
         {
           "id": 49029943314,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-12T21:42:45Z",
           "updatedAt": "2026-12-12T22:05:41Z",
           "status": "completed",
@@ -722,6 +754,7 @@
         {
           "id": 49026733307,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-12T21:10:56Z",
           "updatedAt": "2026-12-12T21:29:25Z",
           "status": "completed",
@@ -757,6 +790,7 @@
         {
           "id": 49023622263,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-12T20:40:08Z",
           "updatedAt": "2026-12-12T20:51:07Z",
           "status": "completed",
@@ -786,6 +820,7 @@
         {
           "id": 49021409133,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-12T20:18:19Z",
           "updatedAt": "2026-12-12T20:25:52Z",
           "status": "completed",
@@ -815,6 +850,7 @@
         {
           "id": 48946008764,
           "attempt": 1,
+          "event": "schedule",
           "createdAt": "2026-12-12T07:16:05Z",
           "updatedAt": "2026-12-12T07:16:07Z",
           "status": "completed",
@@ -831,6 +867,7 @@
         {
           "id": 48735454529,
           "attempt": 1,
+          "event": "schedule",
           "createdAt": "2026-12-11T07:20:04Z",
           "updatedAt": "2026-12-11T07:20:06Z",
           "status": "completed",
@@ -847,6 +884,7 @@
         {
           "id": 48478360358,
           "attempt": 1,
+          "event": "schedule",
           "createdAt": "2026-12-10T05:17:06Z",
           "updatedAt": "2026-12-10T05:17:08Z",
           "status": "completed",
@@ -863,6 +901,7 @@
         {
           "id": 48364316073,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T17:39:32Z",
           "updatedAt": "2026-12-09T17:53:54Z",
           "status": "completed",
@@ -892,6 +931,7 @@
         {
           "id": 48215913994,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T02:47:47Z",
           "updatedAt": "2026-12-09T02:57:04Z",
           "status": "completed",
@@ -933,6 +973,7 @@
         {
           "id": 48188022267,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T23:34:43Z",
           "updatedAt": "2026-12-08T23:59:55Z",
           "status": "completed",
@@ -968,6 +1009,7 @@
         {
           "id": 48183966738,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T23:10:08Z",
           "updatedAt": "2026-12-08T23:20:44Z",
           "status": "completed",
@@ -1003,6 +1045,7 @@
         {
           "id": 48179418523,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T22:43:30Z",
           "updatedAt": "2026-12-08T22:53:08Z",
           "status": "completed",
@@ -1038,6 +1081,7 @@
         {
           "id": 48175927012,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T22:23:56Z",
           "updatedAt": "2026-12-08T22:31:41Z",
           "status": "completed",
@@ -1073,6 +1117,7 @@
         {
           "id": 48165010926,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T21:25:24Z",
           "updatedAt": "2026-12-08T21:37:50Z",
           "status": "completed",
@@ -1108,6 +1153,7 @@
         {
           "id": 48152611508,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-08T20:20:27Z",
           "updatedAt": "2026-12-08T20:27:17Z",
           "status": "completed",
@@ -1186,6 +1232,7 @@
         {
           "id": 48672681820,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-10T23:28:26Z",
           "updatedAt": "2026-12-10T23:36:51Z",
           "status": "completed",
@@ -1221,6 +1268,7 @@
         {
           "id": 48383494331,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T19:14:26Z",
           "updatedAt": "2026-12-09T19:22:34Z",
           "status": "completed",
@@ -1256,6 +1304,7 @@
         {
           "id": 48377215439,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T18:43:10Z",
           "updatedAt": "2026-12-09T18:44:23Z",
           "status": "completed",
@@ -1272,6 +1321,7 @@
         {
           "id": 48374820325,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T18:31:18Z",
           "updatedAt": "2026-12-09T18:32:31Z",
           "status": "completed",
@@ -1288,6 +1338,7 @@
         {
           "id": 48371989918,
           "attempt": 1,
+          "event": "workflow_dispatch",
           "createdAt": "2026-12-09T18:17:23Z",
           "updatedAt": "2026-12-09T18:18:49Z",
           "status": "completed",
