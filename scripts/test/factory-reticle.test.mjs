@@ -114,6 +114,7 @@ test("a held project, stale approval, duplicate work, tool failure or incomplete
     (f) => { f.item.labels.pop(); }, (f) => { f.item.user = bot; }, (f) => { f.fork.parent.full_name = "other/reticle"; },
     (f) => { f.github.rest.repos.getBranch = () => ({ data: { commit: { sha: "d".repeat(40) } } }); },
     (f) => { f.issue.assignees.push({ login: "other" }); }, (f) => { f.issue.state = "closed"; },
+    (f) => { f.issue.body = "I will work on this."; },
     (f) => { f.issue.comments++; }, (f) => { f.issue.updated_at = new Date(now).toISOString(); },
     (f) => { f.events.push({ event: "cross-referenced", source: { issue: { pull_request: {} } } }); },
     (f) => { f.events.push({ ...claim, user: { login: "other" } }); f.issue.comments++; },
@@ -143,7 +144,8 @@ test("a new untriaged issue can surface as a lead but its text cannot reach tele
   const f = fixture();
   f.baseline();
   const recent = { ...f.issue, number: 3001, title: "Incorrect result DO_NOT_COPY", labels: [], body: "DO_NOT_COPY" };
-  f.recent.push(recent, { ...recent, number: 3002, body: "I'd like to work on this." }, { ...recent, number: 3003, pull_request: {} });
+  f.recent.push(recent, { ...recent, number: 3002, body: "I'd like to work on this." },
+    { ...recent, number: 3003, pull_request: {} }, { ...recent, number: 3004, body: "I will work on this." });
   const status = await reticleSnapshot(f.github);
   assert.deepEqual(status.discovery.leads, [{ number: 3001, invited: false }]);
   assert.equal(status.state, "claim");

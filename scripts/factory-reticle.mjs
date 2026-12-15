@@ -11,20 +11,21 @@ const owner = (user) => user?.type === "User" && user.login === controller.owner
 const buildCommand = (project) => `/factory build-reticle ${project.candidate}`;
 
 const invited = (issue) => issue.labels.some(({ name }) => ["help wanted", "good first issue"].includes(name));
-const claim = /\b(?:assign me|claim(?:ing|ed)?|work(?:ing)? on this|take this|pick this up|pull request|pr)\b/i;
+const claim = /\b(?:assign (?:me|this to me)|claim(?:ing|ed)?|work(?:ing)? on (?:this|it)|take this|pick this up|pull request|pr)\b/i;
+const competingClaim = (entry) => !owner(entry.user) && claim.test(entry.body);
 
 async function inspectIssue(github, issue) {
   const args = { ...upstream, issue_number: issue.number };
   if (!positive(issue.number) || issue.pull_request || issue.locked || issue.state !== "open" ||
       issue.labels.some(({ name }) => /^(blocked|duplicate|on hold|needs[ -]|security|fix proposed)/i.test(name)) ||
-      issue.assignees.some((user) => !owner(user)) || /\b(?:I(?:'d| would) like to|I am going to|I'm going to) (?:work on|take|claim) this\b/i.test(issue.body)) {
+      issue.assignees.some((user) => !owner(user)) || competingClaim(issue)) {
     return { state: "held" };
   }
   const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...args, per_page: 100 });
   const comments = events.filter((event) => event.event === "commented");
   if (headers.link?.includes('rel="next"') || comments.length !== issue.comments) return { state: "incomplete" };
   if (events.some((event) => event.event === "connected" || event.source?.issue?.pull_request) ||
-      comments.some((entry) => !owner(entry.user) && claim.test(entry.body))) {
+      comments.some(competingClaim)) {
     return { state: "held" };
   }
   const { data: matches } = await github.rest.search.issuesAndPullRequests({
