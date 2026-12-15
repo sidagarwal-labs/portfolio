@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T14:11:54.224Z",
+  "generatedAt": "2026-12-15T14:12:47.028Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -67,10 +67,17 @@
         {
           "id": 152595515416,
           "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152596516342,
+          "name": "queue",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Generate agentic run info"
+            "Checkout trusted workflow revision"
           ]
         }
       ]
@@ -812,10 +819,17 @@
             {
               "id": 152595515416,
               "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152596516342,
+              "name": "queue",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Generate agentic run info"
+                "Checkout trusted workflow revision"
               ]
             }
           ]
@@ -1550,7 +1564,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T14:11:56.152Z",
+        "checkedAt": "2026-12-15T14:12:49.082Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
