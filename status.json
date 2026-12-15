@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T00:50:36.167Z",
+  "generatedAt": "2026-12-15T01:05:59.645Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -36,12 +36,39 @@
   },
   "budget": {
     "knownCredits": 420.66359,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 49435110717,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-15T01:05:29Z",
+      "updatedAt": "2026-12-15T01:05:29Z",
+      "status": "queued",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 152169907460,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Post Checkout base repository snapshot"
+          ]
+        }
+      ]
+    },
     {
       "id": 49401069077,
       "attempt": 1,
@@ -712,12 +739,39 @@
       },
       "budget": {
         "knownCredits": 420.66359,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 49435110717,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-15T01:05:29Z",
+          "updatedAt": "2026-12-15T01:05:29Z",
+          "status": "queued",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 152169907460,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Post Checkout base repository snapshot"
+              ]
+            }
+          ]
+        },
         {
           "id": 49401069077,
           "attempt": 1,
