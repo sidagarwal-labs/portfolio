@@ -1,0 +1,176 @@
+import { repository } from "./factory-dashboard.mjs";
+import {
+  appReviews, automaticOrigin, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
+  publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff
+} from "./factory-repair.mjs";
+
+const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
+const bot = "github-actions[bot]";
+const workflow = "test-portfolio.yml";
+const sha = /^[a-f0-9]{40}$/;
+const id = (value) => Number.isSafeInteger(value) && value > 0;
+const marker = (head) => `<!-- factory-handoff:${head} -->`;
+const activity = (run) => ({ id: run.id, status: run.status, createdAt: run.created_at });
+const needsApproval = (run) => run.actor?.login === bot && run.run_attempt === 1 &&
+  run.status === "completed" && run.conclusion === "action_required";
+
+// A PR event and the trusted dispatch are different workflow runs. The
+// former may be waiting for GitHub approval with no check runs at all.
+async function nativeCheck(github, { number, head, originalBase }) {
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: workflow, event: "pull_request", head_sha: head, per_page: 100
+  });
+  if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete PR workflow evidence.");
+  if (data.workflow_runs.some((run) => !run.pull_requests?.length)) return null;
+  const runs = data.workflow_runs.filter((run) => run.pull_requests.some((pr) => pr.number === number));
+  if (!runs.some((run) => run.actor?.login === bot)) return null;
+  for (const run of runs) {
+    const [pr] = run.pull_requests;
+    if (!id(run.id) || !id(run.repository?.id) || run.event !== "pull_request" ||
+        run.repository.full_name !== repository || run.head_repository?.full_name !== repository ||
+        run.path !== `.github/workflows/${workflow}` || run.head_sha !== head || run.pull_requests.length !== 1 ||
+        pr.head?.sha !== head || pr.head.ref !== run.head_branch || !run.head_branch?.startsWith("factory/") ||
+        pr.base?.ref !== "main" || pr.base.sha !== originalBase ||
+        pr.head.repo?.id !== run.repository.id || pr.base.repo?.id !== run.repository.id) return null;
+  }
+  // Opening, labeling and promoting can produce distinct runs for one head.
+  // An unrelated PR sharing the commit cannot supply or receive approval.
+  return runs.find((r) => r.status === "completed" && r.conclusion !== "success" && !needsApproval(r)) ??
+    runs.find(needsApproval) ?? runs.find((r) => r.status !== "completed") ?? runs[0];
+}
+
+export async function verifyHandoff(github, target) {
+  const { data: validation } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: target.resume });
+  if (validation.id !== target.resume || validation.display_title !== validationTitle(target.number, target.head) ||
+      !firstAttempt(validation, workflow, target.originalBase) || !["failure", "success"].includes(validation.conclusion) ||
+      !verifiedHandoff(await runJobs(github, validation.id), target.originalBase)) {
+    throw new Error("No verified draft handoff on the published revision.");
+  }
+}
+
+export async function externalGate(github, target) {
+  const { number, head } = target;
+  const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
+  const reviews = appReviews(comments, head);
+  if (reviews.some((review) => review.has_any_findings || review.has_unresolved_findings)) return { state: "findings" };
+  if (comments.some(humanHold) || reviews.length > 1) return { state: "held" };
+  const decisions = await github.paginate(github.rest.pulls.listReviews, { ...repo, pull_number: number, per_page: 100 });
+  if (decisions.some((review) => review.state === "CHANGES_REQUESTED")) return { state: "held" };
+  const native = await nativeCheck(github, target);
+  if (!native) return { state: "held" };
+  const approval = needsApproval(native);
+  const missing = !reviews.length;
+  const notice = comments.some((c) => c.user?.login === bot && c.body.includes(marker(head)));
+  const requestedBy = (login) => comments.some((c) => c.user?.login === login && c.body.trim() === "@codex review");
+  const ownerRequest = missing && !requestedBy(repo.owner);
+  const reviewRequest = ownerRequest && !requestedBy(bot);
+  if (native.status === "completed" && !approval && native.conclusion !== "success") return { state: "held", native: native.id };
+  if (missing || approval) {
+    return {
+      state: approval ? "approval" : "review-needed", native: native.id,
+      handoff: { number, head, base: target.base, originalBase: target.originalBase,
+        approval: approval ? native.id : null, notice: approval && !notice, reviewRequest, ownerRequest }
+    };
+  }
+  const [review] = reviews;
+  if (review.status !== "completed" || review.has_any_findings !== false || review.has_unresolved_findings !== false) {
+    return { state: "review" };
+  }
+  if (native.status !== "completed") return { state: "checks", native: native.id, check: activity(native) };
+  return { state: "clear" };
+}
+
+// Called only in the trusted controller, after proving the exact bot PR
+// passed test + attest. Never use the agent or merge token for approvals.
+export async function requestHandoff(github, order, delegated) {
+  const { number, head, approval, reviewRequest, ownerRequest, notice } = order;
+  const request = delegated ? ownerRequest : reviewRequest;
+  if (!request && !(approval && (delegated || notice))) return;
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  if (pr.draft !== false || !eligibleProposal(pr, order) || pr.requested_reviewers?.length || pr.requested_teams?.length) {
+    throw new Error("PR changed or was held before requesting checks.");
+  }
+  if (delegated) {
+    const { data: actor } = await github.rest.users.getAuthenticated();
+    if (actor.login !== repo.owner || actor.type !== "User") throw new Error("Unexpected handoff identity.");
+  }
+  const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
+  if (approval && delegated) {
+    const native = await nativeCheck(github, order);
+    if (native?.id !== approval || native.head_branch !== pr.head.ref || !needsApproval(native) ||
+        (await runJobs(github, approval)).length) {
+      throw new Error("Not an unstarted, approval-required Portfolio test run.");
+    }
+    await github.request("POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve", { ...repo, run_id: approval });
+  } else if (notice && approval) {
+    await comment(`${marker(head)}\nGitHub requires a repository writer to **Approve workflows to run** on this PR. ` +
+      `[PR checks](https://github.com/${repository}/actions/runs/${approval}) have not run yet. ` +
+      "The factory will pick this up automatically after checks and independent review pass.");
+  }
+  if (request) await comment("@codex review");
+}
+
+// Permit one more integration only for a different base, never for a failed
+// test, missing attestation, unchanged head/base pair or partial rollout.
+async function movedDuringValidation(github, last, currentBase) {
+  if (last.head_sha === currentBase || !firstAttempt(last, workflow, last.head_sha) || last.conclusion !== "failure") return false;
+  const jobs = await runJobs(github, last.id);
+  const test = finishedJob(jobs, "test", last.head_sha, "failure");
+  if (!test) return verifiedHandoff(jobs, last.head_sha);
+  const failed = test.steps.filter((s) => s.conclusion === "failure");
+  return failed.length === 1 && ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"].includes(failed[0].name) &&
+    test.steps.some((s) => s.name === "Install dependencies" && s.conclusion === "skipped");
+}
+
+// Reconcile ready proposals independently of discovery slots and the
+// 24-hour draft search. Only the existing authenticated publication qualifies.
+export async function deliveryPlan(github, items) {
+  if (!items.length || items.length > 2) return null;
+  const item = [...items].sort((a, b) => b.number - a.number)[0];
+  if (!item.pull_request || item.user?.login !== bot) return null;
+  const source = publishedBy(item);
+  if (!source) return null;
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: item.number });
+  if (pr.draft !== false) return null;
+  const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source });
+  const originalBase = run.head_sha;
+  const target = { number: item.number, head: pr.head.sha, source, base: originalBase };
+  if (!sha.test(originalBase) || !automaticOrigin(run, pr, originalBase) || run.id !== source ||
+      (run.display_title !== "Portfolio software factory" && !run.display_title?.startsWith("Portfolio repair "))) return null;
+  const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+  const status = (state, evidence = {}) => ({ status: { number: item.number, state, ...evidence } });
+  if (main.protected !== false || !sha.test(main.commit.sha) || pr.requested_reviewers?.length || pr.requested_teams?.length ||
+      !eligibleProposal(pr, { ...target, originalBase, base: main.commit.sha })) return status("held");
+  const parent = await replacementParent(github, run, target, items);
+  if (parent === false || items.length !== (parent?.number ? 2 : 1)) return status("held");
+  const runs = await history(github, workflow, pr.created_at);
+  const validations = runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head));
+  const [initial] = validations;
+  if (validations.length !== 1 || !firstAttempt(initial, workflow, originalBase) ||
+      !["failure", "success"].includes(initial.conclusion) ||
+      !verifiedHandoff(await runJobs(github, initial.id), originalBase)) return status("held");
+  const previous = runs.filter((entry) => entry.display_title === deliveryTitle(target.number, target.head)).sort((a, b) => b.id - a.id);
+  if (previous.length) {
+    const [last] = previous;
+    if (last.status !== "completed") return status("validating", { runId: last.id, check: activity(last) });
+    if (previous.length > 1 || !await movedDuringValidation(github, last, main.commit.sha)) return status("held", { runId: last.id });
+  }
+  const gate = await externalGate(github, { ...target, base: main.commit.sha, originalBase });
+  if (gate.state === "findings") return status("findings", { runId: initial.id });
+  if (gate.state !== "clear") {
+    const evidence = { runId: gate.native ?? initial.id, ...(gate.check ? { check: gate.check } : {}) };
+    return { ...status(gate.state, evidence), handoff: gate.handoff };
+  }
+  if (pr.mergeable !== true || pr.mergeable_state !== "clean" || !sha.test(pr.merge_commit_sha)) return status("held");
+  const { data: merge } = await github.rest.git.getCommit({ ...repo, commit_sha: pr.merge_commit_sha });
+  if (merge.parents.length !== 2 || merge.parents[0].sha !== main.commit.sha || merge.parents[1].sha !== target.head) {
+    return status("checks", { runId: initial.id });
+  }
+  return {
+    ...status("ready", { runId: initial.id }),
+    request: { ...repo, workflow_id: workflow, ref: "main", inputs: {
+      factory_pr: String(item.number), factory_head: target.head, factory_run: String(source),
+      factory_resume: String(initial.id), factory_merge: pr.merge_commit_sha
+    } }
+  };
+}

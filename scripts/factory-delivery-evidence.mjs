@@ -145,16 +145,20 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
   const file = path.join(workRoot, "candidate.patch");
   const download = (run, name, dir) => execFileSync("gh", ["run", "download", String(run), "--repo", repository, "-n", name, "--dir", dir]);
   const git = (...args) => execFileSync("git", args, { cwd: checkout });
-  if (git("rev-parse", "HEAD").toString().trim() !== base) throw new Error("The selected repair base moved.");
+  if (brief && git("rev-parse", "HEAD").toString().trim() !== base) throw new Error("The selected repair base moved.");
   let patch;
   if (repair.branch) {
+    const originalBase = repair.originalBase ?? base;
     git("fetch", "--no-tags", "--depth=2", "origin", `refs/pull/${number}/head`);
-    if (git("rev-parse", "FETCH_HEAD", "FETCH_HEAD^").toString().trim() !== `${revision}\n${base}`) {
+    if (git("rev-parse", "FETCH_HEAD", "FETCH_HEAD^").toString().trim() !== `${revision}\n${originalBase}`) {
       throw new Error("The rejected proposal changed.");
     }
-    patch = inspectFactoryPatch({ repository: checkout, base, head: revision });
+    patch = inspectFactoryPatch({ repository: checkout, base: originalBase, head: revision });
     requireAutomaticScope(patch);
-    if (brief) await writeFile(file, git("diff", "--binary", "--full-index", "--no-renames", base, revision, "--"), { flag: "wx" });
+    if (brief || base !== originalBase) {
+      await writeFile(file, git("diff", "--binary", "--full-index", "--no-renames", originalBase, revision, "--"), { flag: "wx" });
+      if (base !== originalBase) patch = inspectReturnPatch({ repository: checkout, base, file, digest: patch.patchDigest });
+    }
   } else {
     download(source, `factory-return-${reason}-${revision}`, workRoot);
     patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
@@ -181,7 +185,7 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
   return patch.tree ?? revision;
 }
 
-export async function verifyDeliveryEvidence(root, { number, head, base, priorTree }, checkout = process.cwd()) {
+export async function verifyDeliveryEvidence(root, { number, head, base, priorTree, integration }, checkout = process.cwd()) {
   const item = await publication(root, "safe-output-items.jsonl");
   const execution = await publication(root, "safe-output-executions.jsonl");
   const url = `https://github.com/${repository}/pull/${number}`;
@@ -192,6 +196,14 @@ export async function verifyDeliveryEvidence(root, { number, head, base, priorTr
   }
   const patch = inspectFactoryPatch({ repository: checkout, base, head });
   requireAutomaticScope(patch);
+  if (integration) {
+    const parents = (commit) => execFileSync("git", ["show", "-s", "--format=%P", commit], { cwd: checkout, encoding: "utf8" }).trim();
+    if (parents(head) !== base || parents(integration.merge) !== `${integration.base} ${head}`) {
+      throw new Error("Publication or integration parents changed.");
+    }
+    const merged = inspectFactoryPatch({ repository: checkout, base: integration.base, head: integration.merge });
+    if (merged.patchDigest !== patch.patchDigest) throw new Error("The latest merge no longer contains the exact reviewed patch.");
+  }
   if (priorTree) verifyReplacement(checkout, priorTree, head);
   await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest);
   return patch.patchDigest;

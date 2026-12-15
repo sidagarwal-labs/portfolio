@@ -1,7 +1,8 @@
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission } from "./factory-quality-gate.mjs";
-import { factoryProposal, findRepair, finishedJob, runJobs } from "./factory-repair.mjs";
+import { factoryProposal, findRepair, finishedJob, runJobs, validationTitle } from "./factory-repair.mjs";
+import { deliveryPlan } from "./factory-handoff.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "portfolio-factory.lock.yml";
@@ -148,6 +149,13 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
     const drafts = await openDrafts(github);
     for (const run of data.workflow_runs) await checkNewDraft(github, run, drafts);
   }
+  if (autoMerge) {
+    const delivery = await deliveryPlan(github, await portfolioQueue(github));
+    if (delivery && !["findings", "held"].includes(delivery.status.state)) {
+      if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
+      return { status: delivery.status, handoff: delivery.handoff };
+    }
+  }
   return requestMissedSlot(github, now, autoMerge);
 }
 
@@ -165,7 +173,7 @@ export async function checkNewDraft(github, run, proposals) {
     created: `>=${pr.created_at}`, per_page: 100
   });
   if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
-  const name = `Validate factory draft ${pr.number} at ${pr.head.sha}`;
+  const name = validationTitle(pr.number, pr.head.sha);
   if (checks.workflow_runs.some((check) => check.display_title === name)) return "Draft revision already checked or queued.";
   const automatic = run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor?.login === bot);
   await github.rest.actions.createWorkflowDispatch({

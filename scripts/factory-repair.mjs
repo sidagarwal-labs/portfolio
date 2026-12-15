@@ -8,6 +8,8 @@ const positive = (number) => Number.isSafeInteger(number) && number > 0;
 const sha = /^[a-f0-9]{40}$/;
 const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
+export const validationTitle = (number, head) => `Validate factory draft ${number} at ${head}`;
+export const deliveryTitle = (number, head) => `Resume factory delivery ${number} at ${head}`;
 const normalTitle = "Portfolio software factory";
 const prefix = "Portfolio repair ";
 const allowedLabels = (item) => item.labels.some(({ name }) => name === "software-factory") &&
@@ -22,10 +24,11 @@ export function factoryProposal(pr) {
 
 export function eligibleProposal(pr, target) {
   return factoryProposal(pr) && allowedLabels(pr) && pr.number === target.number && pr.commits === 1 &&
-    pr.base.repo.full_name === repository && pr.base.sha === target.base && pr.head.sha === target.head;
+    pr.base.repo.full_name === repository && (pr.base.sha === target.base || (sha.test(target.originalBase) && pr.base.sha === target.originalBase)) &&
+    pr.head.sha === target.head;
 }
 
-function firstAttempt(run, file, base) {
+export function firstAttempt(run, file, base) {
   return run.path === `.github/workflows/${file}` && run.repository?.full_name === repository &&
     run.head_repository?.full_name === repository && run.head_branch === "main" && run.head_sha === base &&
     run.status === "completed" && run.run_attempt === 1 &&
@@ -79,7 +82,7 @@ export function appReviews(comments, head) {
   return reviews;
 }
 
-async function history(github, file, since) {
+export async function history(github, file, since) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: file, branch: "main", created: `>=${since}`, per_page: 100
   });
@@ -89,7 +92,7 @@ async function history(github, file, since) {
   return data.workflow_runs;
 }
 
-function publishedBy(item) {
+export function publishedBy(item) {
   const matches = [...(item.body ?? "").matchAll(/<!-- gh-aw-execution: (.+?) -->/g)];
   if (matches.length !== 1) return null;
   const record = JSON.parse(matches[0][1]);
@@ -101,38 +104,57 @@ function publishedBy(item) {
 const human = (comment) => comment.user?.type !== "Bot";
 const step = (job, name, conclusion = "success") => job.steps.some((s) => s.name === name && s.conclusion === conclusion);
 
-async function failedEvaluation(github, item, base, comments) {
+export function humanHold(comment) {
+  return human(comment) && !(comment.user?.login === repo.owner && comment.user.type === "User" &&
+    comment.created_at === comment.updated_at && comment.body?.trim() === "@codex review");
+}
+
+export function verifiedHandoff(jobs, base) {
+  const test = finishedJob(jobs, "test", base);
+  // Older releases promoted the draft and then timed out in the same job.
+  const promoted = finishedJob(jobs, "handoff", base) || finishedJob(jobs, "deliver", base, "failure");
+  return Boolean(promoted && finishedJob(jobs, "attest", base) && test && requiredSteps.every((name) => step(test, name)));
+}
+
+async function failedEvaluation(github, item, base, comments, originalBase) {
   const number = item.number;
   const ref = { ...repo, pull_number: number };
   const { data: pr } = await github.rest.pulls.get(ref);
   const head = pr.head.sha;
-  if (!eligibleProposal(pr, { number, head, base }) || pr.requested_reviewers?.length || pr.requested_teams?.length) return null;
-  const checks = (await history(github, validation, pr.created_at))
-    .filter((run) => run.display_title === `Validate factory draft ${number} at ${head}`);
-  const [check] = checks;
-  if (checks.length !== 1 || !firstAttempt(check, validation, base) || check.conclusion !== "failure") return null;
+  if (!eligibleProposal(pr, { number, head, base, originalBase }) || pr.requested_reviewers?.length || pr.requested_teams?.length) return null;
+  const records = await history(github, validation, pr.created_at);
+  const checks = records.filter((run) => run.display_title === validationTitle(number, head));
+  const [initial] = checks;
+  if (checks.length !== 1 || !firstAttempt(initial, validation, originalBase)) return null;
+  const resumed = records.filter((run) => run.display_title === deliveryTitle(number, head) && run.head_sha === base);
+  if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), originalBase)))) return null;
+  const check = resumed[0] ?? initial;
+  if (!firstAttempt(check, validation, base) ||
+      !(check.conclusion === "failure" || (!pr.draft && check.conclusion === "success"))) return null;
   const jobs = await runJobs(github, check.id);
   const attest = finishedJob(jobs, "attest", base);
   if (!attest) return null;
-  const test = finishedJob(jobs, "test", base, pr.draft ? "failure" : "success");
+  const red = pr.draft || (resumed.length > 0 && !!finishedJob(jobs, "test", base, "failure"));
+  const test = finishedJob(jobs, "test", base, red ? "failure" : "success");
   if (!test) return null;
-  if (pr.draft) {
+  if (red) {
     const suite = "Build and test portfolio";
-    if (!requiredSteps.filter((name) => ![suite, "Verify actual factory regression execution"].includes(name)).every((name) => step(test, name)) ||
+    if (check.conclusion !== "failure" ||
+        !requiredSteps.filter((name) => ![suite, "Verify actual factory regression execution"].includes(name)).every((name) => step(test, name)) ||
         !step(test, suite, "failure") || test.steps.some((s) => s.conclusion === "failure" && s.name !== suite) ||
         !step(attest, "Verify candidate assertion failures")) return null;
   } else {
     const reviews = appReviews(comments, head);
-    if (!requiredSteps.every((name) => step(test, name)) || !finishedJob(jobs, "deliver", base, "failure") || reviews.length !== 1 ||
+    if (!verifiedHandoff(jobs, base) || reviews.length !== 1 ||
         reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
   }
   const reviews = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
   const lines = await github.paginate(github.rest.pulls.listReviewComments, { ...ref, per_page: 100 });
   if (reviews.some((review) => human(review) || review.state === "CHANGES_REQUESTED") || lines.some(human)) return null;
-  if (!pr.draft && !lines.some((line) => reviewerFinding(line, head))) return null;
+  if (!red && !lines.some((line) => reviewerFinding(line, head))) return null;
   const { data: commit } = await github.rest.git.getCommit({ ...repo, commit_sha: head });
-  if (commit.sha !== head || commit.parents.length !== 1 || commit.parents[0].sha !== base) return null;
-  return { reason: pr.draft ? "ci" : "review", evaluation: check.id, revision: head, branch: pr.head.ref };
+  if (commit.sha !== head || commit.parents.length !== 1 || commit.parents[0].sha !== originalBase) return null;
+  return { reason: red ? "ci" : "review", evaluation: check.id, revision: head, branch: pr.head.ref, originalBase };
 }
 
 async function unfinished(github, run, issue) {
@@ -167,12 +189,12 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
       .sort((a, b) => b.id - a.id)[0];
   if (!run || run.display_title !== normalTitle || !sha.test(run.head_sha)) return null;
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
-  if (item ? !automaticOrigin(run, item, base) : !firstAttempt(run, factory, base)) return null;
+  if (item ? !automaticOrigin(run, item, item.pull_request ? run.head_sha : base) : !firstAttempt(run, factory, base)) return null;
   const comments = item ? await github.paginate(github.rest.issues.listComments, {
     ...repo, issue_number: item.number, per_page: 100
   }) : [];
-  if (comments.some(human)) return null;
-  const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments) : await unfinished(github, run, item);
+  if (comments.some(humanHold)) return null;
+  const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments, run.head_sha) : await unfinished(github, run, item);
   if (!failure) return null;
   const number = item?.number ?? 0;
   const key = `${failure.reason}-${number}-${run.id}-${failure.evaluation}-${failure.revision}`;
@@ -184,15 +206,16 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
     ...(attempt ? { attempt: attempt.id, stopped: attempt.status === "completed" } : {}) };
 }
 
-export async function replacementParent(github, run, target) {
+export async function replacementParent(github, run, target, queue) {
   if (run.display_title === normalTitle) return null;
   if (!run.display_title?.startsWith(prefix)) throw new Error("Unrecognized automatic Portfolio run.");
-  const items = await github.paginate(github.rest.issues.listForRepo, {
+  const items = queue ?? await github.paginate(github.rest.issues.listForRepo, {
     ...repo, state: "open", labels: "software-factory", per_page: 100
   });
   const others = projectItems(items, "portfolio").filter((item) => item.number !== target.number);
   const parent = await findRepair(github, others, { base: target.base });
   if (!parent || parent.attempt !== target.source || prefix + parent.key !== run.display_title || run.event !== "workflow_dispatch") {
+    if (queue) return false;
     throw new Error("Repair parent, evaluation or hold changed.");
   }
   return parent;
@@ -213,7 +236,7 @@ export async function repairStatus(github, items, now = Date.now()) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: replacement.number });
   if (!factoryProposal(pr)) return null;
   const checks = (await history(github, validation, pr.created_at))
-    .filter((run) => run.display_title === `Validate factory draft ${pr.number} at ${pr.head.sha}`);
+    .filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha));
   const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success");
   return { reason, evaluation, state: failed ? "stopped" : "proposed", attempt };
 }

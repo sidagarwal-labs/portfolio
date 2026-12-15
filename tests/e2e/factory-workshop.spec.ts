@@ -133,6 +133,38 @@ test("only an enabled Portfolio reports automatic delivery and a failed refresh 
   await expect(page.locator(".factory-details__hint")).not.toContainText("auto-merge on");
 });
 
+test("a promoted PR shows the missing gate and automatically transitions to current-base CI without claiming agent work", async ({ page }) => {
+  const show = async (delivery: NonNullable<FactoryProjectSnapshot["delivery"]>) => {
+    const project = { ...portfolio, policy: { ...policy, autoMerge: true },
+      backlog: [{ number: 169, kind: "pull", title: "View switcher" }], delivery };
+    await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [project] } }));
+  };
+  const pending = { number: 169, runId: 520 };
+  await show({ ...pending, state: "approval" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  const project = await openPortfolio(page);
+  const summary = project.locator(".factory-project__summary");
+  await expect(summary).toContainText("CI approval");
+  await expect(summary).not.toContainText("Last run: success");
+  await expect(project).toContainText("Approve workflows to run");
+  await expect(project.getByRole("link", { name: "Open check run" })).toHaveAttribute("href", /\/actions\/runs\/520$/);
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  await show({ ...pending, state: "review-needed" });
+  await refresh.click();
+  await expect(project).toContainText("@codex review");
+  await expect(project).not.toContainText("Approve workflows to run");
+  await show({ number: 169, state: "validating", runId: 521, check: { id: 521, status: "in_progress", createdAt: now.toISOString() } });
+  await refresh.click();
+  await expect(summary).toContainText("Rechecking");
+  await expect(summary).toHaveAttribute("data-activity", "workflow");
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("Testing current merge");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await refresh.click();
+  await expect(summary).toContainText("Unverified");
+  await expect(project.getByRole("link", { name: "Open check run" })).toHaveCount(0);
+});
+
 test("a real return explains the rejected evaluation, the bounded retry and when it stops", async ({ page }) => {
   const show = async (repair: NonNullable<FactoryProjectSnapshot["repair"]>) => {
     const project = { ...portfolio, policy: { ...policy, autoMerge: true }, backlog: [], repair };

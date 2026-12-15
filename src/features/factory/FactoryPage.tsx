@@ -37,7 +37,7 @@ function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; r
             {job.id ? <a href={`${url}/job/${job.id}`}>{name} job <ExternalLink size={12} aria-hidden="true" /></a> : <strong>{name} job</strong>}
             {" · "}{step}
           </p>;
-        }) : <span className="factory-muted">{check ? "Automated fork checks · no AI credits" : "No job details reported yet."}</span>}
+        }) : <span className="factory-muted">{check ? (project.delivery ? "Independent CI · no AI credits" : "Automated fork checks · no AI credits") : "No job details reported yet."}</span>}
       </div>
     </li>
   );
@@ -108,7 +108,10 @@ function FactoryPage() {
     unverified ? [] : recentRuns.filter(({ run }) => run.status !== "completed");
   for (const project of projectSnapshots) {
     const order = project.workOrder;
-    if (!unverified && order?.check) {
+    if (!unverified && project.delivery?.check) {
+      activeRuns.push({ project, run: { ...project.delivery.check, jobs: [] },
+        check: project.delivery.state === "validating" ? "Testing current merge" : "PR checks" });
+    } else if (!unverified && order?.check) {
       activeRuns.push({ project, run: { ...order.check, jobs: [] },
         check: order.state === "checking" ? "Fork baseline" : "Independent patch checks" });
     }

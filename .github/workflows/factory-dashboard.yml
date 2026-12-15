@@ -63,8 +63,12 @@ jobs:
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
             if (portfolio.policy.autoMerge) {
               const { repairStatus } = await import(`${root}/scripts/factory-repair.mjs`);
-              const repair = await repairStatus(github, await portfolioQueue(github));
+              const { deliveryPlan } = await import(`${root}/scripts/factory-handoff.mjs`);
+              const items = await portfolioQueue(github);
+              const repair = await repairStatus(github, items);
               if (repair) portfolio.repair = repair;
+              const delivery = await deliveryPlan(github, items);
+              if (delivery && (!repair || !['findings', 'held'].includes(delivery.status.state))) portfolio.delivery = delivery.status;
             }
             portfolio.learning = {
               focus, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))

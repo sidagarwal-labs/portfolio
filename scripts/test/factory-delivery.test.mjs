@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveryTarget, deliverPortfolio } from "../factory-delivery.mjs";
+import { deliveryTarget, deliverPortfolio, promotePortfolio } from "../factory-delivery.mjs";
 import { verifySpecialists } from "../factory-delivery-evidence.mjs";
-import { checkNewDraft, admitPortfolio, requestMissedSlot } from "../factory-cycle.mjs";
+import { checkNewDraft, admitPortfolio, reconcilePortfolio, requestMissedSlot } from "../factory-cycle.mjs";
+import { deliveryPlan, requestHandoff } from "../factory-handoff.mjs";
 import { repairStatus, reviewFeedback } from "../factory-repair.mjs";
 
 const name = "sidagarwal-labs/portfolio";
@@ -16,6 +17,14 @@ const context = {
   payload: { repository: { full_name: name }, inputs: { factory_pr: "21", factory_head: head, factory_run: "19" } }
 };
 const target = deliveryTarget(context);
+const preview = "9".repeat(40);
+const recovery = deliveryTarget({ ...context, runId: 34, payload: { ...context.payload,
+  inputs: { ...context.payload.inputs, factory_resume: "33", factory_merge: preview } } });
+
+async function release(github, pause) {
+  await promotePortfolio(github, target);
+  return deliverPortfolio(github, recovery, pause);
+}
 
 function fixture() {
   const calls = [];
@@ -23,7 +32,10 @@ function fixture() {
     number: 21, node_id: "PR_21", user: { login: bot }, labels: [{ name: "software-factory" }],
     head: { ref: "factory/fix", repo: { full_name: name }, sha: head },
     base: { ref: "main", repo: { full_name: name }, sha: base },
-    state: "open", draft: true, title: "[factory] Repair", commits: 1, created_at: "2026-12-14T12:12:00Z"
+    state: "open", draft: true, title: "[factory] Repair", commits: 1, created_at: "2026-12-14T12:12:00Z",
+    body: `<!-- gh-aw-execution: ${JSON.stringify({
+      repository: name, aw_workflow_id: "portfolio-factory", run_id: String(target.source), run_attempt: "1"
+    })} -->`, mergeable: true, mergeable_state: "clean", merge_commit_sha: preview
   };
   const source = {
     id: target.source, display_title: "Portfolio software factory",
@@ -39,40 +51,66 @@ function fixture() {
   ].map((step) => ({ name: step, conclusion: "success" }));
   const jobs = (names) => names.map((job) => ({ name: job, head_sha: base, run_attempt: 1, status: "completed", conclusion: "success", steps }));
   const origin = jobs(["queue", "agent", "detection", "safe_outputs", "conclusion"]);
-  const ci = jobs(["test", "attest"]);
+  const ci = jobs(["test", "attest", "handoff"]);
+  const fresh = jobs(["test", "attest"]);
+  const validation = {
+    ...source, id: target.validation, display_title: `Validate factory draft 21 at ${head}`,
+    path: ".github/workflows/test-portfolio.yml", created_at: "2026-12-14T12:15:00Z"
+  };
+  const native = {
+    ...validation, id: 88, event: "pull_request", head_sha: head, head_branch: pr.head.ref, run_attempt: 2,
+    repository: { full_name: name, id: 1 },
+    pull_requests: [{ number: 21, head: { sha: head, ref: pr.head.ref, repo: { id: 1 } }, base: { ref: "main", sha: base, repo: { id: 1 } } }]
+  };
+  const history = [validation];
   const decision = {
     headRefOid: head, baseRefOid: base, reviewDecision: null, mergeStateStatus: "CLEAN", mergeable: "MERGEABLE",
+    potentialMergeCommit: { oid: preview, tree: { oid: tree }, parents: { nodes: [{ oid: base }, { oid: head }] } },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false } }, reviewRequests: { totalCount: 0 }
   };
   const review = { commit_sha: head, status: "completed", has_any_findings: false, has_unresolved_findings: false };
   const app = { login: "chatgpt-codex-connector[bot]", type: "Bot" };
   const main = { commit: { sha: base }, protected: false };
-  const checks = [{ name: "test", status: "completed", conclusion: "success" }];
+  const checks = [{ name: "test", status: "completed", conclusion: "success", app: { slug: "github-actions" } }];
   const statuses = [];
   const reviews = [];
+  const comments = [];
+  const owner = { login: "sidagarwal-labs", type: "User" };
+  const list = (workflow_runs) => ({ data: { total_count: workflow_runs.length, workflow_runs } });
   const github = {
     rest: {
+      users: { getAuthenticated: () => ({ data: owner }) },
       actions: {
-        getWorkflowRun: ({ run_id }) => { assert.equal(run_id, target.source); return { data: source }; },
+        getWorkflowRun: ({ run_id }) => ({ data: run_id === target.source ? source : validation }),
         listJobsForWorkflowRun: ({ run_id }) => {
-          const jobs = run_id === target.validation ? ci : origin;
+          const jobs = run_id === target.validation ? ci : run_id === recovery.validation ? fresh : run_id === native.id ? [] : origin;
           return { data: { jobs, total_count: jobs.length } };
         },
-        createWorkflowDispatch: (options) => calls.push(["deploy", options]),
-        listWorkflowRuns: () => ({ data: { workflow_runs: [
-          { id: 51, actor: { login: bot }, head_sha: base, status: "completed", conclusion: "success" },
-          { id: 52, actor: { login: bot }, head_sha: merged, status: "completed", conclusion: "success" }
-        ] } })
+        createWorkflowDispatch: (options) => calls.push([options.workflow_id === "deploy.yml" ? "deploy" : "dispatch", options]),
+        listWorkflowRuns: (args) => {
+          if (args.event === "pull_request") return list([native]);
+          if (args.workflow_id === "test-portfolio.yml") return list(history);
+          if (args.workflow_id === "portfolio-factory.lock.yml") return list([]);
+          return list([
+            { id: 51, actor: { login: bot }, head_sha: base, status: "completed", conclusion: "success" },
+            { id: 52, actor: { login: bot }, head_sha: merged, status: "completed", conclusion: "success" }
+          ]);
+        }
       },
       pulls: { get: () => ({ data: pr }), listReviews() {} },
       git: {
-        getCommit: () => ({ data: { sha: head, parents: [{ sha: base }], tree: { sha: tree } } }),
+        getCommit: ({ commit_sha }) => commit_sha === preview
+          ? { data: { sha: preview, parents: [{ sha: main.commit.sha }, { sha: head }], tree: { sha: tree } } }
+          : { data: { sha: head, parents: [{ sha: base }], tree: { sha: tree } } },
         createCommit: (options) => {
           calls.push(["prepare", options]);
           return { data: { sha: merged, parents: options.parents.map((sha) => ({ sha })), tree: { sha: options.tree } } };
         }
       },
-      issues: { listComments() {} },
+      issues: { listForRepo() {}, listComments() {}, createComment: ({ body }) => {
+        calls.push(["comment", body]);
+        comments.push({ user: { login: bot, type: "Bot" }, body });
+      } },
       repos: {
         get: () => ({ data: { full_name: name, default_branch: "main", allow_merge_commit: true, node_id: "repo" } }),
         getBranch: () => ({ data: main }),
@@ -80,10 +118,16 @@ function fixture() {
       },
       checks: { listForRef: () => ({ data: { check_runs: checks, total_count: checks.length } }) }
     },
-    paginate: (method) => method === github.rest.pulls.listReviews ? reviews : [{
-      user: app, performed_via_github_app: { slug: "chatgpt-codex-connector" },
-      body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: review })} -->`
-    }],
+    request: (path, args) => { calls.push(["approve", path, args.run_id]); },
+    paginate: (method) => {
+      if (method === github.rest.issues.listForRepo) return [{ ...pr, pull_request: {} }];
+      if (method === github.rest.pulls.listReviews) return reviews;
+      if (!review.status) return comments;
+      return [...comments, {
+        user: app, performed_via_github_app: { slug: "chatgpt-codex-connector" },
+        body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: review })} -->`
+      }];
+    },
     graphql: (query, params) => {
       if (query.includes("updateRefs(")) {
         const [candidate, primary] = params.input.refUpdates;
@@ -102,7 +146,7 @@ function fixture() {
       return { repository: { pullRequest: decision } };
     }
   };
-  return { github, calls, pr, source, steps, origin, ci, decision, review, app, main, checks, statuses, reviews };
+  return { github, calls, pr, source, steps, origin, ci, fresh, validation, native, history, comments, decision, review, app, main, checks, statuses, reviews };
 }
 
 test("only trusted main bot dispatches can reach automatic delivery", () => {
@@ -139,11 +183,10 @@ test("a coordinator claim, a different digest or a revise verdict never counts a
   await verifySpecialists([...approved.slice(0, 4), ...revise, ...fix, ...approved.slice(4)], digest);
 });
 
-test("verified controller promotes once, waits for review, makes a pinned regular merge and verifies the matching deployment", async () => {
-  const { github, calls, review, checks } = fixture();
-  review.status = "in_progress";
+test("verified controller promotes once, makes a pinned regular merge and verifies the matching deployment", async () => {
+  const { github, calls, checks } = fixture();
   checks.push({ name: "deliver", app: { slug: "github-actions" }, status: "completed", conclusion: "skipped" });
-  const result = await deliverPortfolio(github, target, () => { review.status = "completed"; });
+  const result = await release(github, () => {});
   assert.deepEqual(calls.map(([name]) => name), ["ready", "prepare", "merge", "deploy"]);
   assert.deepEqual(calls[1][1].parents, [base, head]);
   assert.equal(calls[1][1].tree, tree);
@@ -165,11 +208,153 @@ test("untrusted or altered provenance and missing validation stop before even ma
     ({ pr }) => { pr.labels.push({ name: "factory-hold" }); }, ({ pr }) => { pr.commits++; },
     ({ pr }) => { pr.base.ref = "dev"; }, ({ pr }) => { pr.head.sha = merged; },
     ({ steps }) => { steps[5].conclusion = "skipped"; }, ({ origin }) => { origin[2].conclusion = "failure"; },
-    ({ ci }) => { ci.pop(); }, ({ ci }) => { ci[0].conclusion = "failure"; }
+    ({ ci }) => { ci.splice(1, 1); }, ({ ci }) => { ci[0].conclusion = "failure"; }
   ]) {
     const f = fixture();
     change(f);
-    await assert.rejects(deliverPortfolio(f.github, target, () => {}));
+    await assert.rejects(promotePortfolio(f.github, target));
+    assert.deepEqual(f.calls, []);
+  }
+});
+
+test("an approval-required PR gets one notice and one explicit review request, then a late verdict resumes outside discovery slots", async () => {
+  const f = fixture();
+  const { github, calls, native, review, history, validation, ci } = f;
+  validation.conclusion = "failure";
+  ci[2] = { ...ci[2], name: "deliver", conclusion: "failure" };
+  f.pr.draft = false;
+  native.conclusion = "action_required";
+  native.run_attempt = 1;
+  review.status = null;
+  const tick = () => reconcilePortfolio(github, Date.parse("2026-12-17T12:22:00Z"), true);
+  const pending = await tick();
+  assert.deepEqual(pending.status, { number: 21, state: "approval", runId: 88 });
+  await requestHandoff(github, pending.handoff, false);
+  await requestHandoff(github, (await tick()).handoff, false);
+  assert.deepEqual(calls.map(([action]) => action), ["comment", "comment"]);
+  assert.match(calls[0][1], /Approve workflows to run.*actions\/runs\/88/);
+  assert.equal(calls[1][1], "@codex review");
+  native.conclusion = "success";
+  native.run_attempt = 2;
+  assert.equal((await tick()).status.state, "review-needed");
+  review.status = "running";
+  assert.equal((await tick()).status.state, "review");
+  review.status = "completed";
+  assert.equal((await tick()).status.state, "ready");
+  assert.deepEqual(calls[2][1].inputs, { ...context.payload.inputs, factory_resume: "33", factory_merge: preview });
+  assert.equal(calls[2][1].ref, "main");
+  history.push({ ...validation, id: 34, status: "in_progress", conclusion: null, display_title: `Resume factory delivery 21 at ${head}` });
+  assert.equal((await tick()).status.state, "validating");
+  history[1].status = "completed";
+  history[1].conclusion = "failure";
+  await tick();
+  assert.equal((await deliveryPlan(github, [{ ...f.pr, pull_request: {} }])).status.state, "held");
+  assert.equal(calls.length, 3);
+});
+
+test("delegated handoff approves only the pinned, unstarted bot test, and never approves the PR itself", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  f.native.conclusion = "action_required";
+  f.native.run_attempt = 1;
+  const plan = await deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  const handoff = () => requestHandoff(f.github, plan.handoff, true);
+  f.native.path = ".github/workflows/other.yml";
+  await assert.rejects(handoff, /unstarted/);
+  f.native.path = ".github/workflows/test-portfolio.yml";
+  f.native.pull_requests[0].number = 23;
+  await assert.rejects(handoff, /unstarted/);
+  f.native.pull_requests[0].number = 21;
+  f.native.run_attempt = 2;
+  await assert.rejects(handoff, /unstarted/);
+  f.native.run_attempt = 1;
+  await handoff();
+  assert.deepEqual(f.calls, [["approve", "POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve", 88]]);
+  f.pr.head.sha = base;
+  await assert.rejects(handoff, /changed/);
+});
+
+test("same-head opened and ready checks can both pass, but neither can hide a missing approval, failure or pending check", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  const ready = { ...f.native, id: 89, actor: { login: "sidagarwal-labs" }, run_attempt: 1 };
+  const other = { ...ready, id: 90, conclusion: "action_required", pull_requests: [{ number: 99 }] };
+  const list = f.github.rest.actions.listWorkflowRuns;
+  f.github.rest.actions.listWorkflowRuns = (args) => args.event === "pull_request"
+    ? { data: { total_count: 3, workflow_runs: [other, ready, f.native] } } : list(args);
+  const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  assert.equal((await plan()).status.state, "ready");
+  f.native.conclusion = "action_required";
+  f.native.run_attempt = 1;
+  assert.equal((await plan()).handoff.approval, f.native.id);
+  ready.conclusion = "failure";
+  assert.equal((await plan()).status.state, "held");
+  f.native.conclusion = "success";
+  ready.status = "in_progress";
+  ready.conclusion = null;
+  assert.equal((await plan()).status.state, "checks");
+  ready.status = "completed";
+  ready.conclusion = "action_required";
+  assert.equal((await plan()).handoff, undefined);
+  ready.conclusion = "success";
+  ready.pull_requests = [];
+  assert.equal((await plan()).status.state, "held");
+  assert.deepEqual(f.calls, []);
+});
+
+test("a newer main is preserved by shipping only the freshly validated two-parent merge tree", async () => {
+  const f = fixture();
+  const newer = "7".repeat(40);
+  const combined = "6".repeat(40);
+  f.pr.draft = false;
+  f.main.commit.sha = newer;
+  f.decision.potentialMergeCommit = { oid: preview, tree: { oid: combined }, parents: { nodes: [{ oid: newer }, { oid: head }] } };
+  f.fresh.forEach((job) => { job.head_sha = newer; });
+  const plan = await deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  assert.equal(plan.request.inputs.factory_merge, preview);
+  const resumed = deliveryTarget({ ...context, sha: newer, runId: 34, payload: { ...context.payload, inputs: plan.request.inputs } });
+  await deliverPortfolio(f.github, resumed, () => {});
+  assert.deepEqual(f.calls.map(([action]) => action), ["prepare", "merge", "deploy"]);
+  assert.equal(f.calls[0][1].tree, combined);
+  assert.deepEqual(f.calls[0][1].parents, [newer, head]);
+  assert.deepEqual(f.calls[1][1].refUpdates.map((ref) => ref.beforeOid), [head, newer]);
+});
+
+test("a race with main during checkout allows one new integration, never retrying a failed test or issuing a third run", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  f.main.commit.sha = "4".repeat(40);
+  const first = { ...f.validation, id: 34, conclusion: "failure", display_title: `Resume factory delivery 21 at ${head}` };
+  f.history.push(first);
+  const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  f.fresh[0].conclusion = "failure";
+  f.fresh[0].steps = [{ name: "Build and test portfolio", conclusion: "failure" }];
+  assert.equal((await plan()).status.state, "held");
+  f.fresh[0].steps = [
+    { name: "Check out the exact draft merge without write credentials", conclusion: "failure" },
+    { name: "Install dependencies", conclusion: "skipped" }
+  ];
+  assert.equal((await plan()).request.inputs.factory_merge, preview);
+  f.history.push({ ...first, id: 35, head_sha: "3".repeat(40) });
+  assert.equal((await plan()).status.state, "held");
+});
+
+test("delivery never retries red CI, unverified publication, human holds, or an ineligible origin", async () => {
+  for (const change of [
+    (f) => { f.ci[0].conclusion = "failure"; }, (f) => { f.ci[1].conclusion = "skipped"; },
+    (f) => { f.ci.pop(); }, (f) => { f.validation.run_attempt++; },
+    (f) => { f.pr.labels.push({ name: "hold" }); }, (f) => { f.pr.head.sha = base; },
+    (f) => { f.pr.user.login = "person"; }, (f) => { f.source.actor = { login: "person" }; },
+    (f) => { f.comments.push({ user: { type: "User" }, body: "Hold for review" }); },
+    (f) => { f.review.has_any_findings = true; }, (f) => { f.native.conclusion = "failure"; },
+    (f) => { f.native.pull_requests[0].head.sha = merged; }, (f) => { f.main.protected = true; }
+  ]) {
+    const f = fixture();
+    f.pr.draft = false;
+    change(f);
+    const plan = await deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+    assert.equal(plan?.request, undefined, String(change));
+    assert.equal(plan?.handoff, undefined, String(change));
     assert.deepEqual(f.calls, []);
   }
 });
@@ -191,13 +376,16 @@ function returnedProposal(draft = true) {
     ...initial, id: 4, path: ".github/workflows/test-portfolio.yml", conclusion: "failure",
     display_title: `Validate factory draft 10 at ${revision}`, created_at: "2026-12-14T06:41:00Z"
   };
-  const previous = structuredClone(ci);
+  const previous = structuredClone(ci.slice(0, 2));
   if (draft) {
     previous[0].conclusion = "failure";
     previous[0].steps = previous[0].steps.filter((s) => s.name !== "Verify actual factory regression execution");
     previous[0].steps[6] = { name: "Build and test portfolio", conclusion: "failure" };
     previous[1].steps = [{ name: "Verify candidate assertion failures", conclusion: "success" }];
-  } else previous.push({ ...previous[1], name: "deliver", conclusion: "failure" });
+  } else {
+    check.conclusion = "success";
+    previous.push({ ...previous[1], name: "handoff" });
+  }
   const rejection = { commit_sha: revision, status: "completed", has_any_findings: true, has_unresolved_findings: true };
   const comments = draft ? [] : [{ user: app, performed_via_github_app: { slug: "chatgpt-codex-connector" },
     body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: rejection })} -->` }];
@@ -235,7 +423,7 @@ function returnedProposal(draft = true) {
   actions.listJobsForWorkflowRun = (args) => args.run_id === 4
     ? { data: { total_count: previous.length, jobs: previous } } : jobs(args);
   actions.listWorkflowRuns = (args) => {
-    if (args.workflow_id === "deploy.yml") return list(args);
+    if (args.workflow_id === "deploy.yml" || args.event === "pull_request") return list(args);
     const since = Date.parse(args.created.slice(2));
     const matching = (args.workflow_id === "test-portfolio.yml" ? checks : runs).filter((r) => Date.parse(r.created_at) >= since);
     return { data: { workflow_runs: matching, total_count: matching.length } };
@@ -288,16 +476,40 @@ test("a red draft or exact review finding goes back once, then a new head must p
     assert.deepEqual(await repairStatus(github, queue, now), { ...status, state: "proposed", attempt: source.id });
     await checkNewDraft(github, source, [pr]);
     assert.deepEqual(dispatches[1].inputs, context.payload.inputs);
-    f.checks.push({ ...f.check, id: target.validation, created_at: source.updated_at, display_title: `Validate factory draft 21 at ${head}` });
+    f.checks.push({ ...f.check, id: target.validation, conclusion: "failure", created_at: source.updated_at, display_title: `Validate factory draft 21 at ${head}` });
     await checkNewDraft(github, source, [pr]);
     assert.equal(dispatches.length, 2);
     assert.deepEqual(await repairStatus(github, queue, now), { ...status, state: "stopped", attempt: source.id });
     f.checks[1].status = "in_progress";
     f.checks[1].conclusion = null;
-    await deliverPortfolio(github, target, () => {});
+    await release(github, () => {});
     assert.deepEqual(calls.map(([action]) => action), ["ready", "prepare", "merge", "deploy", "comment", "close"]);
     assert.equal(calls.at(-1)[1].pull_number, 10);
   }
+});
+
+test("a failing assertion on the refreshed merge sends the ready PR back to the builder with the new evidence", async () => {
+  const f = returnedProposal(false);
+  const newer = "4".repeat(40);
+  f.main.commit.sha = newer;
+  f.comments.length = 0;
+  f.inline.length = 0;
+  f.checks.push({ ...f.check, id: 55, head_sha: newer, conclusion: "failure",
+    display_title: `Resume factory delivery 10 at ${f.prior.head.sha}` });
+  const previousJobs = f.github.rest.actions.listJobsForWorkflowRun;
+  const refreshed = structuredClone(f.previous.slice(0, 2));
+  for (const job of refreshed) job.head_sha = newer;
+  refreshed[0].conclusion = "failure";
+  refreshed[0].steps = refreshed[0].steps.filter((s) => s.name !== "Verify actual factory regression execution");
+  refreshed[0].steps[6].conclusion = "failure";
+  refreshed[1].steps = [{ name: "Verify candidate assertion failures", conclusion: "success" }];
+  f.github.rest.actions.listJobsForWorkflowRun = (args) => args.run_id === 55
+    ? { data: { total_count: 2, jobs: refreshed } } : previousJobs(args);
+  await requestMissedSlot(f.github, f.now, true);
+  assert.deepEqual(f.dispatches.map((d) => d.inputs.repair), [`ci-10-3-55-${f.prior.head.sha}`]);
+  refreshed[1].steps[0].conclusion = "failure";
+  await requestMissedSlot(f.github, f.now, true);
+  assert.equal(f.dispatches.length, 1);
 });
 
 test("holds, infrastructure failures, manual origins, old reviews and spent returns do not start paid repairs", async () => {
@@ -331,11 +543,12 @@ test("a human hold added during replacement evaluation stops publication and lea
   t.mock.method(Date, "now", () => Date.parse("2026-12-14T13:30:00Z"));
   const f = returnedProposal();
   f.start();
-  f.review.status = "in_progress";
-  await assert.rejects(deliverPortfolio(f.github, target, () => {
-    f.review.status = "completed";
+  const prepare = f.github.rest.git.createCommit;
+  f.github.rest.git.createCommit = (args) => {
     f.prior.labels.push({ name: "hold" });
-  }), /parent/);
+    return prepare(args);
+  };
+  await assert.rejects(release(f.github, () => {}), /parent/);
   assert.deepEqual(f.calls.map(([action]) => action), ["ready", "prepare"]);
 });
 
@@ -345,13 +558,16 @@ test("stale, missing or negative app review, pending checks and branch changes n
     ({ review }) => { review.has_any_findings = true; }, ({ review }) => { review.has_unresolved_findings = true; },
     ({ decision }) => { decision.reviewThreads.nodes.push({ isResolved: false }); },
     ({ decision }) => { decision.reviewDecision = "REVIEW_REQUIRED"; }, ({ decision }) => { decision.headRefOid = merged; },
+    ({ decision }) => { decision.potentialMergeCommit.oid = merged; }, ({ decision }) => { decision.potentialMergeCommit.parents.nodes.reverse(); },
+    ({ fresh }) => { fresh[1].conclusion = "failure"; }, ({ native }) => { native.conclusion = "action_required"; },
+    ({ checks }) => { checks.length = 0; },
     ({ reviews }) => { reviews.push({ state: "CHANGES_REQUESTED" }); },
     ({ checks }) => { checks[0].conclusion = "failure"; }, ({ statuses }) => { statuses.push({ state: "pending" }); },
     ({ main }) => { main.commit.sha = merged; }, ({ main }) => { main.protected = true; }
   ]) {
     const f = fixture();
     change(f);
-    await assert.rejects(deliverPortfolio(f.github, target, () => {}));
+    await assert.rejects(release(f.github, () => {}));
     assert.deepEqual(f.calls, [["ready"]]);
   }
 });
@@ -367,7 +583,7 @@ test("a base or head movement during the merge transaction cannot publish the pr
       }
       return graphql(query, params);
     };
-    await assert.rejects(deliverPortfolio(f.github, target, () => {}), /Stale ref/);
+    await assert.rejects(release(f.github, () => {}), /Stale ref/);
     assert.deepEqual(f.calls.map(([name]) => name), ["ready", "prepare"]);
     assert.notEqual(f.main.commit.sha, merged);
   }
@@ -376,11 +592,12 @@ test("a base or head movement during the merge transaction cannot publish the pr
 test("never dispatch Pages for an unexpected merge, and never report a failed deployment as delivered", async () => {
   const f = fixture();
   f.github.rest.git.createCommit = () => ({ data: { sha: merged, tree: { sha: tree }, parents: [{ sha: base }] } });
-  await assert.rejects(deliverPortfolio(f.github, target, () => {}), /Unexpected merge tree/);
+  await assert.rejects(release(f.github, () => {}), /Unexpected merge tree/);
   assert.deepEqual(f.calls, [["ready"]]);
   const failed = fixture();
-  failed.github.rest.actions.listWorkflowRuns = () => ({ data: { workflow_runs: [
+  const list = failed.github.rest.actions.listWorkflowRuns;
+  failed.github.rest.actions.listWorkflowRuns = (args) => args.event === "pull_request" ? list(args) : ({ data: { workflow_runs: [
     { id: 34, head_sha: merged, actor: { login: bot }, status: "completed", conclusion: "failure" }
   ] } });
-  await assert.rejects(deliverPortfolio(failed.github, target, () => {}), /deployment 34 failed/);
+  await assert.rejects(release(failed.github, () => {}), /deployment 34 failed/);
 });
