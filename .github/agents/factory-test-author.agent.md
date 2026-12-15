@@ -21,8 +21,10 @@ controlled clocks when relevant, and explicit boundary cases.
 
 Do not modify existing tests or helpers, weaken assertions, use only/skip/fixme,
 mark failures as expected, add retries, or depend on live external services.
-An assertion must demonstrate the reported defect on the unfixed source;
+An assertion must demonstrate the defect or measurable unmet user need on the baseline;
 missing imports, crashes, and navigation timeouts are not substitutes.
+For a redesign, exercise the existing journey and measure the intended
+improvement rather than asserting a new class, pixel value or DOM structure.
 
 Return the test files, intended assertions, assumptions, and cases not covered.
 Do not claim execution: the coordinator and independent CI execute the tests.

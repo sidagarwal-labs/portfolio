@@ -1,10 +1,20 @@
 # Design and engineering contract
 
 This is the review contract for portfolio changes, including software-factory
-proposals. Preserve the existing product rather than impose a new component
-library or make every view look alike. The [README](../README.md) describes the
+proposals. The Portfolio factory may redesign the default UI, improve a
+journey or add a capability, not just repair defects. Preserve the product's
+capabilities and distinct views rather than imposing a new component library
+or making every view look alike. The [README](../README.md) describes the
 intended behavior; code and tests below are the implementation reference.
 Changes to this contract require human review, not an autonomous exception.
+
+Only the owned Portfolio has this design authority. The product explorer
+compares user value, risk and testability across alternatives. State the old
+experience honestly, including when it is working as designed. Define an
+observable improvement before implementation: for example, fewer navigation
+steps, a legible phone layout or access to previously hidden information.
+Compare the same task and viewports before and after. A new selector, a new
+color or a personal preference alone is not an acceptance criterion.
 
 ## Maintain the design system
 
@@ -69,8 +79,9 @@ duplicate derived state, or mix unrelated cleanup into a fix. Do not hide errors
 with broad catches, fake success, or silent fallbacks. Preserve legitimate
 existing fallback behavior and surface newly introduced failures.
 
-If a sound fix requires changing public behavior, this contract, dependencies,
-configuration, or more than the factory's six-file / 64 KiB scope, stop with an
+If a sound change requires breaking an accepted user contract, altering this
+policy, dependencies or configuration, or exceeding 24 files / 256 KiB
+including tests, stop with an
 evidence-backed proposal. Do not squeeze a brittle workaround into the limit.
 Record necessary deferred work in the same issue/PR with a reason; do not create
 an unrelated cleanup backlog.
@@ -79,8 +90,9 @@ an unrelated cleanup backlog.
 
 Every factory PR must contain:
 
-- Reproduction and root cause, with a regression that fails before and passes
-  after; exact commands and observed assertions, not a prediction.
+- Reproduction and root cause, or intended user outcome and alternatives,
+  with an independently written test that fails before and passes after;
+  exact commands and observed assertions, not a prediction.
 - **Design impact:** reused tokens/components, intentionally unchanged view
   identities, before/after visual evidence when applicable, and affected
   viewport/theme/input states checked. Explain anything not applicable.
@@ -103,9 +115,9 @@ results without skipped tests, expected failures, or retries.
 
 Tests enforce assertions; threat detection examines security concerns. Neither
 certifies the completeness of requirements, design consistency, or
-maintainability. For an automatic Portfolio repair the independent reviewer
+maintainability. For any automatic Portfolio change the independent reviewer
 must inspect the impact assessment, screenshots/interactions and final diff
 and explicitly approve that patch digest. The [delivery controller](software-factory.md#automatic-portfolio-delivery)
 requires independent CI and a clean exact-head GitHub review before merging.
-Manual proposals, changes to the contract, intentional redesigns and blocked
-repairs still need a maintainer. Agents have no approval or merge tool.
+Manual proposals, accepted-test migrations and blocked changes still need
+a maintainer. Agents have no approval or merge tool.

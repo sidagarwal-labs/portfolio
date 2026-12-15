@@ -147,7 +147,7 @@ test("return only concrete assertion failures, never retries, timeouts, setup er
 });
 
 describe("inspectFactoryPatch", () => {
-  test("accepts six source/regression changes, counts renames as delete/add, and honors head", (t) => {
+  test("allows 24 Portfolio changes, counts renames as delete/add, and honors head", (t) => {
     const { repository, base } = createRepository(t);
     writeFixture(repository, "src/app.ts", "export const title = \"Accessible portfolio\";\n");
     rmSync(fixturePath(repository, "src/remove.ts"));
@@ -168,9 +168,12 @@ describe("inspectFactoryPatch", () => {
       changedFiles, [REGRESSION], patchBytes
     );
 
-    writeFixture(repository, "src/seventh.ts", "export const seventh = true;\n");
-    commit(repository, "Exceed the six-file budget");
-    assert.throws(() => inspectFactoryPatch({ repository, base }), Error);
+    for (let n = 7; n <= 24; n++) writeFixture(repository, `src/part-${n}.ts`, `export const part = ${n};\n`);
+    commit(repository, "Reach the Portfolio file limit");
+    assert.equal(inspectFactoryPatch({ repository, base }).changedFiles.length, 24);
+    writeFixture(repository, "src/extra.ts", "export const extra = true;\n");
+    commit(repository, "Exceed the Portfolio file limit");
+    assert.throws(() => inspectFactoryPatch({ repository, base }), /25 files/);
     assertInspection(
       inspectFactoryPatch({ repository, base, head }),
       changedFiles, [REGRESSION], patchBytes
@@ -285,7 +288,7 @@ describe("inspectFactoryPatch", () => {
     }
   });
 
-  test("allows exactly 65536 diff bytes and rejects 65537, counting UTF-8 bytes rather than characters", (t) => {
+  test("allows exactly 256 KiB and rejects one extra byte, counting UTF-8 bytes rather than characters", (t) => {
     const { repository, base } = createRepository(t);
     const file = "src/payload.ts";
     const prefix = "export const payload = \"";
@@ -296,22 +299,23 @@ describe("inspectFactoryPatch", () => {
     const seedBytes = git(repository, [
       "diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--"
     ]).length;
-    const paddingBytes = 65536 - seedBytes;
+    const limit = 256 * 1024;
+    const paddingBytes = limit - seedBytes;
     assert.ok(paddingBytes > 0);
     const padding = "é".repeat(Math.floor(paddingBytes / 2)) + "x".repeat(paddingBytes % 2);
     writeFixture(repository, file, `${prefix}${padding}${suffix}`);
     commit(repository, "Reach the exact patch-byte budget");
-    assert.equal(patch(repository, base).length, 65536, "fixture is at the inclusive boundary");
+    assert.equal(patch(repository, base).length, limit, "fixture is at the inclusive boundary");
     assertInspection(
       inspectFactoryPatch({ repository, base }),
-      [file, REGRESSION], [REGRESSION], 65536
+      [file, REGRESSION], [REGRESSION], limit
     );
 
     writeFixture(repository, file, `${prefix}${padding}x${suffix}`);
     commit(repository, "Exceed the patch-byte budget by one");
     const oversized = patch(repository, base);
-    assert.equal(oversized.length, 65537);
-    assert.ok(oversized.toString("utf8").length < 65536, "character counting would miss the overflow");
+    assert.equal(oversized.length, limit + 1);
+    assert.ok(oversized.toString("utf8").length < limit, "character counting would miss the overflow");
     assert.throws(() => inspectFactoryPatch({ repository, base }), Error);
   });
 });

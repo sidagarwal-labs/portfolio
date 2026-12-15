@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
 
@@ -83,22 +84,39 @@ export function appReviews(comments, head) {
 }
 
 export async function history(github, file, since) {
-  const { data } = await github.rest.actions.listWorkflowRuns({
-    ...repo, workflow_id: file, branch: "main", created: `>=${since}`, per_page: 100
-  });
-  if (data.total_count !== data.workflow_runs.length || data.workflow_runs.some((run) => !positive(run.id))) {
-    throw new Error("Incomplete repair history.");
+  // Seven hourly days exceed one API page. Never lose an earlier keyed attempt.
+  const runs = [];
+  const seen = new Set();
+  let total;
+  for (let page = 1; page <= 10; page++) {
+    const { data } = await github.rest.actions.listWorkflowRuns({
+      ...repo, workflow_id: file, branch: "main", created: `>=${since}`, per_page: 100, page
+    });
+    if (page === 1) total = data.total_count;
+    if (data.total_count !== total || !Number.isSafeInteger(total) || total < 0 || total > 1000 ||
+        data.workflow_runs.length !== Math.min(100, total - runs.length)) break;
+    for (const run of data.workflow_runs) {
+      if (!positive(run.id) || seen.has(run.id)) throw new Error("Incomplete repair history.");
+      seen.add(run.id);
+      runs.push(run);
+    }
+    if (runs.length === total) return runs;
   }
-  return data.workflow_runs;
+  throw new Error("Incomplete repair history.");
 }
 
-export function publishedBy(item) {
+function publication(item) {
   const matches = [...(item.body ?? "").matchAll(/<!-- gh-aw-execution: (.+?) -->/g)];
   if (matches.length !== 1) return null;
   const record = JSON.parse(matches[0][1]);
   if (record.repository !== repository || record.aw_workflow_id !== "portfolio-factory" ||
       record.run_attempt !== "1" || !positive(Number(record.run_id))) return null;
-  return Number(record.run_id);
+  return record;
+}
+
+export function publishedBy(item) {
+  const record = publication(item);
+  return record ? Number(record.run_id) : null;
 }
 
 const human = (comment) => comment.user?.type !== "Bot";
@@ -161,6 +179,18 @@ async function unfinished(github, run, issue) {
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
   if (data.total_count !== data.artifacts.length) throw new Error("Incomplete return artifact evidence.");
   const evidence = data.artifacts.filter((artifact) => artifact.name.startsWith("factory-return-"));
+  if (issue && !evidence.length && !issue.body.includes("Factory return:")) {
+    // An automatic finding is evidence for one fresh investigation, never a patch.
+    const publisher = publication(issue)?.publishing_job;
+    if (issue.user.type !== "Bot" || issue.locked !== false || issue.comments !== 0 || publisher?.key !== "safe_outputs") return null;
+    const jobs = await runJobs(github, run.id);
+    const job = finishedJob(jobs, "safe_outputs", run.head_sha);
+    if (!job || !positive(job.id) || String(job.id) !== publisher.check_run_id ||
+        !(Date.parse(job.started_at) <= Date.parse(issue.created_at) && Date.parse(issue.created_at) <= Date.parse(job.completed_at)) ||
+        !["queue", "agent", "detection", "conclusion"].every((name) => finishedJob(jobs, name, run.head_sha))) return null;
+    const revision = createHash("sha256").update(JSON.stringify([issue.title, issue.body])).digest("hex");
+    return { reason: "finding", revision, evaluation: run.id };
+  }
   if (evidence.length !== 1 || evidence[0].expired !== false) return null;
   const match = /^factory-return-(revise|tests)-([0-9a-f]{64})$/.exec(evidence[0].name);
   if (!match) return null;
@@ -189,19 +219,22 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
       .sort((a, b) => b.id - a.id)[0];
   if (!run || run.display_title !== normalTitle || !sha.test(run.head_sha)) return null;
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
-  if (item ? !automaticOrigin(run, item, item.pull_request ? run.head_sha : base) : !firstAttempt(run, factory, base)) return null;
+  if (item ? !automaticOrigin(run, item, run.head_sha) : !firstAttempt(run, factory, base)) return null;
   const comments = item ? await github.paginate(github.rest.issues.listComments, {
     ...repo, issue_number: item.number, per_page: 100
   }) : [];
   if (comments.some(humanHold)) return null;
   const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments, run.head_sha) : await unfinished(github, run, item);
-  if (!failure) return null;
+  if (!failure || (!item?.pull_request && failure.reason !== "finding" && run.head_sha !== base)) return null;
   const number = item?.number ?? 0;
   const key = `${failure.reason}-${number}-${run.id}-${failure.evaluation}-${failure.revision}`;
   const attempts = runs.filter((r) => r.display_title === prefix + key && (!currentId || r.id < currentId) &&
     r.event === "workflow_dispatch" && r.actor?.login === bot);
   if (attempts.length > 1) throw new Error("Ambiguous repair attempts.");
   const [attempt] = attempts;
+  // Linking a draft can update the issue timestamp. After admission the run
+  // name already pins its exact title and body; an edit cannot buy a new run.
+  if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
   return { ...failure, number, source: run.id, base, key,
     ...(attempt ? { attempt: attempt.id, stopped: attempt.status === "completed" } : {}) };
 }

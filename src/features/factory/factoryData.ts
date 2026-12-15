@@ -27,7 +27,7 @@ export type DeliveryStatus = {
   check?: ActiveCheck;
 };
 type RepairStatus = {
-  reason: "ci" | "review" | "revise" | "tests";
+  reason: "ci" | "review" | "revise" | "tests" | "finding";
   state: "queued" | "requested" | "proposed" | "stopped";
   evaluation: number;
   attempt?: number;
@@ -44,6 +44,7 @@ export type PilotScout = {
 const reticleStates = [
   "pending", "checking", "baseline-failed", "fork-changed", "held", "incomplete", "unassigned", "assigned",
   "busy", "building", "build-failed", "submitted", "validating", "validation-failed", "review", "paused",
+  "feedback-changed", "rules-changed", "fork-ready", "publishing", "published", "publish-failed",
   "claim", "approval", "approved" // Cached snapshots from before assignment-based intake.
 ] as const;
 export type ReticleWorkOrder = {
@@ -54,11 +55,15 @@ export type ReticleWorkOrder = {
   baselineRun?: number;
   runId?: number;
   validationRun?: number;
+  publicationRun?: number;
+  commentCount?: number;
+  digest?: string;
   check?: ActiveCheck;
   discovery?: { checked: number; complete: boolean; leads: { number: number; invited: boolean }[] };
 };
 type LearningBrief = {
   focus: string;
+  intent?: "improve" | "repair";
   outcomes: { number: number; outcome: "merged" | "resolved" | "declined" }[];
 };
 export type FactoryRun = {
@@ -157,13 +162,14 @@ function isScout(value: unknown): value is PilotScout {
 
 function isLearningBrief(value: unknown): value is LearningBrief {
   return record(value) && typeof value.focus === "string" && value.focus.length > 0 && value.focus.length <= 60 &&
+    (value.intent === undefined || value.intent === "improve" || value.intent === "repair") &&
     Array.isArray(value.outcomes) && value.outcomes.length <= 12 && value.outcomes.every((item: unknown) =>
       record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined"));
 }
 
 function isRepair(value: unknown): value is RepairStatus {
   return record(value) && id(value.evaluation) && typeof value.reason === "string" &&
-    ["ci", "review", "revise", "tests"].includes(value.reason) &&
+    ["ci", "review", "revise", "tests", "finding"].includes(value.reason) &&
     (value.state === "queued" ? value.attempt === undefined :
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
 }
@@ -184,7 +190,9 @@ function isDelivery(value: unknown, backlog: FactoryBacklogItem[]): value is Del
 function isWorkOrder(value: unknown): value is ReticleWorkOrder {
   if (!record(value) || value.ticket !== 170 || value.candidate !== 2271 || !date(value.checkedAt) ||
       !reticleStates.some((state) => state === value.state) ||
-      ![value.baselineRun, value.runId, value.validationRun].every((run) => run === undefined || id(run))) return false;
+      ![value.baselineRun, value.runId, value.validationRun, value.publicationRun].every((run) => run === undefined || id(run)) ||
+      (value.commentCount !== undefined && (!numeric(value.commentCount) || !Number.isInteger(value.commentCount) || value.commentCount > 100)) ||
+      (value.digest !== undefined && (typeof value.digest !== "string" || !/^[0-9a-f]{64}$/.test(value.digest)))) return false;
   const scan = value.discovery;
   if (scan !== undefined && !(record(scan) && numeric(scan.checked) && Number.isInteger(scan.checked) && scan.checked <= 5 &&
       typeof scan.complete === "boolean" && Array.isArray(scan.leads) && scan.leads.length <= scan.checked &&
@@ -195,7 +203,12 @@ function isWorkOrder(value: unknown): value is ReticleWorkOrder {
   if (value.state === "checking" || value.state === "validating") {
     return isActiveCheck(value.check, value.state === "checking" ? value.baselineRun : value.validationRun);
   }
+  if (["publishing", "published", "publish-failed"].includes(String(value.state))) {
+    return id(value.runId) && id(value.validationRun) && id(value.publicationRun) &&
+      (value.state === "publishing" ? isActiveCheck(value.check, value.publicationRun) : value.check === undefined);
+  }
   if (value.check !== undefined) return false;
+  if (value.state === "fork-ready") return id(value.runId) && id(value.validationRun) && value.digest !== undefined;
   if (value.state === "review" || value.state === "validation-failed") return id(value.runId) && id(value.validationRun);
   return true;
 }

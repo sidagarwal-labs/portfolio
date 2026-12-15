@@ -6,7 +6,7 @@ import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { inspectFactoryPatch, inspectReturnPatch, requireAutomaticScope, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, inspectFactoryPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -72,7 +72,7 @@ async function* specialistResults(events, prefix = "factory-") {
   if (!shutdown || [...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
 }
 
-export async function verifySpecialists(events, digest, prefix) {
+export async function verifySpecialists(events, digest, prefix, requireExplorer = false) {
   const completed = new Set();
   let approved = false;
   for await (const result of specialistResults(events, prefix)) {
@@ -84,7 +84,8 @@ export async function verifySpecialists(events, digest, prefix) {
       throw new Error("Reviewer blocked this revision.");
     }
     if (result.verdict === "REVISE") completed.delete("factory-builder");
-    approved = result.digest === digest && completed.has("factory-builder") && completed.has("factory-test-author");
+    approved = result.digest === digest && completed.has("factory-builder") && completed.has("factory-test-author") &&
+      (!requireExplorer || completed.has("factory-explorer"));
   }
   if (!approved) throw new Error("Incomplete independent approval for this exact patch.");
 }
@@ -116,7 +117,7 @@ export async function checkpointReturn({ root, workRoot, base, destination, repo
     throw error;
   });
   if (!stat) return null;
-  if (!stat.isFile() || stat.size > 65536) throw new Error("Invalid review patch.");
+  if (!stat.isFile() || stat.size > portfolioLimits.bytes) throw new Error("Invalid review patch.");
   const bytes = await readFile(file);
   const digest = createHash("sha256").update(bytes).digest("hex");
   const reason = marker ? marker[1] : "revise";
@@ -240,6 +241,7 @@ export async function verifyDeliveryEvidence(root, { number, head, base, priorTr
     if (merged.patchDigest !== patch.patchDigest) throw new Error("The latest merge no longer contains the exact reviewed patch.");
   }
   if (priorTree) verifyReplacement(checkout, priorTree, head);
-  await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest);
+  const large = patch.changedFiles.length > compactLimits.files || patch.patchBytes > compactLimits.bytes;
+  await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest, "factory-", large);
   return patch.patchDigest;
 }

@@ -9,7 +9,7 @@
       "upstream": null,
       "workflow": "portfolio-factory.lock.yml",
       "mode": "reviewed-repair",
-      "roles": ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]
+      "roles": ["coordinator", "explorer", "thinker", "builder", "test-author", "reviewer", "scout"]
     },
     {
       "id": "reticle",

@@ -24,6 +24,7 @@ const scoutLabels = {
 };
 
 const repairReasons = {
+  finding: "A discovery run found work but did not finish a patch",
   ci: "CI found a failing assertion",
   review: "GitHub review found a problem",
   revise: "Independent review requested changes",
@@ -65,6 +66,8 @@ const reticleStates: Record<ReticleWorkOrder["state"], [string, string]> = {
   checking: ["Checking fork", "Building and testing the unchanged fork. No AI credits used."],
   "baseline-failed": ["Check failed", "The unchanged fork did not pass. Inspect the baseline before starting a repair."],
   "fork-changed": ["Check fork", "The fork or its approved revision changed. Review the pin."],
+  "rules-changed": ["Check rules", "Reticle's contribution rules changed. Review them before continuing."],
+  "feedback-changed": ["Check feedback", "The ticket, comments or assignment changed. The old work order cannot be published."],
   held: ["On hold", "The issue is no longer eligible or another contributor may be working on it."],
   incomplete: ["Retrying", "Assignment or duplicate checks were incomplete. No paid work will start."],
   unassigned: ["Unassigned", "Waiting for a Reticle maintainer to assign the issue to sidagarwal-labs."],
@@ -78,7 +81,11 @@ const reticleStates: Record<ReticleWorkOrder["state"], [string, string]> = {
   submitted: ["Patch staged", "The next cycle will request independent tests."],
   validating: ["Testing patch", "Checking the regression, full suite, browser and conformance gates."],
   "validation-failed": ["Tests failed", "The staged patch did not pass. Do not submit it."],
-  review: ["Review patch", "Independent checks passed. A human must review and sign off before submission."],
+  review: ["Your sign-off", "Tests passed. Review the exact patch and personally certify the DCO before any fork push."],
+  "fork-ready": ["Signed off", "Waiting for the next heartbeat and a configured fork-only publisher."],
+  publishing: ["Pushing to fork", "Creating a new branch on the owned fork. No upstream submission."],
+  published: ["On fork", "The verified commit is on the owned fork. Review and upstream submission stay manual."],
+  "publish-failed": ["Push stopped", "Inspect the fork run. The factory will not overwrite a branch or retry the push."],
   paused: ["Paused", "The Reticle work order is not active."]
 };
 
@@ -89,12 +96,18 @@ function ReticleDecision({ order }: { order: ReticleWorkOrder }) {
       <p><strong>Live form values</strong> · <a href={`https://github.com/reticlehq/reticle/issues/${order.candidate}`}>reticlehq/reticle#{order.candidate}</a></p>
       <p>{reticleStates[order.state][1]}</p>
       {(order.state === "unassigned" || order.state === "assigned") && <p>
-        <strong>No further comment needed.</strong> The factory checks about every 15 minutes and automatically starts one staged Copilot repair after assignment and budget checks.
+        <strong>No further comment needed to start.</strong> The factory checks about every 15 minutes. One repair starts automatically after assignment and budget checks, using the ticket and comments.
       </p>}
+      {order.commentCount !== undefined && <p>Ticket comments in the current discussion: {order.commentCount}</p>}
       <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Portfolio #{order.ticket}</a>
         {order.baselineRun && <> · {run(order.baselineRun, "Fork baseline")}</>}
         {order.runId && <> · {run(order.runId, "Repair run")}</>}
-        {order.validationRun && <> · {run(order.validationRun, "Patch checks")}</>}</p>
+        {order.validationRun && <> · {run(order.validationRun, "Patch checks")}</>}
+        {order.publicationRun && <> · {run(order.publicationRun, "Fork push")}</>}</p>
+      {order.state === "review" && order.digest && <p>Reviewed SHA-256: <code>{order.digest}</code><br />
+        <a href={`${factoryRepository}/blob/main/docs/factory-projects/reticle.md#personal-sign-off-and-fork-publication`}>How to sign off on Portfolio #{order.ticket}</a>
+      </p>}
+      {order.state === "published" && <p><a href={`https://github.com/sidagarwal-labs/reticle/tree/factory/reticle-${order.candidate}-${order.validationRun}`}>Open verified fork branch</a></p>}
       {order.discovery && <>
         <p><strong>New reports:</strong> {order.discovery.checked} screened · {order.discovery.leads.length} possible leads{!order.discovery.complete && " · incomplete coverage"}</p>
         {order.discovery.leads.map(({ number, invited }) => <p key={number}>
@@ -164,7 +177,8 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     workflow: order?.check ? reticleStates[order.state][0] : delivery?.check ? deliveryLabels[delivery.state][0] : "Workflow",
     idle: idleState
   }[activity];
-  const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
+  const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair?.reason === "finding" ? "Follow-up"
+    : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
     : scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
   const caption = unverified ? "Check Actions for updates"
@@ -190,7 +204,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
         <span className="factory-project__plates">
           <span>
             {paused ? <Pause size={14} aria-hidden="true" /> : scheduled ? <Clock3 size={14} aria-hidden="true" /> : scout || order ? <Radar size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
-            {unverified ? "Schedule unknown" : paused ? "On pause" : scheduled ? "6h schedule" : order ? "15m watch" : scout ? "Auto scout" : "Manual only"}
+            {unverified ? "Schedule unknown" : paused ? "On pause" : scheduled ? "Hourly" : order ? "15m watch" : scout ? "Auto scout" : "Manual only"}
           </span>
           <span><Inbox size={14} aria-hidden="true" />{unverified ? "Queue unknown" : queueLabel}</span>
         </span>
@@ -206,7 +220,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
             {unverified ? "Activity is unverified. Recheck Actions before treating this project as idle."
               : activity === "reported" ? <>Agent job reported by Actions · {caption}</>
               : activeRuns.length ? <>{caption}. No running agent job reported.</>
-              : order?.check ? "Isolated fork checks reported by Actions. No AI agent is running."
+              : order?.check ? "Automated fork workflow reported by Actions. No AI agent is running."
               : delivery?.check ? "Independent checks reported by Actions. No AI agent is running."
               : paused ? "Scouting and new validation runs are paused. History and usage are retained."
               : "No active workflow reported by Actions."}
@@ -217,20 +231,21 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           {delivery && <DeliveryDecision delivery={delivery} />}
           {repair && <div className="factory-decision">
             <p><strong>{repairReasons[repair.reason]}.</strong> {repairStates[repair.state][1]}</p>
-            <p><a href={`${factoryRepository}/actions/runs/${repair.evaluation}`}>Failed evaluation</a>
+            <p><a href={`${factoryRepository}/actions/runs/${repair.evaluation}`}>{repair.reason === "finding" ? "Discovery run" : "Failed evaluation"}</a>
               {repair.attempt && <> · <a href={`${factoryRepository}/actions/runs/${repair.attempt}`}>Correction run</a></>}</p>
           </div>}
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
           {pilot && !paused && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
           {scheduled && !unverified && <>
-            <p className="factory-muted">Up to four times a day, the factory checks the queue and budget before looking for one reproducible bug.</p>
+            <p className="factory-muted">Each hour, the factory checks the queue and budget. The explorer compares user journeys and ranks fixes, new capabilities and redesigns for this site.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
-              {automaticDelivery ? "Eligible fixes merge and deploy after independent review and tests pass. A verified rejection goes back to the builder, with one follow-up run if needed."
-                : "Fixes stay in draft for a maintainer to review."}</p>
+              {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. A verified rejection goes back to the builder, with one follow-up run if needed."
+                : "Changes stay in draft for a maintainer to review."}</p>
           </>}
           {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
           {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
+            {project.learning.intent && <p>{project.learning.intent === "improve" ? "Explore a new capability or redesign." : "Look for a reproducible defect."}</p>}
             <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
             {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome }) =>
               <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {outcome}</li>)}</ul>}

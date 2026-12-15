@@ -95,7 +95,7 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   const regular = rooms.filter({ hasText: "Portfolio" });
   const manual = rooms.filter({ hasText: pilot.name });
   await expect(regular.getByText("Idle", { exact: true })).toBeVisible();
-  await expect(regular).toContainText("6h schedule");
+  await expect(regular).toContainText("Hourly");
   await expect(regular).toContainText("Last run: skipped");
   await expect(manual.getByText("Pilot open", { exact: true })).toBeVisible();
   await expect(manual).toContainText("Manual only");
@@ -109,7 +109,8 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   await expect(page.getByRole("region", { name: "Factory floor" })).toContainText("No verified scout decision");
   await expect(page.getByRole("region", { name: "Factory floor" })).not.toContainText("/factory approve-sdk");
   await regular.click();
-  await expect(page.getByText(/up to four times a day/i)).toBeVisible();
+  await expect(page.getByText(/each hour.*explorer.*redesigns/i)).toBeVisible();
+  await expect(manual).not.toContainText("Hourly");
   await expect(page.getByText("Automatic delivery off.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
@@ -182,6 +183,10 @@ test("a real return explains the rejected evaluation, the bounded retry and when
   await expect(project.getByRole("link", { name: "Failed evaluation" })).toHaveAttribute("href", /\/actions\/runs\/170$/);
   await expect(project.getByRole("link", { name: "Correction run" })).toHaveCount(0);
   const refresh = page.getByRole("button", { name: "Refresh data" });
+  await show({ reason: "finding", state: "queued", evaluation: 173 });
+  await refresh.click();
+  await expect(project.getByRole("link", { name: "Discovery run" })).toHaveAttribute("href", /\/actions\/runs\/173$/);
+  await expect(project).not.toContainText("Failed evaluation");
   await show({ ...failure, state: "requested", attempt: 203 });
   await refresh.click();
   await expect(summary).toContainText("Retry 1 of 1");
@@ -284,6 +289,21 @@ test("Reticle waits for assignment without prompting for a command or showing an
   await expect(room.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
   await expect(work).toContainText("No active runs");
   await expect(room.getByRole("link", { name: "Portfolio #170" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/170");
+  const checked = { ...base, runId: 450, validationRun: 451, commentCount: 2 };
+  await show({ ...checked, state: "review", digest: "b".repeat(64) });
+  await refresh.click();
+  await expect(room).toContainText("personally certify the DCO");
+  await expect(room).toContainText("discussion: 2");
+  await expect(room.getByRole("link", { name: /How to sign off/ })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await show({ ...checked, state: "publishing", publicationRun: 452, check: { id: 452, status: "in_progress", createdAt: now.toISOString() } });
+  await refresh.click();
+  await expect(work).toContainText("Reticle · Fork push");
+  await expect(room.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  await show({ ...checked, state: "published", publicationRun: 452 });
+  await refresh.click();
+  await expect(room.getByRole("link", { name: "Open verified fork branch" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/reticle/tree/factory/reticle-2271-451");
+  await expect(room).toContainText("upstream submission stay manual");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
   await refresh.click();
@@ -292,10 +312,11 @@ test("Reticle waits for assignment without prompting for a command or showing an
 });
 
 test("learning shows reviewed evidence as a suggestion, never a live assignment", async ({ page }) => {
-  const learning = { focus: "mobile layout", outcomes: [{ number: 158, outcome: "merged" }] };
+  const learning = { focus: "mobile layout", intent: "improve", outcomes: [{ number: 158, outcome: "merged" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning }] } }));
   const project = await openPortfolio(page);
   await expect(project).toContainText("Suggested focus: mobile layout");
+  await expect(project).toContainText("Explore a new capability or redesign");
   await expect(project.getByRole("link", { name: "#158" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/158");
   await expect(page.getByRole("region", { name: "Active work" })).not.toContainText("mobile layout");
 });

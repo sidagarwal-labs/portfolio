@@ -7,14 +7,13 @@ import { deliveryPlan } from "./factory-handoff.mjs";
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "portfolio-factory.lock.yml";
 const hour = 3_600_000;
-const slotLength = 6 * hour;
 const offset = 21 * 60_000;
 const bot = "github-actions[bot]";
 const positive = (number) => Number.isSafeInteger(number) && number > 0;
 
-// Match the compiled 21 */6 UTC schedule, including delayed cron deliveries.
+// Match the compiled hourly :21 UTC schedule, including delayed cron deliveries.
 export function slotStart(now) {
-  return Math.floor((now - offset) / slotLength) * slotLength + offset;
+  return Math.floor((now - offset) / hour) * hour + offset;
 }
 
 export async function automaticSlot(github, currentId, now = Date.now(), repair = false) {
@@ -104,12 +103,13 @@ export async function readLearningBrief(github, now = Date.now()) {
     outcomes.push({ number: item.number, outcome, areas });
   }
   // Alternate coverage gaps with a full rotation so no area is permanently excluded.
-  const slot = Math.floor(slotStart(now) / slotLength);
+  const slot = Math.floor(slotStart(now) / hour);
   const start = Math.floor(slot / 2) % topics.length;
   const areas = [...topics.slice(start), ...topics.slice(0, start)].map(([area]) => area);
   const cost = (area) => outcomes.reduce((sum, item) =>
     sum + (item.areas.includes(area) ? (item.outcome === "declined" ? 3 : 1) : 0), 0);
-  return { focus: slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0], outcomes };
+  const intent = slot % 4 < 2 ? "improve" : "repair";
+  return { intent, focus: slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0], outcomes };
 }
 
 export async function requestMissedSlot(github, now = Date.now(), autoMerge = false) {

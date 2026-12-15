@@ -104,7 +104,7 @@ test("active jobs and steps are visible before opening any details, without trea
   const work = page.getByRole("region", { name: "Active work" });
   await expect(work).toBeVisible();
   await expect(work).toContainText("Portfolio");
-  await expect(work).toContainText("Scheduled bug hunt");
+  await expect(work).toContainText("Hourly exploration");
   await expect(work).toContainText("Run Copilot");
   await expect(work).not.toContainText(/Keyboard focus finding|MCP SDK readiness review/);
   await expect(work.getByRole("link", { name: /agent/i })).toHaveAttribute("href", `https://github.com/sidagarwal-labs/portfolio/actions/runs/${activeRun.id}/job/101`);
