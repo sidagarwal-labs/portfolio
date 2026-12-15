@@ -1,6 +1,6 @@
 ---
-description: Prepare a reviewed Reticle fork patch after a verified claim and a single owner approval.
-run-name: "${{ format('Reticle repair {0} at {1}', inputs.approval, inputs.revision) }}"
+description: Automatically stage one reviewed Reticle fork patch after verified upstream assignment.
+run-name: "${{ format('Reticle repair for {0} at {1}', inputs.candidate, inputs.revision) }}"
 on:
   workflow_dispatch:
     inputs:
@@ -8,8 +8,12 @@ on:
         description: Exact pinned fork baseline
         type: string
         required: true
-      approval:
-        description: Fresh Portfolio owner approval comment ID
+      candidate:
+        description: Pinned Reticle issue number (controller only)
+        type: string
+        required: true
+      assignment:
+        description: Verified upstream assignment event ID (controller only)
         type: string
         required: true
 if: >-
@@ -121,7 +125,7 @@ jobs:
         with:
           ref: main
           persist-credentials: false
-      - name: Verify Reticle selection and approved revision
+      - name: Recheck Reticle assignment, competing work and pinned revision
         id: selection
         uses: actions/github-script@v7
         with:

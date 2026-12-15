@@ -36,19 +36,22 @@ const repairStates = {
   stopped: ["Repair stopped", "The automatic return was used. A maintainer needs to inspect the remaining blocker."]
 };
 
+const previousIntake: [string, string] = ["Checking", "Waiting for an updated assignment check."];
 const reticleStates: Record<ReticleWorkOrder["state"], [string, string]> = {
   pending: ["Enrolled", "The next cycle will check the pinned fork."],
   checking: ["Checking fork", "Building and testing the unchanged fork. No AI credits used."],
   "baseline-failed": ["Check failed", "The unchanged fork did not pass. Inspect the baseline before starting a repair."],
   "fork-changed": ["Check fork", "The fork or its approved revision changed. Review the pin."],
   held: ["On hold", "The issue is no longer eligible or another contributor may be working on it."],
-  incomplete: ["Retrying", "Duplicate checks were incomplete. No paid work will start."],
-  claim: ["Claim first", "The fork passed. The repository owner needs to claim the issue upstream first."],
-  approval: ["Owner decision", "Upstream coordination found. Approve one staged repair in Portfolio."],
-  approved: ["Approved", "Waiting for the controller and shared budget checks."],
+  incomplete: ["Retrying", "Assignment or duplicate checks were incomplete. No paid work will start."],
+  unassigned: ["Unassigned", "Waiting for a Reticle maintainer to assign the issue to sidagarwal-labs."],
+  assigned: ["Assigned", "Assignment verified. The repair starts automatically when the queue and budget allow."],
+  claim: previousIntake,
+  approval: previousIntake,
+  approved: previousIntake,
   busy: ["Waiting", "Another Reticle run is active."],
   building: ["Repair run", "Preparing a staged patch for independent testing."],
-  "build-failed": ["Stopped", "No verified patch. Inspect the repair run before another attempt."],
+  "build-failed": ["Stopped", "No verified patch. Inspect the repair run. It will not restart automatically."],
   submitted: ["Patch staged", "The next cycle will request independent tests."],
   validating: ["Testing patch", "Checking the regression, full suite, browser and conformance gates."],
   "validation-failed": ["Tests failed", "The staged patch did not pass. Do not submit it."],
@@ -62,8 +65,9 @@ function ReticleDecision({ order }: { order: ReticleWorkOrder }) {
     <div className="factory-decision">
       <p><strong>Live form values</strong> · <a href={`https://github.com/reticlehq/reticle/issues/${order.candidate}`}>reticlehq/reticle#{order.candidate}</a></p>
       <p>{reticleStates[order.state][1]}</p>
-      {order.state === "claim" && <p>After checking for other work, start your upstream comment with <code>I'd like to work on this</code>. The factory will check for your claim or assignment.</p>}
-      {order.state === "approval" && <p>Post <code>/factory build-reticle {order.candidate}</code> as a new comment on the Portfolio ticket below. This authorizes one Copilot run, not an upstream PR.</p>}
+      {(order.state === "unassigned" || order.state === "assigned") && <p>
+        <strong>No further comment needed.</strong> The factory checks about every 15 minutes and automatically starts one staged Copilot repair after assignment and budget checks.
+      </p>}
       <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Portfolio #{order.ticket}</a>
         {order.baselineRun && <> · {run(order.baselineRun, "Fork baseline")}</>}
         {order.runId && <> · {run(order.runId, "Repair run")}</>}

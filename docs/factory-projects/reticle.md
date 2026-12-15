@@ -23,18 +23,25 @@ repository's Reticle branches or contacts upstream on the owner's behalf.
    A lead is never an instruction, a claim, or permission to spend.
 3. The owner checks the [upstream issue](https://github.com/reticlehq/reticle/issues/2271)
    and [contribution guide](https://github.com/reticlehq/reticle/blob/main/CONTRIBUTING.md).
-   If still available, claim it personally before starting work. The controller
-   recognizes assignment to `sidagarwal-labs` or a new unedited comment by
-   that account starting with `I'd like to work on this`. Respect maintainer
-   feedback and wait for coordination. The controller will not post it.
-4. When the dashboard shows **Owner decision**, one new unedited comment
-   `/factory build-reticle 2271` on **Portfolio #170**, not upstream, approves
-   one staged Copilot run. It must follow the passing baseline and the latest
-   issue update. It expires after an hour. The controller and paid queue both
-   recheck the target, pin, conflicts and request identity. The preliminary
-   published budget and the authoritative three-project ledger must allow it.
-   Each approval ID can fund only one run. An unsuccessful build or failed
-   independent validation never authorizes submission or an automatic paid retry.
+   Request the assignment personally, then wait for a Reticle maintainer.
+   **Unassigned** means no further comment is needed. A claim, edited or
+   otherwise, a reply, or a command on Portfolio cannot trigger a repair.
+4. The enabled, labeled controller ticket authorizes one staged repair of
+   this issue on the pinned revision **only after assignment**. The heartbeat
+   checks the upstream issue about every 15 minutes. `sidagarwal-labs` must
+   be the sole current assignee and the latest assignment change for that
+   account must be a GitHub `assigned` event by another human with permission
+   to assign the issue. Self-assignment, bots, app actions, incomplete evidence
+   and competing work do not qualify. Assignment replaces an invitation label
+   if a maintainer removes that label while assigning.
+
+   **Assigned** means the controller can request the repair automatically;
+   it is not evidence that an agent is running. A busy or incomplete published
+   ledger defers dispatch to another cycle without expiring the assignment.
+   The receiving queue rechecks the exact assignment event ID, issue, pin,
+   conflicts and shared paid admission. An edited comment, another heartbeat
+   or reassignment does not buy another run on the same issue and pin.
+   Failed work stays stopped for inspection. No second owner command is needed.
 5. [Copilot CLI](../../.github/workflows/reticle-factory.md) uses isolated
    writers and a separate reviewer. It keeps a six-file/64 KiB diff in the
    `reticle-candidate` artifact for seven days, not a commit. The next cycle

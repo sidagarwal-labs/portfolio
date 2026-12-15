@@ -61,14 +61,15 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   active open-source project. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
-  including untriaged issues. Only the designated issue, a confirmed upstream
-  claim and a fresh owner command can authorize a paid staged repair. A
-  separate runner checks the patch. Neither job pushes or submits upstream.
+  including untriaged issues. A maintainer assigning the designated issue to
+  `sidagarwal-labs` automatically triggers one staged repair per issue and
+  pinned revision, subject to the shared budget. Comments do not trigger it.
+  A separate runner checks the patch. Neither job pushes or submits upstream.
 - **MCP TypeScript SDK:** [paused](factory-projects/mcp-typescript-sdk.md).
   Its scout and new validation requests stop, but the ledger still counts
   previous runs. Keep the workflow registered for reporting. Manually running
-  **Factory cycle** reconciles eligible project work, not a paid Portfolio run
-  or a substitute for a fresh owner decision.
+  **Factory cycle** reconciles eligible project work. It does not bypass
+  project-specific approval rules or start a paid Portfolio investigation.
 
 The workflow source is
 [portfolio-factory.md](../.github/workflows/portfolio-factory.md).

@@ -200,7 +200,7 @@ test("the scout asks the owner only about a fresh lead and sends them to the exa
   await expect(room).not.toContainText("/factory approve-sdk");
 });
 
-test("Reticle checks and the paused SDK are distinct from paid work and expose only current owner actions", async ({ page }) => {
+test("Reticle waits for assignment without prompting for a command or showing an agent before it runs", async ({ page }) => {
   const sdk = { ...pilot, policy: { ...policy, recurring: false, paused: true } };
   const reticle: FactoryProjectSnapshot = {
     ...portfolio, id: "reticle", name: "Reticle", mode: "staged-repair", repository: "sidagarwal-labs/reticle",
@@ -235,20 +235,28 @@ test("Reticle checks and the paused SDK are distinct from paid work and expose o
   await room.locator(".factory-project__summary").click();
   await expect(room.getByRole("link", { name: "reticlehq/reticle#3001" })).toHaveAttribute("href", "https://github.com/reticlehq/reticle/issues/3001");
   await expect(room).not.toContainText("Automatic delivery");
-  await show({ ...base, state: "claim" });
-  await refresh.click();
-  await expect(room).toContainText("Claim first");
-  await expect(work).toContainText("No active runs");
-  await expect(room).not.toContainText("/factory build-reticle");
   await show({ ...base, state: "approval" });
   await refresh.click();
-  await expect(room).toContainText("/factory build-reticle 2271");
+  await expect(room).toContainText("Waiting for an updated assignment check");
+  await expect(room).not.toContainText("/factory build-reticle");
+  await show({ ...base, state: "unassigned" });
+  await refresh.click();
+  await expect(room).toContainText("Waiting for a Reticle maintainer");
+  await expect(room).toContainText("No further comment needed");
+  await expect(work).toContainText("No active runs");
+  await show({ ...base, state: "assigned" });
+  await refresh.click();
+  await expect(room.locator(".factory-workshop__state")).toHaveText("Assigned");
+  await expect(room).toContainText("starts automatically");
+  await expect(room).not.toContainText(/Owner decision|Claim first|\/factory build-reticle/);
+  await expect(room.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  await expect(work).toContainText("No active runs");
   await expect(room.getByRole("link", { name: "Portfolio #170" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/170");
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
   await refresh.click();
   await expect(room).toContainText("Unverified");
-  await expect(room).not.toContainText("/factory build-reticle");
+  await expect(room).not.toContainText("Assignment verified");
 });
 
 test("learning shows reviewed evidence as a suggestion, never a live assignment", async ({ page }) => {
