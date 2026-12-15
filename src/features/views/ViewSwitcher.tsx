@@ -58,6 +58,8 @@ function ViewSwitcher() {
                     setOpen(false);
                     if ((option.id === "search" || option.id === "os") && option.id !== view) forgetBoot();
                     setView(option.id);
+                    /* The focused option unmounts with the panel; keep keyboard focus on the switcher. */
+                    toggleRef.current?.focus({ preventScroll: true });
                   }}
                 >
                   <span className="view-switcher__label">
