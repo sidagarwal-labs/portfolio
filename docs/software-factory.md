@@ -19,7 +19,9 @@ manual run / opt-in six-hour schedule
   -> automatic draft validation on the verified head and base
   -> verify origin, publication and independent review of that patch
        verified rejection -> next eligible slot -> corrected replacement draft
-  -> automated Ready -> independent GitHub review -> regular merge
+  -> Ready -> heartbeat requests missing review and checks
+       approvals arrive later -> revalidate the actual current merge
+  -> clean external review + clean CI -> regular merge
   -> verify Pages deployment -> decisions and regressions inform the next cycle
 ```
 
@@ -56,8 +58,10 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   It validates the draft identity and both merge parents before running the
   existing frozen-test and baseline/candidate checks without write credentials.
   Each beat also checks successful runs from the last day in case a completion
-  event was missed. Incomplete history stops recovery. A requested check for that
-  exact head is not retried. The test job never gets merge credentials.
+  event was missed. Incomplete history stops recovery. The draft check runs
+  once per head. Ready PRs are reconciled separately on every heartbeat,
+  even after that day or outside a six-hour discovery slot. The test job
+  never gets merge credentials.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   active open-source project. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
@@ -116,7 +120,10 @@ priority over discovery. It recognizes:
   failed report. A successful classification does **not** make CI green.
 - **Ready PRs:** CI and attestation passed but the installed review app
   completed its review with findings and matching inline feedback on this
-  exact commit. A missing review, timeout or deployment failure is not one.
+  exact commit. Verified assertion failures during current-base validation
+  also return with that evaluation's report. Missing reviews and workflow
+  approvals are [delivery waits](#automatic-portfolio-delivery), not reasons
+  to edit the code. A deployment failure never starts a repair.
 
 The original must be automatic, on unchanged `main`, and the only open
 Portfolio factory item if published. A manual origin, changed revision, human
@@ -150,11 +157,11 @@ deploys, then the controller links and closes it as superseded.
 ### Automatic Portfolio delivery
 
 Set both repository Actions variables `SOFTWARE_FACTORY_ENABLED=true` and
-`SOFTWARE_FACTORY_AUTO_MERGE=true` for unattended delivery. No GitHub
-auto-merge repository setting, write PAT, self-approval or branch-rule
-bypass is used. Only Portfolio cron and bot recovery proposals are eligible.
+`SOFTWARE_FACTORY_AUTO_MERGE=true` for automatic delivery. Only Portfolio
+cron and bot recovery proposals are eligible. No self-approval of a PR,
+repository auto-merge setting or branch-rule bypass is used.
 Manual dispatches by people, ordinary PRs, SDK work and design previews are
-excluded. **Test portfolio** runs three isolated jobs:
+excluded. **Test portfolio** has separate validation, handoff and release jobs:
 
 1. **test** starts on trusted `main`, verifies the draft, checks both parents
    of the merge ref and runs the independent baseline and full candidate
@@ -167,14 +174,30 @@ excluded. **Test portfolio** runs three isolated jobs:
    without checking out the proposed branch. Automatic scope is TS/TSX/CSS
    under `src/` excluding content, plus new TypeScript browser tests/helpers.
    The agent evidence is read as data, never executed or republished.
-3. **deliver** requires both preceding jobs to succeed. It uses another clean runner with only trusted base code and no
-   downloaded artifacts. It verifies successful CI steps, marks the single
-   owned draft ready, and waits up to 15 minutes for the installed Codex GitHub
-   app's completed, finding-free review on this exact head. Requested changes,
-   open threads, required reviews, failed checks, changed revisions, missing
-   evidence or extra labels prevent delivery. On this unprotected Portfolio
-   branch the controller builds a regular two-parent merge commit from the
-   exact tested tree. GitHub's PR merge endpoint pins only the head, so the
+3. **handoff** runs only after successful initial checks and attestation.
+   It promotes the single bot draft, then exits. It does not hold a runner
+   waiting for an external service or report a merge. The [heartbeat
+   controller](../scripts/factory-handoff.mjs) revisits Ready proposals and
+   recognizes earlier timed-out promotions with the same verified evidence.
+   It requests a missing Codex review once, checks the separate native PR run
+   and keeps checking for late results. A request is **not** a verdict.
+4. With a completed finding-free app review on the exact head, successful
+   native CI and a clean merge, the controller requests one fresh validation
+   on `main`, pinned to the original validation and GitHub's current merge
+   commit. The unprivileged **test** and read-only **attest** jobs run again.
+   Both parents must match. The original commit must still directly descend
+   from its publication base. The canonical patch on the current base must
+   match the originally reviewed SHA-256 byte for byte. A different diff,
+   conflict or failed check cannot inherit approval. If `main` moves again
+   during checkout or after clean validation, one more integration on the
+   new base is allowed. Failed tests are never retried this way.
+5. **deliver** runs only after the fresh validation and attestation. A clean
+   runner uses only trusted base code and no downloaded artifacts. Requested
+   changes, open threads, required reviews, failed checks, changed revisions,
+   missing evidence or extra labels prevent delivery. On this unprotected
+   Portfolio branch the controller builds a regular two-parent merge commit
+   from the exact tested **merge tree**, not the potentially older PR tree.
+   GitHub's PR merge endpoint pins only the head, so the
    controller uses [atomic ref comparisons](https://docs.github.com/en/graphql/reference/git#updaterefs---mutation)
    for **both** base and head, without force. Protected branches stop automatic
    delivery rather than bypassing a rule. GitHub must confirm the PR as merged
@@ -186,6 +209,29 @@ merges while keeping discovery, set `SOFTWARE_FACTORY_AUTO_MERGE=false` and
 cancel any running delivery job. A blocked proposal remains available for
 inspection. A failed deploy after a confirmed merge is reported as a failure;
 it is not silently retried or reported as live.
+
+### GitHub approval and review requests
+
+GitHub can mark the native `pull_request` run for an Actions-created PR
+[approval required](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow).
+That run is distinct from the trusted draft validation. By default the
+controller leaves one notice with the run link. A writer reviews the diff
+and selects **Approve workflows to run** on the PR. If the app ignores a
+bot request, a maintainer can post exactly `@codex review`. An unedited
+request from the owner is not a hold or a review result. No rerun or
+manual merge is needed when these signals arrive.
+
+For unattended handoff, the owner may configure a separate repository
+Actions secret `FACTORY_HANDOFF_TOKEN`: a fine-grained owner token for
+**this repository only**, with Actions and Pull requests read/write and
+no Contents write permission. Use an account connected to the installed
+Codex review app. Never use the Copilot inference token for this. Only
+the trusted main controller's handoff step receives the optional identity.
+It checks the identity, PR, head and run again before approving **only**
+the matching unstarted `Test portfolio` PR workflow and requesting review.
+It does not approve PRs or merge code. The separate release job uses its
+normal repository token. Remove the optional secret to restore writer-only
+workflow approval.
 
 ## Public dashboard
 
@@ -203,7 +249,9 @@ animation. Reticle's **Checking fork** and **Testing patch** are non-AI
 checks; only a real agent job starts typing. Its room separates recent
 unapproved leads from the active work order, links to workflow evidence and
 shows the next action. An open pilot ticket alone never counts as a pending
-approval. A Portfolio return shows the failed evaluation, whether
+approval. The Portfolio room shows the current delivery gate (CI approval,
+review, current-merge checks or a hold) and links to the PR and evidence.
+A Portfolio return shows the failed evaluation, whether
 its one retry has been used, and the correction run when available. A queued
 return does not mean an agent is running. **Repair stopped** means the return
 was consumed without delivery. Otherwise an open PR is marked **PR open**.

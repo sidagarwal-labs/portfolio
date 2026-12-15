@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { factoryRepository, type FactoryProjectSnapshot, type PilotScout, type ReticleWorkOrder } from "./factoryData";
+import { factoryRepository, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom from "./FactoryRoom";
 
 type Props = {
@@ -35,6 +35,29 @@ const repairStates = {
   proposed: ["Re-evaluating", "A replacement is open. Its new revision must pass all tests and reviews."],
   stopped: ["Repair stopped", "The automatic return was used. A maintainer needs to inspect the remaining blocker."]
 };
+
+const deliveryLabels: Record<DeliveryStatus["state"], [string, string]> = {
+  approval: ["CI approval", "GitHub has not started the PR checks."],
+  "review-needed": ["Review needed", "No independent GitHub review yet."],
+  review: ["In review", "Waiting for a completed review of this commit."],
+  checks: ["Checking", "Waiting for GitHub checks and the latest merge."],
+  ready: ["Ready to test", "The next cycle will validate the current merge."],
+  validating: ["Rechecking", "Testing the reviewed patch against current main."],
+  findings: ["Changes needed", "Independent review found issues. Merge stopped."],
+  held: ["On hold", "Delivery stopped. Inspect the PR and its checks."]
+};
+
+function DeliveryDecision({ delivery }: { delivery: DeliveryStatus }) {
+  const { state, number, runId } = delivery;
+  return (
+    <div className="factory-decision">
+      <p><strong>Delivery of <a href={`${factoryRepository}/pull/${number}`}>#{number}</a></strong> · {deliveryLabels[state][1]}</p>
+      {state === "approval" && <p>Without delegated approval, a repository writer must select <strong>Approve workflows to run</strong> on the PR. The factory checks again automatically.</p>}
+      {state === "review-needed" && <p>The controller requests review once. If the app does not respond, a maintainer can post <code>@codex review</code> on the PR.</p>}
+      {runId && <p><a href={`${factoryRepository}/actions/runs/${runId}`}>Open check run</a></p>}
+    </div>
+  );
+}
 
 const previousIntake: [string, string] = ["Checking", "Waiting for an updated assignment check."];
 const reticleStates: Record<ReticleWorkOrder["state"], [string, string]> = {
@@ -116,6 +139,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const scheduled = project.mode === "reviewed-repair" && project.policy.recurring;
   const automaticDelivery = scheduled && project.policy.autoMerge === true;
   const repair = automaticDelivery && !unverified ? project.repair : undefined;
+  const delivery = automaticDelivery && !unverified ? project.delivery : undefined;
   const queued = project.backlog.length;
   const review = project.backlog.some((item) => item.kind === "pull");
   const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
@@ -125,18 +149,19 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const run = current?.run ?? activeRuns[0] ?? project.runs[0];
   const job = current?.job;
   const activity = unverified ? "unverified" : job?.name === "agent" ? "reported"
-    : activeRuns.length || order?.check ? "workflow" : paused ? "paused" : "idle";
+    : activeRuns.length || order?.check || delivery?.check ? "workflow" : paused ? "paused" : "idle";
   const scout = activity === "idle" && !review && project.policy.recurring ? project.scout : undefined;
   const age = scout ? now - Date.parse(scout.checkedAt) : 0;
   const overdue = scout && (age < -60_000 || (scout.state === "candidate" && age >= 6 * 3_600_000) ||
     (scout.state === "watching" && age > 7 * 3_600_000));
   const [pilotLabel, pilotCaption] = overdue ? ["Check status", "Scan out of date"] : scout ? scoutLabels[scout.state] : [];
-  const idleState = order ? reticleStates[order.state][0] : repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
+  const idleState = order ? reticleStates[order.state][0] : delivery ? deliveryLabels[delivery.state][0]
+    : repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
   const state = {
     unverified: "Unverified",
     paused: "Paused",
     reported: "Agent active",
-    workflow: order?.check ? reticleStates[order.state][0] : "Workflow",
+    workflow: order?.check ? reticleStates[order.state][0] : delivery?.check ? deliveryLabels[delivery.state][0] : "Workflow",
     idle: idleState
   }[activity];
   const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
@@ -147,6 +172,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}`
     : paused ? "No new work scheduled"
     : order ? reticleStates[order.state][1]
+    : delivery ? `#${delivery.number}: ${deliveryLabels[delivery.state][1]}`
     : repair ? repairReasons[repair.reason]
     : pilotCaption ? pilotCaption
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
@@ -181,12 +207,14 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               : activity === "reported" ? <>Agent job reported by Actions · {caption}</>
               : activeRuns.length ? <>{caption}. No running agent job reported.</>
               : order?.check ? "Isolated fork checks reported by Actions. No AI agent is running."
+              : delivery?.check ? "Independent checks reported by Actions. No AI agent is running."
               : paused ? "Scouting and new validation runs are paused. History and usage are retained."
               : "No active workflow reported by Actions."}
           </p>
           {activity === "reported" && <p className="factory-muted">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
           {scout && !overdue && <PilotDecision scout={scout} />}
           {order && <ReticleDecision order={order} />}
+          {delivery && <DeliveryDecision delivery={delivery} />}
           {repair && <div className="factory-decision">
             <p><strong>{repairReasons[repair.reason]}.</strong> {repairStates[repair.state][1]}</p>
             <p><a href={`${factoryRepository}/actions/runs/${repair.evaluation}`}>Failed evaluation</a>
@@ -200,8 +228,8 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               {automaticDelivery ? "Eligible fixes merge and deploy after independent review and tests pass. A verified rejection goes back to the builder, with one follow-up run if needed."
                 : "Fixes stay in draft for a maintainer to review."}</p>
           </>}
-          {scheduled && activity === "idle" && !repair && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
-          {project.learning && !unverified && !repair && <div className="factory-decision">
+          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
+          {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
             <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
             {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome }) =>

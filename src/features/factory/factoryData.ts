@@ -18,6 +18,14 @@ type FactoryBudget = {
   nextEligibleAt: string | null;
 };
 type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issues" };
+type ActiveCheck = { id: number; status: string; createdAt: string };
+const deliveryStates = ["approval", "review-needed", "review", "checks", "ready", "validating", "findings", "held"] as const;
+export type DeliveryStatus = {
+  number: number;
+  state: typeof deliveryStates[number];
+  runId?: number;
+  check?: ActiveCheck;
+};
 type RepairStatus = {
   reason: "ci" | "review" | "revise" | "tests";
   state: "queued" | "requested" | "proposed" | "stopped";
@@ -46,7 +54,7 @@ export type ReticleWorkOrder = {
   baselineRun?: number;
   runId?: number;
   validationRun?: number;
-  check?: { id: number; status: string; createdAt: string };
+  check?: ActiveCheck;
   discovery?: { checked: number; complete: boolean; leads: { number: number; invited: boolean }[] };
 };
 type LearningBrief = {
@@ -79,6 +87,7 @@ export type FactoryProjectSnapshot = {
   baseline?: string;
   scout?: PilotScout;
   workOrder?: ReticleWorkOrder;
+  delivery?: DeliveryStatus;
   repair?: RepairStatus;
   learning?: LearningBrief;
   policy: FactoryPolicy;
@@ -159,6 +168,19 @@ function isRepair(value: unknown): value is RepairStatus {
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
 }
 
+function isActiveCheck(value: unknown, runId: unknown): value is ActiveCheck {
+  return record(value) && id(value.id) && value.id === runId && date(value.createdAt) &&
+    typeof value.status === "string" && ["queued", "in_progress", "waiting", "pending", "requested"].includes(value.status);
+}
+
+function isDelivery(value: unknown, backlog: FactoryBacklogItem[]): value is DeliveryStatus {
+  return record(value) && deliveryStates.some((state) => state === value.state) &&
+    backlog.some((item) => item.kind === "pull" && item.number === value.number) &&
+    (value.state === "held" && value.runId === undefined || id(value.runId)) &&
+    (value.check === undefined ? value.state !== "validating"
+      : (value.state === "validating" || value.state === "checks") && isActiveCheck(value.check, value.runId));
+}
+
 function isWorkOrder(value: unknown): value is ReticleWorkOrder {
   if (!record(value) || value.ticket !== 170 || value.candidate !== 2271 || !date(value.checkedAt) ||
       !reticleStates.some((state) => state === value.state) ||
@@ -171,9 +193,7 @@ function isWorkOrder(value: unknown): value is ReticleWorkOrder {
   if (["building", "submitted", "build-failed", "validating", "validation-failed", "review"].includes(String(value.state)) &&
       !id(value.runId)) return false;
   if (value.state === "checking" || value.state === "validating") {
-    return record(value.check) && id(value.check.id) && date(value.check.createdAt) &&
-      value.check.id === (value.state === "checking" ? value.baselineRun : value.validationRun) &&
-      typeof value.check.status === "string" && ["queued", "in_progress", "waiting", "pending", "requested"].includes(value.check.status);
+    return isActiveCheck(value.check, value.state === "checking" ? value.baselineRun : value.validationRun);
   }
   if (value.check !== undefined) return false;
   if (value.state === "review" || value.state === "validation-failed") return id(value.runId) && id(value.validationRun);
@@ -190,6 +210,8 @@ function isProject(value: unknown): value is FactoryProjectSnapshot {
     isPolicy(value.policy) && isBudget(value.budget) &&
     Array.isArray(value.backlog) && value.backlog.every(isBacklogItem) &&
     (value.workOrder === undefined || (value.mode === "staged-repair" && value.policy.recurring && isWorkOrder(value.workOrder))) &&
+    (value.delivery === undefined || (value.id === "portfolio" && value.mode === "reviewed-repair" &&
+      value.policy.recurring && value.policy.autoMerge === true && isDelivery(value.delivery, value.backlog))) &&
     (value.scout === undefined || (!value.policy.paused && value.id === "mcp-typescript-sdk" && value.mode === "staged-review" &&
       value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
       value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&

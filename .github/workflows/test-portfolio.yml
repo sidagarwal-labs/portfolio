@@ -1,5 +1,5 @@
 name: Test portfolio
-run-name: ${{ inputs.factory_pr && format('Validate factory draft {0} at {1}', inputs.factory_pr, inputs.factory_head) || github.event.pull_request.title || 'Test portfolio' }}
+run-name: ${{ inputs.factory_resume && format('Resume factory delivery {0} at {1}', inputs.factory_pr, inputs.factory_head) || inputs.factory_pr && format('Validate factory draft {0} at {1}', inputs.factory_pr, inputs.factory_head) || github.event.pull_request.title || 'Test portfolio' }}
 
 on:
   pull_request:
@@ -16,6 +16,12 @@ on:
       factory_run:
         description: Originating automatic Portfolio run (controller only)
         type: string
+      factory_resume:
+        description: Passing original draft checks and attestation (controller only)
+        type: string
+      factory_merge:
+        description: Exact proposed merge commit to revalidate (controller only)
+        type: string
 
 permissions:
   contents: read
@@ -30,7 +36,7 @@ jobs:
       failed_report: ${{ steps.failed-report.outcome == 'success' }}
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
-      FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '' || inputs.factory_run != '')) }}
+      FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '' || inputs.factory_run != '' || inputs.factory_resume != '' || inputs.factory_merge != '')) }}
       FACTORY_BASE_SHA: ${{ github.event.pull_request.base.sha || github.sha }}
     steps:
       - name: Checkout
@@ -47,9 +53,17 @@ jobs:
         with:
           script: |
             if (context.ref !== 'refs/heads/main' || !/^[1-9]\d*$/.test(process.env.PR)) throw new Error('Invalid factory draft request.');
-            const { factoryDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { factoryDraft } = await import(`${root}/scripts/factory-cycle.mjs`);
             const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PR) });
-            if (!factoryDraft(pr) || pr.base.sha !== context.sha || pr.head.sha !== process.env.HEAD_SHA) {
+            if (context.payload.inputs.factory_resume || context.payload.inputs.factory_merge) {
+              const { deliveryTarget } = await import(`${root}/scripts/factory-delivery.mjs`);
+              const { eligibleProposal } = await import(`${root}/scripts/factory-repair.mjs`);
+              const target = deliveryTarget(context);
+              const { data: head } = await github.rest.git.getCommit({ ...context.repo, commit_sha: target.head });
+              if (pr.draft !== false || head.parents.length !== 1 || !eligibleProposal(pr, { ...target, originalBase: head.parents[0].sha }) ||
+                  pr.merge_commit_sha !== target.merge) throw new Error('The ready proposal or merge changed.');
+            } else if (!factoryDraft(pr) || pr.base.sha !== context.sha || pr.head.sha !== process.env.HEAD_SHA) {
               throw new Error('Factory draft identity or revision changed.');
             }
 
@@ -59,11 +73,14 @@ jobs:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
           AUTOMATIC_RUN: ${{ inputs.factory_run }}
+          MERGE_SHA: ${{ inputs.factory_merge }}
         run: |
           git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
           test "$(git rev-parse FETCH_HEAD^1)" = "$FACTORY_BASE_SHA"
           test "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA"
-          if [ -n "$AUTOMATIC_RUN" ]; then
+          if [ -n "$MERGE_SHA" ]; then
+            test "$(git rev-parse FETCH_HEAD)" = "$MERGE_SHA"
+          elif [ -n "$AUTOMATIC_RUN" ]; then
             test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^2^{tree})"
           fi
           git switch --detach FETCH_HEAD
@@ -170,7 +187,8 @@ jobs:
         with:
           script: |
             const { deliveryTarget, verifyOrigin } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            const { parent } = await verifyOrigin(github, deliveryTarget(context));
+            const { parent, originalBase } = await verifyOrigin(github, deliveryTarget(context));
+            core.setOutput('base', originalBase);
             if (parent) core.setOutput('parent', JSON.stringify(parent));
       - name: Download the source run's publication and reviewer evidence
         env:
@@ -181,18 +199,26 @@ jobs:
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
+          MERGE_SHA: ${{ inputs.factory_merge }}
+          ORIGINAL_BASE: ${{ steps.origin.outputs.base }}
           PARENT: ${{ steps.origin.outputs.parent }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          git fetch --no-tags --depth=2 origin "refs/pull/$PR/head"
-          test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
-          test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
+          if [ -n "$MERGE_SHA" ]; then
+            git fetch --no-tags --depth=3 origin "refs/pull/$PR/merge"
+            test "$(git rev-parse FETCH_HEAD)" = "$MERGE_SHA"
+          else
+            git fetch --no-tags --depth=2 origin "refs/pull/$PR/head"
+            test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
+            test "$(git rev-parse FETCH_HEAD^)" = "$ORIGINAL_BASE"
+          fi
           node --input-type=module <<'JS'
           import { prepareReturn, verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
           const root = `${process.env.RUNNER_TEMP}/factory-proof`;
           const priorTree = process.env.PARENT ? await prepareReturn(JSON.parse(process.env.PARENT), root) : null;
           const digest = await verifyDeliveryEvidence(root, {
-            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.GITHUB_SHA, priorTree
+            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.ORIGINAL_BASE, priorTree,
+            integration: process.env.MERGE_SHA ? { base: process.env.GITHUB_SHA, merge: process.env.MERGE_SHA } : null
           });
           console.log(`Independent review verified for patch ${digest}`);
           JS
@@ -200,7 +226,7 @@ jobs:
         if: needs.test.result == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ inputs.factory_head }}
+          HEAD_SHA: ${{ inputs.factory_merge || inputs.factory_head }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n factory-assertions --dir "$RUNNER_TEMP/failed"
           node --input-type=module <<'JS'
@@ -211,13 +237,41 @@ jobs:
           console.log("Verified a repairable assertion failure. The candidate is still red.");
           JS
 
+  handoff:
+    needs: [test, attest]
+    if: >-
+      needs.test.result == 'success' && needs.attest.result == 'success' &&
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
+      github.run_attempt == 1 && inputs.factory_run != '' && inputs.factory_resume == '' &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+      issues: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Promote the verified draft for heartbeat review
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { deliveryTarget, promotePortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
+            await promotePortfolio(github, deliveryTarget(context));
+            core.notice('Ready for review, not merged. The next factory cycle will reconcile PR checks and independent review.');
+
   deliver:
     needs: [test, attest]
     if: >-
       needs.test.result == 'success' && needs.attest.result == 'success' &&
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
-      github.run_attempt == 1 && inputs.factory_run != '' &&
+      github.run_attempt == 1 && inputs.factory_run != '' && inputs.factory_resume != '' &&
       vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'
     concurrency: portfolio-factory-delivery
     runs-on: ubuntu-24.04
@@ -235,7 +289,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-      - name: Promote the verified draft, require clean review, merge and confirm Pages
+      - name: Recheck the reviewed merge, deliver and confirm Pages
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
