@@ -7,10 +7,10 @@ API subscription. The website itself is unchanged by installing the factory.
 ## The loop
 
 ```text
-manual run / opt-in six-hour schedule
+manual run / opt-in hourly schedule
   -> trusted backlog and spending checks
   -> host browser diagnostics + unchanged view tests (before AI)
-  -> read-only website review, or coordinator adapts a team for ONE defect
+  -> product explorer ranks opportunities, coordinator selects ONE outcome
        thinkers / scouts / isolated builders / independent test authors
        <-> evidence, design decisions, tests, and independent reviewers
   -> integrated patch + frozen regressions + review + full validation
@@ -25,8 +25,9 @@ manual run / opt-in six-hour schedule
   -> verify Pages deployment -> decisions and regressions inform the next cycle
 ```
 
-An uncertain or subjective improvement becomes a finding issue instead of a
-code change. "Nothing worth changing" is a valid result. The coding agent cannot
+Only Portfolio can autonomously change its default UX, including substantial
+redesigns and new capabilities. These need a testable benefit, not an invented
+bug. "Nothing worth changing" is a valid result. The coding agent cannot
 merge its own work. Only the trusted release job can deliver an eligible fix.
 The factory does not contact upstream or run an unbounded repair loop.
 
@@ -36,8 +37,8 @@ The factory does not contact upstream or run an unbounded repair loop.
 the 15-minute heartbeat on `main`. The dashboard refresh itself never
 dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
 
-- **Portfolio:** cron gets the first 30 minutes of each six-hour slot starting
-  at 00:21, 06:21, 12:21 and 18:21 UTC. If there is no Portfolio attempt on
+- **Portfolio:** cron gets the first 30 minutes of each hourly slot starting
+  at minute 21 UTC. If there is no Portfolio attempt on
   `main` in that slot, fresh complete below-limit usage, no active projects
   and no open Portfolio work, the controller can request one catch-up run.
   The trusted queue checks the slot again before inference. An earlier attempt
@@ -47,7 +48,11 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   queue check, not gh-aw's native daily guard, is mandatory.
 - **Feedback:** the controller selects up to twelve recent closed Portfolio
   factory items authored by the owner or Actions. It passes only IDs, outcomes
-  and recognized topic names to the coordinator, not issue text. Alternate
+  and recognized topic names to the coordinator, not issue text. The brief
+  alternates pairs of improvement and repair slots. The explorer compares
+  up to three user journeys, including promising adjacent opportunities.
+  The focus and intent are suggestions, not permission to ignore a
+  serious defect or change unrelated areas in one patch. Alternate
   slots favor areas with fewer recent resolutions and penalize declined
   proposals; a full rotation prevents starvation. The agent must use prior
   regressions and avoid repeating rejected proposals. The dashboard shows
@@ -60,7 +65,7 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   Each beat also checks successful runs from the last day in case a completion
   event was missed. Incomplete history stops recovery. The draft check runs
   once per head. Ready PRs are reconciled separately on every heartbeat,
-  even after that day or outside a six-hour discovery slot. The test job
+  even after that day or outside an hourly discovery slot. The test job
   never gets merge credentials.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   active open-source project. Run one no-inference fork baseline per pin.
@@ -68,7 +73,9 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   including untriaged issues. A maintainer assigning the designated issue to
   `sidagarwal-labs` automatically triggers one staged repair per issue and
   pinned revision, subject to the shared budget. Comments do not trigger it.
-  A separate runner checks the patch. Neither job pushes or submits upstream.
+  The issue and comments are pinned as evidence. A separate runner checks
+  the patch. Only [personal sign-off](factory-projects/reticle.md#personal-sign-off-and-fork-publication)
+  on that validation can unlock one new branch on the owned fork. No upstream writes.
 - **MCP TypeScript SDK:** [paused](factory-projects/mcp-typescript-sdk.md).
   Its scout and new validation requests stop, but the ledger still counts
   previous runs. Keep the workflow registered for reporting. Manually running
@@ -107,6 +114,12 @@ the full suite. An approval without a new builder after `REVISE` is not enough.
 [return selector](../scripts/factory-repair.mjs) gives one verified correction
 priority over discovery. It recognizes:
 
+- **Findings without a patch:** one unedited, unlocked and uncommented
+  automatic bot issue published by the matching successful safe-output job
+  can receive a fresh investigation on current `main`. Bind the attempt to
+  its title and body. No previous test or fix is assumed. Reproduce it and
+  require all normal tests, design review and delivery gates. A missing or
+  expired rejected patch cannot become a fresh finding by this path.
 - **Unpublished proposals:** an automatic finding with a `Factory return:`
   marker and matching retained candidate. `tests` requires a fresh Playwright
   assertion report; `revise` requires the independent reviewer's exact verdict.
@@ -125,11 +138,12 @@ priority over discovery. It recognizes:
   approvals are [delivery waits](#automatic-portfolio-delivery), not reasons
   to edit the code. A deployment failure never starts a repair.
 
-The original must be automatic, on unchanged `main`, and the only open
+The original must be automatic and the only open
 Portfolio factory item if published. A manual origin, changed revision, human
 intervention, extra label, mixed queue, incomplete evidence, setup failure,
 blocked review or expired checkpoint is not authority to start a repair.
-No SDK work is eligible. The controller uses the existing six-hour slots, not
+An unpublished checkpoint requires its unchanged original base. No SDK work
+is eligible. The controller uses the existing hourly slots, not
 a new paid timer. The one exception for an occupied slot is a native cron
 whose queue skipped paid admission and whose agent **and** detection jobs
 were demonstrably skipped. The heartbeat can then dispatch the keyed repair
@@ -145,6 +159,8 @@ maintainer inspection; never force-push, weaken tests or retry an identical
 head to get a green result.
 
 The trusted queue supplies the rejected patch and bounded feedback as data.
+It transfers the verified patch through a one-day run artifact, not a large
+environment variable. A finding with no candidate skips patch restoration.
 After testing the unchanged baseline, `npm run factory:workspace -- resume`
 loads it in the sandbox. Builders start from that candidate; the original tests
 and helpers are frozen. A new draft must change source, preserve every carried
@@ -244,14 +260,14 @@ workflow approval.
 Visit [the factory dashboard](https://agarwal-labs.com/factory). **Active work**
 shows running and waiting workflows before any room is opened. Each row links
 to the Actions run and, when reported, its unfinished jobs and current steps.
-Use those links for live progress. A scheduled Portfolio run is a bug hunt;
+Use those links for live progress. A scheduled Portfolio run is an exploration;
 manual run inputs, a precise defect and individual assignments are not in the
 public feed. An open issue is not proof that a run is working on it.
 
 Each pixel-art room separates the current state from the last outcome, such
 as **skipped** or **failure**. Open it for the queue and configured roles.
 **Paused** preserves tickets, history and usage without new work or worker
-animation. Reticle's **Checking fork** and **Testing patch** are non-AI
+animation. Reticle's **Checking fork**, **Testing patch** and **Pushing to fork** are non-AI
 checks; only a real agent job starts typing. Its room separates recent
 unapproved leads from the active work order, links to workflow evidence and
 shows the next action. An open pilot ticket alone never counts as a pending
@@ -339,6 +355,7 @@ The versioned [agent profiles](../.github/agents/) define these starting choices
 | Profile | Model | Responsibility |
 | --- | --- | --- |
 | `factory-coordinator` | Claude Opus 5.5, high reasoning | Assess complexity/coupling, allocate work, integrate evidence, choose next actions |
+| `factory-explorer` | Claude Sonnet 5.5, medium reasoning | Rank user-facing improvements, redesigns and defects using observations and prior outcomes; no edits |
 | `factory-thinker` | Claude Opus 5.5, high reasoning | Bounded architecture, design, or lifecycle analysis |
 | `factory-builder` | Claude Sonnet 5.5, medium reasoning | Source edits in an explicitly assigned workspace |
 | `factory-test-author` | Claude Sonnet 5.5, high reasoning | Requirements-led tests on unfixed source, without a candidate patch |
@@ -353,8 +370,8 @@ name is not proof that the model executed. Unavailable required models are a
 blocker, not permission for an agent to invent a fallback.
 
 The coordinator may use multiple instances of a role and adapt its plan.
-Its initial policy ceiling is eight active specialists; the budget is still
-500 estimated credits shared by the job, not 500 per specialist. Specialists
+Its policy ceiling is eight active specialists; the Portfolio budget is
+1,000 estimated credits shared by the job, not per specialist. Specialists
 have no delegation tools and must not start separate CLI sessions. Their
 scoped tools and explicit shared-contract instructions are in the profiles.
 
@@ -381,8 +398,10 @@ detached Git worktrees under the run's temporary directory:
   automatic overwrites.
 - `npm run factory:workspace -- inspect <id>` validates a writer's proposed
   changed files without staging or integrating them, including in the role probe.
-- Review checks accepted regression hashes and the combined six-file/64 KiB
-  scope, then writes a patch plus digest for independent reviewers.
+- Review checks accepted regression hashes and combined scope (Portfolio:
+  24 files / 256 KiB; Reticle: six files / 64 KiB), then writes a patch plus
+  digest for independent reviewers. Above six files or 64 KiB, Portfolio
+  attestation also requires explorer completion before independent approval.
 - A follow-up builder gets the latest candidate. Preparation/integration are
   serial operations; the reasoning and isolated editing may run concurrently.
 - The coordinator awaits writers before cleanup; a trusted post-step also
@@ -402,7 +421,9 @@ Copilot workflow's tool setup, not an invocation of Claude Code.
 The [design and engineering contract](design-engineering.md) is the maintained
 reference for both the factory and human reviewers. It maps the active design
 tokens, intentionally different views, and shared behavior to their source.
-It is not a new visual redesign or a requirement to build a component framework.
+Redesigns do not need an approval ticket when they preserve accepted contracts.
+They do need a measurable outcome and before/after evidence, the same red and
+green gates as repairs, and independent design and codebase-impact review.
 
 Before changing code, the agent must trace affected consumers, reuse existing
 patterns, compare a direct fix with a targeted refactor, and account for debt
@@ -428,7 +449,7 @@ not the proposed patch, and:
 
 1. Rejects edits/deletions/renames of existing tests or test helpers, changes
    outside the permitted paths, generated/binary/link changes, and patches over
-   six files or 65,536 bytes.
+   24 files or 262,144 bytes.
 2. Copies only newly added regression files/helpers onto a clean baseline
    worktree, installs that baseline's locked dependencies, builds it, and
    requires a genuine failing assertion. Missing imports, infrastructure
@@ -490,17 +511,17 @@ Initial controls:
 | --- | --- |
 | Recurring AI | Off unless `SOFTWARE_FACTORY_ENABLED=true` |
 | Automatic delivery | Off unless recurring AI and `SOFTWARE_FACTORY_AUTO_MERGE=true` are both enabled |
-| Schedule when enabled | Every six hours at a consistently scattered UTC time (up to four attempts/day); GitHub may delay scheduled runs |
+| Schedule when enabled | Hourly at :21 UTC (up to 24 slots/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
-| Backlog | Open Portfolio factory work pauses discovery. Only a verified return or a manually selected issue can proceed with its own item open. Other projects' items do not pause it |
+| Backlog | Open Portfolio work pauses discovery. A verified finding, return or manually selected issue can proceed with its own item open. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
-| Agent budget | 45-minute agent step (60-minute job), 150 LLM invocations pooled across the coordinator and every specialist, 500 estimated AI credits shared across the job |
+| Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
 | Copilot background work | 1,800-second wait limit inside the existing agent budget. Review before the full suite; reserve time for the terminal output. |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
-| Patch | At most 6 files / 64 KiB; only `src/**` and `tests/e2e/**` |
+| Portfolio patch | At most 24 files / 256 KiB; automatic delivery only for application TS/TSX/CSS outside `src/content/` plus new `tests/e2e` TypeScript files |
 
 These are operational guardrails, **not an exact dollar invoice cap**. gh-aw's
 estimated credits can differ from provider billing, detection is separately
@@ -559,7 +580,7 @@ window permits it. See the [upstream guardrail implementation](https://github.co
    or prevent a maintainer from bypassing them.
 9. After confirming billing and several useful runs, add the Actions repository
    variable **`SOFTWARE_FACTORY_ENABLED=true`** to enable scheduled publishing
-   every six hours (up to four attempts per day). Enable the separate automatic
+   every hour (up to 24 daily slots, not guaranteed runs). Enable the separate automatic
    delivery variable only after configuring the independent review app.
 
 Run summaries and retained agent artifacts are the audit trail; never rely only
@@ -585,7 +606,7 @@ agent plumbing; normal investigation remains adaptively organized.
 
 ### Previewing an approved design
 
-Intentional UX changes can alter accepted test contracts. They use a supervised
+Only redesigns **requiring a change to accepted test contracts** need a supervised
 preview followed by an ordinary maintainer-reviewed PR, not an exception to the
 autonomous repair gates. A maintainer records the approved brief in an open
 `software-factory` issue and adds `factory-design-approved`. After the same fresh
@@ -596,7 +617,7 @@ other repair findings stay queued and are not closed or relabeled.
 The project-first workshop is part of the default `/factory` view. Future design
 previews use a query-gated route named in the approved issue. They preserve the
 default UI and all accepted tests while independently testing and reviewing the
-opt-in proposal. Source/new-test ownership, six-file/64 KiB limits, and full
+opt-in proposal. Source/new-test ownership, 24-file/256 KiB limits, and full
 validation still apply. Existing telemetry is the only activity source:
 unreported task/agent state is unknown, never simulated progress.
 
@@ -607,22 +628,14 @@ changed UX assertions without dropping their behavioral coverage, removes the
 temporary opt-in, and validates CI and deployment in the ordinary PR. This does
 not permit an autonomous repair to evade its trusted-base guards by relabeling.
 
-The daily admission gate is 10,000 estimated credits as approved by the owner;
-the separate 30-detection stop control is unchanged. The shared per-job agent
-allowance was raised from 150 to 500 after two discovery runs (49023622263 and
-the #142 design preview) exhausted 150 before delegating a test author, builder,
-or reviewer. The agent allowance alone is 5% of the daily admission threshold;
-detection is charged on top (nominally 530, or 5.3%, per job) and, as a stop
-control rather than a hard cap, has been observed above its allowance (51.87
-credits on run 49021409133). Budget for the observed combined cost. Increasing
-admission does not enable recurring AI or create a billing ceiling.
-`max-turns` is not a coordinator-only turn count: gh-aw enforces it as one
-LLM-invocation cap pooled across the coordinator and every specialist. Repair
-run 49026733307 for #155 used all 60 at about 238 agent credits. It had a green
-independent regression and reviewer approval, then stopped before publishing.
-The cap is now 150; the credit allowance remains the binding spend control.
-Portfolio and the read-only SDK pilot share the same 10,000-credit admission
-threshold. It is not multiplied per repository or an account-wide invoice cap.
+Portfolio has room for broader exploration, implementation and feedback:
+1,000 estimated agent credits plus the separate 30-credit detection control.
+`max-turns` compiles to one pooled 250-invocation allowance, not 250 per
+specialist. Reserve most of it for implementation, independent review, full
+validation and publication. Reticle stays at 500 agent credits and 150 calls;
+the paused SDK stays at 150 agent credits. The shared 10,000-credit admission
+threshold may stop work well before 24 hourly slots. The nominal controls
+can be exceeded, especially for detection; use actual combined charges.
 
 ### Reviewing the website without changing it
 
@@ -638,14 +651,15 @@ change the checkout, or advance/close existing repairs. The trusted post-step
 checks HEAD and tracked/untracked changes. Existing findings are cited rather
 than duplicated, so a report-only review is permitted while repair discovery
 remains paused. Its report is retained with the run; it does not certify the
-website or automatically promote proposals into the backlog. The 500-credit
+website or automatically promote proposals into the backlog. The 1,000-credit
 agent allowance and manual 10,000-credit admission policy also apply.
 As with other previews, the framework can still open an `[aw]` operational
 failure issue when execution is incomplete; that is not a product finding.
 
 ### Review queue and stop switch
 
-- A finding issue intentionally pauses discovery. A verified return is handled
+- A finding issue intentionally pauses discovery. A verified return or
+  authenticated finding without a patch is handled
   [automatically](#returning-a-rejected-repair). For other findings, manually run
   `mode=investigate` with its number in `issue`; the trusted admission job
   requires it to remain an open `software-factory` issue and rejects other open

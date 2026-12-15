@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
 import { checkpointReturn, integrationProof, prepareIntegration, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
-import { inspectReticle } from "../factory-reticle-check.mjs";
+import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -73,7 +73,7 @@ test("ownership rejects overlapping writers, existing tests, and scope escapes",
   assert.throws(() => f.prepare("generated", "builder", ["src/content/generated/data.json"]), /source files/);
   assert.throws(() => f.prepare("escape", "builder", ["src/../../outside.ts"]), /canonical/);
   assert.throws(() => f.prepare("../escape", "builder", ["src/two.ts"]), /slugs/);
-  assert.throws(() => f.prepare("too-many", "builder", Array.from({ length: 7 }, (_, i) => `src/new${i}.ts`)), /6-file/);
+  assert.throws(() => f.prepare("too-many", "builder", Array.from({ length: 24 }, (_, i) => `src/new${i}.ts`)), /24-file/);
 });
 
 test("delivery binds the published commit and independent verdict to the actual integrated patch", async (t) => {
@@ -193,6 +193,7 @@ test("Reticle workspaces keep Portfolio out, enforce new Vitest files, and bind 
   const base = f.git("rev-parse", "HEAD").trim();
   const file = "engine/src/question/value.ts";
   const spec = "engine/src/question/value.test.ts";
+  assert.throws(() => f.prepare("too-many", "builder", Array.from({ length: 7 }, (_, i) => `core/src/field${i}.ts`)), /6-file/);
   assert.throws(() => f.prepare("wrong-project", "builder", ["src/one.ts"]), /Reticle/);
   assert.throws(() => f.prepare("write-test", "builder", [spec]), /Reticle/);
   assert.throws(() => f.prepare("write-source", "test-author", [file]), /Reticle/);
@@ -210,6 +211,31 @@ test("Reticle workspaces keep Portfolio out, enforce new Vitest files, and bind 
   f.write(f.repository, "package.json", "{}\n");
   f.git("add", "package.json");
   assert.throws(() => inspectReticle(f.repository, base), /Unexpected Reticle/);
+});
+
+test("Reticle publication reconstructs the exact signed-off artifact without checking out a fork change", (t) => {
+  const f = fixture(t, "reticle");
+  const pin = f.git("rev-parse", "HEAD").trim();
+  const files = [
+    [".changes/2271-live.md", "### Added\n\n- Check live values.\n"],
+    ["core/src/value.test.ts", "// independent regression\n"],
+    ["core/src/value.ts", "export const value = true;\n"]
+  ];
+  for (const [file, body] of files) f.write(f.repository, file, body);
+  f.git("add", ".");
+  const { patch, digest } = inspectReticle(f.repository, pin);
+  const tree = f.git("write-tree").trim();
+  f.write(f.workRoot, "candidate.patch", patch);
+  const materialize = (name) => {
+    f.git("read-tree", pin);
+    return prepareForkFiles(f.repository, pin, f.workRoot, name);
+  };
+  const name = `reticle-candidate-${digest}-${tree}`;
+  assert.throws(() => materialize(name.replace(tree, pin)), /tree/);
+  assert.throws(() => materialize(name.replace(digest, "a".repeat(64))), /patch/);
+  const received = materialize(name);
+  assert.deepEqual(received.map(({ path, content }) => [path, Buffer.from(content, "base64").toString()]), files);
+  assert.equal(f.git("rev-parse", "HEAD").trim(), pin);
 });
 
 test("a bounded follow-up builder starts from the integrated candidate, not stale source", (t) => {
@@ -287,8 +313,8 @@ test("binary and oversized writer patches are rejected before touching the candi
   const writer = f.prepare("one", "builder", ["src/one.ts"]);
   f.write(writer.directory, "src/one.ts", Buffer.from([0, 1, 2]));
   assert.throws(() => f.integrate("one"), /Binary/);
-  f.write(writer.directory, "src/one.ts", `${"x".repeat(65536)}\n`);
-  assert.throws(() => f.integrate("one"), /64 KiB/);
+  f.write(writer.directory, "src/one.ts", `${"x".repeat(256 * 1024)}\n`);
+  assert.throws(() => f.integrate("one"), /256 KiB/);
   assert.equal(readFileSync(path.join(f.repository, "src", "one.ts"), "utf8"), "export const one = 1;\n");
 });
 

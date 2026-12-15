@@ -18,7 +18,7 @@ function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; r
     (run.status === "in_progress" || job.status !== "in_progress"));
   const purpose = check ?? (project.mode === "staged-review" ? "Read-only pilot"
     : project.mode === "staged-repair" ? "Staged repair"
-    : run.event === "schedule" ? "Scheduled bug hunt"
+    : run.event === "schedule" ? "Hourly exploration"
     : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run");
 
   return (
@@ -113,7 +113,7 @@ function FactoryPage() {
         check: project.delivery.state === "validating" ? "Testing current merge" : "PR checks" });
     } else if (!unverified && order?.check) {
       activeRuns.push({ project, run: { ...order.check, jobs: [] },
-        check: order.state === "checking" ? "Fork baseline" : "Independent patch checks" });
+        check: order.state === "checking" ? "Fork baseline" : order.state === "publishing" ? "Fork push" : "Independent patch checks" });
     }
   }
   const running = activeRuns.filter(({ run }) => run.status === "in_progress").length;
@@ -171,7 +171,7 @@ function FactoryPage() {
             <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} now={clock} key={project.id}>
               <details className="factory-project__more">
                 <summary>Project usage and setup</summary>
-                <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "staged fork repair" : "reviewed repair"}</p>
+                <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "fork repair with personal sign-off" : "reviewed fixes and redesigns"}</p>
                 {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
                 {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
                 <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>

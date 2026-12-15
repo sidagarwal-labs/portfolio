@@ -7,6 +7,8 @@ import { pathToFileURL } from "node:url";
 
 const git = (repository, ...args) => execFileSync("git", ["--literal-pathspecs", ...args], { cwd: repository, maxBuffer: 8 * 1024 * 1024 });
 const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
+export const compactLimits = { files: 6, bytes: 64 * 1024 };
+export const portfolioLimits = { files: 24, bytes: 256 * 1024 };
 
 export function decideFactoryAdmission({ mode, issue, publish, items }) {
   if (!["investigate", "review", "verify-roles", "design-preview"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
@@ -60,12 +62,12 @@ function inspectRange(repository, before, after) {
     changedFiles.push(file);
   }
   if (!regressionFiles.length) throw new Error("A factory fix requires at least one new regression .spec.ts file.");
-  if (changedFiles.length > 6) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is six.`);
+  if (changedFiles.length > portfolioLimits.files) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is ${portfolioLimits.files}.`);
   const numstat = git(repository, "diff", "--numstat", "--no-renames", before, after, "--").toString("utf8");
   if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
   const patch = git(repository, "diff", "--binary", "--full-index", "--no-renames", before, after, "--");
   const patchBytes = patch.length;
-  if (patchBytes > 65536) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is 65536.`);
+  if (patchBytes > portfolioLimits.bytes) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is ${portfolioLimits.bytes}.`);
   return { changedFiles, regressionFiles, patchBytes, patchDigest: createHash("sha256").update(patch).digest("hex") };
 }
 
@@ -80,7 +82,7 @@ export function requireAutomaticScope(patch) {
 // alternate worktree code, or artifact-supplied script runs on the trusted host.
 export function inspectReturnPatch({ repository, base, file, digest }) {
   const stat = lstatSync(file);
-  if (!stat.isFile() || stat.size > 65536 || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
+  if (!stat.isFile() || stat.size > portfolioLimits.bytes || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
   const raw = readFileSync(file);
   const actual = createHash("sha256").update(raw).digest("hex");
   if (digest !== actual) throw new Error("Repair patch digest mismatch.");

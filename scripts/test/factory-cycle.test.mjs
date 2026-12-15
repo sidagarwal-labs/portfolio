@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
+import { findRepair, history } from "../factory-repair.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
 const bot = { login: "github-actions[bot]" };
@@ -31,13 +32,79 @@ function client({ runs = [], total = runs.length, status = snapshot, items = [] 
 test("only the first attempt in a UTC slot is admitted, including late cron and heartbeat races", async () => {
   const start = Date.parse("2026-12-14T12:21:00Z");
   assert.equal(slotStart(start), start);
-  assert.equal(slotStart(start - 1), start - 6 * 3_600_000);
+  assert.equal(slotStart(start - 1), start - 3_600_000);
+  assert.equal(slotStart(start + 3_600_000), start + 3_600_000);
   assert.equal(await automaticSlot(client().github, null, start + 29 * 60_000), false);
   const { github } = client({ runs: [{ id: 20 }, { id: 19 }] });
   assert.equal(await automaticSlot(github, 19, now), true);
   assert.equal(await automaticSlot(github, 20, now), false);
   await assert.rejects(automaticSlot(github, 21, now), /not visible/);
   await assert.rejects(automaticSlot(client({ total: 1 }).github, null, now), /Incomplete/);
+});
+
+test("seven days of hourly history cannot hide an older attempt or accept incomplete pagination", async () => {
+  const runs = Array.from({ length: 168 }, (_, i) => ({ id: 168 - i }));
+  const { github } = client();
+  github.rest.actions.listWorkflowRuns = ({ page }) => ({ data: {
+    total_count: runs.length, workflow_runs: runs.slice((page - 1) * 100, page * 100)
+  } });
+  const read = () => history(github, "portfolio-factory.lock.yml", "2026-12-07T12:21:00Z");
+  assert.deepEqual(await read(), runs);
+  runs[165].id = runs[0].id;
+  await assert.rejects(read(), /Incomplete/);
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: 168, workflow_runs: runs.slice(0, 50) } });
+  await assert.rejects(read(), /Incomplete/);
+});
+
+test("a genuine automatic finding with no patch gets one fresh investigation, not a replay of unseen work", async () => {
+  const created = "2026-12-14T11:50:00Z";
+  const run = {
+    id: 37, head_branch: "main", head_sha: "a".repeat(40), run_attempt: 1, repository: { full_name: repository },
+    head_repository: { full_name: repository }, event: "workflow_dispatch", actor: bot, status: "completed",
+    path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio software factory", conclusion: "success",
+    created_at: "2026-12-14T11:31:00Z", updated_at: "2026-12-14T11:51:00Z"
+  };
+  const item = {
+    number: 175, state: "open", title: "[factory] Section focus", user: { ...bot, type: "Bot" }, locked: false,
+    labels: [{ name: "software-factory" }], created_at: created, updated_at: created, comments: 0,
+    body: `No patch yet.\n<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory",
+      run_attempt: "1", run_id: "37", publishing_job: { key: "safe_outputs", check_run_id: "88" } })} -->`
+  };
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    id: name === "safe_outputs" ? 88 : 23, name, head_sha: run.head_sha, run_attempt: 1, status: "completed",
+    conclusion: "success", started_at: "2026-12-14T11:49:00Z", completed_at: run.updated_at, steps: []
+  }));
+  const { github, calls } = client();
+  const { actions, issues, repos } = github.rest;
+  const base = "b".repeat(40);
+  repos.getBranch = () => ({ data: { commit: { sha: base } } });
+  issues.listComments = () => {};
+  github.paginate = (method) => method === issues.listComments ? [] : [item];
+  const attempts = [];
+  actions.listWorkflowRuns = ({ created }) => {
+    const found = Date.parse(created.slice(2)) === slotStart(now) ? attempts : [run, ...attempts];
+    return { data: { total_count: found.length, workflow_runs: found } };
+  };
+  actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
+  actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  const find = (change) => findRepair(github, [{ ...item, ...change }], { now });
+  for (const change of [{ updated_at: run.updated_at }, { locked: true }, { comments: 1 },
+    { body: item.body.replace("88", "89") }, { body: `Factory return: tests ${"c".repeat(64)}\n${item.body}` }]) {
+    assert.equal(await find(change), null);
+  }
+  await requestMissedSlot(github, now, true);
+  assert.equal(calls.length, 1);
+  const { repair } = calls[0].inputs;
+  assert.match(repair, /^finding-175-37-37-[0-9a-f]{64}$/);
+  attempts.push({ ...run, id: 38, display_title: `Portfolio repair ${repair}`, head_sha: base });
+  const admission = await admitPortfolio(github, {
+    actor: bot.login, eventName: "workflow_dispatch", ref: "refs/heads/main", sha: base, runId: 38
+  }, { autoMerge: true, mode: "investigate", publish: true, issue: "", repair }, now);
+  assert.equal(admission.repair.reason, "finding");
+  assert.equal(admission.repair.base, base);
+  assert.equal((await find()).attempt, 38);
+  await requestMissedSlot(github, now + 3_600_000, true);
+  assert.equal(calls.length, 1);
 });
 
 test("an interrupted exact reviewer return reserves the next slot and can reclaim only a demonstrably unpaid cron", async () => {
@@ -138,12 +205,13 @@ test("reviewed outcomes shift the next focus without importing arbitrary text or
     { ...item, number: 43, user: { login: "other" } },
     { ...item, number: 44, labels: ["factory-project:mcp-typescript-sdk"] }
   ];
-  const slots = Array.from({ length: 12 }, (_, i) => now + i * 6 * 3_600_000);
+  const slots = Array.from({ length: 12 }, (_, i) => now + i * 3_600_000);
   const briefs = await Promise.all(slots.map((time) => readLearningBrief(client({ items: results }).github, time)));
   const empty = await Promise.all(slots.map((time) => readLearningBrief(client().github, time)));
   assert.deepEqual(briefs[0].outcomes.map(({ number, outcome }) => [number, outcome]), [[41, "declined"], [42, "merged"]]);
   assert.ok(briefs.some((brief, index) => brief.focus !== empty[index].focus));
   assert.equal(new Set(briefs.map((brief) => brief.focus)).size, 6);
+  assert.deepEqual(new Set(briefs.map((brief) => brief.intent)), new Set(["improve", "repair"]));
   assert.equal(JSON.stringify(briefs).includes("DO_NOT_COPY"), false);
 });
 

@@ -175,6 +175,13 @@ test("a coordinator claim, a different digest or a revise verdict never counts a
     await assert.rejects(verifySpecialists(session(verdict), digest));
   }
   const approved = session(`FACTORY_REVIEW APPROVE ${digest}`);
+  await assert.rejects(verifySpecialists(approved, digest, "factory-", true), /Incomplete/);
+  const exploration = [
+    { type: "subagent.started", agentId: "ideas", data: { agentName: "factory-explorer", toolCallId: "explore" } },
+    { type: "subagent.completed", agentId: "ideas", data: { agentName: "factory-explorer", toolCallId: "explore" } }
+  ];
+  await verifySpecialists([...exploration, ...approved], digest, "factory-", true);
+  await assert.rejects(verifySpecialists([...approved.slice(0, -1), ...exploration, approved.at(-1)], digest, "factory-", true), /Incomplete/);
   await assert.rejects(verifySpecialists(approved.slice(2), digest));
   await assert.rejects(verifySpecialists([...approved, { type: "abort" }], digest));
   const revise = session(`FACTORY_REVIEW REVISE ${"b".repeat(64)}`).slice(4, 7).map((event) => ({ ...event, agentId: "earlier-review" }));
@@ -490,7 +497,7 @@ function returnedProposal(draft = true) {
   issues.createComment = (args) => calls.push(["comment", args]);
   pulls.update = (args) => calls.push(["close", args]);
   github.graphql = (query, params) => {
-    if (query.includes("updateRefs(")) {
+    if (query.includes("updateRefs(") && prior.pull_request) {
       const [candidate, parent, main] = params.input.refUpdates;
       assert.deepEqual(parent, { name: "refs/heads/factory/previous", beforeOid: revision, afterOid: revision, force: false });
       prior.base = { ...prior.base, sha: merged };
@@ -544,6 +551,38 @@ test("a red draft or exact review finding goes back once, then a new head must p
     assert.deepEqual(calls.map(([action]) => action), ["ready", "prepare", "merge", "deploy", "comment", "close"]);
     assert.equal(calls.at(-1)[1].pull_number, 10);
   }
+});
+
+test("an investigation closes only the exact verified finding after independent review and green integration", async (t) => {
+  const f = returnedProposal();
+  const { github, prior, initial, source, pr, queue, calls, origin, now } = f;
+  t.mock.method(Date, "now", () => now);
+  delete prior.pull_request;
+  const publisher = { key: "safe_outputs", check_run_id: "98" };
+  prior.body = prior.body.replace('"run_attempt":"1"', `"run_attempt":"1","publishing_job":${JSON.stringify(publisher)}`);
+  Object.assign(prior, { user: { login: bot, type: "Bot" }, updated_at: prior.created_at, comments: 0, locked: false });
+  const original = github.rest.actions.listJobsForWorkflowRun;
+  const jobs = structuredClone(origin);
+  Object.assign(jobs[3], { id: 98, started_at: initial.created_at, completed_at: initial.updated_at });
+  github.rest.actions.listJobsForWorkflowRun = (args) => args.run_id === initial.id
+    ? { data: { jobs, total_count: jobs.length } } : original(args);
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { artifacts: [], total_count: 0 } });
+  await requestMissedSlot(github, now, true);
+  const key = f.dispatches[0].inputs.repair;
+  f.start();
+  source.display_title = `Portfolio repair ${key}`;
+  queue.push({ ...pr, pull_request: {} });
+  prior.updated_at = source.updated_at;
+  await assert.rejects(promotePortfolio(github, target), /must be closed/);
+  pr.body += "\nCloses #10";
+  const body = prior.body;
+  prior.body = `Updated request\n${body}`;
+  await assert.rejects(promotePortfolio(github, target), /parent/);
+  prior.body = body;
+  assert.deepEqual(calls, []);
+  await release(github, () => {});
+  assert.deepEqual(calls.map(([name]) => name), ["ready", "prepare", "merge", "deploy"]);
+  assert.match(calls[1][1].message, /^Closes #10$/m);
 });
 
 test("a failing assertion on the refreshed merge sends the ready PR back to the builder with the new evidence", async () => {

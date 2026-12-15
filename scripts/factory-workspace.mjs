@@ -3,11 +3,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { inspectReturnPatch, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, inspectReturnPatch, portfolioLimits, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
-const maxFiles = 6;
-const maxPatchBytes = 64 * 1024;
+const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const git = (repository, ...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
 const entries = (value) => value.split("\0").filter(Boolean);
@@ -107,6 +106,7 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
     const active = state.workspaces.filter((item) => item.status === "active");
     if (active.length >= maxWorkspaces) throw new Error(`At most ${maxWorkspaces} writer workspaces may be active.`);
     const allFiles = new Set([...(state.carried?.changedFiles ?? []), ...state.workspaces.filter((item) => item.status !== "discarded").flatMap((item) => item.files), ...files]);
+    const maxFiles = limits(state).files;
     if (allFiles.size > maxFiles) throw new Error(`Combined ownership exceeds the ${maxFiles}-file change limit.`);
     for (const file of files) {
       ownedPath(state.repository, file);
@@ -172,7 +172,8 @@ export function integrateWorkspace(repository, workRoot, id) {
     const numstat = git(item.directory, "diff", "--cached", "--numstat", item.snapshot);
     if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
     const patch = git(item.directory, "diff", "--cached", "--binary", "--full-index", item.snapshot);
-    if (Buffer.byteLength(patch) > maxPatchBytes) throw new Error("Writer patch exceeds 64 KiB.");
+    const { bytes } = limits(state);
+    if (Buffer.byteLength(patch) > bytes) throw new Error(`Writer patch exceeds ${bytes / 1024} KiB.`);
     execFileSync("git", ["apply", "--index", "--check"], { cwd: state.repository, input: patch, encoding: "utf8" });
     execFileSync("git", ["apply", "--index"], { cwd: state.repository, input: patch, encoding: "utf8" });
     item.status = "integrated";
@@ -197,7 +198,8 @@ export function createReviewPatch(repository, workRoot) {
     const accepted = new Set([...(state.carried?.changedFiles ?? []), ...integrated.flatMap((item) => Object.keys(item.accepted))]);
     if (!changed.length || changed.some((file) => !accepted.has(file))) throw new Error("The candidate contains missing or unowned changes.");
     const patch = git(state.repository, "diff", "--binary", "--full-index", "--no-renames", state.base, "--");
-    if (changed.length > maxFiles || Buffer.byteLength(patch) > maxPatchBytes) throw new Error("The integrated candidate exceeds six files / 64 KiB.");
+    const { files, bytes } = limits(state);
+    if (changed.length > files || Buffer.byteLength(patch) > bytes) throw new Error(`The integrated candidate exceeds ${files} files / ${bytes / 1024} KiB.`);
     const patchPath = path.join(workRoot, "review.patch");
     writeFileSync(patchPath, patch);
     return { patchPath, patchDigest: digest(patch), changedFiles: changed };

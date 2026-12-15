@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { automaticOrigin, completedJobs, eligibleProposal, replacementParent, requiredSteps } from "./factory-repair.mjs";
 import { externalGate, verifyHandoff } from "./factory-handoff.mjs";
+import { portfolioLimits } from "./factory-quality-gate.mjs";
 import { repository } from "./factory-dashboard.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -104,13 +105,13 @@ async function readyToMerge(github, target, baseTree) {
         (check.conclusion === "skipped" && check.app?.slug === "github-actions" && ["attest", "handoff", "deliver"].includes(check.name)))) ||
       !statuses.statuses.every((status) => status.state === "success")) throw new Error("Head checks are not green.");
   if (current) return proof.tree;
-  if (!sha.test(baseTree) || !proof.entries?.length || proof.entries.length > 6) throw new Error("Missing verified tree entries.");
+  if (!sha.test(baseTree) || !proof.entries?.length || proof.entries.length > portfolioLimits.files) throw new Error("Missing verified tree entries.");
   const { data: tree } = await github.rest.git.createTree({ ...repo, base_tree: baseTree, tree: proof.entries });
   if (tree.sha !== proof.tree) throw new Error("GitHub did not reproduce the tested tree.");
   return tree.sha;
 }
 
-async function mergeValidatedTree(github, target, run, pause) {
+async function mergeValidatedTree(github, target, run, pause, finding) {
   const { data: config } = await github.rest.repos.get(repo);
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
   if (config.full_name !== repository || config.default_branch !== "main" || !config.allow_merge_commit ||
@@ -126,7 +127,8 @@ async function mergeValidatedTree(github, target, run, pause) {
   // merge without moving any ref, then compare both refs in one non-forced transaction.
   const { data: merge } = await github.rest.git.createCommit({
     ...repo, parents: [target.base, target.head], tree,
-    message: `Merge pull request #${target.number} from the Portfolio factory\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`
+    message: `Merge pull request #${target.number} from the Portfolio factory\n\n` +
+      (finding ? `Closes #${finding}\n\n` : "") + "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
   });
   if (!sha.test(merge.sha) || merge.tree.sha !== tree || merge.parents.length !== 2 ||
       merge.parents[0].sha !== target.base || merge.parents[1].sha !== target.head) {
@@ -163,7 +165,7 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     throw new Error("Delivery requires a revalidated merge revision.");
   }
   const { run, parent, originalBase } = await verifyValidation(github, target);
-  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause);
+  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause, parent?.branch ? null : parent?.number);
 
   // A merge made by GITHUB_TOKEN does not trigger the normal push deployment.
   await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge } });

@@ -17,6 +17,10 @@ Assess the task's uncertainty, shared state, lifecycle risks, affected views,
 and separable ownership. Decide which thinkers, builders, test authors,
 reviewers, and scouts are useful, how many to use, and which can run concurrently.
 Revisit that decision as evidence changes. Explain the decision briefly.
+Use factory-explorer for Portfolio discovery and for the impact assessment
+of larger patches. Supply real browser observations. An intentional default
+redesign is eligible when its benefit is independently testable and all
+accepted user contracts survive. Do not limit discovery to small defects.
 Complexity does not imply parallel writing: tightly coupled work can need one
 builder and several independent thinkers or reviewers. Do not invent extra work
 to keep agents busy.
@@ -40,7 +44,8 @@ reviewer inspect the actual integrated patch and affected consumers, not merely
 endorse a builder's summary. Additional experts are optional; independent tests,
 review, and passing validation are eligibility requirements, not optional votes.
 
-You own the repair loop. On a reproducible candidate test failure or a
+You own the repair loop. Diagnose a broken build, test or review before
+proceeding. On a reproducible candidate failure or a
 reviewer's REVISE, return the failing check, expected/actual behavior,
 counterexample and current digest to a follow-up builder on the integrated
 candidate. Keep the original test frozen. Ask an independent test author for

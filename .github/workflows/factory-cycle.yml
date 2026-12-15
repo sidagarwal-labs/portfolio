@@ -71,10 +71,12 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: actions/github-script@v7
+        env:
+          FORK_ENABLED: ${{ secrets.RETICLE_FORK_TOKEN != '' }}
         with:
           script: |
             const { reconcileReticle } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-reticle.mjs`);
-            core.info(await reconcileReticle(github, context));
+            core.info(await reconcileReticle(github, context, Date.now(), process.env.FORK_ENABLED === 'true'));
 
   portfolio:
     if: >-

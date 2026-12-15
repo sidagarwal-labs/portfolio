@@ -190,7 +190,7 @@ export async function readModels(directory) {
   return { models: summarizeModels(records), complete };
 }
 
-export async function readPolicy(workflowSource = ".github/workflows/portfolio-factory.md", roleNames = ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]) {
+export async function readPolicy(workflowSource = ".github/workflows/portfolio-factory.md", roleNames = ["coordinator", "explorer", "thinker", "builder", "test-author", "reviewer", "scout"]) {
   const source = await readFile(workflowSource, "utf8");
   const number = (expression) => {
     const match = source.match(expression);

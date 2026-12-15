@@ -231,7 +231,8 @@ jobs:
           const root = `${process.env.RUNNER_TEMP}/factory-proof`;
           const { GITHUB_SHA: base, HEAD_SHA: head, MERGE_SHA: preview } = process.env;
           const integration = preview ? prepareIntegration({ base, head, preview }) : null;
-          const priorTree = process.env.PARENT ? await prepareReturn(JSON.parse(process.env.PARENT), root) : null;
+          const parent = process.env.PARENT && JSON.parse(process.env.PARENT);
+          const priorTree = parent && parent.reason !== "finding" ? await prepareReturn(parent, root) : null;
           const digest = await verifyDeliveryEvidence(root, {
             number: Number(process.env.PR), head, base: process.env.ORIGINAL_BASE, priorTree, integration
           });
