@@ -58,10 +58,17 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   Each beat also checks successful runs from the last day in case a completion
   event was missed. Incomplete history stops recovery. A requested check for that
   exact head is not retried. The test job never gets merge credentials.
-- **SDK:** deterministic scouting and duplicate checks cost no AI credits.
-  [One owner decision in #146](factory-projects/mcp-typescript-sdk.md#candidate-selection-and-handoff)
-  can authorize a single read-only pilot. Manually running **Factory cycle**
-  requests a scout pass, not a paid Portfolio run or an approval.
+- **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
+  active open-source project. Run one no-inference fork baseline per pin.
+  Every heartbeat checks eligibility and the dashboard screens recent reports,
+  including untriaged issues. Only the designated issue, a confirmed upstream
+  claim and a fresh owner command can authorize a paid staged repair. A
+  separate runner checks the patch. Neither job pushes or submits upstream.
+- **MCP TypeScript SDK:** [paused](factory-projects/mcp-typescript-sdk.md).
+  Its scout and new validation requests stop, but the ledger still counts
+  previous runs. Keep the workflow registered for reporting. Manually running
+  **Factory cycle** reconciles eligible project work, not a paid Portfolio run
+  or a substitute for a fresh owner decision.
 
 The workflow source is
 [portfolio-factory.md](../.github/workflows/portfolio-factory.md).
@@ -190,10 +197,12 @@ public feed. An open issue is not proof that a run is working on it.
 
 Each pixel-art room separates the current state from the last outcome, such
 as **skipped** or **failure**. Open it for the queue and configured roles.
-**Watching** means the SDK scout is looking and nobody needs to respond.
-Only a fresh screened lead gets **Owner decision**, with the exact commands
-and a link to the owner's ticket. An open pilot ticket alone never counts
-as a pending approval. A Portfolio return shows the failed evaluation, whether
+**Paused** preserves tickets, history and usage without new work or worker
+animation. Reticle's **Checking fork** and **Testing patch** are non-AI
+checks; only a real agent job starts typing. Its room separates recent
+unapproved leads from the active work order, links to workflow evidence and
+shows the next action. An open pilot ticket alone never counts as a pending
+approval. A Portfolio return shows the failed evaluation, whether
 its one retry has been used, and the correction run when available. A queued
 return does not mean an agent is running. **Repair stopped** means the return
 was consumed without delivery. Otherwise an open PR is marked **PR open**.
@@ -593,8 +602,11 @@ failure issue when execution is incomplete; that is not a product finding.
   Inspect a held or exhausted repair rather than accumulating replacements.
   Closed/rejected items inform later runs.
 - Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`
-  or setting it to `false`. Manual Portfolio dispatch still works. Closing
-  #146 or removing its pilot approval label stops SDK scouting. To stop
+  or setting it to `false`. Manual Portfolio dispatch still works. Close an
+  external project's ticket or remove its approval label to stop new work.
+  To retain a project as paused, set `paused: true` in the project catalog.
+  Disabling its registered Actions workflow breaks gh-aw historical accounting.
+  To stop
   everything, disable **Factory cycle** and the paid workflows in Actions
   and cancel running jobs. Disabling a workflow does not cancel an
   already-running job; it may still publish until cancelled.

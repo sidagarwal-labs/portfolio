@@ -43,7 +43,7 @@ function fixture() {
       repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify({
         version: 1, repository: "sidagarwal-labs/portfolio", generatedAt: new Date(now).toISOString(),
         policy: { recurring: true, dailyLimit: 10000 }, budget: { complete: true, state: "below-limit", knownCredits: 30 },
-        projects: ["portfolio", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
+        projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
       })).toString("base64") } }) }
     }
   };

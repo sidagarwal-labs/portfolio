@@ -7,8 +7,9 @@ import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
 import { checkpointReturn, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { inspectReticle } from "../factory-reticle-check.mjs";
 
-function fixture(t) {
+function fixture(t, project) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
   const repository = path.join(directory, "test repository");
   const workRoot = path.join(directory, "writers");
@@ -25,7 +26,7 @@ function fixture(t) {
   writeFileSync(path.join(repository, "tests", "e2e", "existing.spec.ts"), "// existing test contract\n");
   git("add", ".");
   git("commit", "-qm", "Seed fixture\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
-  initializeWorkspaces(repository, workRoot);
+  initializeWorkspaces(repository, workRoot, project);
   t.after(() => {
     cleanupWorkspaces(repository, workRoot);
     rmSync(directory, { recursive: true, force: true });
@@ -150,6 +151,30 @@ test("test authors receive the unfixed baseline and accepted tests cannot be rew
   f.integrate("regression");
   f.write(f.repository, "tests/e2e/regression.spec.ts", "// weakened assertion\n");
   assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression was changed/);
+});
+
+test("Reticle workspaces keep Portfolio out, enforce new Vitest files, and bind the staged fork patch to its review", (t) => {
+  const f = fixture(t, "reticle");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const file = "engine/src/question/value.ts";
+  const spec = "engine/src/question/value.test.ts";
+  assert.throws(() => f.prepare("wrong-project", "builder", ["src/one.ts"]), /Reticle/);
+  assert.throws(() => f.prepare("write-test", "builder", [spec]), /Reticle/);
+  assert.throws(() => f.prepare("write-source", "test-author", [file]), /Reticle/);
+  const testWriter = f.prepare("test", "test-author", [spec]);
+  f.write(testWriter.directory, spec, "// independent test\n");
+  f.integrate("test");
+  assert.deepEqual(inspectReticle(f.repository, base, true).tests, [spec]);
+  assert.throws(() => inspectReticle(f.repository, base), /bounded/);
+  const builder = f.prepare("build", "builder", [file]);
+  f.write(builder.directory, file, "export const current = true;\n");
+  f.integrate("build");
+  assert.throws(() => inspectReticle(f.repository, base, true), /only new tests/);
+  const { patchDigest } = createReviewPatch(f.repository, f.workRoot);
+  assert.equal(inspectReticle(f.repository, base).digest, patchDigest);
+  f.write(f.repository, "package.json", "{}\n");
+  f.git("add", "package.json");
+  assert.throws(() => inspectReticle(f.repository, base), /Unexpected Reticle/);
 });
 
 test("a bounded follow-up builder starts from the integrated candidate, not stale source", (t) => {

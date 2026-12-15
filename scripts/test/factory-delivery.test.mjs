@@ -210,7 +210,7 @@ function returnedProposal(draft = true) {
   const ledger = {
     version: 1, repository: name, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000 },
     budget: { state: "below-limit", complete: true, knownCredits: 90 },
-    projects: ["portfolio", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
+    projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
   };
   const { pulls, issues, git, actions, repos } = github.rest;
   const get = pulls.get, paginate = github.paginate, jobs = actions.listJobsForWorkflowRun;

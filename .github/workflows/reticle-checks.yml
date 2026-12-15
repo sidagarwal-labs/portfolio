@@ -1,0 +1,91 @@
+name: Reticle fork checks
+run-name: ${{ inputs.source && format('Reticle validation {0} at {1}', inputs.source, inputs.revision) || format('Reticle baseline at {0}', inputs.revision) }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      revision:
+        description: Approved fork revision (controller only)
+        required: true
+        type: string
+      source:
+        description: Reviewed repair run, or empty for a clean baseline
+        type: string
+        default: ""
+
+permissions: {}
+concurrency: factory-reticle-checks
+
+jobs:
+  authorize:
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.actor == 'github-actions[bot]' && github.run_attempt == 1 &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+      pull-requests: read
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        with:
+          script: |
+            const { verifyReticleDispatch } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-reticle.mjs`);
+            await verifyReticleDispatch(github, context, 'reticle-checks.yml');
+
+  verify:
+    needs: authorize
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    permissions:
+      contents: read
+      actions: read
+    env:
+      RETICLE_TELEMETRY: "0"
+      TURBO_TELEMETRY_DISABLED: "1"
+      TURBO_LOG_ORDER: stream
+      RETICLE_BASE: ${{ inputs.revision }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Download only the reviewed patch
+        if: inputs.source != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE: ${{ inputs.source }}
+        run: gh run download "$SOURCE" --repo "$GITHUB_REPOSITORY" -n reticle-candidate --dir "$RUNNER_TEMP/reticle-proof"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        with:
+          version: 10.33.2
+          run_install: false
+      # Disposable read-only runner. No controller credentials, caches or AI secret in fork scripts.
+      - name: Fetch the exact owned fork without credentials
+        run: node scripts/factory-reticle-check.mjs checkout
+      - name: Verify the pinned fork
+        if: inputs.source == ''
+        working-directory: factory-target
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+          pnpm verify
+          git diff --exit-code HEAD
+      - name: Verify the staged correction
+        if: inputs.source != ''
+        run: |
+          node scripts/factory-reticle-check.mjs validate "$RUNNER_TEMP/reticle-proof"
+          cd factory-target
+          pnpm verify
+          pnpm --filter @reticlehq/e2e --fail-if-no-match exec playwright install --with-deps chromium
+          pnpm test:e2e
+          xvfb-run -a pnpm gate:conformance
+          git diff --exit-code

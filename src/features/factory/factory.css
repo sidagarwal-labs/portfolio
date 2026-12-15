@@ -28,9 +28,10 @@
 .factory-budget meter { display: block; width: 100%; height: 22px; margin: 8px 0 12px; accent-color: var(--cp-accent); }
 .factory-budget meter::-webkit-meter-bar { background: var(--cp-surface-soft); border: 1px solid var(--line); border-radius: 99px; }
 .factory-budget meter::-webkit-meter-optimum-value { background: var(--cp-accent); }
-.factory-projects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 20px; }
+.factory-projects { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 315px), 1fr)); align-items: start; gap: 20px; }
 .factory-project.live-card { --room-accent: #ffc38d; padding: 0; background: var(--cp-surface); box-shadow: 0 3px 0 var(--line); scroll-margin-top: 72px; }
 .factory-project[data-mode="staged-review"] { --room-accent: #88e3d5; --room-offset: -3s; }
+.factory-project[data-mode="staged-repair"] { --room-accent: #a3defc; --room-offset: -1.5s; }
 .factory-project__summary { display: block; border-radius: 13px; color: #f9f6ed; background: #222639; cursor: pointer; list-style: none; }
 .factory-project__summary::-webkit-details-marker { display: none; }
 .factory-project__heading { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 13px 13px 0 0; background: linear-gradient(110deg, #303348, #1b2132); box-shadow: inset 0 0 0 2px #41465f; }
@@ -45,7 +46,7 @@
 .factory-project__summary[data-activity="reported"] .factory-workshop__state { color: #81f1c8; }
 .factory-project__summary[data-activity="reported"] .factory-workshop__state::before { background: currentColor; box-shadow: 0 0 9px #52e6ae; }
 .factory-project__summary[data-activity="unverified"] .factory-workshop__state { color: #ffb9a8; }
-.factory-project__summary[data-activity="unverified"] .factory-workshop__scene { filter: saturate(.4); }
+.factory-project__summary:is([data-activity="unverified"], [data-activity="paused"]) .factory-workshop__scene { filter: saturate(.4); }
 .factory-workshop__scene { display: block; width: 100%; height: auto; }
 .factory-workshop__belt { stroke: #635b79; }
 .factory-project__summary[data-activity="reported"] .factory-workshop__belt { stroke: #81f1c8; }

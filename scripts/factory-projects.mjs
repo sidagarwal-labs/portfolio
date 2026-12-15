@@ -20,6 +20,7 @@ export function validateProjects(catalog) {
   const repositories = new Set();
   for (const project of catalog.projects) {
     if (!slug.test(project.id) || typeof project.name !== "string" || !project.name.trim() || project.name.length > 80 ||
+        (project.paused !== undefined && typeof project.paused !== "boolean") ||
         !repo.test(project.repository) || !project.repository.startsWith("sidagarwal-labs/") ||
         !/^[a-z0-9-]+\.lock\.yml$/.test(project.workflow) ||
         !Array.isArray(project.roles) || !project.roles.length || project.roles.some((role) => !slug.test(role)) ||
@@ -27,9 +28,14 @@ export function validateProjects(catalog) {
       throw new Error("Factory projects require unique, explicit owned repositories and workflows.");
     }
     if (project.repository === repository) {
-      if (project.id !== "portfolio" || project.upstream !== null || project.mode !== "reviewed-repair") {
+      if (project.id !== "portfolio" || project.upstream !== null || project.mode !== "reviewed-repair" || project.paused) {
         throw new Error("Invalid portfolio project policy.");
       }
+    } else if (project.id === "reticle") {
+      if (project.repository !== "sidagarwal-labs/reticle" || project.upstream !== "reticlehq/reticle" ||
+          project.workflow !== "reticle-factory.lock.yml" || project.mode !== "staged-repair" ||
+          !/^[a-f0-9]{40}$/.test(project.baseline) || !Number.isSafeInteger(project.ticket) || project.ticket < 1 ||
+          !Number.isSafeInteger(project.candidate) || project.candidate < 1) throw new Error("Invalid Reticle fork or work order.");
     } else if (project.mode !== "staged-review" || !repo.test(project.upstream) ||
         !/^[a-f0-9]{40}$/.test(project.baseline) || project.upstream === project.repository) {
       throw new Error("External projects require a pinned baseline, explicit upstream, and staged-review policy.");
@@ -42,6 +48,10 @@ export function validateProjects(catalog) {
   return catalog;
 }
 
+export async function projectCatalog() {
+  return validateProjects(parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8")));
+}
+
 export function projectItems(items, projectId) {
   return items.filter((item) => {
     const labels = (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name)
@@ -52,9 +62,11 @@ export function projectItems(items, projectId) {
 
 export function selectPilot({ catalog, projectId, issue, items }) {
   const project = validateProjects(catalog).projects.find((entry) => entry.id === projectId);
-  if (!project || project.mode !== "staged-review") throw new Error("This project is not allowlisted for a staged pilot.");
+  if (!project || !["staged-review", "staged-repair"].includes(project.mode)) throw new Error("This project is not allowlisted for a staged pilot.");
+  if (project.paused) throw new Error("This project is paused.");
   if (!/^[1-9]\d*$/.test(issue) || !Number.isSafeInteger(Number(issue))) throw new Error("Select an approved pilot issue.");
   const item = projectItems(items, projectId).find((entry) => entry.number === Number(issue) && !entry.pull_request &&
+    (project.mode !== "staged-repair" || (project.ticket === entry.number && entry.user?.login === "sidagarwal-labs")) &&
     entry.state === "open" && entry.labels.some((label) => (typeof label === "string" ? label : label.name) === "factory-pilot-approved"));
   if (!item) throw new Error("The pilot requires an open, project-specific, explicitly approved controller issue.");
   return project;
@@ -140,7 +152,7 @@ export function sharedSnapshot({ catalog, snapshots, now = Date.now() }) {
       upstream: project.upstream,
       mode: project.mode,
       ...("baseline" in project ? { baseline: project.baseline } : {}),
-      policy: snapshots[index].policy,
+      policy: project.paused ? { ...snapshots[index].policy, recurring: false, paused: true } : snapshots[index].policy,
       budget: snapshots[index].budget,
       backlog: snapshots[index].backlog,
       runs: snapshots[index].runs.slice(0, 100)
@@ -149,9 +161,9 @@ export function sharedSnapshot({ catalog, snapshots, now = Date.now() }) {
 }
 
 export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null } = {}) {
-  const catalog = validateProjects(parse(await readFile(".github/factory-projects.json", "utf8")));
+  const catalog = await projectCatalog();
   const selected = catalog.projects.find((project) => project.id === admissionProject);
-  if (admissionProject && (!selected || !Number.isSafeInteger(currentRunId) || currentRunId <= 0)) {
+  if (admissionProject && (!selected || selected.paused || !Number.isSafeInteger(currentRunId) || currentRunId <= 0)) {
     throw new Error("Admission requires an allowlisted project and current run identity.");
   }
   const items = api("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();

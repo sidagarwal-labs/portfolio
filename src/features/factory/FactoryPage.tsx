@@ -10,13 +10,16 @@ const credits = (value: number | null) => value === null ? "Unreported" : value.
 const time = (value: string) => new Date(value).toLocaleString();
 const actionsUrl = `${factoryRepository}/actions/workflows/portfolio-factory.lock.yml`;
 
-function ActiveRun({ project, run }: { project: FactoryProjectSnapshot; run: FactoryRun }) {
+type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event">;
+
+function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; run: WorkRun; check?: string }) {
   const url = `${factoryRepository}/actions/runs/${run.id}`;
   const jobs = run.jobs.filter((job) => job.status !== "completed" &&
     (run.status === "in_progress" || job.status !== "in_progress"));
-  const purpose = project.mode === "staged-review" ? "Read-only pilot"
+  const purpose = check ?? (project.mode === "staged-review" ? "Read-only pilot"
+    : project.mode === "staged-repair" ? "Staged repair"
     : run.event === "schedule" ? "Scheduled bug hunt"
-    : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run";
+    : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run");
 
   return (
     <li className="factory-work">
@@ -34,7 +37,7 @@ function ActiveRun({ project, run }: { project: FactoryProjectSnapshot; run: Fac
             {job.id ? <a href={`${url}/job/${job.id}`}>{name} job <ExternalLink size={12} aria-hidden="true" /></a> : <strong>{name} job</strong>}
             {" · "}{step}
           </p>;
-        }) : <span className="factory-muted">No job details reported yet.</span>}
+        }) : <span className="factory-muted">{check ? "Automated fork checks · no AI credits" : "No job details reported yet."}</span>}
       </div>
     </li>
   );
@@ -101,7 +104,15 @@ function FactoryPage() {
   const recentRuns = [...runEntries].sort((left, right) =>
     Number(right.run.status !== "completed") - Number(left.run.status !== "completed") ||
     Date.parse(right.run.updatedAt) - Date.parse(left.run.updatedAt));
-  const activeRuns = unverified ? [] : recentRuns.filter(({ run }) => run.status !== "completed");
+  const activeRuns: { project: FactoryProjectSnapshot; run: WorkRun; check?: string }[] =
+    unverified ? [] : recentRuns.filter(({ run }) => run.status !== "completed");
+  for (const project of projectSnapshots) {
+    const order = project.workOrder;
+    if (!unverified && order?.check) {
+      activeRuns.push({ project, run: { ...order.check, jobs: [] },
+        check: order.state === "checking" ? "Fork baseline" : "Independent patch checks" });
+    }
+  }
   const running = activeRuns.filter(({ run }) => run.status === "in_progress").length;
   const activity = unverified ? "Unverified" : activeRuns.length
     ? `${running} running · ${activeRuns.length - running} waiting` : "No active runs in this snapshot.";
@@ -133,8 +144,8 @@ function FactoryPage() {
           <a href={`${factoryRepository}/actions`}>GitHub Actions <ExternalLink size={13} aria-hidden="true" /></a>
         </div>
         {activeRuns.length > 0 && <>
-          <ul>{activeRuns.map(({ project, run }) =>
-            <ActiveRun project={project} run={run} key={`${project.id}:${run.id}`} />)}</ul>
+          <ul>{activeRuns.map(({ project, run, check }) =>
+            <ActiveRun project={project} run={run} check={check} key={`${project.id}:${run.id}`} />)}</ul>
           <p className="factory-muted">Snapshot only. Open a run for live progress.</p>
         </>}
       </section>}
@@ -157,7 +168,7 @@ function FactoryPage() {
             <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} now={clock} key={project.id}>
               <details className="factory-project__more">
                 <summary>Project usage and setup</summary>
-                <p>{project.repository} · {project.mode === "staged-review" ? "read-only pilot" : "reviewed repair"}</p>
+                <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "staged fork repair" : "reviewed repair"}</p>
                 {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
                 {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
                 <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
@@ -177,7 +188,7 @@ function FactoryPage() {
             <div><dt>Activity in snapshot</dt><dd>{unverified || activeRuns.length ? activity : "Idle"}</dd><small>Not a live agent heartbeat</small></div>
             <div><dt>Conservative 24-hour estimate</dt><dd>{credits(snapshot.budget.knownCredits)}{!snapshot.budget.complete && " + unknown"}</dd><small>Agent + detection; runs active in the window</small></div>
             <div><dt>Open items</dt><dd>{backlogEntries.length}</dd><small>Findings, proposals and pilot tickets</small></div>
-            <div><dt>Portfolio schedule</dt><dd>{unverified ? "Unverified" : snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>SDK scouting uses no AI. Validation needs owner approval.</small></div>
+            <div><dt>Portfolio schedule</dt><dd>{unverified ? "Unverified" : snapshot.policy.recurring ? "Enabled" : "Disabled"}</dd><small>Open-source projects have separate approval and pause controls.</small></div>
           </dl>
 
           <section className="factory-budget live-card" aria-labelledby="factory-budget-title">
@@ -193,7 +204,7 @@ function FactoryPage() {
           <section className="live-card factory-review" aria-labelledby="factory-queue-title">
             <h2 className="live-card__title" id="factory-queue-title">Tickets and proposals</h2>
             {backlogEntries.length ? <ul className="factory-queue">{backlogEntries.map(({ project, item }) => <li key={`${project.id}:${item.kind}:${item.number}`}>
-              <span className="factory-badge">{project.name} · {item.kind === "pull" ? "Pull request" : project.mode === "staged-review" ? "Pilot" : "Finding"}</span>
+              <span className="factory-badge">{project.name} · {project.policy.paused ? "Paused" : item.kind === "pull" ? "Pull request" : project.upstream ? "Pilot" : "Finding"}</span>
               <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
             </li>)}</ul> : <p>No open factory-labeled work in this snapshot.</p>}
             <p className="factory-muted">Only open Portfolio work pauses automatic repair discovery. Read-only reviews do not close findings or publish patches.</p>

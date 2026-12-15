@@ -9,7 +9,7 @@ const owner = { login: "sidagarwal-labs" };
 const snapshot = {
   version: 1, repository, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000 },
   budget: { state: "below-limit", complete: true, knownCredits: 45 },
-  projects: ["portfolio", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
+  projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
 };
 
 function client({ runs = [], total = runs.length, status = snapshot, items = [] } = {}) {
@@ -104,7 +104,8 @@ test("missed-slot recovery refuses stale, active, partial and over-limit evidenc
     { status: { ...snapshot, policy: { ...snapshot.policy, recurring: false } } },
     { status: { ...snapshot, budget: { ...snapshot.budget, knownCredits: 10000 } } },
     { status: { ...snapshot, budget: { ...snapshot.budget, complete: false } } },
-    { status: { ...snapshot, projects: [snapshot.projects[0], { ...snapshot.projects[1], runs: [{ status: "queued" }] }] } }
+    { status: { ...snapshot, projects: snapshot.projects.filter(({ id }) => id !== "reticle") } },
+    { status: { ...snapshot, projects: snapshot.projects.map((p) => p.id === "reticle" ? { ...p, runs: [{ status: "queued" }] } : p) } }
   ]) {
     const { github, calls } = client(override);
     await requestMissedSlot(github, now);

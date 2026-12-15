@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import { ChevronDown, Clock3, Inbox, MousePointerClick, Radar } from "lucide-react";
-import { factoryRepository, type FactoryProjectSnapshot, type PilotScout } from "./factoryData";
+import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
+import { factoryRepository, type FactoryProjectSnapshot, type PilotScout, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom from "./FactoryRoom";
 
 type Props = {
@@ -36,6 +36,50 @@ const repairStates = {
   stopped: ["Repair stopped", "The automatic return was used. A maintainer needs to inspect the remaining blocker."]
 };
 
+const reticleStates: Record<ReticleWorkOrder["state"], [string, string]> = {
+  pending: ["Enrolled", "The next cycle will check the pinned fork."],
+  checking: ["Checking fork", "Building and testing the unchanged fork. No AI credits used."],
+  "baseline-failed": ["Check failed", "The unchanged fork did not pass. Inspect the baseline before starting a repair."],
+  "fork-changed": ["Check fork", "The fork or its approved revision changed. Review the pin."],
+  held: ["On hold", "The issue is no longer eligible or another contributor may be working on it."],
+  incomplete: ["Retrying", "Duplicate checks were incomplete. No paid work will start."],
+  claim: ["Claim first", "The fork passed. The repository owner needs to claim the issue upstream first."],
+  approval: ["Owner decision", "Upstream coordination found. Approve one staged repair in Portfolio."],
+  approved: ["Approved", "Waiting for the controller and shared budget checks."],
+  busy: ["Waiting", "Another Reticle run is active."],
+  building: ["Repair run", "Preparing a staged patch for independent testing."],
+  "build-failed": ["Stopped", "No verified patch. Inspect the repair run before another attempt."],
+  submitted: ["Patch staged", "The next cycle will request independent tests."],
+  validating: ["Testing patch", "Checking the regression, full suite, browser and conformance gates."],
+  "validation-failed": ["Tests failed", "The staged patch did not pass. Do not submit it."],
+  review: ["Review patch", "Independent checks passed. A human must review and sign off before submission."],
+  paused: ["Paused", "The Reticle work order is not active."]
+};
+
+function ReticleDecision({ order }: { order: ReticleWorkOrder }) {
+  const run = (id: number, label: string) => <a href={`${factoryRepository}/actions/runs/${id}`}>{label}</a>;
+  return (
+    <div className="factory-decision">
+      <p><strong>Live form values</strong> · <a href={`https://github.com/reticlehq/reticle/issues/${order.candidate}`}>reticlehq/reticle#{order.candidate}</a></p>
+      <p>{reticleStates[order.state][1]}</p>
+      {order.state === "claim" && <p>After checking for other work, start your upstream comment with <code>I'd like to work on this</code>. The factory will check for your claim or assignment.</p>}
+      {order.state === "approval" && <p>Post <code>/factory build-reticle {order.candidate}</code> as a new comment on the Portfolio ticket below. This authorizes one Copilot run, not an upstream PR.</p>}
+      <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Portfolio #{order.ticket}</a>
+        {order.baselineRun && <> · {run(order.baselineRun, "Fork baseline")}</>}
+        {order.runId && <> · {run(order.runId, "Repair run")}</>}
+        {order.validationRun && <> · {run(order.validationRun, "Patch checks")}</>}</p>
+      {order.discovery && <>
+        <p><strong>New reports:</strong> {order.discovery.checked} screened · {order.discovery.leads.length} possible leads{!order.discovery.complete && " · incomplete coverage"}</p>
+        {order.discovery.leads.map(({ number, invited }) => <p key={number}>
+          <a href={`https://github.com/reticlehq/reticle/issues/${number}`}>reticlehq/reticle#{number}</a>
+          {" · "}{invited ? "Contributor label" : "Needs triage"} · not approved
+        </p>)}
+      </>}
+      <p className="factory-muted">Checked {new Date(order.checkedAt).toLocaleString()}. No automatic upstream comments, signatures or submissions.</p>
+    </div>
+  );
+}
+
 function PilotDecision({ scout }: { scout: PilotScout }) {
   const { candidate, issue, state } = scout;
   const ticket = <a href={`${factoryRepository}/issues/${issue}#issuecomment-${scout.commentId}`}>Portfolio #{issue}</a>;
@@ -62,7 +106,10 @@ function PilotDecision({ scout }: { scout: PilotScout }) {
 
 function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Props) {
   const pilot = project.mode === "staged-review";
-  const scheduled = !pilot && project.policy.recurring;
+  const staged = project.mode === "staged-repair";
+  const order = unverified ? undefined : project.workOrder;
+  const paused = project.policy.paused || order?.state === "paused";
+  const scheduled = project.mode === "reviewed-repair" && project.policy.recurring;
   const automaticDelivery = scheduled && project.policy.autoMerge === true;
   const repair = automaticDelivery && !unverified ? project.repair : undefined;
   const queued = project.backlog.length;
@@ -73,25 +120,29 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const current = runningJobs.find(({ job }) => job.name === "agent") ?? runningJobs[0];
   const run = current?.run ?? activeRuns[0] ?? project.runs[0];
   const job = current?.job;
-  const activity = unverified ? "unverified" : job?.name === "agent" ? "reported" : activeRuns.length ? "workflow" : "idle";
+  const activity = unverified ? "unverified" : job?.name === "agent" ? "reported"
+    : activeRuns.length || order?.check ? "workflow" : paused ? "paused" : "idle";
   const scout = activity === "idle" && !review && project.policy.recurring ? project.scout : undefined;
   const age = scout ? now - Date.parse(scout.checkedAt) : 0;
   const overdue = scout && (age < -60_000 || (scout.state === "candidate" && age >= 6 * 3_600_000) ||
     (scout.state === "watching" && age > 7 * 3_600_000));
   const [pilotLabel, pilotCaption] = overdue ? ["Check status", "Scan out of date"] : scout ? scoutLabels[scout.state] : [];
-  const idleState = repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
+  const idleState = order ? reticleStates[order.state][0] : repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
   const state = {
     unverified: "Unverified",
+    paused: "Paused",
     reported: "Agent active",
-    workflow: "Workflow",
+    workflow: order?.check ? reticleStates[order.state][0] : "Workflow",
     idle: idleState
   }[activity];
-  const queueLabel = repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
+  const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
     : scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
   const caption = unverified ? "Check Actions for updates"
     : job ? job.currentSteps.join(", ") || `In progress: ${job.name}`
     : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}`
+    : paused ? "No new work scheduled"
+    : order ? reticleStates[order.state][1]
     : repair ? repairReasons[repair.reason]
     : pilotCaption ? pilotCaption
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
@@ -105,11 +156,11 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           <strong>{project.name}</strong>
           <span className="factory-workshop__state" data-pending={activity === "idle" && (queued > 0 || !!repair) && (!pilot || review || scout?.state === "candidate")}>{state}</span>
         </span>
-        <FactoryRoom night={pilot} />
+        <FactoryRoom night={pilot || staged} />
         <span className="factory-project__plates">
           <span>
-            {scheduled ? <Clock3 size={14} aria-hidden="true" /> : scout ? <Radar size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
-            {unverified ? "Schedule unknown" : scheduled ? "6h schedule" : scout ? "Auto scout" : "Manual only"}
+            {paused ? <Pause size={14} aria-hidden="true" /> : scheduled ? <Clock3 size={14} aria-hidden="true" /> : scout || order ? <Radar size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
+            {unverified ? "Schedule unknown" : paused ? "On pause" : scheduled ? "6h schedule" : order ? "15m watch" : scout ? "Auto scout" : "Manual only"}
           </span>
           <span><Inbox size={14} aria-hidden="true" />{unverified ? "Queue unknown" : queueLabel}</span>
         </span>
@@ -125,17 +176,20 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
             {unverified ? "Activity is unverified. Recheck Actions before treating this project as idle."
               : activity === "reported" ? <>Agent job reported by Actions · {caption}</>
               : activeRuns.length ? <>{caption}. No running agent job reported.</>
+              : order?.check ? "Isolated fork checks reported by Actions. No AI agent is running."
+              : paused ? "Scouting and new validation runs are paused. History and usage are retained."
               : "No active workflow reported by Actions."}
           </p>
           {activity === "reported" && <p className="factory-muted">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
           {scout && !overdue && <PilotDecision scout={scout} />}
+          {order && <ReticleDecision order={order} />}
           {repair && <div className="factory-decision">
             <p><strong>{repairReasons[repair.reason]}.</strong> {repairStates[repair.state][1]}</p>
             <p><a href={`${factoryRepository}/actions/runs/${repair.evaluation}`}>Failed evaluation</a>
               {repair.attempt && <> · <a href={`${factoryRepository}/actions/runs/${repair.attempt}`}>Correction run</a></>}</p>
           </div>}
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
-          {pilot && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
+          {pilot && !paused && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
           {scheduled && !unverified && <>
             <p className="factory-muted">Up to four times a day, the factory checks the queue and budget before looking for one reproducible bug.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
@@ -150,7 +204,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {outcome}</li>)}</ul>}
           </div>}
           {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a> · Updated {new Date(run.updatedAt).toLocaleString()}</p>}
-          <h4>{unverified ? "Queue at last refresh" : pilot ? "Pilot checklist" : "Queued work"}</h4>
+          <h4>{unverified ? "Queue at last refresh" : paused ? "Retained tickets" : pilot ? "Pilot checklist" : "Queued work"}</h4>
           {queued ? <ul className="factory-project__list">{project.backlog.map((item) =>
             <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
           <h4>Configured stations</h4>

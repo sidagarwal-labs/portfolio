@@ -3,7 +3,7 @@ name: Refresh factory dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory", "MCP SDK factory pilot"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory"]
     types: [requested, in_progress, completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
@@ -69,6 +69,11 @@ jobs:
             portfolio.learning = {
               focus, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
             };
+            const reticle = snapshot.projects.find(project => project.id === 'reticle');
+            if (reticle.policy.recurring) {
+              const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);
+              reticle.workOrder = await reticleSnapshot(github);
+            }
             const content = `${JSON.stringify(snapshot, null, 2)}\n`;
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';

@@ -59,7 +59,8 @@ function withState(repository, workRoot, operation) {
   }
 }
 
-export function initializeWorkspaces(repository, workRoot) {
+export function initializeWorkspaces(repository, workRoot, project = "portfolio") {
+  if (!["portfolio", "reticle"].includes(project)) throw new Error("Unsupported workspace project.");
   const root = realpathSync(repository);
   const workspaceRoot = realpathSync(workRoot);
   const relative = path.relative(root, workspaceRoot);
@@ -67,10 +68,18 @@ export function initializeWorkspaces(repository, workRoot) {
     throw new Error("Factory workspaces must be outside the application checkout.");
   }
   if (existsSync(path.join(workspaceRoot, "state.json"))) throw new Error("Factory workspace state already exists; do not overwrite it.");
-  const state = { repository: root, base: git(root, "rev-parse", "HEAD").trim(), workspaces: [] };
+  const state = { project, repository: root, base: git(root, "rev-parse", "HEAD").trim(), workspaces: [] };
   mkdirSync(path.join(workspaceRoot, "worktrees"));
   writeState(workspaceRoot, state);
   return { base: state.base, workRoot: workspaceRoot };
+}
+
+export function reticleRole(file) {
+  if (/^\.changes\/[a-z0-9-]+\.md$/.test(file)) return "builder";
+  if (!/^(?:core\/src|engine\/src\/question|adapters\/realm\/browser\/src)\/(?:[\w-]+\/)*[\w.-]+\.ts$/.test(file)) return null;
+  if (file.endsWith(".test.ts")) return "test-author";
+  if (/\/(?:__tests__|tests?|fixtures?|generated)\/|\.(?:spec|test|fixture|d)\./.test(file)) return null;
+  return "builder";
 }
 
 export function resumeWorkspace(repository, workRoot) {
@@ -104,11 +113,13 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
       if (active.some((item) => item.files.some((claimed) => claimed.toLowerCase() === file.toLowerCase()))) {
         throw new Error(`Another active writer owns ${file}.`);
       }
-      if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
+      if (state.project === "reticle") {
+        if (reticleRole(file) !== role) throw new Error(`Outside Reticle ${role} scope: ${file}`);
+      } else if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
         throw new Error(`Builders may own only non-generated source files: ${file}`);
       }
       if (role === "test-author") {
-        if (!file.startsWith("tests/e2e/")) throw new Error(`Test authors may own only new regression files: ${file}`);
+        if (state.project !== "reticle" && !file.startsWith("tests/e2e/")) throw new Error(`Test authors may own only new regression files: ${file}`);
         const present = spawnSync("git", ["cat-file", "-e", `${state.base}:${file}`], { cwd: state.repository, encoding: "utf8" });
         if (present.error) throw present.error;
         if (present.status !== 0 && present.status !== 128) throw new Error(`Could not inspect baseline path: ${file}`);
@@ -210,13 +221,14 @@ export function cleanupWorkspaces(repository, workRoot, id) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  const repository = process.cwd();
+  const reticle = process.env.FACTORY_PROJECT === "reticle";
+  const repository = reticle ? path.join(process.cwd(), "factory-target") : process.cwd();
   const workRoot = process.env.FACTORY_WORK_ROOT;
   if (!workRoot || !path.isAbsolute(workRoot)) throw new Error("FACTORY_WORK_ROOT must name the trusted setup's absolute temporary directory.");
   const [command, id, role, ...files] = process.argv.slice(2);
   let result;
-  if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot);
-  else if (command === "resume" && !id) result = resumeWorkspace(repository, workRoot);
+  if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot, reticle ? "reticle" : "portfolio");
+  else if (command === "resume" && !id && !reticle) result = resumeWorkspace(repository, workRoot);
   else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
