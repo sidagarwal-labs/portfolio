@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T23:55:09.944Z",
+  "generatedAt": "2026-12-15T23:59:34.585Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 1003.86676,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -52,6 +52,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 49678381362,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-15T23:54:54Z",
+      "updatedAt": "2026-12-15T23:56:58Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153020774662,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153021547827,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153021865459,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Download container images"
+          ]
+        }
+      ]
+    },
     {
       "id": 49622976206,
       "attempt": 1,
@@ -698,6 +739,12 @@
       "jobs": []
     }
   ],
+  "localResearch": {
+    "id": "looped-compute-budget",
+    "repository": "sidagarwal-labs/looped-compute-budget",
+    "ticket": 177,
+    "enabled": true
+  },
   "projects": [
     {
       "id": "portfolio",
@@ -744,8 +791,8 @@
       },
       "budget": {
         "knownCredits": 1003.86676,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -756,6 +803,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 49678381362,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-15T23:54:54Z",
+          "updatedAt": "2026-12-15T23:56:58Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153020774662,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153021547827,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153021865459,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Download container images"
+              ]
+            }
+          ]
+        },
         {
           "id": 49622976206,
           "attempt": 1,
@@ -1479,7 +1567,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T23:55:12.751Z",
+        "checkedAt": "2026-12-15T23:59:36.920Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
