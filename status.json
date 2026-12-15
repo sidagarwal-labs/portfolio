@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T14:01:42.389Z",
+  "generatedAt": "2026-12-15T14:11:54.224Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -36,8 +36,8 @@
   },
   "budget": {
     "knownCredits": 935.16118,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -48,6 +48,33 @@
     }
   ],
   "runs": [
+    {
+      "id": 49559642368,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-15T14:11:08Z",
+      "updatedAt": "2026-12-15T14:11:15Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 152595515416,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Generate agentic run info"
+          ]
+        }
+      ]
+    },
     {
       "id": 49435110717,
       "attempt": 1,
@@ -754,8 +781,8 @@
       },
       "budget": {
         "knownCredits": 935.16118,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -766,6 +793,33 @@
         }
       ],
       "runs": [
+        {
+          "id": 49559642368,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-15T14:11:08Z",
+          "updatedAt": "2026-12-15T14:11:15Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 152595515416,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Generate agentic run info"
+              ]
+            }
+          ]
+        },
         {
           "id": 49435110717,
           "attempt": 1,
@@ -1496,7 +1550,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T14:01:44.434Z",
+        "checkedAt": "2026-12-15T14:11:56.152Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
