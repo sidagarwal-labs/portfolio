@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T22:24:07.471Z",
+  "generatedAt": "2026-12-15T22:39:40.364Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -708,31 +708,12 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 18.80235,
-      "detectionCredits": 0.974599,
-      "knownCredits": 19.776949,
-      "credits": 19.776949,
-      "models": [
-        {
-          "model": "claude-haiku-5.5",
-          "phase": "agent",
-          "requests": 1,
-          "credits": 0.09088
-        },
-        {
-          "model": "claude-haiku-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 0.974599
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 4,
-          "credits": 18.711470000000002
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": []
     },
     {
@@ -1484,31 +1465,12 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 18.80235,
-          "detectionCredits": 0.974599,
-          "knownCredits": 19.776949,
-          "credits": 19.776949,
-          "models": [
-            {
-              "model": "claude-haiku-5.5",
-              "phase": "agent",
-              "requests": 1,
-              "credits": 0.09088
-            },
-            {
-              "model": "claude-haiku-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 0.974599
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 4,
-              "credits": 18.711470000000002
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": []
         },
         {
@@ -1616,7 +1578,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T22:24:09.906Z",
+        "checkedAt": "2026-12-15T22:39:42.395Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
