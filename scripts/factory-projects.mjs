@@ -45,6 +45,12 @@ export function validateProjects(catalog) {
     repositories.add(project.repository);
   }
   if (!ids.has("portfolio")) throw new Error("The shared ledger must retain the portfolio.");
+  const local = catalog.localResearch;
+  if (local !== undefined && (local?.id !== "looped-compute-budget" ||
+      local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
+      ids.has(local.id) || repositories.has(local.repository))) {
+    throw new Error("Invalid local research order.");
+  }
   return catalog;
 }
 
@@ -131,7 +137,19 @@ export function admissionMetadata(metadata, { currentRunId, currentJob, requireC
   };
 }
 
-export function sharedSnapshot({ catalog, snapshots, now = Date.now() }) {
+// This is an opt-in signal for the local worker, never an Actions job or a paid admission.
+function researchOrder({ id, repository, ticket }, items, recurring) {
+  const orders = items.filter((item) => item.number === ticket);
+  const [order] = orders;
+  const labels = order?.labels?.map((label) => label.name) ?? [];
+  const enabled = recurring === true && orders.length === 1 && order.state === "open" &&
+    !order.pull_request && order.locked === false && order.user?.login === "sidagarwal-labs" &&
+    order.author_association === "OWNER" && labels.length === 2 &&
+    labels.includes("software-factory") && labels.includes(`factory-project:${id}`);
+  return { id, repository, ticket, enabled };
+}
+
+export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now() }) {
   validateProjects(catalog);
   if (!Array.isArray(snapshots) || snapshots.length !== catalog.projects.length ||
       snapshots.some((entry) => entry.policy.dailyLimit !== catalog.dailyLimit)) {
@@ -142,6 +160,7 @@ export function sharedSnapshot({ catalog, snapshots, now = Date.now() }) {
   const portfolio = snapshots[catalog.projects.findIndex((project) => project.id === "portfolio")];
   return {
     ...portfolio,
+    ...(catalog.localResearch ? { localResearch: researchOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
     generatedAt: new Date(now).toISOString(),
     budget: calculateBudget(runs, { now, limit: catalog.dailyLimit, windowComplete: snapshots.every((snapshot) => snapshot.budget.complete) }),
     runs: portfolio.runs.slice(0, 100),
@@ -215,7 +234,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
     }));
   }
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
-  const snapshot = sharedSnapshot({ catalog, snapshots });
+  const snapshot = sharedSnapshot({ catalog, snapshots, items });
   const pilot = snapshot.projects.find((project) => project.id === "mcp-typescript-sdk");
   if (!admissionProject && pilot?.policy.recurring && pilot.backlog.some((item) => item.number === pilotIssue) &&
       items.some((item) => item.number === pilotIssue && item.labels.some((label) => label.name === "factory-pilot-approved"))) {

@@ -100,6 +100,12 @@ export type FactoryProjectSnapshot = {
   backlog: FactoryBacklogItem[];
   runs: FactoryRun[];
 };
+export type ResearchOrder = {
+  id: "looped-compute-budget";
+  repository: "sidagarwal-labs/looped-compute-budget";
+  ticket: 177;
+  enabled: boolean;
+};
 export type FactorySnapshot = {
   version: 1;
   repository: "sidagarwal-labs/portfolio";
@@ -109,6 +115,7 @@ export type FactorySnapshot = {
   backlog: FactoryBacklogItem[];
   runs: FactoryRun[];
   projects?: FactoryProjectSnapshot[];
+  localResearch?: ResearchOrder;
 };
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -244,6 +251,10 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
       !date(value.generatedAt) || !isPolicy(value.policy) || !isBudget(value.budget) ||
       !Array.isArray(value.backlog) || !value.backlog.every(isBacklogItem) ||
       !Array.isArray(value.runs) || !value.runs.every(isRun)) return false;
+  const local = value.localResearch;
+  if (local !== undefined && (!record(local) || local.id !== "looped-compute-budget" ||
+      local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
+      typeof local.enabled !== "boolean" || (local.enabled && !value.policy.recurring))) return false;
   return value.projects === undefined || isProjectList(value.projects);
 }
 

@@ -1,6 +1,11 @@
 {
   "version": 1,
   "dailyLimit": 10000,
+  "localResearch": {
+    "id": "looped-compute-budget",
+    "repository": "sidagarwal-labs/looped-compute-budget",
+    "ticket": 177
+  },
   "projects": [
     {
       "id": "portfolio",

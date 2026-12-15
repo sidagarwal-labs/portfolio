@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
-import FactoryWorkshop from "./FactoryWorkshop";
+import FactoryWorkshop, { ResearchWorkshop } from "./FactoryWorkshop";
 import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
@@ -178,6 +178,8 @@ function FactoryPage() {
               </details>
             </FactoryWorkshop>
           ))}
+          {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
+            roomNumber={projectSnapshots.length + 1} unverified={unverified} />}
         </div>}
       </section>
 
