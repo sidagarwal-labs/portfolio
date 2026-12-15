@@ -20,7 +20,7 @@ on:
         description: Passing original draft checks and attestation (controller only)
         type: string
       factory_merge:
-        description: Exact proposed merge commit to revalidate (controller only)
+        description: Observed GitHub merge preview to revalidate (controller only)
         type: string
 
 permissions:
@@ -34,6 +34,7 @@ jobs:
     timeout-minutes: 15
     outputs:
       failed_report: ${{ steps.failed-report.outcome == 'success' }}
+      tested_tree: ${{ steps.integration.outputs.tree }}
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
       FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '' || inputs.factory_run != '' || inputs.factory_resume != '' || inputs.factory_merge != '')) }}
@@ -62,12 +63,13 @@ jobs:
               const target = deliveryTarget(context);
               const { data: head } = await github.rest.git.getCommit({ ...context.repo, commit_sha: target.head });
               if (pr.draft !== false || head.parents.length !== 1 || !eligibleProposal(pr, { ...target, originalBase: head.parents[0].sha }) ||
-                  pr.merge_commit_sha !== target.merge) throw new Error('The ready proposal or merge changed.');
+                  pr.mergeable !== true || pr.mergeable_state !== 'clean') throw new Error('The ready proposal or merge changed.');
             } else if (!factoryDraft(pr) || pr.base.sha !== context.sha || pr.head.sha !== process.env.HEAD_SHA) {
               throw new Error('Factory draft identity or revision changed.');
             }
 
       - name: Check out the exact draft merge without write credentials
+        id: integration
         if: github.event_name == 'workflow_dispatch' && env.FACTORY_PR == 'true'
         env:
           PR: ${{ inputs.factory_pr }}
@@ -75,15 +77,23 @@ jobs:
           AUTOMATIC_RUN: ${{ inputs.factory_run }}
           MERGE_SHA: ${{ inputs.factory_merge }}
         run: |
-          git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
-          test "$(git rev-parse FETCH_HEAD^1)" = "$FACTORY_BASE_SHA"
-          test "$(git rev-parse FETCH_HEAD^2)" = "$HEAD_SHA"
           if [ -n "$MERGE_SHA" ]; then
-            test "$(git rev-parse FETCH_HEAD)" = "$MERGE_SHA"
-          elif [ -n "$AUTOMATIC_RUN" ]; then
-            test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^2^{tree})"
+            git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$FACTORY_BASE_SHA"
+            merge=$(node --input-type=module -e '
+              import { prepareIntegration } from "./scripts/factory-delivery-evidence.mjs";
+              const { FACTORY_BASE_SHA: base, HEAD_SHA: head, MERGE_SHA: preview } = process.env;
+              console.log(prepareIntegration({ base, head, preview }).merge);')
+          else
+            git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
+            merge=$(git rev-parse FETCH_HEAD)
+            if [ -n "$AUTOMATIC_RUN" ]; then
+              test "$(git rev-parse FETCH_HEAD^{tree})" = "$(git rev-parse FETCH_HEAD^2^{tree})"
+            fi
           fi
-          git switch --detach FETCH_HEAD
+          test "$(git rev-parse "$merge^1")" = "$FACTORY_BASE_SHA"
+          test "$(git rev-parse "$merge^2")" = "$HEAD_SHA"
+          git switch --detach "$merge"
+          echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -163,6 +173,8 @@ jobs:
 
   attest:
     needs: test
+    outputs:
+      proof: ${{ steps.evidence.outputs.proof }}
     if: >-
       !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'failure' && needs.test.outputs.failed_report == 'true')) &&
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
@@ -196,37 +208,45 @@ jobs:
           SOURCE_RUN: ${{ inputs.factory_run }}
         run: gh run download "$SOURCE_RUN" --repo "$GITHUB_REPOSITORY" -n safe-outputs-items -n agent --dir "$RUNNER_TEMP/factory-proof"
       - name: Recompute the patch digest without checking out the proposal
+        id: evidence
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
           MERGE_SHA: ${{ inputs.factory_merge }}
+          TESTED_TREE: ${{ needs.test.outputs.tested_tree }}
           ORIGINAL_BASE: ${{ steps.origin.outputs.base }}
           PARENT: ${{ steps.origin.outputs.parent }}
           GH_TOKEN: ${{ github.token }}
         run: |
           if [ -n "$MERGE_SHA" ]; then
-            git fetch --no-tags --depth=3 origin "refs/pull/$PR/merge"
-            test "$(git rev-parse FETCH_HEAD)" = "$MERGE_SHA"
+            git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$GITHUB_SHA"
           else
             git fetch --no-tags --depth=2 origin "refs/pull/$PR/head"
             test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
             test "$(git rev-parse FETCH_HEAD^)" = "$ORIGINAL_BASE"
           fi
           node --input-type=module <<'JS'
-          import { prepareReturn, verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
+          import { appendFileSync } from "node:fs";
+          import { integrationProof, prepareIntegration, prepareReturn, verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
           const root = `${process.env.RUNNER_TEMP}/factory-proof`;
+          const { GITHUB_SHA: base, HEAD_SHA: head, MERGE_SHA: preview } = process.env;
+          const integration = preview ? prepareIntegration({ base, head, preview }) : null;
           const priorTree = process.env.PARENT ? await prepareReturn(JSON.parse(process.env.PARENT), root) : null;
           const digest = await verifyDeliveryEvidence(root, {
-            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.ORIGINAL_BASE, priorTree,
-            integration: process.env.MERGE_SHA ? { base: process.env.GITHUB_SHA, merge: process.env.MERGE_SHA } : null
+            number: Number(process.env.PR), head, base: process.env.ORIGINAL_BASE, priorTree, integration
           });
+          if (integration) {
+            const proof = integrationProof(integration, process.env.TESTED_TREE);
+            appendFileSync(process.env.GITHUB_OUTPUT, `proof=${JSON.stringify(proof)}\nmerge=${integration.merge}\n`);
+            console.log(`Verified current merge tree ${proof.tree} for ${base} and ${head}`);
+          }
           console.log(`Independent review verified for patch ${digest}`);
           JS
       - name: Verify candidate assertion failures
         if: needs.test.result == 'failure'
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ inputs.factory_merge || inputs.factory_head }}
+          HEAD_SHA: ${{ steps.evidence.outputs.merge || inputs.factory_head }}
         run: |
           gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n factory-assertions --dir "$RUNNER_TEMP/failed"
           node --input-type=module <<'JS'
@@ -291,8 +311,10 @@ jobs:
           persist-credentials: false
       - name: Recheck the reviewed merge, deliver and confirm Pages
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PROOF: ${{ needs.attest.outputs.proof }}
         with:
           script: |
             const { deliveryTarget, deliverPortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            const result = await deliverPortfolio(github, deliveryTarget(context));
+            const result = await deliverPortfolio(github, { ...deliveryTarget(context), proof: JSON.parse(process.env.PROOF) });
             core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);

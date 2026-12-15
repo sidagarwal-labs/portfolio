@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointReturn, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointReturn, integrationProof, prepareIntegration, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle } from "../factory-reticle-check.mjs";
 
@@ -114,9 +114,26 @@ test("delivery binds the published commit and independent verdict to the actual 
   f.git("add", "src/two.ts");
   commit("Unrelated change to main");
   const current = f.git("rev-parse", "HEAD").trim();
+  const preview = f.git("commit-tree", `${head}^{tree}`, "-p", base, "-p", head, "-m",
+    "Cached test merge\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>").trim();
+  f.git("fetch", ".", preview);
+  const rebuild = (args) => prepareIntegration({ base: current, head, preview, ...args }, f.repository);
+  assert.throws(() => rebuild({ head: current }), /parents/);
+  assert.throws(() => rebuild({ preview: current }), /history/);
+  const rebuilt = rebuild();
+  assert.equal(f.git("rev-parse", "HEAD").trim(), current);
+  assert.equal(await verifyDeliveryEvidence(f.workRoot, { ...target, integration: rebuilt }, f.repository), patchDigest);
+  assert.throws(() => integrationProof(rebuilt, f.git("rev-parse", `${preview}^{tree}`).trim(), f.repository), /tested tree/);
   f.git("merge", "--no-ff", "--no-commit", head);
   commit("Test exact integration");
   const integration = { base: current, merge: f.git("rev-parse", "HEAD").trim() };
+  const tree = f.git("rev-parse", "HEAD^{tree}").trim();
+  const entries = ["src/one.ts", "tests/e2e/fix.spec.ts"].map((file) => ({
+    path: file, type: "blob", mode: "100644", sha: f.git("rev-parse", `${head}:${file}`).trim()
+  }));
+  assert.deepEqual(integrationProof(rebuilt, tree, f.repository), { tree, entries, preview, staleBase: base });
+  f.git("fetch", ".", integration.merge);
+  assert.deepEqual(integrationProof(rebuild(), tree, f.repository), { tree, preview: integration.merge });
   assert.equal(await verifyDeliveryEvidence(f.workRoot, { ...target, integration }, f.repository), patchDigest);
   await assert.rejects(verifyDeliveryEvidence(f.workRoot, { ...target, integration: { ...integration, base } }, f.repository), /parents/);
   f.git("switch", "-qc", "changed-integration", current);

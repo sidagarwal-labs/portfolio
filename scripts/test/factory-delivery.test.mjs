@@ -23,7 +23,7 @@ const recovery = deliveryTarget({ ...context, runId: 34, payload: { ...context.p
 
 async function release(github, pause) {
   await promotePortfolio(github, target);
-  return deliverPortfolio(github, recovery, pause);
+  return deliverPortfolio(github, { ...recovery, proof: { preview, tree } }, pause);
 }
 
 function fixture() {
@@ -313,11 +313,69 @@ test("a newer main is preserved by shipping only the freshly validated two-paren
   const plan = await deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
   assert.equal(plan.request.inputs.factory_merge, preview);
   const resumed = deliveryTarget({ ...context, sha: newer, runId: 34, payload: { ...context.payload, inputs: plan.request.inputs } });
-  await deliverPortfolio(f.github, resumed, () => {});
+  await deliverPortfolio(f.github, { ...resumed, proof: { preview, tree: combined } }, () => {});
   assert.deepEqual(f.calls.map(([action]) => action), ["prepare", "merge", "deploy"]);
   assert.equal(f.calls[0][1].tree, combined);
   assert.deepEqual(f.calls[0][1].parents, [newer, head]);
   assert.deepEqual(f.calls[1][1].refUpdates.map((ref) => ref.beforeOid), [head, newer]);
+});
+
+test("a clean but outdated GitHub preview triggers integration on current main, never publication of the cached tree", async () => {
+  const f = fixture();
+  const current = "7".repeat(40);
+  const combined = "6".repeat(40);
+  const staleBase = "5".repeat(40);
+  const baseTree = "4".repeat(40);
+  const entries = [{ path: "src/one.ts", mode: "100644", type: "blob", sha: "3".repeat(40) }];
+  f.pr.draft = false;
+  f.main.commit = { sha: current, commit: { tree: { sha: baseTree } } };
+  f.fresh.forEach((job) => { job.head_sha = current; });
+  f.decision.potentialMergeCommit.parents.nodes[0].oid = staleBase;
+  const get = f.github.rest.git.getCommit;
+  f.github.rest.git.getCommit = (args) => args.commit_sha === preview
+    ? { data: { sha: preview, parents: [{ sha: staleBase }, { sha: head }], tree: { sha: tree } } } : get(args);
+  const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  f.github.rest.repos.compareCommits = () => ({ data: { status: "diverged" } });
+  assert.equal((await plan()).request, undefined);
+  f.github.rest.repos.compareCommits = ({ base, head }) => {
+    assert.deepEqual([base, head], [staleBase, current]);
+    return { data: { status: "ahead", merge_base_commit: { sha: staleBase } } };
+  };
+  const ready = await plan();
+  assert.equal(ready.status.state, "ready");
+  const request = deliveryTarget({ ...context, sha: current, runId: 34, payload: { ...context.payload, inputs: ready.request.inputs } });
+  const proof = { preview, staleBase, tree: combined, entries };
+  const deliver = () => deliverPortfolio(f.github, { ...request, proof }, () => {});
+  await assert.rejects(deliverPortfolio(f.github, request), /revalidated/);
+  f.decision.potentialMergeCommit.parents.nodes[0].oid = base;
+  await assert.rejects(deliver(), /Revision/);
+  f.decision.potentialMergeCommit.parents.nodes[0].oid = staleBase;
+  f.github.rest.git.createTree = () => ({ data: { sha: tree } });
+  await assert.rejects(deliver(), /tree/i);
+  assert.deepEqual(f.calls, []);
+  f.github.rest.git.createTree = (args) => {
+    assert.equal(args.base_tree, baseTree);
+    assert.deepEqual(args.tree, entries);
+    return { data: { sha: combined } };
+  };
+  await deliver();
+  assert.deepEqual(f.calls.map(([action]) => action), ["prepare", "merge", "deploy"]);
+  assert.deepEqual(f.calls[0][1].parents, [current, head]);
+  assert.equal(f.calls[0][1].tree, combined);
+});
+
+test("a preview refreshed during independent verification must have the exact tested tree", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  f.decision.potentialMergeCommit.oid = "2".repeat(40);
+  const proof = { preview, staleBase: "3".repeat(40), tree };
+  const deliver = () => deliverPortfolio(f.github, { ...recovery, proof }, () => {});
+  f.decision.potentialMergeCommit.tree.oid = "4".repeat(40);
+  await assert.rejects(deliver(), /Revision/);
+  assert.deepEqual(f.calls, []);
+  f.decision.potentialMergeCommit.tree.oid = tree;
+  await deliver();
+  assert.equal(f.calls[0][1].tree, tree);
 });
 
 test("a race with main during checkout allows one new integration, never retrying a failed test or issuing a third run", async () => {

@@ -163,8 +163,15 @@ export async function deliveryPlan(github, items) {
   }
   if (pr.mergeable !== true || pr.mergeable_state !== "clean" || !sha.test(pr.merge_commit_sha)) return status("held");
   const { data: merge } = await github.rest.git.getCommit({ ...repo, commit_sha: pr.merge_commit_sha });
-  if (merge.parents.length !== 2 || merge.parents[0].sha !== main.commit.sha || merge.parents[1].sha !== target.head) {
-    return status("checks", { runId: initial.id });
+  if (merge.sha !== pr.merge_commit_sha || merge.parents.length !== 2 || merge.parents[1].sha !== target.head ||
+      !sha.test(merge.parents[0].sha)) return status("held");
+  const previewBase = merge.parents[0].sha;
+  if (previewBase !== main.commit.sha) {
+    // Even a clean PR can retain a cached merge ref. Only rebuild forward along main.
+    const { data: comparison } = await github.rest.repos.compareCommits({
+      ...repo, base: previewBase, head: main.commit.sha, per_page: 1
+    });
+    if (comparison.status !== "ahead" || comparison.merge_base_commit?.sha !== previewBase) return status("held");
   }
   return {
     ...status("ready", { runId: initial.id }),
