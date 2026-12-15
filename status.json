@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T04:53:53.787Z",
+  "generatedAt": "2026-12-15T05:09:11.039Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -1535,6 +1535,69 @@
       }
     },
     {
+      "id": "reticle",
+      "name": "Reticle",
+      "repository": "sidagarwal-labs/reticle",
+      "upstream": "reticlehq/reticle",
+      "mode": "staged-repair",
+      "baseline": "5cc4fd9a8a222d440e1412fe57a685a6ae8dc1d1",
+      "policy": {
+        "recurring": true,
+        "dailyLimit": 10000,
+        "jobLimit": 500,
+        "detectionLimit": 30,
+        "roles": [
+          {
+            "role": "reticle-coordinator",
+            "model": "claude-opus-5.5"
+          },
+          {
+            "role": "reticle-test-author",
+            "model": "claude-sonnet-5.5"
+          },
+          {
+            "role": "reticle-builder",
+            "model": "claude-sonnet-5.5"
+          },
+          {
+            "role": "reticle-reviewer",
+            "model": "claude-opus-5.5"
+          }
+        ]
+      },
+      "budget": {
+        "knownCredits": 0,
+        "complete": true,
+        "state": "below-limit",
+        "nextEligibleAt": null
+      },
+      "backlog": [
+        {
+          "number": 170,
+          "title": "[factory pilot] Reticle: verify the fork and prepare live form-value checks",
+          "kind": "issues"
+        }
+      ],
+      "runs": [],
+      "workOrder": {
+        "ticket": 170,
+        "candidate": 2271,
+        "checkedAt": "2026-12-15T05:09:13.009Z",
+        "baselineRun": 49468593479,
+        "check": {
+          "id": 49468593479,
+          "status": "in_progress",
+          "createdAt": "2026-12-15T05:08:41Z"
+        },
+        "state": "checking",
+        "discovery": {
+          "checked": 5,
+          "complete": true,
+          "leads": []
+        }
+      }
+    },
+    {
       "id": "mcp-typescript-sdk",
       "name": "MCP TypeScript SDK",
       "repository": "sidagarwal-labs/typescript-sdk",
@@ -1542,7 +1605,7 @@
       "mode": "staged-review",
       "baseline": "afbf9de8303246c7af7a60fa5baa5c85fe6e20db",
       "policy": {
-        "recurring": true,
+        "recurring": false,
         "dailyLimit": 10000,
         "jobLimit": 150,
         "detectionLimit": 30,
@@ -1559,7 +1622,8 @@
             "role": "scout",
             "model": "claude-haiku-5.5"
           }
-        ]
+        ],
+        "paused": true
       },
       "budget": {
         "knownCredits": 0,
