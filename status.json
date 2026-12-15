@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T04:23:36.082Z",
+  "generatedAt": "2026-12-15T04:38:37.024Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -1698,15 +1698,7 @@
           "modelsComplete": false,
           "jobs": []
         }
-      ],
-      "scout": {
-        "issue": 146,
-        "commentId": 7713587528,
-        "state": "watching",
-        "checkedAt": "2026-12-15T03:07:01.463Z",
-        "checked": 10,
-        "candidate": null
-      }
+      ]
     }
   ]
 }
