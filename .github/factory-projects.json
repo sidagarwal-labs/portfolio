@@ -12,8 +12,21 @@
       "roles": ["coordinator", "thinker", "builder", "test-author", "reviewer", "scout"]
     },
     {
+      "id": "reticle",
+      "name": "Reticle",
+      "repository": "sidagarwal-labs/reticle",
+      "upstream": "reticlehq/reticle",
+      "workflow": "reticle-factory.lock.yml",
+      "mode": "staged-repair",
+      "baseline": "5cc4fd9a8a222d440e1412fe57a685a6ae8dc1d1",
+      "ticket": 170,
+      "candidate": 2271,
+      "roles": ["reticle-coordinator", "reticle-test-author", "reticle-builder", "reticle-reviewer"]
+    },
+    {
       "id": "mcp-typescript-sdk",
       "name": "MCP TypeScript SDK",
+      "paused": true,
       "repository": "sidagarwal-labs/typescript-sdk",
       "upstream": "modelcontextprotocol/typescript-sdk",
       "workflow": "mcp-sdk-factory.lock.yml",

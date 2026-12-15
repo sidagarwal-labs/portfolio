@@ -1,5 +1,12 @@
 # MCP TypeScript SDK: supervised pilot adapter
 
+**Paused.** The project catalog stops scouting and paid admission, and the
+pilot approval label is removed from [Portfolio #146](https://github.com/sidagarwal-labs/portfolio/issues/146).
+Keep the workflow registered: the reporting CLI needs its name to retrieve
+historic usage for the shared budget. No old candidate or command is pending.
+To resume, review the pin, clear the catalog pause and restore the ticket's
+`factory-pilot-approved` label. The remaining instructions apply only then.
+
 The allowlisted checkout is the public owned fork
 [`sidagarwal-labs/typescript-sdk`](https://github.com/sidagarwal-labs/typescript-sdk),
 not an upstream write destination. The initial baseline is pinned in the

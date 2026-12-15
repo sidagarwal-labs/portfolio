@@ -4,6 +4,7 @@ export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
 type FactoryPolicy = {
   recurring: boolean;
+  paused?: boolean;
   autoMerge?: boolean;
   dailyLimit: number;
   jobLimit: number;
@@ -32,6 +33,21 @@ export type PilotScout = {
   candidate: number | null;
   runId?: number;
 };
+const reticleStates = [
+  "pending", "checking", "baseline-failed", "fork-changed", "held", "incomplete", "claim", "approval",
+  "approved", "busy", "building", "build-failed", "submitted", "validating", "validation-failed", "review", "paused"
+] as const;
+export type ReticleWorkOrder = {
+  ticket: number;
+  candidate: number;
+  checkedAt: string;
+  state: typeof reticleStates[number];
+  baselineRun?: number;
+  runId?: number;
+  validationRun?: number;
+  check?: { id: number; status: string; createdAt: string };
+  discovery?: { checked: number; complete: boolean; leads: { number: number; invited: boolean }[] };
+};
 type LearningBrief = {
   focus: string;
   outcomes: { number: number; outcome: "merged" | "resolved" | "declined" }[];
@@ -58,9 +74,10 @@ export type FactoryProjectSnapshot = {
   name: string;
   repository: string;
   upstream: string | null;
-  mode: "reviewed-repair" | "staged-review";
+  mode: "reviewed-repair" | "staged-review" | "staged-repair";
   baseline?: string;
   scout?: PilotScout;
+  workOrder?: ReticleWorkOrder;
   repair?: RepairStatus;
   learning?: LearningBrief;
   policy: FactoryPolicy;
@@ -89,6 +106,7 @@ const repositoryName = (value: unknown): value is string => typeof value === "st
 
 function isPolicy(value: unknown): value is FactoryPolicy {
   return record(value) && typeof value.recurring === "boolean" &&
+    (value.paused === undefined || value.paused === false || (value.paused === true && !value.recurring)) &&
     (value.autoMerge === undefined || typeof value.autoMerge === "boolean") &&
     numeric(value.dailyLimit) && value.dailyLimit > 0 && numeric(value.jobLimit) && numeric(value.detectionLimit) &&
     Array.isArray(value.roles) && value.roles.every((role: unknown) =>
@@ -140,15 +158,38 @@ function isRepair(value: unknown): value is RepairStatus {
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
 }
 
+function isWorkOrder(value: unknown): value is ReticleWorkOrder {
+  if (!record(value) || value.ticket !== 170 || value.candidate !== 2271 || !date(value.checkedAt) ||
+      !reticleStates.some((state) => state === value.state) ||
+      ![value.baselineRun, value.runId, value.validationRun].every((run) => run === undefined || id(run))) return false;
+  const scan = value.discovery;
+  if (scan !== undefined && !(record(scan) && numeric(scan.checked) && Number.isInteger(scan.checked) && scan.checked <= 5 &&
+      typeof scan.complete === "boolean" && Array.isArray(scan.leads) && scan.leads.length <= scan.checked &&
+      scan.leads.every((lead: unknown) => record(lead) && id(lead.number) && typeof lead.invited === "boolean"))) return false;
+  if (!["pending", "fork-changed", "paused"].includes(String(value.state)) && !id(value.baselineRun)) return false;
+  if (["building", "submitted", "build-failed", "validating", "validation-failed", "review"].includes(String(value.state)) &&
+      !id(value.runId)) return false;
+  if (value.state === "checking" || value.state === "validating") {
+    return record(value.check) && id(value.check.id) && date(value.check.createdAt) &&
+      value.check.id === (value.state === "checking" ? value.baselineRun : value.validationRun) &&
+      typeof value.check.status === "string" && ["queued", "in_progress", "waiting", "pending", "requested"].includes(value.check.status);
+  }
+  if (value.check !== undefined) return false;
+  if (value.state === "review" || value.state === "validation-failed") return id(value.runId) && id(value.validationRun);
+  return true;
+}
+
 function isProject(value: unknown): value is FactoryProjectSnapshot {
   return record(value) && typeof value.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.id) &&
     typeof value.name === "string" && repositoryName(value.repository) &&
     (value.upstream === null || repositoryName(value.upstream)) &&
-    (value.mode === "reviewed-repair" || value.mode === "staged-review") &&
+    (value.mode === "reviewed-repair" || value.mode === "staged-review" || (value.mode === "staged-repair" &&
+      value.id === "reticle" && value.repository === "sidagarwal-labs/reticle" && value.upstream === "reticlehq/reticle")) &&
     (value.baseline === undefined || (typeof value.baseline === "string" && /^[a-f0-9]{40}$/.test(value.baseline))) &&
     isPolicy(value.policy) && isBudget(value.budget) &&
     Array.isArray(value.backlog) && value.backlog.every(isBacklogItem) &&
-    (value.scout === undefined || (value.id === "mcp-typescript-sdk" && value.mode === "staged-review" &&
+    (value.workOrder === undefined || (value.mode === "staged-repair" && value.policy.recurring && isWorkOrder(value.workOrder))) &&
+    (value.scout === undefined || (!value.policy.paused && value.id === "mcp-typescript-sdk" && value.mode === "staged-review" &&
       value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
       value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&
     (value.learning === undefined || (value.id === "portfolio" && isLearningBrief(value.learning))) &&

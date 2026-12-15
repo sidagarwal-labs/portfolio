@@ -32,7 +32,7 @@ async function publication(root, name) {
   return results[0];
 }
 
-async function session(root) {
+export async function session(root) {
   const sessions = path.join(root, "sandbox", "agent", "logs", "copilot-session-state");
   const dirs = (await readdir(sessions, { withFileTypes: true })).filter((entry) => entry.isDirectory());
   if (dirs.length !== 1) throw new Error("Expected a single factory agent session.");
@@ -40,7 +40,7 @@ async function session(root) {
 }
 
 // Use the reviewer's own final message, never a verdict copied into the PR by the coordinator.
-async function* specialistResults(events) {
+async function* specialistResults(events, prefix = "factory-") {
   const agents = new Map();
   let shutdown = false;
   for await (const { type, data, agentId } of events) {
@@ -48,13 +48,15 @@ async function* specialistResults(events) {
     if (type === "session.shutdown") shutdown = true;
     if (type === "subagent.started") {
       if (!agentId || agents.has(agentId) || !data.toolCallId) throw new Error("Ambiguous specialist identity.");
-      agents.set(agentId, { role: data.agentName, call: data.toolCallId });
+      const name = data.agentName;
+      const role = name.startsWith(prefix) ? `factory-${name.slice(prefix.length)}` : null;
+      agents.set(agentId, { role, name, call: data.toolCallId });
     }
     const agent = agents.get(agentId);
     if (!agent) continue;
     if (type === "assistant.message" && agent.role === "factory-reviewer") agent.message = data.content;
     if (type !== "subagent.completed") continue;
-    if (agent.done || agent.role !== data.agentName || agent.call !== data.toolCallId) throw new Error("Mismatched specialist completion.");
+    if (agent.done || agent.name !== data.agentName || agent.call !== data.toolCallId) throw new Error("Mismatched specialist completion.");
     agent.done = true;
     if (agent.role === "factory-reviewer") {
       const verdicts = agent.message?.trim().split(/\r?\n/).filter((line) => line.startsWith("FACTORY_REVIEW ")) ?? [];
@@ -70,10 +72,10 @@ async function* specialistResults(events) {
   if (!shutdown || [...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
 }
 
-export async function verifySpecialists(events, digest) {
+export async function verifySpecialists(events, digest, prefix) {
   const completed = new Set();
   let approved = false;
-  for await (const result of specialistResults(events)) {
+  for await (const result of specialistResults(events, prefix)) {
     if (result.interrupted) throw new Error("Interrupted specialist session.");
     completed.add(result.role);
     if (result.role === "factory-builder" || result.role === "factory-test-author") approved = false;

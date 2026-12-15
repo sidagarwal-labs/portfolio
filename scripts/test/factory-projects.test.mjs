@@ -93,9 +93,11 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
     number: 23, state: "open", pull_request: false,
     labels: [{ name: "software-factory" }, { name: "factory-project:mcp-typescript-sdk" }, { name: "factory-pilot-approved" }]
   };
-  assert.equal(selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [item] }).repository, "sidagarwal-labs/typescript-sdk");
-  assert.throws(() => selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, labels: item.labels.slice(0, 2) }] }), /explicitly approved/);
-  assert.throws(() => selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, state: "closed" }] }), /explicitly approved/);
+  const active = { ...catalog, projects: catalog.projects.map((p) => ({ ...p, paused: false })) };
+  assert.throws(() => selectPilot({ catalog, projectId: "mcp-typescript-sdk", issue: "23", items: [item] }), /paused/);
+  assert.equal(selectPilot({ catalog: active, projectId: "mcp-typescript-sdk", issue: "23", items: [item] }).repository, "sidagarwal-labs/typescript-sdk");
+  assert.throws(() => selectPilot({ catalog: active, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, labels: item.labels.slice(0, 2) }] }), /explicitly approved/);
+  assert.throws(() => selectPilot({ catalog: active, projectId: "mcp-typescript-sdk", issue: "23", items: [{ ...item, state: "closed" }] }), /explicitly approved/);
   assert.throws(() => selectPilot({ catalog, projectId: "portfolio", issue: "23", items: [item] }), /not allowlisted/);
 });
 
@@ -213,14 +215,18 @@ test("shared admission excludes only positively identified not-started runs that
 test("shared ledger sums all allowlisted projects and fails closed on missing coverage or duplicate run IDs", () => {
   const portfolio = projectSnapshot("portfolio", 100, 2);
   const oss = projectSnapshot("mcp-typescript-sdk", 101, 3);
-  const result = sharedSnapshot({ catalog, snapshots: [portfolio, oss], now });
-  assert.equal(result.budget.knownCredits, 5);
+  const reticle = projectSnapshot("reticle", 102, 7);
+  const result = sharedSnapshot({ catalog, snapshots: [portfolio, reticle, oss], now });
+  assert.equal(result.budget.knownCredits, 12);
   assert.equal(result.budget.state, "below-limit");
   assert.equal(result.budget.complete, true);
-  assert.equal(result.projects.length, 2);
-  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio] }), /Every allowlisted/);
-  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, projectSnapshot("mcp-typescript-sdk", 100)] }), /Duplicate/);
-  assert.equal(sharedSnapshot({ catalog, snapshots: [portfolio, { ...oss, budget: { ...oss.budget, complete: false } }] }).budget.complete, false);
+  const sdk = result.projects.find((p) => p.id === "mcp-typescript-sdk");
+  assert.equal(sdk.policy.paused, true);
+  assert.equal(sdk.policy.recurring, false);
+  assert.equal(sdk.runs[0].credits, 3);
+  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, oss] }), /Every allowlisted/);
+  assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, reticle, projectSnapshot("mcp-typescript-sdk", 100)] }), /Duplicate/);
+  assert.equal(sharedSnapshot({ catalog, snapshots: [portfolio, reticle, { ...oss, budget: { ...oss.budget, complete: false } }] }).budget.complete, false);
 });
 
 test("successful workflows with queued inference jobs are counted as zero only when both jobs are verified skipped", () => {

@@ -200,6 +200,57 @@ test("the scout asks the owner only about a fresh lead and sends them to the exa
   await expect(room).not.toContainText("/factory approve-sdk");
 });
 
+test("Reticle checks and the paused SDK are distinct from paid work and expose only current owner actions", async ({ page }) => {
+  const sdk = { ...pilot, policy: { ...policy, recurring: false, paused: true } };
+  const reticle: FactoryProjectSnapshot = {
+    ...portfolio, id: "reticle", name: "Reticle", mode: "staged-repair", repository: "sidagarwal-labs/reticle",
+    upstream: "reticlehq/reticle", baseline: "a".repeat(40), runs: [],
+    backlog: [{ number: 170, kind: "issues", title: "Reticle work order" }]
+  };
+  const base = { ticket: 170, candidate: 2271, checkedAt: now.toISOString(), baselineRun: 440,
+    discovery: { checked: 5, complete: true, leads: [{ number: 3001, invited: false }] } };
+  const show = async (order: NonNullable<FactoryProjectSnapshot["workOrder"]>) => {
+    await page.route(snapshotUrl, (route) => route.fulfill({
+      json: { ...snapshot, projects: [portfolio, { ...reticle, workOrder: order }, sdk] }
+    }));
+  };
+  await show({ ...base, state: "checking", check: { id: 440, createdAt: now.toISOString(), status: "in_progress" } });
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("./factory");
+  const work = page.getByRole("region", { name: "Active work" });
+  const room = page.locator('.factory-project[data-mode="staged-repair"]');
+  const paused = page.locator('.factory-project[data-mode="staged-review"]');
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  await expect(work).toContainText("Reticle · Fork baseline");
+  await expect(work).toContainText("no AI credits");
+  await expect(work.getByRole("link", { name: "Run 440" })).toHaveAttribute("href", /\/actions\/runs\/440$/);
+  await expect(room.locator(".factory-project__summary")).toContainText("Checking fork");
+  await expect(room.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  await expect(paused.locator(".factory-workshop__state")).toHaveText("Paused");
+  await expect(paused.locator(".factory-worker").first()).toHaveCSS("animation-name", "none");
+  await paused.locator(".factory-project__summary").click();
+  await expect(paused).not.toContainText(/Auto scout|approve-sdk|Watching|Manual only/);
+  await expect(paused.getByRole("link", { name: /Run 48672681820/ })).toBeVisible();
+  await room.locator(".factory-project__summary").click();
+  await expect(room.getByRole("link", { name: "reticlehq/reticle#3001" })).toHaveAttribute("href", "https://github.com/reticlehq/reticle/issues/3001");
+  await expect(room).not.toContainText("Automatic delivery");
+  await show({ ...base, state: "claim" });
+  await refresh.click();
+  await expect(room).toContainText("Claim first");
+  await expect(work).toContainText("No active runs");
+  await expect(room).not.toContainText("/factory build-reticle");
+  await show({ ...base, state: "approval" });
+  await refresh.click();
+  await expect(room).toContainText("/factory build-reticle 2271");
+  await expect(room.getByRole("link", { name: "Portfolio #170" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/170");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await refresh.click();
+  await expect(room).toContainText("Unverified");
+  await expect(room).not.toContainText("/factory build-reticle");
+});
+
 test("learning shows reviewed evidence as a suggestion, never a live assignment", async ({ page }) => {
   const learning = { focus: "mobile layout", outcomes: [{ number: 158, outcome: "merged" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning }] } }));
