@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T18:50:59.129Z",
+  "generatedAt": "2026-12-15T19:06:19.304Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -36,12 +36,39 @@
   },
   "budget": {
     "knownCredits": 935.16118,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 49622976206,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-15T19:05:53Z",
+      "updatedAt": "2026-12-15T19:05:53Z",
+      "status": "queued",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 152823030968,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Set up job"
+          ]
+        }
+      ]
+    },
     {
       "id": 49559642368,
       "attempt": 1,
@@ -808,12 +835,39 @@
       },
       "budget": {
         "knownCredits": 935.16118,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 49622976206,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-15T19:05:53Z",
+          "updatedAt": "2026-12-15T19:05:53Z",
+          "status": "queued",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 152823030968,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Set up job"
+              ]
+            }
+          ]
+        },
         {
           "id": 49559642368,
           "attempt": 1,
@@ -1608,7 +1662,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T18:51:00.978Z",
+        "checkedAt": "2026-12-15T19:06:21.304Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
