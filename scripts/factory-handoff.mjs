@@ -11,6 +11,8 @@ const sha = /^[a-f0-9]{40}$/;
 const id = (value) => Number.isSafeInteger(value) && value > 0;
 const marker = (head) => `<!-- factory-handoff:${head} -->`;
 const activity = (run) => ({ id: run.id, status: run.status, createdAt: run.created_at });
+const needsApproval = (run) => run.actor?.login === bot && run.run_attempt === 1 &&
+  run.status === "completed" && run.conclusion === "action_required";
 
 // A PR event and the trusted dispatch are different workflow runs. The
 // former may be waiting for GitHub approval with no check runs at all.
@@ -19,15 +21,22 @@ async function nativeCheck(github, { number, head, originalBase }) {
     ...repo, workflow_id: workflow, event: "pull_request", head_sha: head, per_page: 100
   });
   if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete PR workflow evidence.");
-  const [run] = data.workflow_runs;
-  const pr = run?.pull_requests?.[0];
-  if (data.total_count !== 1 || !id(run?.id) || !id(run.repository?.id) || run.event !== "pull_request" || run.actor?.login !== bot ||
-      run.repository?.full_name !== repository || run.head_repository?.full_name !== repository ||
-      run.path !== `.github/workflows/${workflow}` || run.head_sha !== head || run.pull_requests?.length !== 1 ||
-      pr?.number !== number || pr.head?.sha !== head || pr.head.ref !== run.head_branch ||
-      !run.head_branch?.startsWith("factory/") || pr.base?.ref !== "main" || pr.base.sha !== originalBase ||
-      pr.head.repo?.id !== run.repository.id || pr.base.repo?.id !== run.repository.id) return null;
-  return run;
+  if (data.workflow_runs.some((run) => !run.pull_requests?.length)) return null;
+  const runs = data.workflow_runs.filter((run) => run.pull_requests.some((pr) => pr.number === number));
+  if (!runs.some((run) => run.actor?.login === bot)) return null;
+  for (const run of runs) {
+    const [pr] = run.pull_requests;
+    if (!id(run.id) || !id(run.repository?.id) || run.event !== "pull_request" ||
+        run.repository.full_name !== repository || run.head_repository?.full_name !== repository ||
+        run.path !== `.github/workflows/${workflow}` || run.head_sha !== head || run.pull_requests.length !== 1 ||
+        pr.head?.sha !== head || pr.head.ref !== run.head_branch || !run.head_branch?.startsWith("factory/") ||
+        pr.base?.ref !== "main" || pr.base.sha !== originalBase ||
+        pr.head.repo?.id !== run.repository.id || pr.base.repo?.id !== run.repository.id) return null;
+  }
+  // Opening, labeling and promoting can produce distinct runs for one head.
+  // An unrelated PR sharing the commit cannot supply or receive approval.
+  return runs.find((r) => r.status === "completed" && r.conclusion !== "success" && !needsApproval(r)) ??
+    runs.find(needsApproval) ?? runs.find((r) => r.status !== "completed") ?? runs[0];
 }
 
 export async function verifyHandoff(github, target) {
@@ -49,7 +58,7 @@ export async function externalGate(github, target) {
   if (decisions.some((review) => review.state === "CHANGES_REQUESTED")) return { state: "held" };
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
-  const approval = native.status === "completed" && native.conclusion === "action_required" && native.run_attempt === 1;
+  const approval = needsApproval(native);
   const missing = !reviews.length;
   const notice = comments.some((c) => c.user?.login === bot && c.body.includes(marker(head)));
   const requestedBy = (login) => comments.some((c) => c.user?.login === login && c.body.trim() === "@codex review");
@@ -88,8 +97,8 @@ export async function requestHandoff(github, order, delegated) {
   const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
   if (approval && delegated) {
     const native = await nativeCheck(github, order);
-    if (native?.id !== approval || native.head_branch !== pr.head.ref || native.run_attempt !== 1 || native.status !== "completed" ||
-        native.conclusion !== "action_required" || (await runJobs(github, approval)).length) {
+    if (native?.id !== approval || native.head_branch !== pr.head.ref || !needsApproval(native) ||
+        (await runJobs(github, approval)).length) {
       throw new Error("Not an unstarted, approval-required Portfolio test run.");
     }
     await github.request("POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve", { ...repo, run_id: approval });

@@ -274,6 +274,34 @@ test("delegated handoff approves only the pinned, unstarted bot test, and never 
   await assert.rejects(handoff, /changed/);
 });
 
+test("same-head opened and ready checks can both pass, but neither can hide a missing approval, failure or pending check", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  const ready = { ...f.native, id: 89, actor: { login: "sidagarwal-labs" }, run_attempt: 1 };
+  const other = { ...ready, id: 90, conclusion: "action_required", pull_requests: [{ number: 99 }] };
+  const list = f.github.rest.actions.listWorkflowRuns;
+  f.github.rest.actions.listWorkflowRuns = (args) => args.event === "pull_request"
+    ? { data: { total_count: 3, workflow_runs: [other, ready, f.native] } } : list(args);
+  const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  assert.equal((await plan()).status.state, "ready");
+  f.native.conclusion = "action_required";
+  f.native.run_attempt = 1;
+  assert.equal((await plan()).handoff.approval, f.native.id);
+  ready.conclusion = "failure";
+  assert.equal((await plan()).status.state, "held");
+  f.native.conclusion = "success";
+  ready.status = "in_progress";
+  ready.conclusion = null;
+  assert.equal((await plan()).status.state, "checks");
+  ready.status = "completed";
+  ready.conclusion = "action_required";
+  assert.equal((await plan()).handoff, undefined);
+  ready.conclusion = "success";
+  ready.pull_requests = [];
+  assert.equal((await plan()).status.state, "held");
+  assert.deepEqual(f.calls, []);
+});
+
 test("a newer main is preserved by shipping only the freshly validated two-parent merge tree", async () => {
   const f = fixture();
   const newer = "7".repeat(40);
