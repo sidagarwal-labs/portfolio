@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T18:20:37.470Z",
+  "generatedAt": "2026-12-15T18:35:47.992Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,13 +40,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 169,
-      "title": "[factory] Keep keyboard focus on the view switcher after choosing a view",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 49559642368,
@@ -818,13 +812,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 169,
-          "title": "[factory] Keep keyboard focus on the view switcher after choosing a view",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 49559642368,
@@ -1550,19 +1538,13 @@
           "jobs": []
         }
       ],
-      "delivery": {
-        "number": 169,
-        "state": "validating",
-        "runId": 49613563934,
-        "check": {
-          "id": 49613563934,
-          "status": "in_progress",
-          "createdAt": "2026-12-15T18:20:08Z"
-        }
-      },
       "learning": {
         "focus": "navigation",
         "outcomes": [
+          {
+            "number": 169,
+            "outcome": "merged"
+          },
           {
             "number": 158,
             "outcome": "merged"
@@ -1626,7 +1608,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T18:20:42.327Z",
+        "checkedAt": "2026-12-15T18:35:49.774Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
