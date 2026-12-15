@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-15T19:21:38.430Z",
+  "generatedAt": "2026-12-15T19:36:40.699Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -35,28 +35,53 @@
     ]
   },
   "budget": {
-    "knownCredits": 935.16118,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 1424.53035,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 175,
+      "title": "[factory] In-page section links in Journal and Lab OS windows leave keyboard focus behind",
+      "kind": "issues"
+    }
+  ],
   "runs": [
     {
       "id": 49622976206,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-15T19:05:53Z",
-      "updatedAt": "2026-12-15T19:07:22Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-15T19:31:56Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 439.04571,
+      "detectionCredits": 50.32346,
+      "knownCredits": 489.36917,
+      "credits": 489.36917,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 75,
+          "credits": 389.02619999999996
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 50.32346
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 19,
+          "credits": 50.019510000000004
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 152823030968,
@@ -75,11 +100,30 @@
         {
           "id": 152824067353,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152840325380,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152841456148,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152841680159,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -848,28 +892,53 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 935.16118,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 1424.53035,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 175,
+          "title": "[factory] In-page section links in Journal and Lab OS windows leave keyboard focus behind",
+          "kind": "issues"
+        }
+      ],
       "runs": [
         {
           "id": 49622976206,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-15T19:05:53Z",
-          "updatedAt": "2026-12-15T19:07:22Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-15T19:31:56Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 439.04571,
+          "detectionCredits": 50.32346,
+          "knownCredits": 489.36917,
+          "credits": 489.36917,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 75,
+              "credits": 389.02619999999996
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 50.32346
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 19,
+              "credits": 50.019510000000004
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 152823030968,
@@ -888,11 +957,30 @@
             {
               "id": 152824067353,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152840325380,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152841456148,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152841680159,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -1690,7 +1778,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-15T19:21:40.268Z",
+        "checkedAt": "2026-12-15T19:36:42.730Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
