@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { factoryProposal } from "./factory-cycle.mjs";
+import { appReviews, automaticOrigin, completedJobs, eligibleProposal, replacementParent, requiredSteps } from "./factory-repair.mjs";
 import { repository } from "./factory-dashboard.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -18,59 +18,29 @@ export function deliveryTarget(context) {
 
 async function proposal(github, target, draft) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
-  if (!factoryProposal(pr) || pr.number !== target.number || pr.draft !== draft || pr.commits !== 1 ||
-      pr.base.repo.full_name !== repository || pr.base.sha !== target.base || pr.head.sha !== target.head ||
-      pr.labels.some(({ name }) => !["software-factory", "factory-project:portfolio"].includes(name))) {
+  if (!eligibleProposal(pr, target) || pr.draft !== draft) {
     throw new Error("Proposal changed, was held, or is not a single owned factory fix.");
   }
   return pr;
 }
 
-async function completedJobs(github, runId, names, base) {
-  const { data } = await github.rest.actions.listJobsForWorkflowRun({ ...repo, run_id: runId, filter: "latest", per_page: 100 });
-  if (data.total_count !== data.jobs.length) throw new Error("Incomplete job evidence.");
-  return names.map((name) => {
-    const matches = data.jobs.filter((job) => job.name === name);
-    if (matches.length !== 1 || matches[0].head_sha !== base || matches[0].run_attempt !== 1 ||
-        matches[0].status !== "completed" || matches[0].conclusion !== "success") {
-      throw new Error(`Missing successful first-attempt job: ${name}`);
-    }
-    return matches[0];
-  });
-}
-
 export async function verifyOrigin(github, target) {
   const pr = await proposal(github, target, true);
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: target.source });
-  if (run.path !== ".github/workflows/portfolio-factory.lock.yml" || run.repository.full_name !== repository ||
-      run.head_repository?.full_name !== repository || run.head_branch !== "main" || run.head_sha !== target.base ||
-      run.status !== "completed" || run.conclusion !== "success" || run.run_attempt !== 1 ||
-      !(run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor.login === bot)) ||
-      !(Date.parse(pr.created_at) >= Date.parse(run.created_at) && Date.parse(pr.created_at) <= Date.parse(run.updated_at))) {
+  if (!automaticOrigin(run, pr, target.base)) {
     throw new Error("No successful automatic Portfolio investigation on this base.");
   }
   await completedJobs(github, target.source, ["queue", "agent", "detection", "safe_outputs", "conclusion"], target.base);
-  return pr.node_id;
+  const parent = await replacementParent(github, run, target);
+  if (parent?.number && !parent.branch && !new RegExp(`^Closes #${parent.number}\\s*$`, "m").test(pr.body)) {
+    throw new Error("A returned finding must be closed by the verified merge.");
+  }
+  return { nodeId: pr.node_id, run, parent };
 }
-
-const requiredSteps = [
-  "Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials",
-  "Load the factory guard from the trusted base", "Test GitHub proxy", "Test data scripts",
-  "Independently reproduce new factory regressions on unfixed source", "Build and test portfolio",
-  "Verify actual factory regression execution", "Upload factory baseline evidence"
-];
 
 async function independentReview(github, target) {
   const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: target.number, per_page: 100 });
-  const reviews = [];
-  for (const comment of comments) {
-    if (comment.user?.login !== "chatgpt-codex-connector[bot]" || comment.user.type !== "Bot" ||
-        comment.performed_via_github_app?.slug !== "chatgpt-codex-connector") continue;
-    const match = /<!-- codex-review-state:v1 (.+?) -->/.exec(comment.body);
-    if (!match) continue;
-    const review = JSON.parse(match[1]).code_review;
-    if (review?.commit_sha === target.head) reviews.push(review);
-  }
+  const reviews = appReviews(comments, target.head);
   if (reviews.some((review) => review.has_any_findings || review.has_unresolved_findings)) {
     throw new Error("Independent GitHub review found issues; leaving the PR open.");
   }
@@ -109,7 +79,7 @@ async function readyToMerge(github, target) {
     statuses.statuses.every((status) => status.state === "success");
 }
 
-async function mergeValidatedTree(github, target, pause) {
+async function mergeValidatedTree(github, target, run, pause) {
   const { data: config } = await github.rest.repos.get(repo);
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
   if (config.full_name !== repository || config.default_branch !== "main" || !config.allow_merge_commit ||
@@ -131,6 +101,7 @@ async function mergeValidatedTree(github, target, pause) {
     throw new Error("Unexpected merge tree or parents. No refs updated.");
   }
   const pr = await proposal(github, target, false);
+  const parent = await replacementParent(github, run, target);
   const id = `factory-${target.validation}`;
   const { updateRefs } = await github.graphql(`mutation($input:UpdateRefsInput!) {
     updateRefs(input:$input) { clientMutationId }
@@ -138,6 +109,7 @@ async function mergeValidatedTree(github, target, pause) {
     repositoryId: config.node_id, clientMutationId: id,
     refUpdates: [
       { name: `refs/heads/${pr.head.ref}`, beforeOid: target.head, afterOid: target.head, force: false },
+      ...(parent?.branch ? [{ name: `refs/heads/${parent.branch}`, beforeOid: parent.revision, afterOid: parent.revision, force: false }] : []),
       { name: "refs/heads/main", beforeOid: target.base, afterOid: merge.sha, force: false }
     ]
   } });
@@ -155,7 +127,7 @@ async function mergeValidatedTree(github, target, pause) {
 }
 
 export async function deliverPortfolio(github, target, pause = sleep) {
-  const nodeId = await verifyOrigin(github, target);
+  const { nodeId, run, parent } = await verifyOrigin(github, target);
   const [test] = await completedJobs(github, target.validation, ["test", "attest"], target.base);
   for (const name of requiredSteps) {
     if (!test.steps.some((step) => step.name === name && step.conclusion === "success")) {
@@ -170,7 +142,7 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     if (attempt >= 30) throw new Error("Timed out waiting for clean exact-head review and checks. No merge.");
     await pause(30_000);
   }
-  const merge = await mergeValidatedTree(github, target, pause);
+  const merge = await mergeValidatedTree(github, target, run, pause);
 
   // A merge made by GITHUB_TOKEN does not trigger the normal push deployment.
   await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge } });
@@ -182,6 +154,18 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     const deployment = data.workflow_runs.find((run) => run.actor.login === bot && run.head_sha === merge);
     if (deployment?.status !== "completed") continue;
     if (deployment.conclusion !== "success") throw new Error(`Pages deployment ${deployment.id} failed.`);
+    if (parent?.branch) {
+      const ref = { ...repo, pull_number: parent.number };
+      const { data: prior } = await github.rest.pulls.get(ref);
+      if (prior.state !== "closed") {
+        if (!eligibleProposal(prior, { number: parent.number, head: parent.revision, base: merge }) || prior.head.ref !== parent.branch) {
+          throw new Error("Deployed replacement; predecessor changed and was not closed.");
+        }
+        await github.rest.issues.createComment({ ...repo, issue_number: parent.number,
+          body: `Superseded by #${target.number}, verified and deployed in [Actions](https://github.com/${repository}/actions/runs/${deployment.id}).` });
+        await github.rest.pulls.update({ ...ref, state: "closed" });
+      }
+    }
     return { merge, deployment: deployment.id };
   }
   throw new Error(`Could not confirm Pages deployment of ${merge}.`);

@@ -13,10 +13,12 @@ manual run / opt-in six-hour schedule
   -> read-only website review, or coordinator adapts a team for ONE defect
        thinkers / scouts / isolated builders / independent test authors
        <-> evidence, design decisions, tests, and independent reviewers
-  -> integrated patch + frozen regressions + full validation + review
+  -> integrated patch + frozen regressions + review + full validation
+       failed check / REVISE -> builder -> changed patch -> fresh evaluation
   -> preview, or a draft PR
   -> automatic draft validation on the verified head and base
   -> verify origin, publication and independent review of that patch
+       verified rejection -> next eligible slot -> corrected replacement draft
   -> automated Ready -> independent GitHub review -> regular merge
   -> verify Pages deployment -> decisions and regressions inform the next cycle
 ```
@@ -37,7 +39,7 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   `main` in that slot, fresh complete below-limit usage, no active projects
   and no open Portfolio work, the controller can request one catch-up run.
   The trusted queue checks the slot again before inference. An earlier attempt
-  (including manual, skipped or failed) suppresses recovery. Late cron events
+  (including manual, skipped or failed) suppresses discovery recovery. Late cron events
   do not authorize a second paid run. Keep the [slot offset](../scripts/factory-cycle.mjs)
   aligned with the compiled schedule. Recovery uses dispatch, so the shared
   queue check, not gh-aw's native daily guard, is mandatory.
@@ -80,6 +82,63 @@ context duplication and integration also cost time and credits.
 The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
 not an unreviewed private agent diary.
 
+### Returning a rejected repair
+
+**Within a run**, a candidate-only regression or `REVISE` goes back to an
+isolated builder with the failed check, expected/actual behavior and reviewer
+counterexample. An independent test author can extend coverage from the
+unfixed baseline, never edit accepted tests. Allow two candidates per job.
+Rebuild and test the changed patch, get a fresh digest-bound review and rerun
+the full suite. An approval without a new builder after `REVISE` is not enough.
+
+**Between runs**, with both recurring AI and automatic delivery enabled, the
+[return selector](../scripts/factory-repair.mjs) gives one verified correction
+priority over discovery. It recognizes:
+
+- **Unpublished proposals:** an automatic finding with a `Factory return:`
+  marker and matching retained candidate. `tests` requires a fresh Playwright
+  assertion report; `revise` requires the independent reviewer's exact verdict.
+  If the coordinator loses its terminal output after that verdict, the host
+  can recover the same rejected candidate without a ticket. The post-step
+  checks the canonical diff on the original base and retains only that
+  in-scope patch for seven days. An `[aw]` incident alone is never a ticket.
+- **Draft failures:** trusted baseline checks passed, but the exact-head
+  candidate suite failed by assertion. The separate read-only `attest` runner
+  must verify the original publication, patch and review, and classify the
+  failed report. A successful classification does **not** make CI green.
+- **Ready PRs:** CI and attestation passed but the installed review app
+  completed its review with findings and matching inline feedback on this
+  exact commit. A missing review, timeout or deployment failure is not one.
+
+The original must be automatic, on unchanged `main`, and the only open
+Portfolio factory item if published. A manual origin, changed revision, human
+intervention, extra label, mixed queue, incomplete evidence, setup failure,
+blocked review or expired checkpoint is not authority to start a repair.
+No SDK work is eligible. The controller uses the existing six-hour slots, not
+a new paid timer. The one exception for an occupied slot is a native cron
+whose queue skipped paid admission and whose agent **and** detection jobs
+were demonstrably skipped. The heartbeat can then dispatch the keyed repair
+after the usual grace period. Both the published budget check and the
+authoritative shared paid admission still apply.
+
+The `Portfolio repair ...` run name records the failure type, original item
+(zero for an interruption), source and evaluation IDs and rejected revision.
+The queue verifies those against GitHub, not a requester's assertion. The
+first dispatch consumes the one return, even if unsuccessful. A replacement
+cannot itself enqueue a replacement. A second failure stays visible for
+maintainer inspection; never force-push, weaken tests or retry an identical
+head to get a green result.
+
+The trusted queue supplies the rejected patch and bounded feedback as data.
+After testing the unchanged baseline, `npm run factory:workspace -- resume`
+loads it in the sandbox. Builders start from that candidate; the original tests
+and helpers are frozen. A new draft must change source, preserve every carried
+test byte and pass its own baseline, candidate, specialist and GitHub reviews.
+Attestation checks those bytes independently from Git. Delivery checks the
+parent again and includes its head in the atomic ref check. A finding closes
+via the replacement merge. A failed PR remains available until the replacement
+deploys, then the controller links and closes it as superseded.
+
 ### Automatic Portfolio delivery
 
 Set both repository Actions variables `SOFTWARE_FACTORY_ENABLED=true` and
@@ -92,14 +151,15 @@ excluded. **Test portfolio** runs three isolated jobs:
 1. **test** starts on trusted `main`, verifies the draft, checks both parents
    of the merge ref and runs the independent baseline and full candidate
    suites. This is the only job that runs candidate code.
-2. **attest** uses a fresh read-only runner. It verifies successful first-attempt
+2. **attest** uses a fresh read-only runner, including for classification of
+   candidate failures with a report. It verifies successful first-attempt
    source jobs on the same base, the confirmed safe-output PR number and commit,
    the builder and test-author completions, and the independent reviewer's final
    `FACTORY_REVIEW APPROVE <sha256>` line. It recomputes the digest from Git
    without checking out the proposed branch. Automatic scope is TS/TSX/CSS
    under `src/` excluding content, plus new TypeScript browser tests/helpers.
    The agent evidence is read as data, never executed or republished.
-3. **deliver** uses another clean runner with only trusted base code and no
+3. **deliver** requires both preceding jobs to succeed. It uses another clean runner with only trusted base code and no
    downloaded artifacts. It verifies successful CI steps, marks the single
    owned draft ready, and waits up to 15 minutes for the installed Codex GitHub
    app's completed, finding-free review on this exact head. Requested changes,
@@ -133,7 +193,10 @@ as **skipped** or **failure**. Open it for the queue and configured roles.
 **Watching** means the SDK scout is looking and nobody needs to respond.
 Only a fresh screened lead gets **Owner decision**, with the exact commands
 and a link to the owner's ticket. An open pilot ticket alone never counts
-as a pending approval. An actual open PR is marked **PR review**.
+as a pending approval. A Portfolio return shows the failed evaluation, whether
+its one retry has been used, and the correction run when available. A queued
+return does not mean an agent is running. **Repair stopped** means the return
+was consumed without delivery. Otherwise an open PR is marked **PR open**.
 
 Idle characters blink, shift and take coffee breaks. Only a fresh snapshot
 with an `agent` job `in_progress` triggers typing, the robot and conveyor.
@@ -366,7 +429,7 @@ Initial controls:
 | Schedule when enabled | Every six hours at a consistently scattered UTC time (up to four attempts/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One run at a time |
-| Backlog | Open Portfolio factory work (unlabelled or `factory-project:portfolio`) pauses discovery; a manually selected issue is allowed only if no other Portfolio factory item is open. Other projects' items do not pause it |
+| Backlog | Open Portfolio factory work pauses discovery. Only a verified return or a manually selected issue can proceed with its own item open. Other projects' items do not pause it |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Agent budget | 45-minute agent step (60-minute job), 150 LLM invocations pooled across the coordinator and every specialist, 500 estimated AI credits shared across the job |
 | Copilot background work | 1,800-second wait limit inside the existing agent budget. Review before the full suite; reserve time for the terminal output. |
@@ -518,7 +581,8 @@ failure issue when execution is incomplete; that is not a product finding.
 
 ### Review queue and stop switch
 
-- A finding issue intentionally pauses discovery. To work on it, manually run
+- A finding issue intentionally pauses discovery. A verified return is handled
+  [automatically](#returning-a-rejected-repair). For other findings, manually run
   `mode=investigate` with its number in `issue`; the trusted admission job
   requires it to remain an open `software-factory` issue and rejects other open
   factory backlog items. The agent rechecks before proposing. If no validated
@@ -526,7 +590,7 @@ failure issue when execution is incomplete; that is not a product finding.
   Alternatively, resolve it manually or remove its label to resume discovery;
   removing a label does not approve a proposal.
 - An open PR also pauses new investigations while checks and delivery run.
-  Inspect a blocked proposal rather than accumulating automated PRs.
+  Inspect a held or exhausted repair rather than accumulating replacements.
   Closed/rejected items inform later runs.
 - Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`
   or setting it to `false`. Manual Portfolio dispatch still works. Closing

@@ -17,6 +17,12 @@ type FactoryBudget = {
   nextEligibleAt: string | null;
 };
 type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issues" };
+type RepairStatus = {
+  reason: "ci" | "review" | "revise" | "tests";
+  state: "queued" | "requested" | "proposed" | "stopped";
+  evaluation: number;
+  attempt?: number;
+};
 export type PilotScout = {
   issue: number;
   commentId: number;
@@ -55,6 +61,7 @@ export type FactoryProjectSnapshot = {
   mode: "reviewed-repair" | "staged-review";
   baseline?: string;
   scout?: PilotScout;
+  repair?: RepairStatus;
   learning?: LearningBrief;
   policy: FactoryPolicy;
   budget: FactoryBudget;
@@ -126,6 +133,13 @@ function isLearningBrief(value: unknown): value is LearningBrief {
       record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined"));
 }
 
+function isRepair(value: unknown): value is RepairStatus {
+  return record(value) && id(value.evaluation) && typeof value.reason === "string" &&
+    ["ci", "review", "revise", "tests"].includes(value.reason) &&
+    (value.state === "queued" ? value.attempt === undefined :
+      (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
+}
+
 function isProject(value: unknown): value is FactoryProjectSnapshot {
   return record(value) && typeof value.id === "string" && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(value.id) &&
     typeof value.name === "string" && repositoryName(value.repository) &&
@@ -138,6 +152,8 @@ function isProject(value: unknown): value is FactoryProjectSnapshot {
       value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
       value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&
     (value.learning === undefined || (value.id === "portfolio" && isLearningBrief(value.learning))) &&
+    (value.repair === undefined || (value.id === "portfolio" && value.mode === "reviewed-repair" &&
+      value.policy.recurring && value.policy.autoMerge === true && isRepair(value.repair))) &&
     Array.isArray(value.runs) && value.runs.every(isRun);
 }
 

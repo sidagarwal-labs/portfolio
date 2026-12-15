@@ -23,6 +23,19 @@ const scoutLabels = {
   unavailable: ["Retrying", "Scan incomplete · no action needed"]
 };
 
+const repairReasons = {
+  ci: "CI found a failing assertion",
+  review: "GitHub review found a problem",
+  revise: "Independent review requested changes",
+  tests: "Candidate tests failed"
+};
+const repairStates = {
+  queued: ["Repair queued", "The next eligible slot goes to this fix, subject to budget and queue checks."],
+  requested: ["Repair requested", "The correction run was requested. Check Actions for progress."],
+  proposed: ["Re-evaluating", "A replacement is open. Its new revision must pass all tests and reviews."],
+  stopped: ["Repair stopped", "The automatic return was used. A maintainer needs to inspect the remaining blocker."]
+};
+
 function PilotDecision({ scout }: { scout: PilotScout }) {
   const { candidate, issue, state } = scout;
   const ticket = <a href={`${factoryRepository}/issues/${issue}#issuecomment-${scout.commentId}`}>Portfolio #{issue}</a>;
@@ -51,6 +64,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const pilot = project.mode === "staged-review";
   const scheduled = !pilot && project.policy.recurring;
   const automaticDelivery = scheduled && project.policy.autoMerge === true;
+  const repair = automaticDelivery && !unverified ? project.repair : undefined;
   const queued = project.backlog.length;
   const review = project.backlog.some((item) => item.kind === "pull");
   const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
@@ -65,18 +79,20 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const overdue = scout && (age < -60_000 || (scout.state === "candidate" && age >= 6 * 3_600_000) ||
     (scout.state === "watching" && age > 7 * 3_600_000));
   const [pilotLabel, pilotCaption] = overdue ? ["Check status", "Scan out of date"] : scout ? scoutLabels[scout.state] : [];
-  const idleState = !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
+  const idleState = repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
   const state = {
     unverified: "Unverified",
     reported: "Agent active",
     workflow: "Workflow",
     idle: idleState
   }[activity];
-  const queueLabel = scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
+  const queueLabel = repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
+    : scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
   const caption = unverified ? "Check Actions for updates"
     : job ? job.currentSteps.join(", ") || `In progress: ${job.name}`
     : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}`
+    : repair ? repairReasons[repair.reason]
     : pilotCaption ? pilotCaption
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
     : "No runs recorded";
@@ -87,7 +103,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
         <span className="factory-project__heading">
           <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
           <strong>{project.name}</strong>
-          <span className="factory-workshop__state" data-pending={activity === "idle" && queued > 0 && (!pilot || review || scout?.state === "candidate")}>{state}</span>
+          <span className="factory-workshop__state" data-pending={activity === "idle" && (queued > 0 || !!repair) && (!pilot || review || scout?.state === "candidate")}>{state}</span>
         </span>
         <FactoryRoom night={pilot} />
         <span className="factory-project__plates">
@@ -113,16 +129,21 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           </p>
           {activity === "reported" && <p className="factory-muted">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
           {scout && !overdue && <PilotDecision scout={scout} />}
+          {repair && <div className="factory-decision">
+            <p><strong>{repairReasons[repair.reason]}.</strong> {repairStates[repair.state][1]}</p>
+            <p><a href={`${factoryRepository}/actions/runs/${repair.evaluation}`}>Failed evaluation</a>
+              {repair.attempt && <> · <a href={`${factoryRepository}/actions/runs/${repair.attempt}`}>Correction run</a></>}</p>
+          </div>}
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
           {pilot && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
           {scheduled && !unverified && <>
             <p className="factory-muted">Up to four times a day, the factory checks the queue and budget before looking for one reproducible bug.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
-              {automaticDelivery ? "Eligible fixes merge and deploy after independent review and tests pass. Blocked fixes stay open."
+              {automaticDelivery ? "Eligible fixes merge and deploy after independent review and tests pass. A verified rejection goes back to the builder, with one follow-up run if needed."
                 : "Fixes stay in draft for a maintainer to review."}</p>
           </>}
-          {scheduled && activity === "idle" && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
-          {project.learning && !unverified && <div className="factory-decision">
+          {scheduled && activity === "idle" && !repair && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
+          {project.learning && !unverified && !repair && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
             <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
             {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome }) =>
@@ -131,7 +152,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a> · Updated {new Date(run.updatedAt).toLocaleString()}</p>}
           <h4>{unverified ? "Queue at last refresh" : pilot ? "Pilot checklist" : "Queued work"}</h4>
           {queued ? <ul className="factory-project__list">{project.backlog.map((item) =>
-            <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>No open factory work.</p>}
+            <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
           <h4>Configured stations</h4>
           <p className="factory-muted">Typing represents an active agent job, not individual assignments. Coffee breaks are just decoration.</p>
           <ul className="factory-workshop__stations" aria-label="Configured agent stations">

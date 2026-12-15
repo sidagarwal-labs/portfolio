@@ -1,5 +1,7 @@
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
+import { decideFactoryAdmission } from "./factory-quality-gate.mjs";
+import { factoryProposal, findRepair, finishedJob, runJobs } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "portfolio-factory.lock.yml";
@@ -14,7 +16,7 @@ export function slotStart(now) {
   return Math.floor((now - offset) / slotLength) * slotLength + offset;
 }
 
-export async function automaticSlot(github, currentId, now = Date.now()) {
+export async function automaticSlot(github, currentId, now = Date.now(), repair = false) {
   const start = slotStart(now);
   if (!currentId && now - start < hour / 2) return false;
   const { data } = await github.rest.actions.listWorkflowRuns({
@@ -27,7 +29,44 @@ export async function automaticSlot(github, currentId, now = Date.now()) {
   if (currentId && !data.workflow_runs.some((run) => run.id === currentId)) {
     throw new Error("Current run not visible in its Portfolio slot.");
   }
-  return !data.workflow_runs.some((run) => !currentId || run.id < currentId);
+  const earlier = data.workflow_runs.filter((run) => !currentId || run.id < currentId);
+  if (!earlier.length) return true;
+  // A native cron can't carry a repair key. Only reclaim its slot when
+  // trusted job evidence proves the backlog stopped it before paid admission.
+  const [cron] = earlier;
+  if (!repair || earlier.length !== 1 || cron.event !== "schedule" || cron.status !== "completed" ||
+      cron.run_attempt !== 1 || !["success", "skipped"].includes(cron.conclusion)) return false;
+  const jobs = await runJobs(github, cron.id);
+  const queue = finishedJob(jobs, "queue", cron.head_sha);
+  return Boolean(queue?.steps.some((step) => step.name === "Enforce shared paid admission" && step.conclusion === "skipped") &&
+    ["agent", "detection"].every((name) => finishedJob(jobs, name, cron.head_sha, "skipped")));
+}
+
+export async function portfolioQueue(github) {
+  return projectItems(await github.paginate(github.rest.issues.listForRepo, {
+    ...repo, state: "open", labels: "software-factory", per_page: 100
+  }), "portfolio");
+}
+
+export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge }, now = Date.now()) {
+  const automatic = context.eventName === "schedule" || context.actor === bot;
+  if (repair && !(autoMerge && context.eventName === "workflow_dispatch" && context.actor === bot &&
+      context.ref === "refs/heads/main" && mode === "investigate" && publish && !issue)) {
+    throw new Error("Only the automatic Portfolio controller can request a repair.");
+  }
+  if (automatic && !await automaticSlot(github, context.runId, now, Boolean(repair))) {
+    return { allow: false, reason: "This Portfolio slot already has an attempt." };
+  }
+  const items = await portfolioQueue(github);
+  if (automatic && autoMerge && (repair || !items.length)) {
+    const pending = await findRepair(github, items, { base: context.sha, currentId: context.runId, now });
+    if (repair) {
+      if (!pending || pending.key !== repair || pending.attempt) throw new Error("Unverified, stale or exhausted repair request.");
+      return { allow: true, mode, repair: pending };
+    }
+    if (pending && !pending.attempt) return { allow: false, reason: "Reserved for the interrupted repair." };
+  }
+  return decideFactoryAdmission({ mode, issue, publish, items });
 }
 
 const topics = [
@@ -72,27 +111,21 @@ export async function readLearningBrief(github, now = Date.now()) {
   return { focus: slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0], outcomes };
 }
 
-export async function requestMissedSlot(github, now = Date.now()) {
-  if (!await automaticSlot(github, null, now)) return "No missed Portfolio slot.";
+export async function requestMissedSlot(github, now = Date.now(), autoMerge = false) {
+  const free = await automaticSlot(github, null, now);
+  if (!free && !(autoMerge && await automaticSlot(github, null, now, true))) return "No missed Portfolio slot.";
   if (!await publishedBudgetReady(github, now)) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
-  const items = await github.paginate(github.rest.issues.listForRepo, {
-    ...repo, state: "open", labels: "software-factory", per_page: 100
-  });
-  if (projectItems(items, "portfolio").length) return "Portfolio work already awaits review.";
+  const items = await portfolioQueue(github);
+  const pending = autoMerge && await findRepair(github, items, { now });
+  const repair = pending && !pending.attempt ? pending.key : null;
+  if (!repair && (!free || items.length)) return "Portfolio work already awaits review.";
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
   await github.rest.actions.createWorkflowDispatch({
-    ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true" }
+    ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true", ...(repair ? { repair } : {}) }
   });
-  return "Requested one missed Portfolio investigation.";
-}
-
-export function factoryProposal(pr) {
-  return positive(pr.number) && pr.user?.login === bot && pr.state === "open" &&
-    pr.base.ref === "main" && pr.head.repo?.full_name === repository && pr.head.ref.startsWith("factory/") &&
-    /^[a-f0-9]{40}$/.test(pr.head.sha) && pr.title.startsWith("[factory] ") &&
-    pr.labels.some(({ name }) => name === "software-factory");
+  return repair ? `Returned ${repair} for one correction.` : "Requested one missed Portfolio investigation.";
 }
 
 export function factoryDraft(pr) {
@@ -104,7 +137,7 @@ async function openDrafts(github) {
   return prs.filter(factoryDraft);
 }
 
-export async function reconcilePortfolio(github, now = Date.now()) {
+export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, branch: "main", status: "success",
@@ -115,7 +148,7 @@ export async function reconcilePortfolio(github, now = Date.now()) {
     const drafts = await openDrafts(github);
     for (const run of data.workflow_runs) await checkNewDraft(github, run, drafts);
   }
-  return requestMissedSlot(github, now);
+  return requestMissedSlot(github, now, autoMerge);
 }
 
 export async function checkNewDraft(github, run, proposals) {

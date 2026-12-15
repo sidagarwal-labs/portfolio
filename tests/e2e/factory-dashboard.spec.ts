@@ -178,6 +178,12 @@ test("active navigation stays visible after container and link layout changes wi
 
 test("telemetry validation rejects nested malformed values rather than crashing rendering", () => {
   expect(isFactorySnapshot(snapshot)).toBe(true);
+  const repair = { reason: "ci", evaluation: 22, state: "queued" };
+  const enabled = { ...portfolioProject, policy: { ...policy, recurring: true, autoMerge: true } };
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...enabled, repair }] })).toBe(true);
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...enabled, repair: { ...repair, evaluation: "../other" } }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...enabled, repair: { ...repair, state: "requested" } }] })).toBe(false);
+  expect(isFactorySnapshot({ ...snapshot, projects: [{ ...sdkProject, policy: enabled.policy, repair }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...portfolioRun, event: "pull_request" }] })).toBe(false);
   expect(isFactorySnapshot({ ...snapshot, runs: [{ ...portfolioRun, jobs: [
     { id: "../other", name: "agent", status: "in_progress", conclusion: null, currentSteps: [] }

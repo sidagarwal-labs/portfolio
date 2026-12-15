@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -34,6 +34,10 @@ export function decideFactoryAdmission({ mode, issue, publish, items }) {
 export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
   const before = git(repository, "rev-parse", "--verify", "--end-of-options", `${base}^{commit}`).toString("utf8").trim();
   const after = git(repository, "rev-parse", "--verify", "--end-of-options", `${head}^{commit}`).toString("utf8").trim();
+  return inspectRange(repository, before, after);
+}
+
+function inspectRange(repository, before, after) {
   const changes = fields(git(repository, "diff", "--name-status", "-z", "--no-renames", before, after, "--"));
   const changedFiles = [];
   const regressionFiles = [];
@@ -65,6 +69,45 @@ export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
   return { changedFiles, regressionFiles, patchBytes, patchDigest: createHash("sha256").update(patch).digest("hex") };
 }
 
+export function requireAutomaticScope(patch) {
+  if (!patch.changedFiles.some((file) => file.startsWith("src/")) ||
+      patch.changedFiles.some((file) => !/^(src\/(?!content\/).+\.(?:tsx?|css)|tests\/e2e\/.+\.ts)$/.test(file))) {
+    throw new Error("Patch is outside automatic Portfolio delivery scope.");
+  }
+}
+
+// Reconstruct a rejected candidate as Git data only. No checkout of the patch,
+// alternate worktree code, or artifact-supplied script runs on the trusted host.
+export function inspectReturnPatch({ repository, base, file, digest }) {
+  const stat = lstatSync(file);
+  if (!stat.isFile() || stat.size > 65536 || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
+  const raw = readFileSync(file);
+  const actual = createHash("sha256").update(raw).digest("hex");
+  if (digest !== actual) throw new Error("Repair patch digest mismatch.");
+  const temp = mkdtempSync(path.join(os.tmpdir(), "portfolio-return-"));
+  const options = { cwd: repository, env: { ...process.env, GIT_INDEX_FILE: path.join(temp, "index") } };
+  try {
+    execFileSync("git", ["read-tree", base], options);
+    execFileSync("git", ["apply", "--cached", "--whitespace=nowarn"], { ...options, input: raw });
+    const tree = execFileSync("git", ["write-tree"], options).toString("utf8").trim();
+    const patch = inspectRange(repository, base, tree);
+    requireAutomaticScope(patch);
+    if (patch.patchDigest !== actual) throw new Error("Repair is not the canonical patch on the selected base.");
+    return { ...patch, tree };
+  } finally {
+    rmSync(temp, { recursive: true, force: true });
+  }
+}
+
+export function verifyReplacement(repository, priorTree, head) {
+  if (git(repository, "diff", "--no-renames", "--name-only", "--diff-filter=AMD", priorTree, head, "--", "src/").length === 0) {
+    throw new Error("A returned repair requires a changed source revision.");
+  }
+  if (git(repository, "diff", "--no-renames", "--name-only", "--diff-filter=a", priorTree, head, "--", "tests/e2e/").length) {
+    throw new Error("Replacement changed a frozen regression or helper.");
+  }
+}
+
 function reportFile(file, rootDir) {
   if (typeof file !== "string" || typeof rootDir !== "string") throw new Error("A report must identify its test files and rootDir.");
   const root = rootDir.replaceAll("\\", "/").replace(/\/$/, "");
@@ -84,7 +127,7 @@ function reportFile(file, rootDir) {
 }
 
 export function verifyRegressionResults(report, regressionFiles, { phase = "candidate" } = {}) {
-  if (!["candidate", "baseline"].includes(phase)) throw new Error(`Unknown validation phase: ${phase}`);
+  if (!["candidate", "baseline", "feedback"].includes(phase)) throw new Error(`Unknown validation phase: ${phase}`);
   if (!Array.isArray(regressionFiles) || !regressionFiles.length || regressionFiles.some((file) => !/^tests\/e2e\/.+\.spec\.ts$/.test(file))) {
     throw new Error("Specify the new regression files to verify.");
   }
@@ -95,6 +138,7 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
   let totalTests = 0;
   let regressionTests = 0;
   let failingAssertions = 0;
+  const failures = [];
   function visit(suites) {
     if (!Array.isArray(suites)) throw new Error("Malformed test suites.");
     for (const suite of suites) {
@@ -117,11 +161,15 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
           if (result.errors !== undefined && !Array.isArray(result.errors)) throw new Error(`Malformed test errors: ${file}`);
           const errors = [...(result.errors || []), ...(result.error ? [result.error] : [])];
           if (result.status === "passed" && test.status === "expected" && !errors.length) continue;
-          if (phase !== "baseline" || !regression || result.status !== "failed" || test.status !== "unexpected") {
+          if (phase === "candidate" || (phase === "baseline" && !regression) ||
+              result.status !== "failed" || test.status !== "unexpected") {
             throw new Error(`Test did not pass cleanly: ${file} (${result.status}, ${test.status})`);
           }
-          if (!errors.some((error) => typeof error?.message === "string" && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(error.message))) {
-            throw new Error(`Baseline failure is not an observed assertion about the regression: ${file}`);
+          const assertion = (error) => typeof error?.message === "string" && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(error.message);
+          if (!errors.some(assertion)) throw new Error(`Failure is not an observed assertion about the regression: ${file}`);
+          if (phase === "feedback") {
+            if (!errors.every(assertion)) throw new Error(`Mixed test and infrastructure errors: ${file}`);
+            if (failures.length < 5) failures.push({ file, title: spec.title.slice(0, 160), assertion: errors[0].message.slice(0, 800) });
           }
           failingAssertions++;
         }
@@ -132,6 +180,10 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
   visit(report.suites);
   if (!totalTests || regressionFiles.some((file) => !executed.has(file))) throw new Error("Every new regression file must actually execute.");
   if (phase === "baseline" && !failingAssertions) throw new Error("The unfixed baseline did not fail a regression assertion.");
+  if (phase === "feedback") {
+    if (!failingAssertions) throw new Error("No failed candidate assertions to repair.");
+    return failures;
+  }
   return { totalTests, regressionTests, failingAssertions };
 }
 

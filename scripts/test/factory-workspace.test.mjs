@@ -4,8 +4,9 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace } from "../factory-workspace.mjs";
-import { verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
+import { checkpointReturn, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 
 function fixture(t) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -161,6 +162,64 @@ test("a bounded follow-up builder starts from the integrated candidate, not stal
   f.write(followup.directory, "src/one.ts", "export const one = 11;\n");
   f.integrate("followup");
   assert.equal(readFileSync(path.join(f.repository, "src", "one.ts"), "utf8"), "export const one = 11;\n");
+});
+
+test("a watchdog after REVISE preserves the rejected candidate, not a stale verdict, and restores frozen tests on the next run", async (t) => {
+  const first = fixture(t);
+  const base = first.git("rev-parse", "HEAD").trim();
+  const spec = "tests/e2e/return.spec.ts";
+  const helper = "tests/e2e/helper.ts";
+  const author = first.prepare("test", "test-author", [spec, helper]);
+  first.write(author.directory, spec, "// original regression\n");
+  first.write(author.directory, helper, "// helper\n");
+  first.integrate("test");
+  const original = first.prepare("original", "builder", ["src/one.ts"]);
+  first.write(original.directory, "src/one.ts", "export const one = 2;\n");
+  first.integrate("original");
+  const { patchDigest: digest } = createReviewPatch(first.repository, first.workRoot);
+  const next = fixture(t);
+  const file = path.join(next.workRoot, "candidate.patch");
+  const save = () => checkpointReturn({ root: first.workRoot, workRoot: first.workRoot, base, destination: file, repository: first.repository });
+  first.write(first.workRoot, "agent_output.json", JSON.stringify({ items: [{ type: "report_incomplete" }], collectorFailureCause: "missing_terminal_safe_output" }));
+  const events = (reviewed) => {
+    const records = [];
+    for (const role of ["factory-test-author", "factory-builder", "factory-reviewer"]) {
+      const data = { agentName: role, toolCallId: role };
+      records.push({ type: "subagent.started", agentId: role, data });
+      if (role === "factory-reviewer") records.push({ type: "assistant.message", agentId: role, data: { content: `Counterexample\nFACTORY_REVIEW REVISE ${reviewed}` } });
+      records.push({ type: "subagent.completed", agentId: role, data });
+    }
+    records.push({ type: "abort" }, { type: "session.shutdown" });
+    first.write(first.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl", records.map((r) => JSON.stringify(r)).join("\n"));
+  };
+  events("f".repeat(64));
+  assert.equal(await save(), null);
+  events(digest);
+  assert.equal(await save(), `factory-return-revise-${digest}`);
+  const nextBase = next.git("rev-parse", "HEAD").trim();
+  const inspect = (expected) => inspectReturnPatch({ repository: next.repository, base: nextBase, file, digest: expected });
+  assert.throws(() => inspect("a".repeat(64)), /digest mismatch/);
+  const prior = inspect(digest);
+  assert.equal(next.git("status", "--porcelain"), "", "host inspection never checks out the proposal");
+  next.write(next.workRoot, "repair.json", JSON.stringify({ base: nextBase, digest }));
+  assert.deepEqual(resumeWorkspace(next.repository, next.workRoot).regressionFiles, [spec]);
+  assert.throws(() => resumeWorkspace(next.repository, next.workRoot), /only once/);
+  assert.throws(() => createReviewPatch(next.repository, next.workRoot), /changed source/);
+  assert.throws(() => next.prepare("rewrite", "test-author", [helper]), /frozen/);
+  const followup = next.prepare("return", "builder", ["src/one.ts"]);
+  assert.equal(readFileSync(path.join(followup.directory, "src/one.ts"), "utf8"), "export const one = 2;\n");
+  const boundary = next.prepare("boundary", "test-author", ["tests/e2e/boundary.spec.ts"]);
+  assert.equal(readFileSync(path.join(boundary.directory, "src/one.ts"), "utf8"), "export const one = 1;\n");
+  next.write(boundary.directory, "tests/e2e/boundary.spec.ts", "// independent boundary\n");
+  next.integrate("boundary");
+  next.write(followup.directory, "src/one.ts", "export const one = 3;\n");
+  next.integrate("return");
+  assert.notEqual(createReviewPatch(next.repository, next.workRoot).patchDigest, digest);
+  verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim());
+  next.write(next.repository, helper, "// weakened\n");
+  assert.throws(() => createReviewPatch(next.repository, next.workRoot), /Accepted regression was changed/);
+  next.git("add", helper);
+  assert.throws(() => verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim()), /frozen/);
 });
 
 test("binary and oversized writer patches are rejected before touching the candidate", (t) => {
