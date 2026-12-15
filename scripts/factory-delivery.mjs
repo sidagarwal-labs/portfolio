@@ -62,7 +62,7 @@ export async function promotePortfolio(github, target) {
   }`, { id: nodeId });
 }
 
-async function readyToMerge(github, target) {
+async function readyToMerge(github, target, baseTree) {
   const gate = await externalGate(github, target);
   if (gate.state !== "clear") throw new Error(`GitHub approval, review or checks block delivery: ${gate.state}.`);
   const { repository: { pullRequest: pr } } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
@@ -76,10 +76,17 @@ async function readyToMerge(github, target) {
     }
   }`, { ...repo, number: target.number });
   const merge = pr.potentialMergeCommit;
-  // GitHub can keep baseRefOid at the opening SHA even while the merge ref
-  // has advanced. The merge parents, tested tree and atomic ref pins are decisive.
+  const { proof } = target;
+  const current = merge?.parents.nodes[0]?.oid === target.base;
+  // A cached preview may catch up during validation. A fresh preview must
+  // agree with the tested tree; a stale one must still be the pinned snapshot.
+  const refreshed = sha.test(proof.staleBase) && proof.preview === target.merge && merge?.oid !== target.merge;
+  const matches = current
+    ? merge.tree.oid === proof.tree && (merge.oid === proof.preview || refreshed)
+    : merge?.oid === target.merge && proof.preview === target.merge && sha.test(proof.staleBase) &&
+      merge.parents.nodes[0]?.oid === proof.staleBase;
   if (pr.headRefOid !== target.head || ![target.originalBase, target.base].includes(pr.baseRefOid) ||
-      merge?.oid !== target.merge || !sha.test(merge.tree.oid) || merge.parents.nodes[0]?.oid !== target.base ||
+      !matches || !sha.test(merge.oid) || !sha.test(merge.tree.oid) ||
       merge.parents.nodes[1]?.oid !== target.head || pr.reviewDecision === "CHANGES_REQUESTED" ||
       pr.reviewThreads.pageInfo.hasNextPage || pr.reviewThreads.nodes.some((thread) => !thread.isResolved) ||
       pr.mergeable === "CONFLICTING") throw new Error("Revision, review or merge conflict blocks delivery.");
@@ -96,7 +103,11 @@ async function readyToMerge(github, target) {
       !checks.check_runs.every((check) => check.status === "completed" && (check.conclusion === "success" ||
         (check.conclusion === "skipped" && check.app?.slug === "github-actions" && ["attest", "handoff", "deliver"].includes(check.name)))) ||
       !statuses.statuses.every((status) => status.state === "success")) throw new Error("Head checks are not green.");
-  return merge.tree.oid;
+  if (current) return proof.tree;
+  if (!sha.test(baseTree) || !proof.entries?.length || proof.entries.length > 6) throw new Error("Missing verified tree entries.");
+  const { data: tree } = await github.rest.git.createTree({ ...repo, base_tree: baseTree, tree: proof.entries });
+  if (tree.sha !== proof.tree) throw new Error("GitHub did not reproduce the tested tree.");
+  return tree.sha;
 }
 
 async function mergeValidatedTree(github, target, run, pause) {
@@ -110,7 +121,7 @@ async function mergeValidatedTree(github, target, run, pause) {
   if (head.sha !== target.head || head.parents.length !== 1 || head.parents[0].sha !== target.originalBase) {
     throw new Error("The validated head must descend directly from the publication base.");
   }
-  const tree = await readyToMerge(github, target);
+  const tree = await readyToMerge(github, target, main.commit.commit?.tree?.sha);
   // GitHub's PR merge endpoint can pin only the head. Prepare the regular two-parent
   // merge without moving any ref, then compare both refs in one non-forced transaction.
   const { data: merge } = await github.rest.git.createCommit({
@@ -148,7 +159,9 @@ async function mergeValidatedTree(github, target, run, pause) {
 }
 
 export async function deliverPortfolio(github, target, pause = sleep) {
-  if (!target.resume || !sha.test(target.merge)) throw new Error("Delivery requires a revalidated merge revision.");
+  if (!target.resume || !sha.test(target.merge) || !sha.test(target.proof?.tree) || !sha.test(target.proof?.preview)) {
+    throw new Error("Delivery requires a revalidated merge revision.");
+  }
   const { run, parent, originalBase } = await verifyValidation(github, target);
   const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause);
 

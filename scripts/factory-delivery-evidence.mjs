@@ -185,6 +185,41 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
   return patch.tree ?? revision;
 }
 
+const gitText = (checkout, ...args) => execFileSync("git", args, { cwd: checkout, encoding: "utf8" }).trim();
+
+// Run independently on test and attest. Never check out a candidate on attest.
+export function prepareIntegration({ base, head, preview }, checkout = process.cwd()) {
+  const git = (...args) => gitText(checkout, ...args);
+  const fetched = git("rev-parse", "FETCH_HEAD");
+  const [parent, tip, extra] = git("show", "-s", "--format=%P", fetched).split(" ");
+  if (tip !== head || extra) throw new Error("Unexpected PR merge parents.");
+  if (parent === base) return { base, merge: fetched, preview: fetched };
+  if (fetched !== preview || git("merge-base", parent, base) !== parent ||
+      git("merge-base", base, head) !== git("show", "-s", "--format=%P", head)) {
+    throw new Error("The preview or publication is not on the current main history.");
+  }
+  const tree = git("merge-tree", "--write-tree", base, head);
+  const merge = git("-c", "user.name=Portfolio CI", "-c", "user.email=portfolio-ci@example.invalid",
+    "commit-tree", tree, "-p", base, "-p", head, "-m", "Validate current Portfolio integration",
+    "-m", "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  return { base, merge, preview, staleBase: parent };
+}
+
+export function integrationProof({ base, merge, preview, staleBase }, testedTree, checkout = process.cwd()) {
+  const tree = gitText(checkout, "rev-parse", `${merge}^{tree}`);
+  if (tree !== testedTree) throw new Error("The independently verified tree differs from the tested tree.");
+  if (!staleBase) return { preview, tree };
+  // The rebuilt tree exists only locally. Pass the verified blob identifiers,
+  // not file contents or a candidate-supplied artifact, to the release job.
+  const raw = gitText(checkout, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", base, merge, "--").split("\0");
+  const entries = [];
+  for (let i = 0; i < raw.length - 1; i += 2) {
+    const [before, mode, , sha, status] = raw[i].slice(1).split(" ");
+    entries.push({ path: raw[i + 1], type: "blob", mode: status === "D" ? before : mode, sha: status === "D" ? null : sha });
+  }
+  return { preview, staleBase, tree, entries };
+}
+
 export async function verifyDeliveryEvidence(root, { number, head, base, priorTree, integration }, checkout = process.cwd()) {
   const item = await publication(root, "safe-output-items.jsonl");
   const execution = await publication(root, "safe-output-executions.jsonl");
@@ -197,7 +232,7 @@ export async function verifyDeliveryEvidence(root, { number, head, base, priorTr
   const patch = inspectFactoryPatch({ repository: checkout, base, head });
   requireAutomaticScope(patch);
   if (integration) {
-    const parents = (commit) => execFileSync("git", ["show", "-s", "--format=%P", commit], { cwd: checkout, encoding: "utf8" }).trim();
+    const parents = (commit) => gitText(checkout, "show", "-s", "--format=%P", commit);
     if (parents(head) !== base || parents(integration.merge) !== `${integration.base} ${head}`) {
       throw new Error("Publication or integration parents changed.");
     }

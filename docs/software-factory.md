@@ -183,9 +183,12 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    and keeps checking for late results. A request is **not** a verdict.
 4. With a completed finding-free app review on the exact head, successful
    native CI and a clean merge, the controller requests one fresh validation
-   on `main`, pinned to the original validation and GitHub's current merge
-   commit. The unprivileged **test** and read-only **attest** jobs run again.
-   Both parents must match. The original commit must still directly descend
+   on `main`, pinned to the original validation and observed GitHub merge
+   preview. A clean preview can still have an old first parent. If that
+   parent is an ancestor of live `main`, **test** and **attest** independently
+   rebuild the merge with Git, without changing the PR branch. Both jobs must
+   agree on the exact tree and the parents must be the tested `main` and the
+   original PR head, in order. The original commit must still directly descend
    from its publication base. The canonical patch on the current base must
    match the originally reviewed SHA-256 byte for byte. A different diff,
    conflict or failed check cannot inherit approval. If `main` moves again
@@ -197,6 +200,9 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    missing evidence or extra labels prevent delivery. On this unprotected
    Portfolio branch the controller builds a regular two-parent merge commit
    from the exact tested **merge tree**, not the potentially older PR tree.
+   If GitHub still has the stale preview, the release job recreates the tree
+   from the current base and the verified Git blob IDs supplied by **attest**.
+   A different tree ID stops release, even if the preview has since refreshed.
    GitHub's PR merge endpoint pins only the head, so the
    controller uses [atomic ref comparisons](https://docs.github.com/en/graphql/reference/git#updaterefs---mutation)
    for **both** base and head, without force. Protected branches stop automatic
