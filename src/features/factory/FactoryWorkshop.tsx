@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { factoryRepository, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ReticleWorkOrder } from "./factoryData";
+import { factoryRepository, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ResearchOrder, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom from "./FactoryRoom";
 
 type Props = {
@@ -141,6 +141,43 @@ function PilotDecision({ scout }: { scout: PilotScout }) {
       </>}
       <p className="factory-muted">Checked {scout.checked} issue{scout.checked === 1 ? "" : "s"} · {new Date(scout.checkedAt).toLocaleString()}{!["candidate", "report", "blocked"].includes(state) && <> · {ticket}</>}</p>
     </div>
+  );
+}
+
+export function ResearchWorkshop({ order, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { order: ResearchOrder }) {
+  const repo = `https://github.com/${order.repository}`;
+  return (
+    <details className="factory-project live-card" data-mode="local-research">
+      <summary className="factory-project__summary" data-activity={unverified ? "unverified" : order.enabled ? "idle" : "paused"}>
+        <span className="factory-project__heading">
+          <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
+          <strong>LLM research</strong>
+          <span className="factory-workshop__state">{unverified ? "Unverified" : order.enabled ? "Enrolled" : "On hold"}</span>
+        </span>
+        <FactoryRoom night />
+        <span className="factory-project__plates">
+          <span><Radar size={14} aria-hidden="true" />Local GPU</span>
+          <span><Inbox size={14} aria-hidden="true" />Order #{order.ticket}</span>
+        </span>
+        <span className="factory-project__caption">
+          <span>How much accuracy can a looped model gain per GPU-hour?</span>
+          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
+        </span>
+      </summary>
+      <div className="factory-project__body">
+        <h3>Research cycle</h3>
+        <p>Explore a hypothesis, run a controlled experiment, evaluate it on fresh seeds and use the result to choose the next test.</p>
+        <div className="factory-decision">
+          <p>{unverified ? "Refresh to verify the work order." : order.enabled
+            ? "The local worker can check for available compute. This is not a live training signal."
+            : "No new work admitted. An existing experiment may still be finishing."}</p>
+          <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Work order #{order.ticket}</a>
+            {" · "}<a href={`${repo}/blob/main/docs/log.md`}>Research log</a>
+            {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
+        </div>
+        <p className="factory-muted">One local worker. GitHub does not run training or measure desktop activity.</p>
+      </div>
+    </details>
   );
 }
 
