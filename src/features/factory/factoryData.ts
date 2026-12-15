@@ -34,8 +34,9 @@ export type PilotScout = {
   runId?: number;
 };
 const reticleStates = [
-  "pending", "checking", "baseline-failed", "fork-changed", "held", "incomplete", "claim", "approval",
-  "approved", "busy", "building", "build-failed", "submitted", "validating", "validation-failed", "review", "paused"
+  "pending", "checking", "baseline-failed", "fork-changed", "held", "incomplete", "unassigned", "assigned",
+  "busy", "building", "build-failed", "submitted", "validating", "validation-failed", "review", "paused",
+  "claim", "approval", "approved" // Cached snapshots from before assignment-based intake.
 ] as const;
 export type ReticleWorkOrder = {
   ticket: number;

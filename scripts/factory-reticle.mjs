@@ -8,11 +8,17 @@ const bot = "github-actions[bot]";
 const checks = "reticle-checks.yml";
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const owner = (user) => user?.type === "User" && user.login === controller.owner;
-const buildCommand = (project) => `/factory build-reticle ${project.candidate}`;
 
 const invited = (issue) => issue.labels.some(({ name }) => ["help wanted", "good first issue"].includes(name));
-const claim = /\b(?:assign (?:me|this to me)|claim(?:ing|ed)?|work(?:ing)? on (?:this|it)|take this|pick this up|pull request|pr)\b/i;
-const competingClaim = (entry) => !owner(entry.user) && claim.test(entry.body);
+const claim = /\b(?:assign (?:me|this to me)|claim(?:ing|ed)?|work(?:ing)? on (?:this|it)|take this|pick this up)\b/i;
+const proposal = /\b(?:pull request|pr)\b/i;
+
+function competingClaim(entry, assigner) {
+  if (owner(entry.user)) return false;
+  // Reticle's assigner often includes PR instructions in the handoff.
+  const guidance = assigner && entry.user?.login === assigner.login;
+  return claim.test(entry.body) || (!guidance && proposal.test(entry.body));
+}
 
 async function inspectIssue(github, issue) {
   const args = { ...upstream, issue_number: issue.number };
@@ -24,8 +30,16 @@ async function inspectIssue(github, issue) {
   const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...args, per_page: 100 });
   const comments = events.filter((event) => event.event === "commented");
   if (headers.link?.includes('rel="next"') || comments.length !== issue.comments) return { state: "incomplete" };
+  // Require both the current assignee and GitHub's latest assignment event.
+  // No comment, self-assignment or app action can start a paid run.
+  const assigned = issue.assignees.length === 1 && owner(issue.assignees[0]);
+  const change = events.findLast((event) => ["assigned", "unassigned"].includes(event.event) && owner(event.assignee));
+  if (assigned !== (change?.event === "assigned")) return { state: "incomplete" };
+  const assignment = assigned ? change : null;
+  if (assignment && (!positive(assignment.id) || assignment.actor?.type !== "User" || !assignment.actor.login ||
+      owner(assignment.actor) || assignment.performed_via_github_app)) return { state: "held" };
   if (events.some((event) => event.event === "connected" || event.source?.issue?.pull_request) ||
-      comments.some(competingClaim)) {
+      comments.some((entry) => competingClaim(entry, assignment?.actor))) {
     return { state: "held" };
   }
   const { data: matches } = await github.rest.search.issuesAndPullRequests({
@@ -33,10 +47,7 @@ async function inspectIssue(github, issue) {
   });
   if (matches.incomplete_results !== false || !Number.isSafeInteger(matches.total_count)) return { state: "incomplete" };
   if (matches.total_count !== 0) return { state: "held" };
-  // A label or our own tracking ticket is not a claim on the upstream project.
-  const claimed = issue.assignees.some(owner) || comments.some((entry) => owner(entry.user) &&
-    entry.created_at === entry.updated_at && /^I(?:'d| would) like to (?:work on|take|claim) this\b/i.test(entry.body.trim()));
-  return { state: claimed ? "claimed" : "claim", updated: Date.parse(issue.updated_at) };
+  return assignment ? { state: "assigned", assignment: assignment.id } : { state: "unassigned" };
 }
 
 // Discovery is intentionally wider than authorization. Recent untriaged
@@ -52,7 +63,7 @@ export async function scoutReticle(github, candidate) {
   for (const issue of recent) {
     const { state } = await inspectIssue(github, issue);
     if (state === "incomplete") complete = false;
-    if (state === "claim") leads.push({ number: issue.number, invited: invited(issue) });
+    if (state === "unassigned") leads.push({ number: issue.number, invited: invited(issue) });
   }
   return { checked: recent.length, complete, leads };
 }
@@ -78,7 +89,7 @@ async function checked(github, run, step) {
 }
 
 // Both dispatch and the receiving workflow repeat this decision. Only the
-// bounded status goes on the public dashboard, not approval or comment text.
+// bounded status goes on the public dashboard, not assignment or comment text.
 export async function planReticle(github, { now = Date.now(), currentId } = {}) {
   const catalog = await projectCatalog();
   const project = catalog.projects.find((item) => item.id === "reticle");
@@ -110,26 +121,19 @@ export async function planReticle(github, { now = Date.now(), currentId } = {}) 
   if (!await checked(github, baseline, "Verify the pinned fork")) return result("baseline-failed");
 
   const { data: issue } = await github.rest.issues.get({ ...upstream, issue_number: candidate });
-  if (issue.number !== candidate || !invited(issue)) return result("held");
+  if (issue.number !== candidate) return result("held");
   const target = await inspectIssue(github, issue);
-  if (target.state !== "claimed") return result(target.state);
-  const comments = await github.paginate(github.rest.issues.listComments, {
-    ...controller, issue_number: ticket, per_page: 100
-  });
-  const approval = comments.filter((entry) => owner(entry.user) && entry.body.trim().startsWith("/factory "))
-    .sort((a, b) => b.id - a.id)[0];
-  if (!approval || !positive(approval.id) || approval.body.trim() !== buildCommand(project) ||
-      approval.created_at !== approval.updated_at) return result("approval");
+  if (target.state !== "assigned") return result(target.state);
   const runs = await runsFor(github, project.workflow, currentId);
-  const name = `Reticle repair ${approval.id} at ${revision}`;
+  // Pin the event at admission but spend at most once per issue and base,
+  // even across later edits, removal and reassignment.
+  const name = `Reticle repair for ${candidate} at ${revision}`;
   const run = runs.find((r) => r.display_title === name);
   if (!run) {
-    const time = Date.parse(approval.created_at);
-    if (!(time >= target.updated && time >= Date.parse(baseline.updated_at) && time <= now && now - time <= 3_600_000)) {
-      return result("approval");
-    }
     if (runs.some((r) => r.status !== "completed")) return result("busy");
-    return result("approved", { workflow_id: project.workflow, inputs: { revision, approval: String(approval.id) } });
+    return result("assigned", {
+      workflow_id: project.workflow, inputs: { revision, candidate: String(candidate), assignment: String(target.assignment) }
+    });
   }
   status.runId = run.id;
   if (run.status !== "completed") return result("building");
@@ -153,12 +157,8 @@ export async function reticleSnapshot(github) {
 }
 
 export async function reconcileReticle(github, context, now = Date.now()) {
+  if (!["workflow_dispatch", "workflow_run"].includes(context.eventName)) return "Reticle: not a controller cycle.";
   const { status, request } = await planReticle(github, { now });
-  if (context.eventName === "issue_comment" && (context.payload.action !== "created" ||
-      context.actor !== controller.owner || !owner(context.payload.comment.user) ||
-      context.payload.issue.number !== status.ticket || String(context.payload.comment.id) !== request?.inputs.approval)) {
-    throw new Error(`No matching fresh Reticle approval. Current state: ${status.state}.`);
-  }
   if (!request) return `Reticle: ${status.state}.`;
   if (request.workflow_id !== checks && !await publishedBudgetReady(github, now)) return "Reticle: waiting for shared budget clearance.";
   await github.rest.actions.createWorkflowDispatch({ ...controller, ...request, ref: "main" });
@@ -171,6 +171,6 @@ export async function verifyReticleDispatch(github, context, workflow, now = Dat
       context.payload.repository.full_name !== repository || !positive(context.runId)) throw new Error("Not a trusted Reticle dispatch.");
   const { request } = await planReticle(github, { now, currentId: context.runId });
   if (!request || request.workflow_id !== workflow || Object.entries(request.inputs).some(([key, value]) => (inputs[key] ?? "") !== value)) {
-    throw new Error("Reticle approval, baseline or eligibility changed, or this request was already used.");
+    throw new Error("Reticle assignment, baseline or eligibility changed, or this request was already used.");
   }
 }
