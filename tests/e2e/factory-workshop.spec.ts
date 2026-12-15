@@ -133,6 +133,39 @@ test("only an enabled Portfolio reports automatic delivery and a failed refresh 
   await expect(page.locator(".factory-details__hint")).not.toContainText("auto-merge on");
 });
 
+test("a real return explains the rejected evaluation, the bounded retry and when it stops", async ({ page }) => {
+  const show = async (repair: NonNullable<FactoryProjectSnapshot["repair"]>) => {
+    const project = { ...portfolio, policy: { ...policy, autoMerge: true }, backlog: [], repair };
+    await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [project] } }));
+  };
+  const failure = { reason: "revise", evaluation: 170 } as const;
+  await show({ ...failure, state: "queued" });
+  await page.setViewportSize({ width: 320, height: 844 });
+  const project = await openPortfolio(page);
+  const summary = project.locator(".factory-project__summary");
+  await expect(summary).toContainText("Repair queued");
+  await expect(summary).toContainText("1 retry left");
+  await expect(summary).not.toContainText("Queue empty");
+  await expect(project).toContainText("next eligible slot");
+  await expect(project.getByRole("link", { name: "Failed evaluation" })).toHaveAttribute("href", /\/actions\/runs\/170$/);
+  await expect(project.getByRole("link", { name: "Correction run" })).toHaveCount(0);
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  await show({ ...failure, state: "requested", attempt: 203 });
+  await refresh.click();
+  await expect(summary).toContainText("Retry 1 of 1");
+  await expect(summary).toHaveAttribute("data-activity", "idle");
+  await expect(project.getByRole("link", { name: "Correction run" })).toHaveAttribute("href", /\/actions\/runs\/203$/);
+  await show({ ...failure, state: "stopped", attempt: 203 });
+  await refresh.click();
+  await expect(summary).toContainText("Repair stopped");
+  await expect(project).toContainText("A maintainer needs to inspect");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await refresh.click();
+  await expect(summary).toContainText("Unverified");
+  await expect(project.getByRole("link", { name: "Correction run" })).toHaveCount(0);
+});
+
 test("the scout asks the owner only about a fresh lead and sends them to the exact local ticket", async ({ page }) => {
   const scout = { issue: 146, commentId: 123, checkedAt: now.toISOString(), checked: 7 };
   const show = async (status: NonNullable<FactoryProjectSnapshot["scout"]>) => {

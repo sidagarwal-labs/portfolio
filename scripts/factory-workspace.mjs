@@ -3,6 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { inspectReturnPatch, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
 const maxFiles = 6;
@@ -72,6 +73,22 @@ export function initializeWorkspaces(repository, workRoot) {
   return { base: state.base, workRoot: workspaceRoot };
 }
 
+export function resumeWorkspace(repository, workRoot) {
+  return withState(repository, workRoot, (state) => {
+    if (state.carried || state.workspaces.length || git(repository, "status", "--porcelain")) {
+      throw new Error("Resume only once on the clean, unfixed baseline before assigning writers.");
+    }
+    const file = path.join(workRoot, "candidate.patch");
+    const { base, digest: expected } = JSON.parse(readFileSync(path.join(workRoot, "repair.json"), "utf8"));
+    if (base !== state.base) throw new Error("The repair base changed.");
+    const { changedFiles, regressionFiles, tree } = inspectReturnPatch({ repository, base, file, digest: expected });
+    execFileSync("git", ["apply", "--index"], { cwd: repository, input: readFileSync(file) });
+    const tests = changedFiles.filter((name) => name.startsWith("tests/e2e/"));
+    state.carried = { tree, changedFiles, accepted: Object.fromEntries(tests.map((name) => [name, fingerprint(repository, name)])) };
+    return { changedFiles, regressionFiles, patchDigest: expected };
+  });
+}
+
 export function prepareWorkspace(repository, workRoot, id, role, files) {
   return withState(repository, workRoot, (state) => {
     if (!/^[a-z][a-z0-9-]{0,39}$/.test(id)) throw new Error("Workspace IDs must be short lowercase slugs.");
@@ -80,7 +97,7 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
     if (state.workspaces.some((item) => item.id === id)) throw new Error(`Workspace already registered: ${id}`);
     const active = state.workspaces.filter((item) => item.status === "active");
     if (active.length >= maxWorkspaces) throw new Error(`At most ${maxWorkspaces} writer workspaces may be active.`);
-    const allFiles = new Set([...state.workspaces.filter((item) => item.status !== "discarded").flatMap((item) => item.files), ...files]);
+    const allFiles = new Set([...(state.carried?.changedFiles ?? []), ...state.workspaces.filter((item) => item.status !== "discarded").flatMap((item) => item.files), ...files]);
     if (allFiles.size > maxFiles) throw new Error(`Combined ownership exceeds the ${maxFiles}-file change limit.`);
     for (const file of files) {
       ownedPath(state.repository, file);
@@ -156,13 +173,17 @@ export function integrateWorkspace(repository, workRoot, id) {
 export function createReviewPatch(repository, workRoot) {
   return withState(repository, workRoot, (state) => {
     if (state.workspaces.some((item) => item.status === "active")) throw new Error("Await and integrate or discard every writer before review.");
-    for (const item of state.workspaces.filter((entry) => entry.role === "test-author" && entry.status === "integrated")) {
+    const integrated = state.workspaces.filter((item) => item.status === "integrated");
+    const tests = integrated.filter((entry) => entry.role === "test-author");
+    if (state.carried) tests.push(state.carried);
+    for (const item of tests) {
       for (const [file, accepted] of Object.entries(item.accepted)) {
         if (fingerprint(state.repository, file) !== accepted) throw new Error(`Accepted regression was changed: ${file}`);
       }
     }
     const changed = entries(git(state.repository, "diff", "--name-only", "-z", state.base));
-    const accepted = new Set(state.workspaces.filter((item) => item.status === "integrated").flatMap((item) => Object.keys(item.accepted)));
+    if (state.carried) verifyReplacement(repository, state.carried.tree, git(repository, "write-tree").trim());
+    const accepted = new Set([...(state.carried?.changedFiles ?? []), ...integrated.flatMap((item) => Object.keys(item.accepted))]);
     if (!changed.length || changed.some((file) => !accepted.has(file))) throw new Error("The candidate contains missing or unowned changes.");
     const patch = git(state.repository, "diff", "--binary", "--full-index", "--no-renames", state.base, "--");
     if (changed.length > maxFiles || Buffer.byteLength(patch) > maxPatchBytes) throw new Error("The integrated candidate exceeds six files / 64 KiB.");
@@ -195,11 +216,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const [command, id, role, ...files] = process.argv.slice(2);
   let result;
   if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot);
+  else if (command === "resume" && !id) result = resumeWorkspace(repository, workRoot);
   else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
   else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
-  else throw new Error("Use init, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, or cleanup [id].");
+  else throw new Error("Use init, resume, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, or cleanup [id].");
   console.log(JSON.stringify(result));
 }

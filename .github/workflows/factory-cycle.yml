@@ -66,8 +66,10 @@ jobs:
           ref: main
           persist-credentials: false
       - uses: actions/github-script@v7
+        env:
+          AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
         with:
           script: |
             const { reconcilePortfolio, checkNewDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
             const run = context.payload.workflow_run;
-            core.info(run ? await checkNewDraft(github, run) : await reconcilePortfolio(github));
+            core.info(run ? await checkNewDraft(github, run) : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true'));

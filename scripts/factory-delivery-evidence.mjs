@@ -1,9 +1,12 @@
+import { createHash } from "node:crypto";
+import { execFileSync } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { lstat, readdir } from "node:fs/promises";
+import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { inspectFactoryPatch } from "./factory-quality-gate.mjs";
+import { inspectFactoryPatch, inspectReturnPatch, requireAutomaticScope, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -29,14 +32,19 @@ async function publication(root, name) {
   return results[0];
 }
 
+async function session(root) {
+  const sessions = path.join(root, "sandbox", "agent", "logs", "copilot-session-state");
+  const dirs = (await readdir(sessions, { withFileTypes: true })).filter((entry) => entry.isDirectory());
+  if (dirs.length !== 1) throw new Error("Expected a single factory agent session.");
+  return records(path.join(sessions, dirs[0].name, "events.jsonl"));
+}
+
 // Use the reviewer's own final message, never a verdict copied into the PR by the coordinator.
-export async function verifySpecialists(events, digest) {
+async function* specialistResults(events) {
   const agents = new Map();
-  const completed = new Set();
-  let approved = false;
   let shutdown = false;
   for await (const { type, data, agentId } of events) {
-    if (type === "abort" || type === "subagent.failed") throw new Error("Interrupted specialist session.");
+    if (type === "abort" || type === "subagent.failed") yield { interrupted: true };
     if (type === "session.shutdown") shutdown = true;
     if (type === "subagent.started") {
       if (!agentId || agents.has(agentId) || !data.toolCallId) throw new Error("Ambiguous specialist identity.");
@@ -48,24 +56,130 @@ export async function verifySpecialists(events, digest) {
     if (type !== "subagent.completed") continue;
     if (agent.done || agent.role !== data.agentName || agent.call !== data.toolCallId) throw new Error("Mismatched specialist completion.");
     agent.done = true;
-    completed.add(agent.role);
-    if (agent.role === "factory-builder" || agent.role === "factory-test-author") approved = false;
     if (agent.role === "factory-reviewer") {
       const verdicts = agent.message?.trim().split(/\r?\n/).filter((line) => line.startsWith("FACTORY_REVIEW ")) ?? [];
       const verdict = /^FACTORY_REVIEW (APPROVE|REVISE|BLOCKED) ([0-9a-f]{64})$/.exec(verdicts[0]);
       if (verdicts.length !== 1 || !verdict || !agent.message.trim().endsWith(verdict[0])) {
         throw new Error("No unambiguous final reviewer verdict.");
       }
-      if (verdict[2] === digest && verdict[1] !== "APPROVE") throw new Error("Reviewer blocked this revision.");
-      approved = verdict[2] === digest && completed.has("factory-builder") && completed.has("factory-test-author");
+      yield { role: agent.role, verdict: verdict[1], digest: verdict[2], message: agent.message };
+    } else {
+      yield { role: agent.role };
     }
   }
-  if (!shutdown || !approved || [...agents.values()].some((agent) => !agent.done)) {
-    throw new Error("Incomplete independent approval for this exact patch.");
-  }
+  if (!shutdown || [...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
 }
 
-export async function verifyDeliveryEvidence(root, { number, head, base }, checkout = process.cwd()) {
+export async function verifySpecialists(events, digest) {
+  const completed = new Set();
+  let approved = false;
+  for await (const result of specialistResults(events)) {
+    if (result.interrupted) throw new Error("Interrupted specialist session.");
+    completed.add(result.role);
+    if (result.role === "factory-builder" || result.role === "factory-test-author") approved = false;
+    if (result.role !== "factory-reviewer") continue;
+    if (result.verdict === "BLOCKED" || (result.digest === digest && result.verdict !== "APPROVE")) {
+      throw new Error("Reviewer blocked this revision.");
+    }
+    if (result.verdict === "REVISE") completed.delete("factory-builder");
+    approved = result.digest === digest && completed.has("factory-builder") && completed.has("factory-test-author");
+  }
+  if (!approved) throw new Error("Incomplete independent approval for this exact patch.");
+}
+
+export async function rejectedReview(root, digest) {
+  let last;
+  const writers = new Set();
+  for await (const result of specialistResults(await session(root))) {
+    if (result.role === "factory-reviewer") last = result;
+    if (result.role === "factory-builder" || result.role === "factory-test-author") {
+      writers.add(result.role);
+      last = undefined;
+    }
+  }
+  if (writers.size === 2 && last?.verdict === "REVISE" && last.digest === digest) return last.message.slice(0, 4000);
+  return null;
+}
+
+// Retain only a canonical, in-scope diff. Never upload the workspace or a transcript.
+export async function checkpointReturn({ root, workRoot, base, destination, repository = process.cwd() }) {
+  const output = JSON.parse(await readFile(path.join(root, "agent_output.json"), "utf8"));
+  const issues = output.items.filter((item) => item.type === "create_issue");
+  const interrupted = output.collectorFailureCause === "missing_terminal_safe_output";
+  const marker = issues.length === 1 && /^Factory return: (revise|tests) ([a-f0-9]{64})\s*$/m.exec(issues[0].body);
+  if ((!marker && !interrupted) || output.items.some((item) => item.type === "create_pull_request")) return null;
+  const file = path.join(workRoot, "review.patch");
+  const stat = await lstat(file).catch((error) => {
+    if (error.code === "ENOENT" && interrupted) return null;
+    throw error;
+  });
+  if (!stat) return null;
+  if (!stat.isFile() || stat.size > 65536) throw new Error("Invalid review patch.");
+  const bytes = await readFile(file);
+  const digest = createHash("sha256").update(bytes).digest("hex");
+  const reason = marker ? marker[1] : "revise";
+  if (marker && marker[2] !== digest) throw new Error("Stale return marker.");
+  if (reason === "revise" && !await rejectedReview(root, digest)) {
+    if (interrupted) return null;
+    throw new Error("No matching independent request for revision.");
+  }
+  const patch = inspectReturnPatch({ repository, base, file, digest });
+  if (reason === "tests") {
+    await assertionFeedback(path.join(workRoot, "results.json"), patch.regressionFiles, stat.mtimeMs);
+  }
+  await writeFile(destination, bytes, { flag: "wx" });
+  return `factory-return-${reason}-${digest}`;
+}
+
+export async function assertionFeedback(file, regressionFiles, after = 0) {
+  const stat = await lstat(file);
+  if (!stat.isFile() || stat.size > 32 * 1024 * 1024 || stat.mtimeMs < after) throw new Error("Invalid or stale assertion evidence.");
+  return verifyRegressionResults(JSON.parse(await readFile(file, "utf8")), regressionFiles, { phase: "feedback" });
+}
+
+export async function prepareReturn(repair, workRoot, { brief = false, findings } = {}) {
+  const { base, reason, source, revision, evaluation, number } = repair;
+  const checkout = process.cwd();
+  const file = path.join(workRoot, "candidate.patch");
+  const download = (run, name, dir) => execFileSync("gh", ["run", "download", String(run), "--repo", repository, "-n", name, "--dir", dir]);
+  const git = (...args) => execFileSync("git", args, { cwd: checkout });
+  if (git("rev-parse", "HEAD").toString().trim() !== base) throw new Error("The selected repair base moved.");
+  let patch;
+  if (repair.branch) {
+    git("fetch", "--no-tags", "--depth=2", "origin", `refs/pull/${number}/head`);
+    if (git("rev-parse", "FETCH_HEAD", "FETCH_HEAD^").toString().trim() !== `${revision}\n${base}`) {
+      throw new Error("The rejected proposal changed.");
+    }
+    patch = inspectFactoryPatch({ repository: checkout, base, head: revision });
+    requireAutomaticScope(patch);
+    if (brief) await writeFile(file, git("diff", "--binary", "--full-index", "--no-renames", base, revision, "--"), { flag: "wx" });
+  } else {
+    download(source, `factory-return-${reason}-${revision}`, workRoot);
+    patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
+  }
+  if (brief) {
+    const temp = await mkdtemp(path.join(os.tmpdir(), "portfolio-feedback-"));
+    try {
+      let feedback = findings;
+      if (reason === "ci") {
+        download(evaluation, "factory-assertions", temp);
+        feedback = await assertionFeedback(path.join(temp, "results.json"), patch.regressionFiles);
+      } else if (reason === "revise") {
+        download(source, "agent", temp);
+        feedback = await rejectedReview(temp, revision);
+        if (!feedback) throw new Error("Missing original reviewer counterexample.");
+      }
+      await writeFile(path.join(workRoot, "repair.json"), JSON.stringify({
+        reason, number, base, source, evaluation, revision, digest: patch.patchDigest, regressions: patch.regressionFiles, feedback
+      }), { flag: "wx" });
+    } finally {
+      await rm(temp, { recursive: true, force: true });
+    }
+  }
+  return patch.tree ?? revision;
+}
+
+export async function verifyDeliveryEvidence(root, { number, head, base, priorTree }, checkout = process.cwd()) {
   const item = await publication(root, "safe-output-items.jsonl");
   const execution = await publication(root, "safe-output-executions.jsonl");
   const url = `https://github.com/${repository}/pull/${number}`;
@@ -75,13 +189,8 @@ export async function verifyDeliveryEvidence(root, { number, head, base }, check
     throw new Error("Publication evidence does not match this Portfolio revision.");
   }
   const patch = inspectFactoryPatch({ repository: checkout, base, head });
-  if (!patch.changedFiles.some((file) => file.startsWith("src/")) ||
-      patch.changedFiles.some((file) => !/^(src\/(?!content\/).+\.(?:tsx?|css)|tests\/e2e\/.+\.ts)$/.test(file))) {
-    throw new Error("Patch is outside automatic Portfolio delivery scope.");
-  }
-  const sessions = path.join(root, "agent", "sandbox", "agent", "logs", "copilot-session-state");
-  const dirs = (await readdir(sessions, { withFileTypes: true })).filter((entry) => entry.isDirectory());
-  if (dirs.length !== 1) throw new Error("Expected a single factory agent session.");
-  await verifySpecialists(records(path.join(sessions, dirs[0].name, "events.jsonl")), patch.patchDigest);
+  requireAutomaticScope(patch);
+  if (priorTree) verifyReplacement(checkout, priorTree, head);
+  await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest);
   return patch.patchDigest;
 }

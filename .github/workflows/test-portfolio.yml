@@ -26,6 +26,8 @@ jobs:
     # Playwright 1.59 can't install Chromium on ubuntu-latest's Ubuntu 26.04 (#82).
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      failed_report: ${{ steps.failed-report.outcome == 'success' }}
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
       FACTORY_PR: ${{ (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'software-factory') || startsWith(github.event.pull_request.title, '[factory] '))) || (github.event_name == 'workflow_dispatch' && (inputs.factory_pr != '' || inputs.factory_head != '' || inputs.factory_run != '')) }}
@@ -98,6 +100,7 @@ jobs:
           FACTORY_EVIDENCE_ROOT: ${{ runner.temp }}/factory-regression-evidence
 
       - name: Build and test portfolio
+        id: suite
         run: npm run test:e2e -- --reporter=list,json
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: test-results/results.json
@@ -105,6 +108,16 @@ jobs:
       - name: Verify actual factory regression execution
         if: env.FACTORY_PR == 'true'
         run: node "$RUNNER_TEMP/factory-quality-gate.mjs" results "$FACTORY_BASE_SHA" test-results/results.json
+
+      - name: Save the failed candidate report for read-only classification
+        id: failed-report
+        if: failure() && steps.suite.outcome == 'failure' && inputs.factory_run != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: factory-assertions
+          path: test-results/results.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Upload factory baseline evidence
         if: always() && env.FACTORY_PR == 'true'
@@ -134,6 +147,7 @@ jobs:
   attest:
     needs: test
     if: >-
+      !cancelled() && (needs.test.result == 'success' || (needs.test.result == 'failure' && needs.test.outputs.failed_report == 'true')) &&
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
       github.run_attempt == 1 && inputs.factory_run != '' &&
@@ -143,6 +157,7 @@ jobs:
     permissions:
       contents: read
       actions: read
+      issues: read
       pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -150,11 +165,13 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Verify originating workflow before reading its evidence
+        id: origin
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const { deliveryTarget, verifyOrigin } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            await verifyOrigin(github, deliveryTarget(context));
+            const { parent } = await verifyOrigin(github, deliveryTarget(context));
+            if (parent) core.setOutput('parent', JSON.stringify(parent));
       - name: Download the source run's publication and reviewer evidence
         env:
           GH_TOKEN: ${{ github.token }}
@@ -164,16 +181,34 @@ jobs:
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
+          PARENT: ${{ steps.origin.outputs.parent }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags --depth=2 origin "refs/pull/$PR/head"
           test "$(git rev-parse FETCH_HEAD)" = "$HEAD_SHA"
           test "$(git rev-parse FETCH_HEAD^)" = "$GITHUB_SHA"
           node --input-type=module <<'JS'
-          import { verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
-          const digest = await verifyDeliveryEvidence(`${process.env.RUNNER_TEMP}/factory-proof`, {
-            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.GITHUB_SHA
+          import { prepareReturn, verifyDeliveryEvidence } from "./scripts/factory-delivery-evidence.mjs";
+          const root = `${process.env.RUNNER_TEMP}/factory-proof`;
+          const priorTree = process.env.PARENT ? await prepareReturn(JSON.parse(process.env.PARENT), root) : null;
+          const digest = await verifyDeliveryEvidence(root, {
+            number: Number(process.env.PR), head: process.env.HEAD_SHA, base: process.env.GITHUB_SHA, priorTree
           });
           console.log(`Independent review verified for patch ${digest}`);
+          JS
+      - name: Verify candidate assertion failures
+        if: needs.test.result == 'failure'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ inputs.factory_head }}
+        run: |
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" -n factory-assertions --dir "$RUNNER_TEMP/failed"
+          node --input-type=module <<'JS'
+          import { inspectFactoryPatch } from "./scripts/factory-quality-gate.mjs";
+          import { assertionFeedback } from "./scripts/factory-delivery-evidence.mjs";
+          const patch = inspectFactoryPatch({ repository: process.cwd(), base: process.env.GITHUB_SHA, head: process.env.HEAD_SHA });
+          await assertionFeedback(`${process.env.RUNNER_TEMP}/failed/results.json`, patch.regressionFiles);
+          console.log("Verified a repairable assertion failure. The candidate is still red.");
           JS
 
   deliver:
@@ -189,6 +224,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: write
+      issues: read
       pull-requests: write
       actions: write
       checks: read

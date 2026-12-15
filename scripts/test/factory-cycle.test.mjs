@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -38,6 +38,63 @@ test("only the first attempt in a UTC slot is admitted, including late cron and 
   assert.equal(await automaticSlot(github, 20, now), false);
   await assert.rejects(automaticSlot(github, 21, now), /not visible/);
   await assert.rejects(automaticSlot(client({ total: 1 }).github, null, now), /Incomplete/);
+});
+
+test("an interrupted exact reviewer return reserves the next slot and can reclaim only a demonstrably unpaid cron", async () => {
+  const base = "a".repeat(40);
+  const digest = "f".repeat(64);
+  const run = {
+    id: 37, head_branch: "main", head_sha: base, run_attempt: 1, repository: { full_name: repository },
+    head_repository: { full_name: repository }, event: "workflow_dispatch", actor: bot, status: "completed",
+    path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio software factory", conclusion: "failure"
+  };
+  const cron = { ...run, id: 38, event: "schedule", conclusion: "success" };
+  const slot = [cron];
+  const { github, calls } = client();
+  const { actions, repos } = github.rest;
+  const jobs = (names) => names.map((name) => ({
+    name, head_sha: base, run_attempt: 1, status: "completed", conclusion: "success", steps: []
+  }));
+  const source = jobs(["queue", "agent", "detection", "safe_outputs", "conclusion"]);
+  source[1].steps.push({ name: "Preserve rejected candidate", conclusion: "success" });
+  source.at(-1).conclusion = "failure";
+  const skipped = jobs(["queue", "agent", "detection"]);
+  skipped[0].steps.push({ name: "Enforce shared paid admission", conclusion: "skipped" });
+  skipped[1].conclusion = skipped[2].conclusion = "skipped";
+  const artifact = { name: `factory-return-revise-${digest}`, expired: false };
+  repos.getBranch = () => ({ data: { commit: { sha: base } } });
+  actions.listWorkflowRuns = ({ created }) => {
+    const history = Date.parse(created.slice(2)) === slotStart(now) ? slot : [run, ...slot];
+    return { data: { total_count: history.length, workflow_runs: history } };
+  };
+  actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 1, artifacts: [artifact] } });
+  actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const jobs = run_id === cron.id ? skipped : source;
+    return { data: { total_count: jobs.length, jobs } };
+  };
+  const context = { actor: bot.login, eventName: "schedule", runId: cron.id, ref: "refs/heads/main", sha: base };
+  const options = { autoMerge: true, mode: "investigate", publish: true, issue: "" };
+  assert.equal((await admitPortfolio(github, context, options, now)).allow, false);
+  assert.equal(await automaticSlot(github, null, now), false);
+  skipped[2].conclusion = "success";
+  await requestMissedSlot(github, now, true);
+  skipped[2].conclusion = "skipped";
+  artifact.expired = true;
+  await requestMissedSlot(github, now, true);
+  artifact.expired = false;
+  source[2].conclusion = "failure";
+  await requestMissedSlot(github, now, true);
+  source[2].conclusion = "success";
+  assert.equal(calls.length, 0);
+  await requestMissedSlot(github, now, true);
+  const repair = calls[0].inputs.repair;
+  assert.equal(repair, `revise-0-37-37-${digest}`);
+  slot.push({ ...run, id: 39, status: "in_progress", conclusion: null, display_title: `Portfolio repair ${repair}` });
+  const paid = await admitPortfolio(github, { ...context, runId: 39, eventName: "workflow_dispatch" }, { ...options, repair }, now);
+  assert.equal(paid.allow, true);
+  assert.equal(paid.repair.revision, digest);
+  await requestMissedSlot(github, now, true);
+  assert.equal(calls.length, 1);
 });
 
 test("missed-slot recovery refuses stale, active, partial and over-limit evidence or an open Portfolio item", async () => {

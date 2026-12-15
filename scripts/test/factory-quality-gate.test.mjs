@@ -131,6 +131,21 @@ function reportFor(specs, rootDir = ROOT_DIR) {
   };
 }
 
+test("return only concrete assertion failures, never retries, timeouts, setup errors or an incomplete report", () => {
+  const feedback = (report) => verifyRegressionResults(report, [REGRESSION], { phase: "feedback" });
+  const report = (failure) => reportFor([spec(REGRESSION, passedTest()), spec(EXISTING_TEST, failure)]);
+  assert.deepEqual(feedback(report(failedTest())), [{ file: EXISTING_TEST, title: EXISTING_TEST, assertion: ASSERTION_MESSAGE }]);
+  for (const invalid of [
+    report(passedTest()), reportFor([spec(EXISTING_TEST, failedTest())]),
+    { ...report(failedTest()), errors: [{ message: "web server failed" }] },
+    report(failedTest({ error: { message: "Navigation timeout" } })),
+    report(failedTest({ errors: [{ message: ASSERTION_MESSAGE }, { message: "Browser crashed" }] })),
+    report(passedTest({ status: "unexpected", results: [{ status: "timedOut", error: { message: ASSERTION_MESSAGE } }] })),
+    report(passedTest({ results: [{ status: "passed", retry: 1 }] }))
+  ]) assert.throws(() => feedback(invalid));
+  assert.throws(() => verifyRegressionResults(report(failedTest()), [REGRESSION]), /did not pass/);
+});
+
 describe("inspectFactoryPatch", () => {
   test("accepts six source/regression changes, counts renames as delete/add, and honors head", (t) => {
     const { repository, base } = createRepository(t);

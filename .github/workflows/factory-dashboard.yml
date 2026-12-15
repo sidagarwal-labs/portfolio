@@ -56,10 +56,16 @@ jobs:
             if (snapshot.version !== 1 || snapshot.repository !== process.env.GITHUB_REPOSITORY) {
               throw new Error('Unexpected public snapshot identity');
             }
-            const { readLearningBrief } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { portfolioQueue, readLearningBrief } = await import(`${root}/scripts/factory-cycle.mjs`);
             const { focus, outcomes } = await readLearningBrief(github);
             const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
+            if (portfolio.policy.autoMerge) {
+              const { repairStatus } = await import(`${root}/scripts/factory-repair.mjs`);
+              const repair = await repairStatus(github, await portfolioQueue(github));
+              if (repair) portfolio.repair = repair;
+            }
             portfolio.learning = {
               focus, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
             };
