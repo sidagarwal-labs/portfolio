@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T12:06:05.425Z",
+  "generatedAt": "2026-12-16T12:19:34.975Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,11 +46,6 @@
   },
   "backlog": [
     {
-      "number": 197,
-      "title": "[factory] Show what Sid built on the Robot Vacuum Status tab, with a navigable heading",
-      "kind": "pull"
-    },
-    {
       "number": 196,
       "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
       "kind": "pull"
@@ -72,7 +67,7 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-16T11:48:08Z",
-      "updatedAt": "2026-12-16T11:50:12Z",
+      "updatedAt": "2026-12-16T12:18:39Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -100,10 +95,17 @@
         {
           "id": 153394103584,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 153411456800,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -1973,11 +1975,6 @@
       },
       "backlog": [
         {
-          "number": 197,
-          "title": "[factory] Show what Sid built on the Robot Vacuum Status tab, with a navigable heading",
-          "kind": "pull"
-        },
-        {
           "number": 196,
           "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
           "kind": "pull"
@@ -1999,7 +1996,7 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-16T11:48:08Z",
-          "updatedAt": "2026-12-16T11:50:12Z",
+          "updatedAt": "2026-12-16T12:18:39Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -2027,10 +2024,17 @@
             {
               "id": 153394103584,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 153411456800,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
@@ -3842,17 +3846,20 @@
           "jobs": []
         }
       ],
-      "repair": {
-        "reason": "revise",
-        "evaluation": 49749169096,
-        "state": "stopped",
-        "attempt": 49759498725
+      "delivery": {
+        "number": 196,
+        "state": "findings",
+        "runId": 49776232481
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 197,
+            "outcome": "merged"
+          },
           {
             "number": 189,
             "outcome": "merged"
@@ -3899,11 +3906,6 @@
       "flow": {
         "tickets": [
           {
-            "number": 197,
-            "runId": 49787136470,
-            "stage": "review"
-          },
-          {
             "number": 196,
             "runId": 49776232481,
             "stage": "review"
@@ -3918,6 +3920,15 @@
           }
         ],
         "changes": [
+          {
+            "number": 197,
+            "stage": "deployed",
+            "deployment": 49794678790,
+            "claimMinutes": null,
+            "deliveryMinutes": 74,
+            "credits": 715.08,
+            "source": 49781696875
+          },
           {
             "number": 189,
             "stage": "deployed",
@@ -4010,7 +4021,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T12:06:28.514Z",
+        "checkedAt": "2026-12-16T12:19:51.813Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
