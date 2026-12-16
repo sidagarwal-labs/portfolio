@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T17:12:08.591Z",
+  "generatedAt": "2026-12-16T17:13:48.207Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,23 +46,8 @@
   },
   "backlog": [
     {
-      "number": 204,
-      "title": "[factory] Finish Sid Search keyboard submission and phone suggestions",
-      "kind": "pull"
-    },
-    {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
-      "kind": "issues"
-    },
-    {
-      "number": 200,
-      "title": "[factory] Move keyboard focus to Sid Search results after pressing Enter",
-      "kind": "pull"
-    },
-    {
-      "number": 199,
-      "title": "[factory] Sid Search: tapping a \"Try searching\" chip on a phone leaves its results off-screen",
       "kind": "issues"
     },
     {
@@ -2380,23 +2365,8 @@
       },
       "backlog": [
         {
-          "number": 204,
-          "title": "[factory] Finish Sid Search keyboard submission and phone suggestions",
-          "kind": "pull"
-        },
-        {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
-          "kind": "issues"
-        },
-        {
-          "number": 200,
-          "title": "[factory] Move keyboard focus to Sid Search results after pressing Enter",
-          "kind": "pull"
-        },
-        {
-          "number": 199,
-          "title": "[factory] Sid Search: tapping a \"Try searching\" chip on a phone leaves its results off-screen",
           "kind": "issues"
         },
         {
@@ -4716,6 +4686,11 @@
       "flow": {
         "tickets": [
           {
+            "number": 205,
+            "stage": "awaiting-ci",
+            "runId": 49856293526
+          },
+          {
             "number": 201,
             "stage": "claimed",
             "runId": 49848820374,
@@ -4739,7 +4714,11 @@
           },
           {
             "number": 204,
-            "stage": "unconfirmed"
+            "stage": "deployed",
+            "deployment": 49855863450,
+            "claimMinutes": null,
+            "deliveryMinutes": 26,
+            "credits": null
           },
           {
             "number": 192,
@@ -4837,7 +4816,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T17:12:23.120Z",
+        "checkedAt": "2026-12-16T17:14:02.340Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
