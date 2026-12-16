@@ -500,6 +500,16 @@ html[data-os-style="retro"] {
   .os-home__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
+/* Short phones: tighten the stacked cards' spacing so the first row of app icons fits in the first screen.
+   Nothing is hidden; the 150px note text and 30px touch targets are kept. Taller phones are unchanged. */
+@media (max-height: 700px) {
+  .os-home { gap: 6px; padding: 8px 16px 16px; }
+  .os-widget { gap: 8px 12px; padding: 10px 16px; }
+  .os-widget__actions { gap: 6px; }
+  .os-home .os-widget__actions .os-button, .os-home .os-home__organize .os-button { height: 30px; }
+  .os-home .os-home__apps { gap: 8px; }
+}
+
 .os-home__footer { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: auto; }
 
 .os--retro .os-widget { border: 0; border-radius: 0; background: #c0c0c0; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: var(--bevel-out); color: #000; }
