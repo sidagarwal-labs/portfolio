@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T14:08:00.248Z",
+  "generatedAt": "2026-12-16T14:22:52.721Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -77,8 +77,8 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T14:07:10Z",
-      "updatedAt": "2026-12-16T14:07:10Z",
-      "status": "queued",
+      "updatedAt": "2026-12-16T14:09:03Z",
+      "status": "in_progress",
       "conclusion": null,
       "branch": "main",
       "agentCredits": null,
@@ -91,10 +91,24 @@
         {
           "id": 153483529709,
           "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153483954549,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153484842165,
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Setup Scripts"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -2153,8 +2167,8 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T14:07:10Z",
-          "updatedAt": "2026-12-16T14:07:10Z",
-          "status": "queued",
+          "updatedAt": "2026-12-16T14:09:03Z",
+          "status": "in_progress",
           "conclusion": null,
           "branch": "main",
           "agentCredits": null,
@@ -2167,10 +2181,24 @@
             {
               "id": 153483529709,
               "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153483954549,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153484842165,
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Setup Scripts"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -4147,8 +4175,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "keyboard and focus",
-        "intent": "improve",
+        "focus": "navigation",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 197,
@@ -4323,7 +4351,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T14:08:21.582Z",
+        "checkedAt": "2026-12-16T14:23:09.715Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
