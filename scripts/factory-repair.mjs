@@ -68,7 +68,7 @@ export async function completedJobs(github, runId, names, base) {
   const jobs = await runJobs(github, runId);
   return names.map((name) => {
     const job = finishedJob(jobs, name, base);
-    if (!job) throw new Error(`Missing successful first-attempt job: ${name}`);
+    if (!job) throw new OrderHold(`Missing successful first-attempt job: ${name}`);
     return job;
   });
 }

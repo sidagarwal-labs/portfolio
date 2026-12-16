@@ -3,7 +3,7 @@ import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
 import { verifyCheckpoint } from "./factory-delivery-evidence.mjs";
 import { portfolioQueue, verifyTicket, withContracts } from "./factory-orders.mjs";
-import { portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
+import { OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { checkpointTitle, completedJobs, controllerCheck, firstAttempt, history, replacementParent } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -22,7 +22,7 @@ export async function pendingCheckpoint(github, run) {
   if (!digest) throw new Error("Malformed pending checkpoint.");
   const [, agent] = await completedJobs(github, run.id, ["queue", "agent", "detection", "safe_outputs"], run.head_sha);
   if (!agent.steps.some((step) => step.name === "Preserve approved candidate" && step.conclusion === "success")) {
-    throw new Error("No trusted checkpoint upload.");
+    throw new OrderHold("No trusted checkpoint upload.");
   }
   return digest;
 }

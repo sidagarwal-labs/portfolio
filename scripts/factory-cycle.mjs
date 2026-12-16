@@ -1,6 +1,6 @@
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
-import { decideFactoryAdmission, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
+import { decideFactoryAdmission, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, validationTitle } from "./factory-repair.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
@@ -218,7 +218,14 @@ async function openDrafts(github) {
 export async function reconcileSource(github, run, autoMerge, drafts) {
   const draft = await checkNewDraft(github, run, drafts);
   if (!autoMerge || !["success", "failure"].includes(run.conclusion)) return draft;
-  return `${draft} ${await dispatchCheckpoint(github, run)}`;
+  try {
+    return `${draft} ${await dispatchCheckpoint(github, run)}`;
+  } catch (error) {
+    if (!(error instanceof OrderHold)) throw error;
+    const reason = `Held checkpoint for run ${run.id}: ${error.message}`;
+    console.warn(reason);
+    return reason;
+  }
 }
 
 export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false) {

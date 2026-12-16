@@ -101,15 +101,31 @@ async function deployedChange(github, pr, source, runs, costs, deployments) {
   return result;
 }
 
-async function ticketStatus(github, item, items, runs, checks, now) {
+function supervisedStatus(pr, native) {
+  const number = pr.number;
+  const current = native.filter((run) => run.event === "pull_request" && run.path === `.github/workflows/${validation}` &&
+    run.repository?.full_name === repository && run.head_repository?.full_name === repository &&
+    run.head_sha === pr.head.sha && run.head_branch === pr.head.ref && run.pull_requests?.some((ref) => ref.number === number));
+  if (!current.length || native.length >= 1000) return { number, stage: "supervised" };
+  const failed = current.find((run) => run.status === "completed" && run.conclusion !== "success");
+  if (failed) return { number, stage: "investigate", runId: failed.id };
+  const pending = current.find((run) => run.status !== "completed");
+  return pending ? { number, stage: "awaiting-ci", runId: pending.id } : { number, stage: "sign-off", runId: current[0].id };
+}
+
+async function ticketStatus(github, item, items, runs, checks, native, now) {
   const route = portfolioRoute(item);
   const number = item.number;
   if (route.state === "proposal") {
     const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
     const check = checks.find((run) => run.display_title === validationTitle(number, pr.head.sha));
-    if (pr.user.login !== bot || pr.labels.some(({ name }) => !["software-factory", "factory-project:portfolio"].includes(name))) {
+    if (pr.locked || pr.labels.some(({ name }) => !["software-factory", "factory-project:portfolio"].includes(name))) {
       return { number, stage: "held" };
     }
+    if (pr.user.login === repo.owner && pr.base.ref === "main" && pr.head.repo?.full_name === repository) {
+      return supervisedStatus(pr, native);
+    }
+    if (pr.user.login !== bot) return { number, stage: "held" };
     if (!check) return { number, stage: pr.draft ? "awaiting-ci" : "review" };
     return { number, runId: check.id, stage: check.status !== "completed" ? "awaiting-ci"
       : check.conclusion === "success" ? "review" : "investigate" };
@@ -135,7 +151,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   });
   const queue = await withContracts(github, items);
   const tickets = [];
-  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, now));
+  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now));
   const changes = [];
   const published = new Set(items.filter((item) => item.user?.login === bot).map(publishedBy));
   for (const outcome of outcomes.filter((entry) => entry.outcome === "merged")) {

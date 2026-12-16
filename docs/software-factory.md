@@ -143,6 +143,9 @@ product pilot:
    `Closes #N`. Frozen tests, automatic scope, holds, collisions with other
    open proposals and rejected-parent evidence are checked per family.
    Discovery remains broader but cannot take reserved features or files.
+   In `views`, reserve the exact owning directory, not every view. A phone
+   test reserves its file, not all phone tests. Shared behavioral contracts
+   still require coordination. A held checkpoint cannot block other families.
 
 One paid team can run while independent CI handles a different candidate.
 Only after that lane is working, `SOFTWARE_FACTORY_PARALLEL=true` permits
@@ -347,7 +350,9 @@ public feed. An open issue is not proof that a run is working on it.
 Each room separates the current state from the last outcome. Open Portfolio
 for per-ticket next actions, saved candidates and seven-day delivery evidence.
 An explicit successful noop is different from an incomplete result or a
-failed check. Acceptance is not deployment: only a matching successful Pages
+failed check. Supervised PRs show matching native CI progress, failures or
+the need for sign-off without giving the bot merge rights. Acceptance is
+not deployment: only a matching successful Pages
 job on the merge SHA counts. Times start at ticket creation, source run, or
 PR opening as labeled. First claim is an assigned run, not a label. Credits
 include attributable source and correction runs only with known charges.

@@ -4,7 +4,7 @@ import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconc
 import { repository } from "../factory-dashboard.mjs";
 import { findRepair, history } from "../factory-repair.mjs";
 import { approvedTicket, availableTickets, checkLease, verifyTicket } from "../factory-orders.mjs";
-import { classifyResult, duplicateCI } from "../factory-flow.mjs";
+import { classifyResult, duplicateCI, portfolioFlow } from "../factory-flow.mjs";
 import { dispatchCheckpoint } from "../factory-checkpoint.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -333,11 +333,35 @@ test("interrupted approvals request one read-only CI run; no-op and infrastructu
   assert.equal(await repair(), null, "an infrastructure failure cannot buy a repeat builder");
   jobs[2].conclusion = "failure";
   await assert.rejects(dispatchCheckpoint(github, source), /detection/);
+  assert.match(await reconcileSource(github, source, true, []), /held.*detection/i);
   assert.equal(classifyResult({ ...source, jobs, saved: true }, checks), "sign-off");
   assert.equal(classifyResult({ ...source, jobs, saved: true }, []), "stranded");
   assert.equal(classifyResult({ ...source, jobs, conclusion: "success", noChange: true }, []), "no-op");
   const native = { ...source, event: "pull_request", head_branch: "factory/phone" };
   assert.equal(duplicateCI([native, { ...native, id: 52, conclusion: "success" }, source, { ...native, head_sha: "d".repeat(40) }]), 1);
+});
+
+test("supervised proposals distinguish current native CI from sign-off, failures and intentional holds", async () => {
+  const { github } = client();
+  const repo = { full_name: repository };
+  const pr = { number: 189, state: "open", user: owner, pull_request: {}, labels: [{ name: "software-factory" }],
+    base: { ref: "main", repo }, head: { ref: "supervised", repo, sha: "a".repeat(40) } };
+  const current = { id: 61, path: ".github/workflows/test-portfolio.yml", head_repository: repo, repository: repo,
+    head_sha: pr.head.sha, head_branch: pr.head.ref, event: "pull_request", pull_requests: [{ number: pr.number }],
+    status: "in_progress", conclusion: null };
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method) => method === github.rest.pulls.listFiles ? [{ filename: "src/features/views/os/AppBody.tsx" }]
+    : [current, { ...current, id: 60, head_sha: "b".repeat(40), conclusion: "failure", status: "completed" }];
+  const ticket = async () => (await portfolioFlow(github, { runs: [] }, [pr], [], now)).tickets[0];
+  assert.deepEqual(await ticket(), { number: 189, stage: "awaiting-ci", runId: 61 });
+  current.status = "completed";
+  current.conclusion = "failure";
+  assert.equal((await ticket()).stage, "investigate");
+  current.conclusion = "success";
+  assert.equal((await ticket()).stage, "sign-off");
+  pr.labels.push({ name: "factory-hold" });
+  assert.equal((await ticket()).stage, "held");
 });
 
 test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {

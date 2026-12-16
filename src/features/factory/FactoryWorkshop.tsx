@@ -42,7 +42,7 @@ const flowLabels: Record<FlowStage, [string, string]> = {
   finding: ["Finding", "Verify the source and reproduction before assigning work."],
   "awaiting-ci": ["Awaiting CI", "Waiting for independent tests and tree verification."],
   review: ["In review", "Waiting for review of the current revision."],
-  "sign-off": ["Sign-off", "Checks passed without a published draft. A maintainer must review and publish."],
+  "sign-off": ["Sign-off", "Checks passed. A maintainer must review and publish or merge the verified change."],
   stranded: ["Saved patch", "Check why the saved candidate has no unique validation."],
   investigate: ["Check failed", "Inspect the failing job. Only verified assertions go back to a builder."],
   incomplete: ["Incomplete", "The worker stopped without a verified result. Inspect its run."],
@@ -390,7 +390,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
             {project.learning.intent && <p>{project.learning.intent === "improve" ? "Explore a new capability or redesign." : "Look for a reproducible defect."}</p>}
             <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
-            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome, replacement }) =>
+            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.filter((item, index) => index < 4 || item.replacement).map(({ number, outcome, replacement }) =>
               <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {replacement
                 ? <>superseded by <a href={`${factoryRepository}/pull/${replacement}`}>#{replacement}</a></> : outcome}</li>)}</ul>}
           </div>}
