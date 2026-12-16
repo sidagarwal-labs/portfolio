@@ -6,4 +6,6 @@
 .os-signals__model { max-width: 130px; overflow: hidden; text-overflow: ellipsis; }
 .os--retro .os-signals button { border-radius: 0; padding: 4px; }
 .os-home .os-signals { justify-content: center; flex-wrap: wrap; }
+/* Short phones: no gap between wrapped ticker rows; buttons keep their padding and are at least 24px tall (WCAG 2.5.8). */
+@media (max-height: 700px) { .os-home .os-signals { gap: 0; } .os-home .os-signals button { min-height: 24px; } }
 @media (max-width: 1200px) { .os-taskbar .os-signals button span:not(.sr-only) { display: none; } }
