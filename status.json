@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T16:39:59.490Z",
+  "generatedAt": "2026-12-16T16:42:28.129Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,16 +40,11 @@
   },
   "budget": {
     "knownCredits": 7562.64519,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
-    {
-      "number": 203,
-      "title": "[factory] Validate and finish the short-phone launcher improvement",
-      "kind": "pull"
-    },
     {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
@@ -74,14 +69,50 @@
       "number": 194,
       "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
       "kind": "issues"
-    },
-    {
-      "number": 192,
-      "title": "[factory] Show the first row of apps on short phone home screens",
-      "kind": "pull"
     }
   ],
   "runs": [
+    {
+      "id": 49848820374,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T16:39:18Z",
+      "updatedAt": "2026-12-16T16:41:13Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153602152591,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153602744191,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153603581900,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Install the test suite's Chromium"
+          ]
+        }
+      ]
+    },
     {
       "id": 49838680318,
       "attempt": 1,
@@ -2338,16 +2369,11 @@
       },
       "budget": {
         "knownCredits": 7562.64519,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
-        {
-          "number": 203,
-          "title": "[factory] Validate and finish the short-phone launcher improvement",
-          "kind": "pull"
-        },
         {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
@@ -2372,14 +2398,50 @@
           "number": 194,
           "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
           "kind": "issues"
-        },
-        {
-          "number": 192,
-          "title": "[factory] Show the first row of apps on short phone home screens",
-          "kind": "pull"
         }
       ],
       "runs": [
+        {
+          "id": 49848820374,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T16:39:18Z",
+          "updatedAt": "2026-12-16T16:41:13Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153602152591,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153602744191,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153603581900,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Install the test suite's Chromium"
+              ]
+            }
+          ]
+        },
         {
           "id": 49838680318,
           "attempt": 1,
@@ -4586,9 +4648,17 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
+        "focus": "desktop layout",
         "intent": "improve",
         "outcomes": [
+          {
+            "number": 192,
+            "outcome": "merged"
+          },
+          {
+            "number": 203,
+            "outcome": "merged"
+          },
           {
             "number": 196,
             "outcome": "resolved",
@@ -4630,24 +4700,11 @@
           {
             "number": 158,
             "outcome": "merged"
-          },
-          {
-            "number": 155,
-            "outcome": "resolved"
-          },
-          {
-            "number": 138,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
         "tickets": [
-          {
-            "number": 203,
-            "stage": "awaiting-ci",
-            "runId": 49846794021
-          },
           {
             "number": 201,
             "stage": "claimed",
@@ -4673,14 +4730,17 @@
             "number": 194,
             "stage": "inspect",
             "runId": 49759498725
-          },
-          {
-            "number": 192,
-            "stage": "investigate",
-            "runId": 49730970092
           }
         ],
         "changes": [
+          {
+            "number": 192,
+            "stage": "unconfirmed"
+          },
+          {
+            "number": 203,
+            "stage": "unconfirmed"
+          },
           {
             "number": 197,
             "stage": "deployed",
@@ -4729,8 +4789,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49838680318,
-          "stage": "no-op"
+          "runId": 49848820374,
+          "stage": "working"
         }
       }
     },
@@ -4782,7 +4842,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T16:40:16.336Z",
+        "checkedAt": "2026-12-16T16:42:42.733Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
