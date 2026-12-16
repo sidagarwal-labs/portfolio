@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T18:11:17.358Z",
+  "generatedAt": "2026-12-16T18:19:51.943Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 206,
+      "title": "[factory] Keep the room grid steady when switching Details",
+      "kind": "pull"
+    },
     {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
@@ -2336,6 +2341,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 206,
+          "title": "[factory] Keep the room grid steady when switching Details",
+          "kind": "pull"
+        },
         {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
@@ -4629,6 +4639,11 @@
       "flow": {
         "tickets": [
           {
+            "number": 206,
+            "stage": "awaiting-ci",
+            "runId": 49870152785
+          },
+          {
             "number": 201,
             "stage": "inspect",
             "runId": 49848820374,
@@ -4742,7 +4757,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T18:11:27.303Z",
+        "checkedAt": "2026-12-16T18:20:03.383Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
