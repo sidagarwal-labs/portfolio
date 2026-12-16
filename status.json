@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T12:19:34.975Z",
+  "generatedAt": "2026-12-16T12:21:00.094Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,6 +46,11 @@
   },
   "backlog": [
     {
+      "number": 198,
+      "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
+      "kind": "issues"
+    },
+    {
       "number": 196,
       "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
       "kind": "pull"
@@ -67,8 +72,8 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-16T11:48:08Z",
-      "updatedAt": "2026-12-16T12:18:39Z",
-      "status": "in_progress",
+      "updatedAt": "2026-12-16T12:20:25Z",
+      "status": "queued",
       "conclusion": null,
       "branch": "main",
       "agentCredits": null,
@@ -102,10 +107,24 @@
         {
           "id": 153411456800,
           "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153412350542,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153412593329,
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute threat detection with AWF"
+            "Setup Scripts"
           ]
         }
       ]
@@ -1975,6 +1994,11 @@
       },
       "backlog": [
         {
+          "number": 198,
+          "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
+          "kind": "issues"
+        },
+        {
           "number": 196,
           "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
           "kind": "pull"
@@ -1996,8 +2020,8 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-16T11:48:08Z",
-          "updatedAt": "2026-12-16T12:18:39Z",
-          "status": "in_progress",
+          "updatedAt": "2026-12-16T12:20:25Z",
+          "status": "queued",
           "conclusion": null,
           "branch": "main",
           "agentCredits": null,
@@ -2031,10 +2055,24 @@
             {
               "id": 153411456800,
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153412350542,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153412593329,
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute threat detection with AWF"
+                "Setup Scripts"
               ]
             }
           ]
@@ -3853,8 +3891,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "loading and error states",
-        "intent": "repair",
+        "focus": "navigation",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 197,
@@ -3905,6 +3943,10 @@
       },
       "flow": {
         "tickets": [
+          {
+            "number": 198,
+            "stage": "finding"
+          },
           {
             "number": 196,
             "runId": 49776232481,
@@ -3969,7 +4011,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49789440083,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -4021,7 +4063,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T12:19:51.813Z",
+        "checkedAt": "2026-12-16T12:21:15.964Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
