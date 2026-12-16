@@ -148,10 +148,25 @@ function SearchPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const target = searching ? matchesRef.current : document.getElementById("intro");
+    if (searching) matchesRef.current?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start" });
   };
 
   const focusInput = () => inputRef.current?.focus({ preventScroll: true });
+
+  /* Results render above the profile card, so a chosen suggestion must bring them into view once committed. */
+  const revealMatches = useRef(false);
+  useEffect(() => {
+    if (!revealMatches.current) return;
+    revealMatches.current = false;
+    matchesRef.current?.scrollIntoView({ block: "start" });
+  }, [query]);
+
+  const chooseSuggestion = (suggestion: string) => {
+    revealMatches.current = suggestion !== query;
+    setQuery(suggestion);
+    focusInput();
+  };
 
   return (
     <div className="se">
@@ -221,7 +236,7 @@ function SearchPage() {
           <div className="se-layout">
             <div className="se-top">
               {searching && (
-                <section className="se-matches" ref={matchesRef} aria-labelledby="se-matches-heading">
+                <section className="se-matches" ref={matchesRef} tabIndex={-1} aria-labelledby="se-matches-heading">
                   <div className="se-matches__head">
                     <h2 id="se-matches-heading">Results for “{trimmed}”</h2>
                     <label className="se-explain">
@@ -237,7 +252,7 @@ function SearchPage() {
                   {results.total === 0 && (
                     <div className="se-suggestions">
                       {suggestions.map((suggestion) => (
-                        <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); focusInput(); }}>{suggestion}</button>
+                        <button key={suggestion} type="button" onClick={() => chooseSuggestion(suggestion)}>{suggestion}</button>
                       ))}
                     </div>
                   )}
@@ -279,7 +294,7 @@ function SearchPage() {
                     <p className="se-hero__try">
                       <span>Try searching:</span>
                       {suggestions.map((suggestion) => (
-                        <button key={suggestion} type="button" onClick={() => { setQuery(suggestion); focusInput(); }}>{suggestion}</button>
+                        <button key={suggestion} type="button" onClick={() => chooseSuggestion(suggestion)}>{suggestion}</button>
                       ))}
                     </p>
                   )}
