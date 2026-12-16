@@ -57,6 +57,9 @@ test("only fresh local observations light up the research workstation, never a h
   await expect(summary).not.toContainText("Training locally");
   await report("stopped");
   await expect(summary).toContainText("Stopped");
+  await report("unreported");
+  await expect(summary).toContainText("Activity not reported");
+  await expect(summary).not.toContainText("Stopped");
   await report("training", -9 * 60_000);
   await expect(summary).toContainText("Activity not reported");
   await report("training", 10 * 60_000);

@@ -41,7 +41,7 @@ function publish(signal) {
   const snapshot = JSON.parse(Buffer.from(status.content, "base64"));
   const order = snapshot.localResearch;
   const age = Date.now() - Date.parse(snapshot.generatedAt);
-  if (signal.phase !== "stopped" && !(snapshot.repository === repository && snapshot.policy?.recurring === true &&
+  if (signal.phase !== "unreported" && !(snapshot.repository === repository && snapshot.policy?.recurring === true &&
       order?.ticket === 177 && order.repository === "sidagarwal-labs/looped-compute-budget" &&
       order.enabled === true && age >= 0 && age < 30 * minute)) {
     console.warn("Local activity withheld: no fresh enabled order.");
@@ -68,8 +68,8 @@ async function main(mode) {
   if (!mode) return console.log(JSON.stringify(await observe()));
   if (!["--once", "--watch", "--stop"].includes(mode)) throw new Error("Use --once, --watch or --stop.");
   if (api("user").login !== "sidagarwal-labs") throw new Error("Unexpected research reporter identity.");
-  const stop = () => publish({ phase: "stopped", reportedAt: new Date().toISOString() });
-  if (mode === "--stop") return stop();
+  const withdraw = () => publish({ phase: "unreported", reportedAt: new Date().toISOString() });
+  if (mode === "--stop") return withdraw();
   let previous;
   let stopping = false;
   const interrupt = () => { stopping = true; };
@@ -90,7 +90,7 @@ async function main(mode) {
     if (mode === "--once") return;
     if (!stopping) await sleep(minute);
   } while (!stopping);
-  stop();
+  withdraw();
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main(process.argv[2]);

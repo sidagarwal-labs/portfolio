@@ -36,7 +36,8 @@ that admission record unchanged. The separate [reporter](../../scripts/factory-r
 reads the existing research dashboard on `127.0.0.1:8050` once a minute.
 Run `node scripts/factory-research.mjs` to preview, or add `--watch` to publish
 using the owner's existing `gh` login. `--once` sends one observation. Stop
-the watcher before using `--stop` to explicitly withdraw activity. Nothing
+the watcher before using `--stop` to explicitly withdraw activity. This and a
+graceful watcher exit report `unreported`, never an experiment stop. Nothing
 starts, pauses or restarts a study. No browser or hosted runner contacts the PC.
 
 Only `phase` and `reportedAt` are sent to `factory-status:research.json`.

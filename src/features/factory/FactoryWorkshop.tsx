@@ -174,7 +174,7 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
         if (!response.ok) throw new Error(`Activity request returned HTTP ${response.status}.`);
         const signal: unknown = await response.json();
         if (!isResearchSignal(signal) || Date.parse(signal.reportedAt) > Date.now()) throw new Error("Invalid activity report.");
-        if (!disposed) setReport(signal);
+        if (!disposed) setReport(signal.phase === "unreported" ? null : signal);
       } catch (error) {
         if (!disposed) {
           console.warn("Could not verify local research activity.", error);
@@ -189,14 +189,14 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
   }, [order.enabled, unverified, now]);
 
   const observation = report && report !== "invalid" ? report : null;
-  const expires = observation && observation.phase !== "stopped" ? Date.parse(observation.reportedAt) + 8 * 60000 : null;
+  const expires = observation ? Date.parse(observation.reportedAt) + 8 * 60000 : null;
   useEffect(() => {
     if (!expires) return;
     const timer = setTimeout(() => setReport(null), Math.max(0, expires - Date.now()));
     return () => clearTimeout(timer);
   }, [expires]);
   const activity = unverified ? "unverified" : !order.enabled ? "paused" : report === "invalid" ? "unverified"
-    : observation && (!expires || expires > Date.now()) ? observation.phase : "idle";
+    : observation && observation.phase !== "unreported" && expires && expires > Date.now() ? observation.phase : "idle";
   const [label, caption] = researchStates[activity];
   return (
     <details className="factory-project live-card" data-mode="local-research">
