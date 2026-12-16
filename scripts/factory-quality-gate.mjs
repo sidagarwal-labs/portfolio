@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -282,16 +282,49 @@ export function checkedResult(status, report, files, phase) {
   return { phase, status, ...evidence, failures };
 }
 
-export function focusedCheck(phase, files, workRoot) {
+function withBaseline(repository, base, tests, check) {
+  const temporary = mkdtempSync(path.join(os.tmpdir(), "portfolio-regression-"));
+  const checkout = path.join(temporary, "baseline");
+  let created = false;
+  try {
+    git(repository, "worktree", "add", "--detach", checkout, base);
+    created = true;
+    for (const file of tests) {
+      if (!file.startsWith("tests/e2e/") || file.includes("\\") || path.posix.normalize(file) !== file) {
+        throw new Error(`Invalid baseline regression path: ${file}`);
+      }
+      const destination = path.join(checkout, ...file.split("/"));
+      mkdirSync(path.dirname(destination), { recursive: true });
+      copyFileSync(path.join(repository, ...file.split("/")), destination, constants.COPYFILE_EXCL);
+    }
+    return check(checkout, temporary);
+  } finally {
+    if (created) git(repository, "worktree", "remove", "--force", checkout);
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}
+
+export function focusedCheck({ repository, base, tests, phase, files, workRoot }) {
   if (!process.env.npm_execpath || !["baseline", "candidate"].includes(phase) || !files.length ||
       files.some((file) => !/^tests\/e2e\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/.test(file))) {
     throw new Error("Run the workspace check with a phase and explicit regression specs.");
   }
+  if (files.some((file) => !tests.has(file))) throw new Error("Select only accepted regression specs from the registered authors or return.");
   const report = path.join(workRoot, "results.json");
   rmSync(report, { force: true });
   const selectors = files.map((file) => `${file.replaceAll(".", "\\.")}$`);
-  const child = spawnSync(process.execPath, [process.env.npm_execpath, "run", "test:e2e", "--", ...selectors, "--workers=2", "--reporter=json"], {
-    encoding: "utf8", maxBuffer: 4 * 1024 * 1024, env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: report }
+  const execute = (cwd) => spawnSync(process.execPath, [process.env.npm_execpath, "run", "test:e2e", "--", ...selectors, "--workers=2", "--reporter=json"], {
+    cwd, encoding: "utf8", maxBuffer: 4 * 1024 * 1024, env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: report }
+  });
+  const child = phase === "candidate" ? execute(repository) : withBaseline(repository, base, tests, (checkout) => {
+    // The paid sandbox has locked dependencies but must not install packages.
+    const link = path.join(checkout, "node_modules");
+    symlinkSync(path.join(repository, "node_modules"), link, process.platform === "win32" ? "junction" : "dir");
+    try {
+      return execute(checkout);
+    } finally {
+      unlinkSync(link);
+    }
   });
   if (child.error) throw child.error;
   if (child.signal || !existsSync(report)) {
@@ -303,18 +336,9 @@ export function focusedCheck(phase, files, workRoot) {
 function verifyBaseline(repository, base) {
   if (process.platform !== "linux") throw new Error("The baseline execution command is for the Linux CI runner; inspection and unit tests are portable.");
   const patch = inspectFactoryPatch({ repository, base });
-  const temporary = mkdtempSync(path.join(os.tmpdir(), "portfolio-regression-"));
-  const checkout = path.join(temporary, "baseline");
-  const reportPath = path.join(temporary, "baseline.json");
-  let created = false;
-  try {
-    git(repository, "worktree", "add", "--detach", checkout, base);
-    created = true;
-    for (const file of patch.changedFiles.filter((name) => name.startsWith("tests/e2e/"))) {
-      const destination = path.join(checkout, ...file.split("/"));
-      mkdirSync(path.dirname(destination), { recursive: true });
-      copyFileSync(path.join(repository, ...file.split("/")), destination);
-    }
+  const tests = patch.changedFiles.filter((name) => name.startsWith("tests/e2e/"));
+  return withBaseline(repository, base, tests, (checkout, temporary) => {
+    const reportPath = path.join(temporary, "baseline.json");
     if (run(checkout, ["ci", "--legacy-peer-deps"]) !== 0) throw new Error("Could not install the unchanged baseline's locked dependencies.");
     const selectors = patch.regressionFiles.map((file) => path.join(checkout, ...file.split("/")).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
     const status = run(checkout, ["run", "test:e2e", "--", ...selectors, "--workers=2", "--reporter=list,json"], {
@@ -327,10 +351,7 @@ function verifyBaseline(repository, base) {
     }
     const evidence = checkedResult(status, JSON.parse(readFileSync(reportPath, "utf8")), patch.regressionFiles, "baseline");
     return { ...evidence, regressionFiles: patch.regressionFiles };
-  } finally {
-    if (created) git(repository, "worktree", "remove", "--force", checkout);
-    rmSync(temporary, { recursive: true, force: true });
-  }
+  });
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {

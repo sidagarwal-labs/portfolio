@@ -160,7 +160,7 @@ steps:
       await writeFile("/tmp/gh-aw/portfolio-repair.json", process.env.REPAIR, { flag: "wx" });
       JS
 post-steps:
-  - name: Bind approved work to independent review before teardown
+  - name: Separate approved and unreviewed work before teardown
     id: approved
     if: >-
       always() && steps.factory-workspaces.outcome == 'success' && steps.redact_secrets.outcome == 'success' &&
@@ -174,14 +174,19 @@ post-steps:
       node --input-type=module <<'JS'
       import { appendFile } from "node:fs/promises";
       const dir = `${process.env.RUNNER_TEMP}/factory-checkpoint`;
-      const { checkpointApproved, terminalOutcome } = await import(`${dir}/factory-delivery-evidence.mjs`);
-      const name = await checkpointApproved({ root: "/tmp/gh-aw", workRoot: process.env.FACTORY_WORK_ROOT,
+      const { checkpointApproved, checkpointUnreviewed, terminalOutcome } = await import(`${dir}/factory-delivery-evidence.mjs`);
+      const evidence = { root: "/tmp/gh-aw", workRoot: process.env.FACTORY_WORK_ROOT,
         base: process.env.FACTORY_START_SHA, source: Number(process.env.GITHUB_RUN_ID),
         order: process.env.FACTORY_ORDER, repair: process.env.FACTORY_RETURN,
-        bounds: JSON.parse(process.env.FACTORY_BOUNDS), destination: `${dir}/approved` });
-      if (name) await appendFile(process.env.GITHUB_OUTPUT, `artifact=${name}\n`);
-      if (!name && await terminalOutcome("/tmp/gh-aw") === "noop") {
+        bounds: JSON.parse(process.env.FACTORY_BOUNDS) };
+      const name = await checkpointApproved({ ...evidence, destination: `${dir}/approved` });
+      if (name) {
+        await appendFile(process.env.GITHUB_OUTPUT, `artifact=${name}\n`);
+      } else if (await terminalOutcome(evidence.root) === "noop") {
         await appendFile(process.env.GITHUB_OUTPUT, "noop=true\n");
+      } else {
+        const held = await checkpointUnreviewed({ ...evidence, destination: `${dir}/unreviewed` });
+        if (held) await appendFile(process.env.GITHUB_OUTPUT, `unreviewed=${held}\n`);
       }
       JS
   - name: Record explicit no-op
@@ -198,6 +203,19 @@ post-steps:
   - name: Record pending validation
     if: always() && startsWith(steps.approved.outputs.artifact, 'factory-pending-')
     run: echo "No publication receipt. Recover the candidate through independent CI."
+  - name: Preserve unreviewed candidate
+    id: unreviewed
+    if: always() && steps.approved.outcome == 'success' && steps.approved.outputs.unreviewed != ''
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: ${{ steps.approved.outputs.unreviewed }}
+      path: ${{ runner.temp }}/factory-checkpoint/unreviewed/
+      if-no-files-found: error
+      retention-days: 7
+  - name: Explain supervised recovery
+    if: always() && steps.unreviewed.outcome == 'success'
+    run: |
+      echo 'Unreviewed candidate saved for seven days. A maintainer must verify the patch and frozen tests, obtain independent review and run full CI. No automatic validation, publication or paid retry.' >> "$GITHUB_STEP_SUMMARY"
   - name: Require the explorer's first-time phone visitor assessment
     if: >-
       success() && steps.redact_secrets.outcome == 'success' &&
@@ -656,8 +674,9 @@ concurrency settings enforce a hard limit in AWF. All calls share the existing
 coordinator and specialist call. Plan to keep about 250 agent credits
 for closing work (review, a correction if needed, verification and output).
 This is a starting policy, not a billing guarantee. At 750 estimated credits
-or 180 pooled calls stop expanding scope; finish the current revision or
-report the concrete blocker. Pass paths, digests and short assertion summaries,
+or 180 pooled calls stop expanding scope. Spend the reserve on independent
+review and handoff, not another optional investigation. If required evidence
+is missing, report the concrete blocker. Pass paths, digests and short assertion summaries,
 not transcripts, screenshots in text or repeated diffs. No specialist may
 recursively delegate. Use foreground calls for focused tests and one strong
 reviewer. Full validation belongs to non-AI CI. A background wait timeout
@@ -722,8 +741,11 @@ Before editing, apply docs/design-engineering.md to the selected change:
    The existing runner includes pure TypeScript unit tests as well as browser
    tests; use the appropriate level and deterministic inputs/fixtures. New files
    keep the accepted baseline tests immutable. Integrate tests first.
-   On unchanged source run `npm run factory:workspace -- check baseline tests/e2e/<file>.spec.ts`
-   with all new specs. Require real exit 1 AND the helper's structured
+   Run `npm run factory:workspace -- check baseline tests/e2e/<file>.spec.ts`
+   with all new and carried specs. The helper checks out the original source
+   separately with only frozen tests and helpers, even after a builder or
+   `resume`. Repeat the combined baseline when an author adds tests, not
+   when only source changes. Require real exit 1 AND the helper's structured
    failing-assertion summary. Never pipe test output or interpret an exit code
    alone. A missing report or setup error is not a red regression.
    For changes affecting the primary journey, repeat the same visitor task
@@ -746,13 +768,16 @@ Before editing, apply docs/design-engineering.md to the selected change:
    `npm run factory:workspace -- check candidate tests/e2e/<file>.spec.ts`
    with the same specs. Require exit 0 and clean structured results from
    the new build. Share the report path rather than its raw contents.
-3. Have an independent reviewer inspect the entire integrated diff against the
+3. Once the required focused checks pass, immediately have an independent
+   reviewer inspect the entire integrated diff against the
    design/engineering contract, including affected consumers and technical debt.
    Give it the patch and full SHA-256 from `factory:workspace review`. Require
    its final line `FACTORY_REVIEW APPROVE <digest>` for that revision.
 4. After approval go directly to final digest verification and the draft
    safe output. Do NOT spend more inference on a duplicate full suite.
    The trusted host retains the reviewed patch even on report_incomplete.
+   If interrupted before review, a prepared patch is for supervised inspection
+   only. Never call it approved, publish it or request a repeat assignment.
    Read-only CI must independently reproduce the baseline, build, run the
    proxy, script and full browser suites and attest the exact tree before
    promotion. Never claim these checks ran in the paid job.

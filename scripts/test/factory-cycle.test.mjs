@@ -319,7 +319,8 @@ test("interrupted approvals request one read-only CI run; no-op and infrastructu
   }));
   const checks = [];
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { jobs, total_count: jobs.length } });
-  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { artifacts: [{ name: `factory-pending-${digest}`, expired: false }], total_count: 1 } });
+  const artifact = { name: `factory-pending-${digest}`, expired: false };
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { artifacts: [artifact], total_count: 1 } });
   github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: checks.length, workflow_runs: checks } });
   const validation = { ...source, id: 61, path: ".github/workflows/test-portfolio.yml",
     display_title: `Validate checkpoint 51 at ${digest}`, status: "completed", conclusion: "success" };
@@ -350,6 +351,11 @@ test("interrupted approvals request one read-only CI run; no-op and infrastructu
   };
   const repair = () => findRepair(github, [], { now, base: source.head_sha });
   assert.equal((await repair()).key, `checkpoint-0-51-61-${digest}`);
+  artifact.name = `factory-unreviewed-${digest}`;
+  await dispatchCheckpoint(github, source);
+  assert.equal(calls.length, 1, "unreviewed work cannot start validation");
+  assert.equal(await repair(), null, "unreviewed work cannot grant another builder attempt");
+  artifact.name = `factory-pending-${digest}`;
   evidence[1].steps[0].conclusion = "failure";
   assert.equal(await repair(), null, "an infrastructure failure cannot buy a repeat builder");
   jobs[2].conclusion = "failure";

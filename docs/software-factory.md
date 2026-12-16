@@ -178,6 +178,15 @@ to one team. Final merge and deployment remain serialized.
 and `check candidate` build and verify actual Playwright JSON, return the
 real test status (1 for a reproduced assertion, 0 for a clean pass), and
 summarize at most five failures. Never pipe a test through a log filter.
+The focused baseline always uses a disposable worktree at the recorded
+starting commit, even after `resume` or a second builder. It brings over
+only accepted new and carried tests and helpers, verifies their fingerprints
+and links the sandbox's staged dependencies for that check only. It never
+swaps the candidate's files or index. The candidate runs in the integrated
+checkout. Repeat the combined baseline when the tests change, not for a
+source-only revision. Independent CI still installs the original lockfile
+in its own clean baseline.
+
 Use file paths and short counterexamples in specialist handoffs. Initially
 reserve about 250 of the pooled agent credits for closing work, not another
 full suite or speculative investigation. This is planning guidance, not a
@@ -197,6 +206,19 @@ assertion failure can yield one bounded return. Infrastructure errors, a
 lost receipt or a changed patch require investigation. Without a confirmed
 safe-output publication, green CI is evidence for supervised publication,
 **not** authority to create a branch or merge.
+
+If automatic work stops **before any review**, look for the seven-day
+`factory-unreviewed-<sha256>` artifact on the source run. It requires both
+writer roles to finish and a recorded `factory:workspace -- review` command
+after the last writer. This command prepares a patch; it is **not** a
+reviewer's verdict. The host checks scope and saves just `candidate.patch`
+and `receipt.json` with `UNREVIEWED`, never a pending validation or return.
+It cannot start CI, spend another attempt, or authorize publication. A
+maintainer must check the original assignment, base, digest and frozen blobs,
+review the contents as untrusted data, reproduce red/green on isolated
+source and obtain fresh independent review and full current-tree CI before
+merging a supervised PR. A no-op, issued proposal or reviewer rejection
+does not use this path.
 
 ### Returning a rejected repair
 

@@ -182,17 +182,24 @@ export function integrateWorkspace(repository, workRoot, id) {
   });
 }
 
+function acceptedTests(state) {
+  const files = new Set();
+  const authors = state.workspaces.filter((item) => item.status === "integrated" && item.role === "test-author");
+  if (state.carried) authors.push(state.carried);
+  for (const item of authors) {
+    for (const [file, accepted] of Object.entries(item.accepted)) {
+      if (!accepted || fingerprint(state.repository, file) !== accepted) throw new Error(`Accepted regression was changed: ${file}`);
+      files.add(file);
+    }
+  }
+  return files;
+}
+
 export function createReviewPatch(repository, workRoot) {
   return withState(repository, workRoot, (state) => {
     if (state.workspaces.some((item) => item.status === "active")) throw new Error("Await and integrate or discard every writer before review.");
     const integrated = state.workspaces.filter((item) => item.status === "integrated");
-    const tests = integrated.filter((entry) => entry.role === "test-author");
-    if (state.carried) tests.push(state.carried);
-    for (const item of tests) {
-      for (const [file, accepted] of Object.entries(item.accepted)) {
-        if (fingerprint(state.repository, file) !== accepted) throw new Error(`Accepted regression was changed: ${file}`);
-      }
-    }
+    acceptedTests(state);
     const changed = entries(git(state.repository, "diff", "--name-only", "-z", state.base));
     if (state.carried) verifyReplacement(repository, state.carried.tree, git(repository, "write-tree").trim());
     const accepted = new Set([...(state.carried?.changedFiles ?? []), ...integrated.flatMap((item) => Object.keys(item.accepted))]);
@@ -242,7 +249,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
   else if (command === "check" && !reticle) {
-    result = focusedCheck(id, [role, ...files], workRoot);
+    result = withState(repository, workRoot, (state) => focusedCheck({
+      repository: state.repository, base: state.base, tests: acceptedTests(state), workRoot, phase: id, files: [role, ...files]
+    }));
     process.exitCode = result.status;
   }
   else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
