@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T05:27:25.088Z",
+  "generatedAt": "2026-12-16T05:30:03.871Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 2436.97619,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 2648.96508,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [],
@@ -52,16 +52,35 @@
       "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T05:14:14Z",
-      "updatedAt": "2026-12-16T05:26:02Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T05:27:59Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 159.16271,
+      "detectionCredits": 52.82618,
+      "knownCredits": 211.98889,
+      "credits": 211.98889,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 43,
+          "credits": 155.54001999999994
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 52.826179999999994
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 3,
+          "credits": 3.6226900000000004
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153176440814,
@@ -94,8 +113,15 @@
         {
           "id": 153182327280,
           "name": "safe_outputs",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153182473881,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
           "currentSteps": []
         }
       ]
@@ -1403,9 +1429,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 2436.97619,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 2648.96508,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -1416,16 +1442,35 @@
           "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T05:14:14Z",
-          "updatedAt": "2026-12-16T05:26:02Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T05:27:59Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 159.16271,
+          "detectionCredits": 52.82618,
+          "knownCredits": 211.98889,
+          "credits": 211.98889,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 43,
+              "credits": 155.54001999999994
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 52.826179999999994
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 3,
+              "credits": 3.6226900000000004
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153176440814,
@@ -1458,8 +1503,15 @@
             {
               "id": 153182327280,
               "name": "safe_outputs",
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153182473881,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
               "currentSteps": []
             }
           ]
@@ -2807,7 +2859,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49724728881,
-          "stage": "working"
+          "stage": "no-op"
         }
       }
     },
@@ -2859,7 +2911,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T05:27:33.962Z",
+        "checkedAt": "2026-12-16T05:30:13.158Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
