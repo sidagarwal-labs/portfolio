@@ -2,7 +2,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, automaticOrigin, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
+  appReviews, automaticOrigin, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
   publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff
 } from "./factory-repair.mjs";
 
@@ -160,7 +160,7 @@ async function planProposal(github, items, item) {
   const parent = await replacementParent(github, run, target, items);
   if (parent === false) return status("held");
   await verifyProposalScope(github, run, pr, parent, items);
-  const runs = await history(github, workflow, pr.created_at);
+  const runs = (await history(github, workflow, pr.created_at)).filter(controllerCheck);
   const validations = runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head));
   const [initial] = validations;
   if (validations.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, workflow, initial.head_sha) ||

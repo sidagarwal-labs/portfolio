@@ -39,6 +39,13 @@ export function firstAttempt(run, file, base) {
     ((file === factory && run.event === "schedule") || (run.event === "workflow_dispatch" && run.actor?.login === bot));
 }
 
+export function controllerCheck(run) {
+  return positive(run.id) && run.run_attempt === 1 && run.event === "workflow_dispatch" &&
+    run.actor?.login === bot && run.head_branch === "main" && sha.test(run.head_sha) &&
+    run.path === `.github/workflows/${validation}` && run.repository?.full_name === repository &&
+    run.head_repository?.full_name === repository;
+}
+
 export function automaticOrigin(run, pr, base) {
   return firstAttempt(run, factory, base) && run.conclusion === "success" &&
     Date.parse(pr.created_at) >= Date.parse(run.created_at) && Date.parse(pr.created_at) <= Date.parse(run.updated_at);
@@ -151,7 +158,7 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
   const head = pr.head.sha;
   const originalBase = await publicationBase(github, head, sourceBase, base);
   if (!eligibleProposal(pr, { number, head, base, originalBase }) || pr.requested_reviewers?.length || pr.requested_teams?.length) return null;
-  const records = await history(github, validation, pr.created_at);
+  const records = (await history(github, validation, pr.created_at)).filter(controllerCheck);
   const checks = records.filter((run) => run.display_title === validationTitle(number, head));
   const [initial] = checks;
   if (checks.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, validation, initial.head_sha)) return null;
@@ -194,7 +201,7 @@ async function unfinished(github, run, issue) {
     const revision = pending[0].name.slice("factory-pending-".length);
     if (!/^[a-f0-9]{64}$/.test(revision)) return null;
     const checks = (await history(github, validation, run.created_at)).filter((check) =>
-      check.display_title === checkpointTitle(run.id, revision));
+      controllerCheck(check) && check.display_title === checkpointTitle(run.id, revision));
     const [check] = checks;
     if (checks.length !== 1 || !firstAttempt(check, validation, run.head_sha) || check.conclusion !== "failure") return null;
     const jobs = await runJobs(github, check.id);
@@ -240,11 +247,11 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
     .sort((a, b) => a.number - b.number);
   const parent = key && Number(key.split("-")[1]);
   let spent = null;
-  for (const item of [...candidates, null]) {
-    if (key && parent !== (item?.number ?? 0)) continue;
+  for (const item of candidates) {
+    if (key && parent !== item.number) continue;
     let result;
     try {
-      result = await repairFor(github, item, items, runs, base, currentId, now, key);
+      result = await repairFor(github, item, items, runs, base, currentId, now);
     } catch (error) {
       if (error instanceof OrderHold) continue;
       throw error;
@@ -253,19 +260,39 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
     if (!result.attempt || key) return result;
     spent ??= result;
   }
+  if (!parent) {
+    // A verified red checkpoint can belong to a successful source workflow.
+    // Search by evaluation rather than assuming the latest failure owns it.
+    const checks = runs.some((run) => run.conclusion === "success" && run.display_title?.startsWith("Portfolio "))
+      ? (await history(github, validation, since)).filter(controllerCheck) : [];
+    const ids = checks.filter((check) => check.conclusion === "failure")
+      .map((check) => Number(/^Validate checkpoint ([1-9]\d*) at [a-f0-9]{64}$/.exec(check.display_title)?.[1])).filter(positive);
+    const prior = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId)
+      .sort((a, b) => b.id - a.id)[0];
+    if (prior) ids.push(prior.id);
+    for (const id of new Set(ids)) {
+      if (key && id !== Number(key.split("-")[2])) continue;
+      const run = runs.find((entry) => entry.id === id);
+      if (!run || items.some((entry) => entry.user?.login === bot && publishedBy(entry) === id)) continue;
+      try {
+        const result = await repairFor(github, null, items, runs, base, currentId, now, run);
+        if (!result || (key && result.key !== key)) continue;
+        if (!result.attempt || key) return result;
+        spent ??= result;
+      } catch (error) {
+        if (!(error instanceof OrderHold)) throw error;
+      }
+    }
+  }
   return spent;
 }
 
-async function repairFor(github, item, items, runs, base, currentId, now, requestedKey) {
+async function repairFor(github, item, items, runs, base, currentId, now, unpublished) {
   if (item && (!allowedLabels(item) || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
   const source = item && publishedBy(item);
   if (item && !source) return null;
-  const run = item ? runs.find((candidate) => candidate.id === source) :
-    runs.filter((r) => (r.display_title === normalTitle || ticketForRun(r)) && r.conclusion === "failure" && r.id !== currentId &&
-      !items.some((entry) => entry.user?.login === bot && publishedBy(entry) === r.id) &&
-      (!requestedKey || r.id === Number(requestedKey.split("-")[2])))
-      .sort((a, b) => b.id - a.id)[0];
+  const run = item ? runs.find((candidate) => candidate.id === source) : unpublished;
   if (!run || (run.display_title !== normalTitle && !ticketForRun(run)) || !sha.test(run.head_sha)) return null;
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
   if (item ? !automaticOrigin(run, item, run.head_sha) : !firstAttempt(run, factory, base)) return null;
@@ -318,7 +345,7 @@ export async function repairStatus(github, items, now = Date.now()) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: replacement.number });
   if (!factoryProposal(pr)) return null;
   const checks = (await history(github, validation, pr.created_at))
-    .filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha));
+    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha));
   const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success");
   return { reason, evaluation, state: failed ? "stopped" : "proposed", attempt };
 }

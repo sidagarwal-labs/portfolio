@@ -4,7 +4,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { verifyCheckpoint } from "./factory-delivery-evidence.mjs";
 import { portfolioQueue, verifyTicket, withContracts } from "./factory-orders.mjs";
 import { portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { checkpointTitle, completedJobs, firstAttempt, history, replacementParent } from "./factory-repair.mjs";
+import { checkpointTitle, completedJobs, controllerCheck, firstAttempt, history, replacementParent } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "test-portfolio.yml";
@@ -31,7 +31,9 @@ export async function dispatchCheckpoint(github, run) {
   const digest = await pendingCheckpoint(github, run);
   if (!digest) return "No pending checkpoint.";
   const checks = await history(github, workflow, run.created_at);
-  if (checks.some((check) => check.display_title === checkpointTitle(run.id, digest))) return "Checkpoint already requested.";
+  if (checks.some((check) => controllerCheck(check) && check.display_title === checkpointTitle(run.id, digest))) {
+    return "Checkpoint already requested.";
+  }
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: workflow, ref: "main", inputs: { factory_candidate: String(run.id), factory_digest: digest }
   });

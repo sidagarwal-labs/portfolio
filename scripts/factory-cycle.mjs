@@ -1,7 +1,7 @@
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { factoryProposal, findRepair, finishedJob, history, runJobs, validationTitle } from "./factory-repair.mjs";
+import { controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, validationTitle } from "./factory-repair.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { supersededBy } from "./factory-flow.mjs";
@@ -215,6 +215,12 @@ async function openDrafts(github) {
   return prs.filter(factoryDraft);
 }
 
+export async function reconcileSource(github, run, autoMerge, drafts) {
+  const draft = await checkNewDraft(github, run, drafts);
+  if (!autoMerge || !["success", "failure"].includes(run.conclusion)) return draft;
+  return `${draft} ${await dispatchCheckpoint(github, run)}`;
+}
+
 export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
@@ -224,10 +230,7 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
   if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete factory completion history.");
   if (data.workflow_runs.length) {
     const drafts = await openDrafts(github);
-    for (const run of data.workflow_runs) {
-      await checkNewDraft(github, run, drafts);
-      if (autoMerge && run.conclusion === "failure") await dispatchCheckpoint(github, run);
-    }
+    for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts);
   }
   if (autoMerge) {
     const delivery = await deliveryPlan(github, await portfolioQueue(github));
@@ -255,7 +258,7 @@ export async function checkNewDraft(github, run, proposals) {
   });
   if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
   const name = validationTitle(pr.number, pr.head.sha);
-  if (checks.workflow_runs.some((check) => check.display_title === name)) return "Draft revision already checked or queued.";
+  if (checks.workflow_runs.some((check) => controllerCheck(check) && check.display_title === name)) return "Draft revision already checked or queued.";
   const automatic = run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor?.login === bot);
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",

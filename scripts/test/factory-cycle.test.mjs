@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, reconcileSource, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
 import { findRepair, history } from "../factory-repair.mjs";
 import { approvedTicket, availableTickets, checkLease, verifyTicket } from "../factory-orders.mjs";
@@ -300,11 +300,37 @@ test("interrupted approvals request one read-only CI run; no-op and infrastructu
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { jobs, total_count: jobs.length } });
   github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { artifacts: [{ name: `factory-pending-${digest}`, expired: false }], total_count: 1 } });
   github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: checks.length, workflow_runs: checks } });
-  await dispatchCheckpoint(github, source);
+  const validation = { ...source, id: 61, path: ".github/workflows/test-portfolio.yml",
+    display_title: `Validate checkpoint 51 at ${digest}`, status: "completed", conclusion: "success" };
+  checks.push({ ...validation, id: 60, actor: owner });
+  await reconcileSource(github, { ...source, conclusion: "success" }, true, []);
   assert.deepEqual(calls[0].inputs, { factory_candidate: "51", factory_digest: digest });
-  checks.push({ id: 61, display_title: `Validate checkpoint 51 at ${digest}`, status: "completed", conclusion: "success" });
+  checks.length = 0;
+  checks.push({ ...validation, status: "in_progress", conclusion: null });
   await dispatchCheckpoint(github, source);
   assert.equal(calls.length, 1);
+  checks[0] = validation;
+  await reconcileSource(github, { ...source, conclusion: "success" }, true, []);
+  assert.equal(calls.length, 1);
+  const success = { ...source, conclusion: "success", display_title: "Portfolio software factory" };
+  const evaluation = { ...validation, conclusion: "failure" };
+  const evidence = [
+    { ...jobs[0], name: "test", conclusion: "failure", steps: [
+      { name: "Independently reproduce new factory regressions on unfixed source", conclusion: "success" },
+      { name: "Build and test portfolio", conclusion: "failure" }
+    ] },
+    { ...jobs[0], name: "attest", steps: [{ name: "Verify candidate assertion failures", conclusion: "success" }] }
+  ];
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => ({ data: { total_count: 1,
+    workflow_runs: [workflow_id === "test-portfolio.yml" ? evaluation : success] } });
+  github.rest.actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const result = run_id === evaluation.id ? evidence : jobs;
+    return { data: { total_count: result.length, jobs: result } };
+  };
+  const repair = () => findRepair(github, [], { now, base: source.head_sha });
+  assert.equal((await repair()).key, `checkpoint-0-51-61-${digest}`);
+  evidence[1].steps[0].conclusion = "failure";
+  assert.equal(await repair(), null, "an infrastructure failure cannot buy a repeat builder");
   jobs[2].conclusion = "failure";
   await assert.rejects(dispatchCheckpoint(github, source), /detection/);
   assert.equal(classifyResult({ ...source, jobs, saved: true }, checks), "sign-off");
@@ -358,7 +384,9 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
   // The older run produced the draft, the newer one did not.
   await reconcilePortfolio(github, now);
   assert.equal(calls.length, 1);
-  checks.push({ display_title: `Validate factory draft 78 at ${draft.head.sha}` });
+  checks.push({ id: 130, display_title: `Validate factory draft 78 at ${draft.head.sha}`, run_attempt: 1,
+    event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40),
+    repository: { full_name: repository }, head_repository: { full_name: repository }, path: ".github/workflows/test-portfolio.yml" });
   await checkNewDraft(github, run);
   await reconcilePortfolio(github, now);
   assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),

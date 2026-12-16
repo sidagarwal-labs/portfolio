@@ -109,10 +109,9 @@ jobs:
         with:
           script: |
             const root = require('node:url').pathToFileURL(process.cwd());
-            const { reconcilePortfolio, checkNewDraft } = await import(`${root}/scripts/factory-cycle.mjs`);
-            const { dispatchCheckpoint } = await import(`${root}/scripts/factory-checkpoint.mjs`);
+            const { reconcilePortfolio, reconcileSource } = await import(`${root}/scripts/factory-cycle.mjs`);
             const run = context.payload.workflow_run;
-            const result = run ? (run.conclusion === 'failure' ? await dispatchCheckpoint(github, run) : await checkNewDraft(github, run))
+            const result = run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true')
               : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true');
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);

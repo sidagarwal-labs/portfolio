@@ -238,8 +238,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       if (report.runs.some((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt)) {
         modelsByRun.set(run.id, await readModels(path.join(directory, `run-${run.id}`)));
       }
-      const keepEvidence = deliveryWindow && run.conclusion === "failure";
-      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (keepEvidence ? 7 : 1) * day) {
+      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (deliveryWindow ? 7 : 1) * day) {
         const pages = api("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
         const jobs = pages.flatMap((page) => page.jobs);
         if (pages.some((page) => !Number.isSafeInteger(page.total_count) || page.total_count !== jobs.length)) {

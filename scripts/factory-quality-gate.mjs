@@ -19,7 +19,9 @@ export function portfolioRoute(item) {
   const labels = labelsOf(item);
   if (item.state !== "open" || !labels.includes("software-factory")) return { state: "unknown" };
   if (item.pull_request) return { state: "proposal" };
-  if (item.user?.login === "github-actions[bot]") return { state: "finding" };
+  if (item.user?.login === "github-actions[bot]") {
+    return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
+  }
   const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
   const scope = matches.length === 1 && ticketScopes.includes(matches[0][1]) ? matches[0][1] : null;
   if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };

@@ -1,7 +1,7 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, controllerCheck, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -128,7 +128,7 @@ async function ticketStatus(github, item, items, runs, checks, now) {
 export async function portfolioFlow(github, portfolio, items, outcomes, now = Date.now()) {
   const since = new Date(now - 7 * 86400000).toISOString();
   const runs = await history(github, factory, since);
-  const checks = await history(github, validation, since);
+  const checks = (await history(github, validation, since)).filter(controllerCheck);
   const deployments = await history(github, "deploy.yml", since);
   const native = await github.paginate(github.rest.actions.listWorkflowRuns, {
     ...repo, workflow_id: validation, created: `>=${since}`, event: "pull_request", per_page: 100
@@ -151,8 +151,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   let last;
   for (const run of portfolio.runs) {
     if (run.branch !== "main" || run.attempt !== 1 || Date.parse(run.createdAt) < Date.parse(since)) continue;
-    const evidence = checks.filter((entry) => entry.display_title.startsWith(`Validate checkpoint ${run.id} at `) &&
-      entry.actor?.login === bot && entry.run_attempt === 1);
+    const evidence = checks.filter((entry) => entry.display_title.startsWith(`Validate checkpoint ${run.id} at `));
     const stage = classifyResult(run, evidence);
     if (run.saved && !published.has(run.id)) checkpoints.push({ source: run.id, stage, ...(evidence[0] && { runId: evidence[0].id }) });
     if (!last && stage !== "not-started") {
