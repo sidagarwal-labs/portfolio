@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T11:35:26.720Z",
+  "generatedAt": "2026-12-16T11:48:58.176Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 5324.79351,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -67,6 +67,33 @@
     }
   ],
   "runs": [
+    {
+      "id": 49789440083,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-16T11:48:08Z",
+      "updatedAt": "2026-12-16T11:48:16Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153392921342,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Check daily workflow token guardrail"
+          ]
+        }
+      ]
+    },
     {
       "id": 49781696875,
       "attempt": 1,
@@ -1926,8 +1953,8 @@
       },
       "budget": {
         "knownCredits": 5324.79351,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1953,6 +1980,33 @@
         }
       ],
       "runs": [
+        {
+          "id": 49789440083,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-16T11:48:08Z",
+          "updatedAt": "2026-12-16T11:48:16Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153392921342,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Check daily workflow token guardrail"
+              ]
+            }
+          ]
+        },
         {
           "id": 49781696875,
           "attempt": 1,
@@ -3766,6 +3820,11 @@
         "state": "stopped",
         "attempt": 49759498725
       },
+      "delivery": {
+        "number": 197,
+        "state": "approval",
+        "runId": 49785131179
+      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
@@ -3819,7 +3878,7 @@
           {
             "number": 197,
             "runId": 49787136470,
-            "stage": "awaiting-ci"
+            "stage": "review"
           },
           {
             "number": 196,
@@ -3875,8 +3934,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49781696875,
-          "stage": "idle"
+          "runId": 49789440083,
+          "stage": "working"
         }
       }
     },
@@ -3928,7 +3987,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T11:35:43.087Z",
+        "checkedAt": "2026-12-16T11:49:18.538Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
