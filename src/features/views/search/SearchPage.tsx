@@ -149,7 +149,7 @@ function SearchPage() {
     event.preventDefault();
     const target = searching ? matchesRef.current : document.getElementById("intro");
     if (searching) matchesRef.current?.focus({ preventScroll: true });
-    target?.scrollIntoView({ block: "start" });
+    target?.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "auto" });
   };
 
   const focusInput = () => inputRef.current?.focus({ preventScroll: true });
@@ -159,8 +159,8 @@ function SearchPage() {
   useEffect(() => {
     if (!revealMatches.current) return;
     revealMatches.current = false;
-    matchesRef.current?.scrollIntoView({ block: "start" });
-  }, [query]);
+    matchesRef.current?.scrollIntoView({ block: "start", behavior: reducedMotion ? "instant" : "auto" });
+  }, [query, reducedMotion]);
 
   const chooseSuggestion = (suggestion: string) => {
     revealMatches.current = suggestion !== query;
