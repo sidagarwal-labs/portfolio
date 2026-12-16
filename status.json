@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T11:05:06.497Z",
+  "generatedAt": "2026-12-16T11:20:17.284Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 5087.37094,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -62,6 +62,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 49781696875,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T11:04:31Z",
+      "updatedAt": "2026-12-16T11:05:54Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153366329640,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153366519886,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153367125310,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Execute GitHub Copilot CLI"
+          ]
+        }
+      ]
+    },
     {
       "id": 49770650371,
       "attempt": 1,
@@ -1842,8 +1883,8 @@
       },
       "budget": {
         "knownCredits": 5087.37094,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1864,6 +1905,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 49781696875,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T11:04:31Z",
+          "updatedAt": "2026-12-16T11:05:54Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153366329640,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153366519886,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153367125310,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Execute GitHub Copilot CLI"
+              ]
+            }
+          ]
+        },
         {
           "id": 49770650371,
           "attempt": 1,
@@ -3702,8 +3784,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49770650371,
-          "stage": "idle"
+          "runId": 49781696875,
+          "stage": "working"
         }
       }
     },
@@ -3755,7 +3837,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T11:05:27.200Z",
+        "checkedAt": "2026-12-16T11:20:33.702Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
