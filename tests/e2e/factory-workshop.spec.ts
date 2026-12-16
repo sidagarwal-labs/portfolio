@@ -332,6 +332,36 @@ test("learning shows reviewed evidence as a suggestion, never a live assignment"
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
+test("a validated checkpoint needs sign-off, and verified replacement delivery is not a decline or live inference", async ({ page }) => {
+  const project: FactoryProjectSnapshot = { ...portfolio,
+    learning: { focus: "navigation", outcomes: [{ number: 179, outcome: "resolved", replacement: 182 }] },
+    flow: {
+      checkpoints: [{ source: 505, stage: "sign-off", runId: 506 }], duplicateCI: 1,
+      tickets: [{ number: 155, stage: "supervised" }],
+      changes: [{ number: 182, stage: "deployed", deployment: 507, ticket: 175, claimMinutes: 17, deliveryMinutes: 42, credits: 722.55 }]
+    }
+  };
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [project] } }));
+  const room = await openPortfolio(page);
+  await expect(room.locator(".factory-project__summary")).toContainText("Sign-off");
+  await expect(room).toContainText("A maintainer must review and publish");
+  await expect(room).toContainText("17 min to first claim");
+  await expect(room).toContainText("42 min from ticket to live");
+  await expect(room).toContainText("722.55 credits");
+  await expect(room).toContainText("Supervised");
+  await expect(room).toContainText("#179 · superseded by #182");
+  await expect(room.getByRole("link", { name: "Deployed" })).toHaveAttribute("href", /runs\/507$/);
+  await expect(room).not.toContainText(/declined|Agent active/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{
+    ...project, flow: { ...project.flow, changes: [{ number: 182, stage: "deployed" }] }
+  }] } }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("alert")).toContainText("unsupported");
+  await expect(room).not.toContainText("Sign-off");
+});
+
 test("idle workers take breaks without typing, with a pause button and reduced-motion support", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("./factory");

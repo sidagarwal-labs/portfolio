@@ -1,6 +1,8 @@
 import { repository } from "./factory-dashboard.mjs";
+import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
+import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, automaticOrigin, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
+  appReviews, automaticOrigin, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
   publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff
 } from "./factory-repair.mjs";
 
@@ -16,7 +18,7 @@ const needsApproval = (run) => run.actor?.login === bot && run.run_attempt === 1
 
 // A PR event and the trusted dispatch are different workflow runs. The
 // former may be waiting for GitHub approval with no check runs at all.
-async function nativeCheck(github, { number, head, originalBase }) {
+async function nativeCheck(github, { number, head, originalBase, base }) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, event: "pull_request", head_sha: head, per_page: 100
   });
@@ -30,7 +32,7 @@ async function nativeCheck(github, { number, head, originalBase }) {
         run.repository.full_name !== repository || run.head_repository?.full_name !== repository ||
         run.path !== `.github/workflows/${workflow}` || run.head_sha !== head || run.pull_requests.length !== 1 ||
         pr.head?.sha !== head || pr.head.ref !== run.head_branch || !run.head_branch?.startsWith("factory/") ||
-        pr.base?.ref !== "main" || pr.base.sha !== originalBase ||
+        pr.base?.ref !== "main" || ![originalBase, base].includes(pr.base.sha) ||
         pr.head.repo?.id !== run.repository.id || pr.base.repo?.id !== run.repository.id) return null;
   }
   // Opening, labeling and promoting can produce distinct runs for one head.
@@ -42,8 +44,9 @@ async function nativeCheck(github, { number, head, originalBase }) {
 export async function verifyHandoff(github, target) {
   const { data: validation } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: target.resume });
   if (validation.id !== target.resume || validation.display_title !== validationTitle(target.number, target.head) ||
-      !firstAttempt(validation, workflow, target.originalBase) || !["failure", "success"].includes(validation.conclusion) ||
-      !verifiedHandoff(await runJobs(github, validation.id), target.originalBase)) {
+      !firstAttempt(validation, workflow, validation.head_sha) || !sha.test(validation.head_sha) ||
+      !["failure", "success"].includes(validation.conclusion) ||
+      !verifiedHandoff(await runJobs(github, validation.id), validation.head_sha)) {
     throw new Error("No verified draft handoff on the published revision.");
   }
 }
@@ -125,30 +128,44 @@ async function movedDuringValidation(github, last, currentBase) {
 // Reconcile ready proposals independently of discovery slots and the
 // 24-hour draft search. Only the existing authenticated publication qualifies.
 export async function deliveryPlan(github, items) {
-  if (!items.length || items.length > 2) return null;
-  const item = [...items].sort((a, b) => b.number - a.number)[0];
-  if (!item.pull_request || item.user?.login !== bot) return null;
+  let pending = null;
+  for (const item of [...items].sort((a, b) => a.number - b.number)) {
+    if (!item.pull_request || item.user?.login !== bot) continue;
+    try {
+      const plan = await planProposal(github, items, item);
+      if (plan?.request) return plan;
+      if (plan && (!pending || (!pending.handoff && plan.handoff))) pending = plan;
+    } catch (error) {
+      if (!(error instanceof OrderHold)) throw error;
+      pending ??= { status: { number: item.number, state: "held" } };
+    }
+  }
+  return pending;
+}
+
+async function planProposal(github, items, item) {
   const source = publishedBy(item);
   if (!source) return null;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: item.number });
   if (pr.draft !== false) return null;
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source });
-  const originalBase = run.head_sha;
-  const target = { number: item.number, head: pr.head.sha, source, base: originalBase };
-  if (!sha.test(originalBase) || !automaticOrigin(run, pr, originalBase) || run.id !== source ||
-      (run.display_title !== "Portfolio software factory" && !run.display_title?.startsWith("Portfolio repair "))) return null;
+  if (!sha.test(run.head_sha) || !automaticOrigin(run, pr, run.head_sha) || run.id !== source ||
+      (run.display_title !== "Portfolio software factory" && !run.display_title?.startsWith("Portfolio repair ") && !ticketForRun(run))) return null;
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+  const originalBase = await publicationBase(github, pr.head.sha, run.head_sha, main.commit.sha);
+  const target = { number: item.number, head: pr.head.sha, source, base: run.head_sha };
   const status = (state, evidence = {}) => ({ status: { number: item.number, state, ...evidence } });
   if (main.protected !== false || !sha.test(main.commit.sha) || pr.requested_reviewers?.length || pr.requested_teams?.length ||
       !eligibleProposal(pr, { ...target, originalBase, base: main.commit.sha })) return status("held");
   const parent = await replacementParent(github, run, target, items);
-  if (parent === false || items.length !== (parent?.number ? 2 : 1)) return status("held");
-  const runs = await history(github, workflow, pr.created_at);
+  if (parent === false) return status("held");
+  await verifyProposalScope(github, run, pr, parent, items);
+  const runs = (await history(github, workflow, pr.created_at)).filter(controllerCheck);
   const validations = runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head));
   const [initial] = validations;
-  if (validations.length !== 1 || !firstAttempt(initial, workflow, originalBase) ||
+  if (validations.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, workflow, initial.head_sha) ||
       !["failure", "success"].includes(initial.conclusion) ||
-      !verifiedHandoff(await runJobs(github, initial.id), originalBase)) return status("held");
+      !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)) return status("held");
   const previous = runs.filter((entry) => entry.display_title === deliveryTitle(target.number, target.head)).sort((a, b) => b.id - a.id);
   if (previous.length) {
     const [last] = previous;

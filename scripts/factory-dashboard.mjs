@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const repository = "sidagarwal-labs/portfolio";
-export const runMetadataQuery = "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch, event}]}";
+export const runMetadataQuery = "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch, head_sha, event, display_title, actor: .actor.login}]}";
 const workflow = "portfolio-factory.lock.yml";
 const day = 86_400_000;
 const finite = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -16,18 +16,28 @@ const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.p
 const text = (value, limit = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").slice(0, limit) : "";
 
 // A conservative dispatch check only. The paid queue still rebuilds the complete ledger.
-export async function publishedBudgetReady(github, now) {
+export async function publishedBudgetReady(github, now, peerId) {
   const [owner, repo] = repository.split("/");
   const { data } = await github.rest.repos.getContent({ owner, repo, ref: "factory-status", path: "status.json" });
   const status = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
   const { projects } = JSON.parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
   const age = now - Date.parse(status.generatedAt);
+  const reserved = positiveId(peerId) && status.budget?.reservedRun === peerId;
   return status.repository === repository && status.version === 1 && age >= 0 && age <= 30 * 60_000 &&
-    status.policy?.recurring === true && status.budget?.complete === true && status.budget.state === "below-limit" &&
+    status.policy?.recurring === true && (reserved || (status.budget?.complete === true && status.budget.state === "below-limit")) &&
     finite(status.budget.knownCredits) && finite(status.policy.dailyLimit) && status.budget.knownCredits < status.policy.dailyLimit &&
+    (!peerId || status.budget.knownCredits + 2 * portfolioReservation(status.policy) <= status.policy.dailyLimit) &&
     Array.isArray(status.projects) && projects.length === status.projects.length &&
     projects.every(({ id }) => status.projects.some((p) => p.id === id)) &&
-    status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed"));
+    status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed" ||
+      (reserved && p.id === "portfolio" && run.id === peerId && run.attempt === 1 && run.status === "in_progress")));
+}
+
+// Stop controls can overshoot on the final response. This is a conservative
+// admission reservation, not a guarantee about account billing.
+export function portfolioReservation(policy) {
+  if (!finite(policy.jobLimit) || !finite(policy.detectionLimit)) throw new Error("Missing Portfolio reservation limits.");
+  return policy.jobLimit + policy.detectionLimit + 70;
 }
 
 export function summarizeModels(records) {
@@ -96,6 +106,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     const matched = usage?.repository === repository && Number(usage.run_attempt) === run.run_attempt;
     const observed = modelsByRun.get(run.id) ?? { models: [], complete: false };
     const jobs = jobsByRun.get(run.id) ?? [];
+    const reported = (name) => jobs.some((job) => job.name === "agent" &&
+      job.steps?.some((step) => step.name === name && step.conclusion === "success"));
     const inferenceJobs = jobs.filter((job) => ["agent", "detection"].includes(job.name));
     const skipped = run.status === "completed" && run.run_attempt === 1 && (
       (run.conclusion === "skipped" && jobs.length > 0 && jobs.every((job) => job.conclusion === "skipped")) ||
@@ -114,6 +126,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     return {
       id: run.id,
       attempt: run.run_attempt,
+      ...(reported("Record explicit no-op") && { noChange: true }),
+      ...(reported("Record pending validation") && reported("Preserve approved candidate") && { saved: true }),
       ...(run.event === "schedule" || run.event === "workflow_dispatch" ? { event: run.event } : {}),
       createdAt: run.created_at,
       updatedAt: run.updated_at,
@@ -136,6 +150,14 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     };
   }).sort((a, b) => Number(b.status !== "completed") - Number(a.status !== "completed") || Date.parse(b.updatedAt) - Date.parse(a.updatedAt));
   const windowComplete = metadata.total_count === runs.length;
+  const budget = calculateBudget(runs, { now, limit: policy.dailyLimit, windowComplete });
+  const active = runs.filter((run) => run.status !== "completed");
+  if (active.length === 1 && active[0].attempt === 1 && active[0].status === "in_progress" &&
+      jobsByRun.get(active[0].id)?.some((job) => job.name === "queue" && job.conclusion === "success" &&
+        job.steps?.some((step) => step.name === "Confirm paired reservation" && step.conclusion === "success")) &&
+      calculateBudget(runs.filter((run) => run !== active[0]), { now, limit: policy.dailyLimit, windowComplete }).complete) {
+    budget.reservedRun = active[0].id;
+  }
   return {
     version: 1,
     repository,
@@ -147,7 +169,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       detectionLimit: policy.detectionLimit,
       roles: policy.roles.map((role) => ({ role: text(role.role, 50), model: text(role.model, 100) }))
     },
-    budget: calculateBudget(runs, { now, limit: policy.dailyLimit, windowComplete }),
+    budget,
     backlog: items.map((item) => {
       if (!positiveId(item.number)) throw new Error("Invalid factory backlog item.");
       return { number: item.number, title: text(item.title), kind: item.pull_request ? "pull" : "issues" };

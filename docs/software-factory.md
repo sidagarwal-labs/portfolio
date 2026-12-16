@@ -14,10 +14,10 @@ manual run / opt-in hourly schedule
   -> product explorer ranks opportunities, coordinator selects ONE outcome
        thinkers / scouts / isolated builders / independent test authors
        <-> evidence, design decisions, tests, and independent reviewers
-  -> integrated patch + frozen regressions + review + full validation
+  -> integrated patch + frozen regressions + focused red/green + review
        failed check / REVISE -> builder -> changed patch -> fresh evaluation
-  -> preview, or a draft PR
-  -> automatic draft validation on the verified head and base
+  -> durable approved checkpoint + safe-output draft or interrupted handoff
+  -> separate baseline, full-suite CI and read-only tree attestation
   -> verify origin, publication and independent review of that patch
        verified rejection -> next eligible slot -> corrected replacement draft
   -> Ready -> heartbeat requests missing review and checks
@@ -40,11 +40,11 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
 
 - **Portfolio:** cron gets the first 30 minutes of each hourly slot starting
   at minute 21 UTC. If there is no Portfolio attempt on
-  `main` in that slot, fresh complete below-limit usage, no active projects
-  and no open Portfolio work, the controller can request one catch-up run.
+  `main` in that slot and fresh, complete budget evidence, the controller can
+  request a catch-up run. Verified returns and scoped orders take priority.
   The trusted queue checks the slot again before inference. An earlier attempt
   (including manual, skipped or failed) suppresses discovery recovery. Late cron events
-  do not authorize a second paid run. Keep the [slot offset](../scripts/factory-cycle.mjs)
+  do not authorize duplicate work. Keep the [slot offset](../scripts/factory-cycle.mjs)
   aligned with the compiled schedule. Recovery uses dispatch, so the shared
   queue check, not gh-aw's native daily guard, is mandatory.
 - **First visit:** every discovery brief carries the same [primary question](design-engineering.md#first-time-phone-visitor).
@@ -114,14 +114,81 @@ context duplication and integration also cost time and credits.
 The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
 not an unreviewed private agent diary.
 
+### Portfolio work orders
+
+`software-factory` is inventory. It is **not** permission to execute issue
+text, and it does not claim a worker. Controller, cross-repository, telemetry,
+shared-contract and existing-test changes stay supervised. For the bounded
+product pilot:
+
+1. The owner opens an unassigned, uncommented issue with measurable acceptance
+   criteria, `software-factory` and exactly one line such as `Factory scope: writing`.
+   Initial scopes are `writing`, `robotics` and `factory` (room UI only).
+   An optional `bug` or `enhancement` and `factory-project:portfolio` are fine.
+2. Apply `factory-ready` **last**, as the owner. The controller verifies the
+   GitHub label event, owner, title and body; a number, comment or PR body
+   cannot claim a worker. Edits require renewed approval. A lock, assignment,
+   comment, `factory-hold`, `parked` or unexpected label prevents pickup.
+   Remove `factory-ready` to withdraw approval, including during validation.
+3. The trusted controller chooses the oldest eligible disjoint order. The
+   auto-dispatch title binds the issue, scope and approval digest to its
+   immutable Actions run ID. Serialized admission uses complete seven-day
+   history and the first run ID as the winner. An owner approval lasts six
+   days, permits **one** first attempt, and grants a 90-minute build lease.
+   Expiry releases the lane, not a free retry. Inspect an exhausted attempt
+   before explicitly renewing the label. Publication must finish within the
+   lease; a later CI job rechecks the same order and approval.
+4. Only `src/features/<scope>/` and new `tests/e2e/<scope>-*.ts` are eligible
+   for a selected ticket. Use a separate `factory/` draft per job with
+   `Closes #N`. Frozen tests, automatic scope, holds, collisions with other
+   open proposals and rejected-parent evidence are checked per family.
+   Discovery remains broader but cannot take reserved features or files.
+
+One paid team can run while independent CI handles a different candidate.
+Only after that lane is working, `SOFTWARE_FACTORY_PARALLEL=true` permits
+one additional Portfolio team. Both orders must be ready before the primary
+reserves two allowances. Another heartbeat can join only its active, verified
+primary on the same revision with a different issue and contract. The peer
+cannot recruit another team. No second discovery, repair, manual or OSS lane.
+The primary keeps the shared group. Both admissions recheck capacity and
+the peer must prove the successful paired reservation and live agent job.
+Unknown activity elsewhere blocks admission. Disable the variable to revert
+to one team. Final merge and deployment remain serialized.
+
+### Durable reviewed candidates
+
+`npm run factory:workspace -- check baseline tests/e2e/<name>.spec.ts`
+and `check candidate` build and verify actual Playwright JSON, return the
+real test status (1 for a reproduced assertion, 0 for a clean pass), and
+summarize at most five failures. Never pipe a test through a log filter.
+Use file paths and short counterexamples in specialist handoffs. Initially
+reserve about 250 of the pooled agent credits for closing work, not another
+full suite or speculative investigation. This is planning guidance, not a
+provider stop control.
+
+The workspace writes the digest-addressed diff **before review**. The trusted
+host reconstructs it as Git data, verifies the independent completions and
+scope, and saves only the canonical patch and a receipt with original base,
+run/order, SHA-256, tree, verdict and frozen test/helper blob IDs for seven
+days. No paid terminal call is required. A normal safe-output draft goes to
+the usual validation, handoff and delivery jobs. If a reviewed candidate
+ends in `report_incomplete` or missing terminal output, the completion
+controller or heartbeat requests one validation by source run and digest.
+The test and attest runners independently restore the bytes and require
+tree agreement. No privileged runner executes the candidate. An exact
+assertion failure can yield one bounded return. Infrastructure errors, a
+lost receipt or a changed patch require investigation. Without a confirmed
+safe-output publication, green CI is evidence for supervised publication,
+**not** authority to create a branch or merge.
+
 ### Returning a rejected repair
 
 **Within a run**, a candidate-only regression or `REVISE` goes back to an
 isolated builder with the failed check, expected/actual behavior and reviewer
 counterexample. An independent test author can extend coverage from the
 unfixed baseline, never edit accepted tests. Allow two candidates per job.
-Rebuild and test the changed patch, get a fresh digest-bound review and rerun
-the full suite. An approval without a new builder after `REVISE` is not enough.
+Rebuild and test the changed patch, get a fresh digest-bound review and send
+it to full CI. An approval without a new builder after `REVISE` is not enough.
 
 **Between runs**, with both recurring AI and automatic delivery enabled, the
 [return selector](../scripts/factory-repair.mjs) gives one verified correction
@@ -151,9 +218,9 @@ priority over discovery. It recognizes:
   approvals are [delivery waits](#automatic-portfolio-delivery), not reasons
   to edit the code. A deployment failure never starts a repair.
 
-The original must be automatic and the only open
-Portfolio factory item if published. A manual origin, changed revision, human
-intervention, extra label, mixed queue, incomplete evidence, setup failure,
+The original must be automatic and unequivocally linked to its own family.
+A manual origin, changed revision, human intervention, extra label,
+incomplete evidence, setup failure,
 blocked review or expired checkpoint is not authority to start a repair.
 An unpublished checkpoint requires its unchanged original base. No SDK work
 is eligible. The controller uses the existing hourly slots, not
@@ -197,7 +264,7 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    suites. This is the only job that runs candidate code.
 2. **attest** uses a fresh read-only runner, including for classification of
    candidate failures with a report. It verifies successful first-attempt
-   source jobs on the same base, the confirmed safe-output PR number and commit,
+   source jobs, the publication base on current main history, the confirmed safe-output PR number and commit,
    the builder and test-author completions, and the independent reviewer's final
    `FACTORY_REVIEW APPROVE <sha256>` line. It recomputes the digest from Git
    without checking out the proposed branch. Automatic scope is TS/TSX/CSS
@@ -277,8 +344,17 @@ Use those links for live progress. A scheduled Portfolio run is an exploration;
 manual run inputs, a precise defect and individual assignments are not in the
 public feed. An open issue is not proof that a run is working on it.
 
-Each pixel-art room separates the current state from the last outcome, such
-as **skipped** or **failure**. Open it for the queue and configured roles.
+Each room separates the current state from the last outcome. Open Portfolio
+for per-ticket next actions, saved candidates and seven-day delivery evidence.
+An explicit successful noop is different from an incomplete result or a
+failed check. Acceptance is not deployment: only a matching successful Pages
+job on the merge SHA counts. Times start at ticket creation, source run, or
+PR opening as labeled. First claim is an assigned run, not a label. Credits
+include attributable source and correction runs only with known charges.
+Repeated native checks count extra completed PR workflows on the same branch
+and head, not deliberate trusted integration checks. A replacement requires
+an authenticated supersession link and merged matching file blobs or a verified
+bot correction. A resolution alone does not imply autonomous authorship.
 **Paused** preserves tickets, history and usage without new work or worker
 animation. Reticle's **Checking fork**, **Testing patch** and **Pushing to fork** are non-AI
 checks; only a real agent job starts typing. Its room separates recent
@@ -356,8 +432,10 @@ model/phase aggregates, not per-specialist invoices. Historical artifacts can
 expire, and in-flight usage is generally unavailable until upload; partial
 breakdowns are labeled accordingly. Metadata is paginated independently of
 original creation dates (bounded to 100 pages); incomplete metadata prevents
-complete admission. Usage retrieval is limited to 100 reports from seven days,
-so older reruns without retained evidence remain unknown rather than free.
+complete admission. Admission and external projects retrieve up to 100 usage
+reports. The Portfolio dashboard requests up to 1,000 over seven days and
+computes checkpoint and delivery metrics **before** trimming its display.
+Older reruns without retained evidence remain unknown rather than free.
 The public snapshot keeps 100 records ordered by active status and last update;
 the UI shows the latest 20. Detailed reports and evidence stay linked in Actions.
 
@@ -528,11 +606,11 @@ Initial controls:
 | Automatic delivery | Off unless recurring AI and `SOFTWARE_FACTORY_AUTO_MERGE=true` are both enabled |
 | Schedule when enabled | Hourly at :21 UTC (up to 24 slots/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
-| Overlap | One run at a time |
-| Backlog | Open Portfolio work pauses discovery. A verified finding, return or manually selected issue can proceed with its own item open. Other projects have separate queues |
+| Overlap | One primary team plus independent CI; optional second funded, disjoint ticket only |
+| Backlog | Inventory is separate from owner-approved orders, holds and verified returns. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
-| Copilot background work | 1,800-second wait limit inside the existing agent budget. Review before the full suite; reserve time for the terminal output. |
+| Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. |
 | Threat detection | Separate 30 estimated AI-credit allowance |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -550,21 +628,24 @@ trusted controller queue therefore runs `scripts/factory-projects.mjs admit`
 before every agent job, whether scheduled or manually dispatched. It collects
 each workflow in `.github/factory-projects.json`, reconciles agent and detection
 charges, checks complete run/job/attempt coverage, and blocks at 10,000 credits,
-on active inference, or whenever usage is unknown. A pending run is excluded
+on unreserved active inference, or whenever usage is unknown. A pending run is excluded
 only when both inference jobs are positively verified as queued or skipped.
 This shared preflight is admission control, not an exact billing cap; a job
 already admitted can consume up to its per-job controls before the next check.
 
 The project catalog is an exact owned-repository allowlist, not a discovery
-mechanism. The same `software-factory` concurrency group serializes project
+mechanism. The same `software-factory` concurrency group serializes primary
 runs. Unlabelled legacy factory issues remain in the Portfolio queue; external
 project work must carry its exact `factory-project:<id>` label and the
 `factory-pilot-approved` label. Unknown projects, incomplete project reports,
 and ambiguous issue labels fail closed. Keep recurring AI disabled until
 multiple supervised cycles and billing behavior have been reviewed.
 
-An admitted run can take the rolling total above 10,000: admission checks do not
-reserve its entire possible allowance. Do not launch another run until the
+Portfolio reserves its configured agent and detection limits plus a 70-credit
+margin (1,100 per team initially). Paired admission covers both reservations;
+the public total stays incomplete while usage is pending. Stop controls can
+overshoot and an admitted run can still take the rolling total above 10,000.
+Do not launch another run until the
 window permits it. See the [upstream guardrail implementation](https://github.com/github/gh-aw/blob/v1.4.8/actions/setup/js/check_daily_aic_workflow_guardrail.cjs).
 
 ## First hosted run
@@ -646,8 +727,8 @@ not permit an autonomous repair to evade its trusted-base guards by relabeling.
 Portfolio has room for broader exploration, implementation and feedback:
 1,000 estimated agent credits plus the separate 30-credit detection control.
 `max-turns` compiles to one pooled 250-invocation allowance, not 250 per
-specialist. Reserve most of it for implementation, independent review, full
-validation and publication. Reticle stays at 500 agent credits and 150 calls;
+specialist. Reserve most of it for implementation, independent review, focused
+validation and handoff. Reticle stays at 500 agent credits and 150 calls;
 the paused SDK stays at 150 agent credits. The shared 10,000-credit admission
 threshold may stop work well before 24 hourly slots. The nominal controls
 can be exceeded, especially for detection; use actual combined charges.
@@ -673,18 +754,13 @@ failure issue when execution is incomplete; that is not a product finding.
 
 ### Review queue and stop switch
 
-- A finding issue intentionally pauses discovery. A verified return or
-  authenticated finding without a patch is handled
-  [automatically](#returning-a-rejected-repair). For other findings, manually run
-  `mode=investigate` with its number in `issue`; the trusted admission job
-  requires it to remain an open `software-factory` issue and rejects other open
-  factory backlog items. The agent rechecks before proposing. If no validated
-  fix is ready, it records new evidence as noop rather than duplicating the issue.
-  Alternatively, resolve it manually or remove its label to resume discovery;
-  removing a label does not approve a proposal.
-- An open PR also pauses new investigations while checks and delivery run.
-  Inspect a held or exhausted repair rather than accumulating replacements.
-  Closed/rejected items inform later runs.
+- A verified return or authenticated finding without a patch is handled
+  [automatically](#returning-a-rejected-repair). Follow the [order policy](#portfolio-work-orders)
+  for product tickets. Manual ticket inspection is staged only. Inspect held
+  work rather than accumulating replacements. An unrelated PR does not stop
+  new investigations while its checks run. Native tests run on open, sync and
+  reopen; label changes and promotion alone no longer start duplicate suites.
+  Include `[factory]` in the title from opening for supervised factory replays.
 - Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`
   or setting it to `false`. Manual Portfolio dispatch still works. Close an
   external project's ticket or remove its approval label to stop new work.

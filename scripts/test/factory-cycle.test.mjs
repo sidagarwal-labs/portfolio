@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
+import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, reconcileSource, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
 import { findRepair, history } from "../factory-repair.mjs";
+import { approvedTicket, availableTickets, checkLease, verifyTicket } from "../factory-orders.mjs";
+import { classifyResult, duplicateCI } from "../factory-flow.mjs";
+import { dispatchCheckpoint } from "../factory-checkpoint.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
 const bot = { login: "github-actions[bot]" };
@@ -54,6 +57,66 @@ test("seven days of hourly history cannot hide an older attempt or accept incomp
   await assert.rejects(read(), /Incomplete/);
   github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: 168, workflow_runs: runs.slice(0, 50) } });
   await assert.rejects(read(), /Incomplete/);
+});
+
+test("the owner label event authorizes one atomic attempt; only a disjoint, reserved peer may join", async () => {
+  const { github, calls } = client();
+  const created = new Date(now - 10 * 60_000).toISOString();
+  const item = { number: 201, user: owner, state: "open", author_association: "OWNER", comments: 0, assignees: [],
+    locked: false, title: "New reader", body: "Factory scope: writing", updated_at: created,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const second = { ...item, number: 202, body: "Factory scope: robotics" };
+  const duplicate = { ...item, number: 203 };
+  const items = [duplicate, second, item];
+  const event = { event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, id: 77, created_at: created };
+  github.rest.issues.listEvents = () => {};
+  github.paginate = (method) => method === github.rest.issues.listEvents ? [event] : items;
+  const base = "a".repeat(40);
+  const ticket = await approvedTicket(github, item, now);
+  const makeRun = (id, key, suffix = "") => ({
+    id, path: ".github/workflows/portfolio-factory.lock.yml", display_title: `Portfolio order ${key}${suffix}`,
+    created_at: created, updated_at: created, repository: { full_name: repository }, head_repository: { full_name: repository },
+    run_attempt: 1, status: "in_progress", head_sha: base, head_branch: "main", event: "workflow_dispatch", actor: bot
+  });
+  const primary = makeRun(501, ticket.key);
+  const runs = [primary];
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: runs.length, workflow_runs: runs } });
+  const jobs = [
+    { name: "queue", run_attempt: 1, head_sha: base, status: "completed", conclusion: "success",
+      steps: [{ name: "Confirm paired reservation", conclusion: "success" }] },
+    { name: "agent", head_sha: base, status: "in_progress" }
+  ];
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  const options = { mode: "investigate", publish: true, autoMerge: true, parallel: true, issue: "201", order: ticket.key };
+  const context = { sha: base, ref: "refs/heads/main", runId: 501, eventName: "workflow_dispatch", actor: bot.login };
+  assert.equal((await admitPortfolio(github, context, options, now)).pair, true);
+  assert.deepEqual((await availableTickets(github, items, runs, now)).map((entry) => entry.number), [202]);
+  assert.throws(() => checkLease(primary, ticket, now + 90 * 60_000), /lease/);
+  assert.throws(() => checkLease({ ...primary, run_attempt: 2 }, ticket, now), /lease/);
+  assert.equal((await verifyTicket(github, primary, items, now)).key, ticket.key);
+  await assert.rejects(verifyTicket(github, primary, [second, { ...item, body: `${item.body}\nEdited` }], now), /approval/);
+  await assert.rejects(verifyTicket(github, primary, [{ ...item, locked: true }], now), /approval/);
+  const ledger = structuredClone(snapshot);
+  Object.assign(ledger.policy, { jobLimit: 1000, detectionLimit: 30 });
+  ledger.budget = { state: "unknown", knownCredits: 7801, complete: false, reservedRun: 501 };
+  ledger.projects[0].runs.push({ id: 501, status: "in_progress", attempt: 1 });
+  github.rest.repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify(ledger)).toString("base64") } });
+  await requestMissedSlot(github, now, true, true);
+  assert.equal(calls.length, 0, "the second lane cannot rely on a partially funded reservation");
+  ledger.budget.knownCredits = 7800;
+  await requestMissedSlot(github, now, true, true);
+  assert.equal(calls.length, 1);
+  const peer = calls[0].inputs;
+  assert.equal(peer.issue, "202");
+  assert.equal(peer.peer, "501");
+  runs.push(makeRun(502, peer.order, " peer 501"));
+  const joined = () => admitPortfolio(github, { ...context, runId: 502 }, { ...options, ...peer, publish: true }, now);
+  assert.equal((await joined()).partner.runId, 501);
+  jobs[0].steps[0].conclusion = "skipped";
+  await assert.rejects(joined(), /reserved partner/);
+  assert.deepEqual(await availableTickets(github, items, runs, now), []);
+  event.actor = { login: "other", type: "User" };
+  assert.equal(await approvedTicket(github, item, now), null);
 });
 
 test("a genuine automatic finding with no patch gets one fresh investigation, not a replay of unseen work", async () => {
@@ -197,6 +260,86 @@ test("a sparse issue summary cannot turn an accepted PR into a rejection", async
   await assert.rejects(readLearningBrief(github, now), /Unknown factory PR outcome/);
 });
 
+test("supersession requires authoritative linkage and an actual matching merged change", async () => {
+  const { github } = client({ items: [{ number: 179, user: bot, pull_request: { merged_at: null }, state: "closed", labels: [],
+    title: "Keyboard", created_at: "2026-12-11T12:00:00Z", comments: 1 }] });
+  const files = [{ filename: "src/a.ts", status: "modified", sha: "a".repeat(40) }];
+  const comments = [{ user: owner, author_association: "OWNER", body: "Superseded by #182, now deployed.",
+    created_at: "2026-12-12T12:02:00Z", updated_at: "2026-12-12T12:02:00Z" }];
+  const next = { number: 182, merged: true, merged_at: "2026-12-12T12:00:00Z", user: owner, base: { ref: "main", repo: { full_name: repository } } };
+  github.rest.pulls.get = () => ({ data: next });
+  github.rest.pulls.listFiles = () => {};
+  github.rest.issues.listComments = () => {};
+  const replacement = structuredClone(files);
+  github.paginate = (method, args) => method === github.rest.issues.listComments ? comments : args.pull_number === 179 ? files : replacement;
+  const result = async () => (await readLearningBrief(github, now)).outcomes[0];
+  assert.equal((await result()).replacement, 182);
+  next.merged = false;
+  assert.equal((await result()).outcome, "declined");
+  next.merged = true;
+  replacement[0].sha = "b".repeat(40);
+  assert.equal((await result()).outcome, "declined");
+  replacement[0].sha = files[0].sha;
+  comments[0].user = { login: "outside" };
+  assert.equal((await result()).outcome, "declined");
+});
+
+test("interrupted approvals request one read-only CI run; no-op and infrastructure holds remain distinct", async () => {
+  const { github, calls } = client();
+  const digest = "a".repeat(64);
+  const source = {
+    id: 51, path: ".github/workflows/portfolio-factory.lock.yml", repository: { full_name: repository }, head_repository: { full_name: repository },
+    run_attempt: 1, head_branch: "main", head_sha: "c".repeat(40), actor: bot, event: "workflow_dispatch", status: "completed",
+    conclusion: "failure", created_at: "2026-12-13T00:00:00Z"
+  };
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, status: "completed", conclusion: name === "conclusion" ? "failure" : "success", run_attempt: 1, head_sha: source.head_sha,
+    steps: [{ name: "Preserve approved candidate", conclusion: "success" }]
+  }));
+  const checks = [];
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { jobs, total_count: jobs.length } });
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { artifacts: [{ name: `factory-pending-${digest}`, expired: false }], total_count: 1 } });
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: checks.length, workflow_runs: checks } });
+  const validation = { ...source, id: 61, path: ".github/workflows/test-portfolio.yml",
+    display_title: `Validate checkpoint 51 at ${digest}`, status: "completed", conclusion: "success" };
+  checks.push({ ...validation, id: 60, actor: owner });
+  await reconcileSource(github, { ...source, conclusion: "success" }, true, []);
+  assert.deepEqual(calls[0].inputs, { factory_candidate: "51", factory_digest: digest });
+  checks.length = 0;
+  checks.push({ ...validation, status: "in_progress", conclusion: null });
+  await dispatchCheckpoint(github, source);
+  assert.equal(calls.length, 1);
+  checks[0] = validation;
+  await reconcileSource(github, { ...source, conclusion: "success" }, true, []);
+  assert.equal(calls.length, 1);
+  const success = { ...source, conclusion: "success", display_title: "Portfolio software factory" };
+  const evaluation = { ...validation, conclusion: "failure" };
+  const evidence = [
+    { ...jobs[0], name: "test", conclusion: "failure", steps: [
+      { name: "Independently reproduce new factory regressions on unfixed source", conclusion: "success" },
+      { name: "Build and test portfolio", conclusion: "failure" }
+    ] },
+    { ...jobs[0], name: "attest", steps: [{ name: "Verify candidate assertion failures", conclusion: "success" }] }
+  ];
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => ({ data: { total_count: 1,
+    workflow_runs: [workflow_id === "test-portfolio.yml" ? evaluation : success] } });
+  github.rest.actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const result = run_id === evaluation.id ? evidence : jobs;
+    return { data: { total_count: result.length, jobs: result } };
+  };
+  const repair = () => findRepair(github, [], { now, base: source.head_sha });
+  assert.equal((await repair()).key, `checkpoint-0-51-61-${digest}`);
+  evidence[1].steps[0].conclusion = "failure";
+  assert.equal(await repair(), null, "an infrastructure failure cannot buy a repeat builder");
+  jobs[2].conclusion = "failure";
+  await assert.rejects(dispatchCheckpoint(github, source), /detection/);
+  assert.equal(classifyResult({ ...source, jobs, saved: true }, checks), "sign-off");
+  assert.equal(classifyResult({ ...source, jobs, saved: true }, []), "stranded");
+  assert.equal(classifyResult({ ...source, jobs, conclusion: "success", noChange: true }, []), "no-op");
+  const native = { ...source, event: "pull_request", head_branch: "factory/phone" };
+  assert.equal(duplicateCI([native, { ...native, id: 52, conclusion: "success" }, source, { ...native, head_sha: "d".repeat(40) }]), 1);
+});
+
 test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {
   const item = { number: 41, state: "closed", labels: [], user: owner, title: "Keyboard focus: DO_NOT_COPY" };
   const results = [
@@ -241,7 +384,9 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
   // The older run produced the draft, the newer one did not.
   await reconcilePortfolio(github, now);
   assert.equal(calls.length, 1);
-  checks.push({ display_title: `Validate factory draft 78 at ${draft.head.sha}` });
+  checks.push({ id: 130, display_title: `Validate factory draft 78 at ${draft.head.sha}`, run_attempt: 1,
+    event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40),
+    repository: { full_name: repository }, head_repository: { full_name: repository }, path: ".github/workflows/test-portfolio.yml" });
   await checkNewDraft(github, run);
   await reconcilePortfolio(github, now);
   assert.deepEqual(calls.map(({ workflow_id, ref, inputs }) => [workflow_id, ref, inputs]),

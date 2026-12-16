@@ -66,6 +66,7 @@ function fixture() {
   const decision = {
     headRefOid: head, baseRefOid: base, reviewDecision: null, mergeStateStatus: "CLEAN", mergeable: "MERGEABLE",
     potentialMergeCommit: { oid: preview, tree: { oid: tree }, parents: { nodes: [{ oid: base }, { oid: head }] } },
+    closingIssuesReferences: { nodes: [], pageInfo: { hasNextPage: false } },
     reviewThreads: { nodes: [], pageInfo: { hasNextPage: false } }, reviewRequests: { totalCount: 0 }
   };
   const review = { commit_sha: head, status: "completed", has_any_findings: false, has_unresolved_findings: false };
@@ -114,6 +115,7 @@ function fixture() {
       repos: {
         get: () => ({ data: { full_name: name, default_branch: "main", allow_merge_commit: true, node_id: "repo" } }),
         getBranch: () => ({ data: main }),
+        compareCommits: ({ base }) => ({ data: { status: "ahead", merge_base_commit: { sha: base } } }),
         getCombinedStatusForRef: () => ({ data: { statuses, total_count: statuses.length } })
       },
       checks: { listForRef: () => ({ data: { check_runs: checks, total_count: checks.length } }) }
@@ -370,9 +372,10 @@ test("a clean but outdated GitHub preview triggers integration on current main, 
   const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
   f.github.rest.repos.compareCommits = () => ({ data: { status: "diverged" } });
   assert.equal((await plan()).request, undefined);
-  f.github.rest.repos.compareCommits = ({ base, head }) => {
-    assert.deepEqual([base, head], [staleBase, current]);
-    return { data: { status: "ahead", merge_base_commit: { sha: staleBase } } };
+  f.github.rest.repos.compareCommits = ({ base: from, head }) => {
+    assert.ok(from === staleBase || from === base);
+    assert.equal(head, current);
+    return { data: { status: "ahead", merge_base_commit: { sha: from } } };
   };
   const ready = await plan();
   assert.equal(ready.status.state, "ready");
@@ -632,7 +635,8 @@ test("a failing assertion on the refreshed merge sends the ready PR back to the 
   assert.deepEqual(f.dispatches.map((d) => d.inputs.repair), [`ci-10-3-55-${f.prior.head.sha}`]);
   refreshed[1].steps[0].conclusion = "failure";
   await requestMissedSlot(f.github, f.now, true);
-  assert.equal(f.dispatches.length, 1);
+  assert.equal(f.dispatches.filter((entry) => entry.inputs.repair).length, 1);
+  assert.deepEqual(f.dispatches[1].inputs, { mode: "investigate", publish: "true" });
 });
 
 test("holds, infrastructure failures, manual origins, old reviews and spent returns do not start paid repairs", async () => {
@@ -653,13 +657,28 @@ test("holds, infrastructure failures, manual origins, old reviews and spent retu
     const f = returnedProposal();
     change(f);
     await requestMissedSlot(f.github, f.now, true);
-    assert.deepEqual(f.dispatches, [], String(change));
+    assert.deepEqual(f.dispatches.filter((entry) => entry.inputs.repair), [], String(change));
+    if (!f.ledger.budget.complete || f.ledger.budget.knownCredits >= 10000 || !f.ledger.policy.recurring ||
+        f.ledger.projects[1].runs.length) assert.deepEqual(f.dispatches, [], "a budget hold applies to all work");
   }
   const f = returnedProposal(false);
   await requestMissedSlot(f.github, f.now, false);
   f.comments[0].body = f.comments[0].body.replace(f.prior.head.sha, head);
   await requestMissedSlot(f.github, f.now, true);
-  assert.deepEqual(f.dispatches, []);
+  assert.deepEqual(f.dispatches.filter((entry) => entry.inputs.repair), []);
+});
+
+test("a supervised ticket cannot hide a verified repair or stop a different ready draft at handoff", async (t) => {
+  const item = { number: 186, state: "open", user: { login: "sidagarwal-labs" }, labels: [{ name: "software-factory" }] };
+  const f = returnedProposal();
+  t.mock.method(Date, "now", () => f.now);
+  f.queue.push(item);
+  await requestMissedSlot(f.github, f.now, true);
+  assert.equal(f.dispatches[0].inputs.repair, f.key);
+  const ready = fixture();
+  ready.pr.draft = false;
+  const plan = await deliveryPlan(ready.github, [item, { ...ready.pr, pull_request: {} }]);
+  assert.equal(plan.request.inputs.factory_head, ready.pr.head.sha);
 });
 
 test("a human hold added during replacement evaluation stops publication and leaves both PRs open", async (t) => {
@@ -693,6 +712,14 @@ test("stale, missing or negative app review, pending checks and branch changes n
     await assert.rejects(release(f.github, () => {}));
     assert.deepEqual(f.calls, [["ready"]]);
   }
+});
+
+test("a bot draft cannot close an unrelated standing order through its PR body", async () => {
+  const f = fixture();
+  f.decision.closingIssuesReferences.nodes.push({ number: 177, repository: { nameWithOwner: name } });
+  f.pr.draft = false;
+  await assert.rejects(deliverPortfolio(f.github, { ...recovery, proof: { preview, tree } }, () => {}), /unrelated issue/);
+  assert.deepEqual(f.calls, []);
 });
 
 test("a base or head movement during the merge transaction cannot publish the prepared commit", async () => {

@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { factoryRepository, isResearchSignal, researchSignalUrl, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
+import { factoryRepository, isResearchSignal, researchSignalUrl, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom, { ResearchStation } from "./FactoryRoom";
 
 type Props = {
@@ -26,10 +26,59 @@ const scoutLabels = {
 const repairReasons = {
   finding: "A discovery run found work but did not finish a patch",
   ci: "CI found a failing assertion",
+  checkpoint: "Independent CI found a failing assertion in the saved candidate",
   review: "GitHub review found a problem",
   revise: "Independent review requested changes",
   tests: "Candidate tests failed"
 };
+
+const flowLabels: Record<FlowStage, [string, string]> = {
+  ready: ["Ready", "Waiting for an eligible slot and budget."],
+  claimed: ["Claimed", "An attempt was assigned. Check its run for progress."],
+  inspect: ["Needs review", "The attempt ended. Check its proposal or blocker before renewing approval."],
+  conflict: ["Conflict", "Wait for overlapping work to clear."],
+  supervised: ["Supervised", "A maintainer must scope or complete this work."],
+  held: ["On hold", "Check approval, labels and discussion before proceeding."],
+  finding: ["Finding", "Verify the source and reproduction before assigning work."],
+  "awaiting-ci": ["Awaiting CI", "Waiting for independent tests and tree verification."],
+  review: ["In review", "Waiting for review of the current revision."],
+  "sign-off": ["Sign-off", "Checks passed without a published draft. A maintainer must review and publish."],
+  stranded: ["Saved patch", "Check why the saved candidate has no unique validation."],
+  investigate: ["Check failed", "Inspect the failing job. Only verified assertions go back to a builder."],
+  incomplete: ["Incomplete", "The worker stopped without a verified result. Inspect its run."],
+  "no-op": ["No change", "No change proposed. Discovery continues next slot."],
+  deployed: ["Deployed", "The accepted change is live on Pages."],
+  "deploy-failed": ["Deploy failed", "The merge landed but Pages failed. Inspect deployment logs."],
+  unconfirmed: ["Merged", "Waiting for proof of deployment on the exact merge."],
+  working: ["In progress", "Check the run for the current job."],
+  idle: ["Idle", "Waiting for the next eligible slot."],
+  "not-started": ["Not started", "Check admission and budget before the next slot."]
+};
+
+function DeliveryHistory({ flow }: { flow: PortfolioFlow }) {
+  const run = (id: number, label: string) => <a href={`${factoryRepository}/actions/runs/${id}`}>{label}</a>;
+  const stranded = flow.checkpoints.filter((entry) => entry.stage === "stranded" || entry.stage === "sign-off").length;
+  return (
+    <>
+      <h4>Delivery · last 7 days</h4>
+      <p className="factory-muted">{flow.duplicateCI ?? "Unknown"} repeated same-head PR checks · {stranded} stranded candidates</p>
+      {flow.checkpoints.map((entry) => <p className="factory-decision" key={entry.source}>
+        {run(entry.source, "Saved candidate")} · {flowLabels[entry.stage][1]} {entry.runId && run(entry.runId, "CI evidence")}
+      </p>)}
+      {flow.changes.length > 0 && <ul className="factory-project__list">{flow.changes.map((change) =>
+        <li key={change.number}>
+          <a href={`${factoryRepository}/pull/${change.number}`}>#{change.number}</a>{" · "}
+          {change.deployment ? run(change.deployment, "Deployed") : change.stage === "deploy-failed"
+            ? "Deployment failed. Inspect Pages." : "Merged, deployment not verified."}
+          {change.ticket && <> · <a href={`${factoryRepository}/issues/${change.ticket}`}>#{change.ticket}</a></>}
+          {change.claimMinutes != null && <> · {change.claimMinutes} min to first claim</>}
+          {change.deliveryMinutes != null && <> · {change.deliveryMinutes} min from {change.ticket ? "ticket" : change.source ? "run" : "PR"} to live</>}
+          {change.deployment && <> · {change.credits == null ? "Cost unknown" : `${change.credits.toLocaleString()} credits`}</>}
+        </li>)}</ul>}
+      <p className="factory-muted">Recent accepted factory changes only. Credits include linked attempts with complete usage; missing evidence is not zero.</p>
+    </>
+  );
+}
 const repairStates = {
   queued: ["Repair queued", "The next eligible slot goes to this fix, subject to budget and queue checks."],
   requested: ["Repair requested", "The correction run was requested. Check Actions for progress."],
@@ -240,6 +289,9 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const automaticDelivery = scheduled && project.policy.autoMerge === true;
   const repair = automaticDelivery && !unverified ? project.repair : undefined;
   const delivery = automaticDelivery && !unverified ? project.delivery : undefined;
+  const flow = unverified ? undefined : project.flow;
+  const next = flow?.checkpoints[0] ?? flow?.tickets[0] ?? flow?.last;
+  const decision = next && flowLabels[next.stage];
   const queued = project.backlog.length;
   const review = project.backlog.some((item) => item.kind === "pull");
   const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
@@ -256,7 +308,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     (scout.state === "watching" && age > 7 * 3_600_000));
   const [pilotLabel, pilotCaption] = overdue ? ["Check status", "Scan out of date"] : scout ? scoutLabels[scout.state] : [];
   const idleState = order ? reticleStates[order.state][0] : delivery ? deliveryLabels[delivery.state][0]
-    : repair ? repairStates[repair.state][0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
+    : repair ? repairStates[repair.state][0] : decision ? decision[0] : !queued ? "Idle" : review ? "PR open" : pilot ? pilotLabel ?? "Pilot open" : "Queued";
   const state = {
     unverified: "Unverified",
     paused: "Paused",
@@ -267,6 +319,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair?.reason === "finding" ? "Follow-up"
     : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
     : scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
+    : flow && queued ? `${queued} open`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
   const caption = unverified ? "Check Actions for updates"
     : job ? job.currentSteps.join(", ") || `In progress: ${job.name}`
@@ -275,6 +328,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : order ? reticleStates[order.state][1]
     : delivery ? `#${delivery.number}: ${deliveryLabels[delivery.state][1]}`
     : repair ? repairReasons[repair.reason]
+    : decision ? decision[1]
     : pilotCaption ? pilotCaption
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
     : "No runs recorded";
@@ -330,18 +384,27 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. A verified rejection goes back to the builder, with one follow-up run if needed."
                 : "Changes stay in draft for a maintainer to review."}</p>
           </>}
-          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work pauses automatic discovery." : "GitHub can delay or skip scheduled runs."}</p>}
+          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Only conflicting work is held. Inventory is not an assignment." : "GitHub can delay or skip scheduled runs."}</p>}
+          {flow && <DeliveryHistory flow={flow} />}
           {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
             {project.learning.intent && <p>{project.learning.intent === "improve" ? "Explore a new capability or redesign." : "Look for a reproducible defect."}</p>}
             <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
-            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome }) =>
-              <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {outcome}</li>)}</ul>}
+            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.slice(0, 4).map(({ number, outcome, replacement }) =>
+              <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {replacement
+                ? <>superseded by <a href={`${factoryRepository}/pull/${replacement}`}>#{replacement}</a></> : outcome}</li>)}</ul>}
           </div>}
           {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a> · Updated {new Date(run.updatedAt).toLocaleString()}</p>}
           <h4>{unverified ? "Queue at last refresh" : paused ? "Retained tickets" : pilot ? "Pilot checklist" : "Queued work"}</h4>
-          {queued ? <ul className="factory-project__list">{project.backlog.map((item) =>
-            <li key={`${item.kind}:${item.number}`}><a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a></li>)}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
+          {queued ? <ul className="factory-project__list">{project.backlog.map((item) => {
+            const ticket = flow?.tickets.find((entry) => entry.number === item.number);
+            return <li key={`${item.kind}:${item.number}`}>
+              <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
+              {ticket && <> · <strong>{flowLabels[ticket.stage][0]}</strong>. {flowLabels[ticket.stage][1]}
+                {ticket.runId && <> <a href={`${factoryRepository}/actions/runs/${ticket.runId}`}>Check run</a></>}
+                {ticket.claimMinutes != null && <> · {ticket.claimMinutes} min to first claim</>}</>}
+            </li>;
+          })}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
           <h4>Configured stations</h4>
           <p className="factory-muted">Typing represents an active agent job, not individual assignments. Coffee breaks are just decoration.</p>
           <ul className="factory-workshop__stations" aria-label="Configured agent stations">

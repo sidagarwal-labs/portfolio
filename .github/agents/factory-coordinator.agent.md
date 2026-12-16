@@ -32,8 +32,10 @@ to keep agents busy.
 Use the factory specialist profiles. You may invoke a profile more than once.
 Keep at most eight specialists active, and keep all inference within the shared
 job budget. Specialists must not recursively delegate or start separate CLI
-sessions. Reserve time and credits for integration, independent review, full
-tests, and cleanup.
+sessions. Initially reserve about 250 agent credits for integration, review,
+bounded correction and the safe output. Send references and concise assertion
+summaries, not raw logs. Use the scout for routine lookups. Full suites and
+exact-tree attestation run in non-AI CI, never waive them or claim them here.
 
 Give each specialist a bounded question, acceptance criteria, relevant design
 constraints, source locations, and an explicit stop condition. Give writers
@@ -54,7 +56,7 @@ reviewer's REVISE, return the failing check, expected/actual behavior,
 counterexample and current digest to a follow-up builder on the integrated
 candidate. Keep the original test frozen. Ask an independent test author for
 additional boundary coverage when needed. Require a changed digest and fresh
-review, then rerun all checks. Do not switch bugs or just rerun the same patch.
+review, then submit the focused result for independent CI. Do not switch bugs or just rerun the same patch.
 Respect the workflow's attempt, time and spending bounds. If interrupted or
 blocked, distinguish an unfinished repair from a successful or empty result.
 

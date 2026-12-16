@@ -11,6 +11,59 @@ const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
 export const compactLimits = { files: 6, bytes: 64 * 1024 };
 export const portfolioLimits = { files: 24, bytes: 256 * 1024 };
 
+// A ticket grants a single existing feature boundary, never a user-supplied glob.
+export const ticketScopes = ["factory", "robotics", "writing"];
+const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
+
+export function portfolioRoute(item) {
+  const labels = labelsOf(item);
+  if (item.state !== "open" || !labels.includes("software-factory")) return { state: "unknown" };
+  if (item.pull_request) return { state: "proposal" };
+  if (item.user?.login === "github-actions[bot]") {
+    return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
+  }
+  const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
+  const scope = matches.length === 1 && ticketScopes.includes(matches[0][1]) ? matches[0][1] : null;
+  if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };
+  if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
+    return { state: "held", scope };
+  }
+  if (!scope || !labels.includes("factory-ready") || !labels.every((label) =>
+    ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement", "bug"].includes(label))) {
+    return { state: "supervised", scope };
+  }
+  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope };
+}
+
+export function fileContract(file) {
+  return /^src\/features\/([a-z-]+)\//.exec(file)?.[1] ?? /^tests\/e2e\/([a-z]+)-/.exec(file)?.[1] ?? null;
+}
+
+export class OrderHold extends Error {}
+
+export function verifyContract(files, { scope, exclude = [], occupied = [] } = {}) {
+  if (scope && !ticketScopes.includes(scope)) throw new Error("Unknown ticket contract.");
+  for (const file of files) {
+    const area = fileContract(file);
+    if ((scope && area !== scope) || exclude.includes(area) || occupied.includes(file)) {
+      throw new OrderHold(`Conflicting or unassigned Portfolio contract: ${file}`);
+    }
+  }
+}
+
+export function portfolioConflicts(items, exempt = []) {
+  const exclude = new Set();
+  const occupied = new Set();
+  for (const item of items) {
+    if (exempt.includes(item.number)) continue;
+    const { scope } = portfolioRoute(item);
+    if (scope) exclude.add(scope);
+    for (const file of item.files ?? []) occupied.add(file);
+    for (const area of item.contracts ?? []) exclude.add(area);
+  }
+  return { exclude: [...exclude], occupied: [...occupied] };
+}
+
 export function decideFactoryAdmission({ mode, issue, publish, items }) {
   if (!["investigate", "review", "verify-roles", "design-preview"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
   if (mode === "verify-roles" || mode === "review") {
@@ -30,7 +83,14 @@ export function decideFactoryAdmission({ mode, issue, publish, items }) {
     }
     return { allow: true, mode, issue: selected, blockers: [] };
   }
-  const blockers = items.filter((item) => item.number !== selected).map((item) => item.number);
+  const scope = selected && portfolioRoute(items.find((item) => item.number === selected)).scope;
+  const blockers = items.filter((item) => {
+    const route = portfolioRoute(item);
+    if (route.state === "unknown") return true;
+    if (item.number === selected) return route.state !== "ready";
+    if (route.state === "proposal") return !Array.isArray(item.contracts) || (scope && item.contracts.includes(scope));
+    return scope && route.scope === scope && route.state !== "ready";
+  }).map((item) => item.number);
   return { allow: blockers.length === 0, mode, issue: selected, blockers };
 }
 
@@ -199,6 +259,33 @@ function run(repository, args, env = process.env) {
   return result.status;
 }
 
+export function checkedResult(status, report, files, phase) {
+  if (!["baseline", "candidate"].includes(phase) || ![0, 1].includes(status)) throw new Error(`Unexpected ${phase} exit: ${status}.`);
+  const failed = status === 1;
+  const evidence = verifyRegressionResults(report, files, { phase: failed ? "baseline" : "candidate" });
+  if (phase === "baseline" && !failed) throw new Error("The baseline did not reproduce a failing assertion.");
+  const failures = failed ? verifyRegressionResults(report, files, { phase: "feedback" }) : [];
+  return { phase, status, ...evidence, failures };
+}
+
+export function focusedCheck(phase, files, workRoot) {
+  if (!process.env.npm_execpath || !["baseline", "candidate"].includes(phase) || !files.length ||
+      files.some((file) => !/^tests\/e2e\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/.test(file))) {
+    throw new Error("Run the workspace check with a phase and explicit regression specs.");
+  }
+  const report = path.join(workRoot, "results.json");
+  rmSync(report, { force: true });
+  const selectors = files.map((file) => `${file.replaceAll(".", "\\.")}$`);
+  const child = spawnSync(process.execPath, [process.env.npm_execpath, "run", "test:e2e", "--", ...selectors, "--workers=2", "--reporter=json"], {
+    encoding: "utf8", maxBuffer: 4 * 1024 * 1024, env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_NAME: report }
+  });
+  if (child.error) throw child.error;
+  if (child.signal || !existsSync(report)) {
+    throw new Error(`No focused report (exit ${child.status}, signal ${child.signal}): ${child.stdout.slice(-600)} ${child.stderr.slice(-600)}`);
+  }
+  return checkedResult(child.status, JSON.parse(readFileSync(report, "utf8")), files, phase);
+}
+
 function verifyBaseline(repository, base) {
   if (process.platform !== "linux") throw new Error("The baseline execution command is for the Linux CI runner; inspection and unit tests are portable.");
   const patch = inspectFactoryPatch({ repository, base });
@@ -224,10 +311,8 @@ function verifyBaseline(repository, base) {
       mkdirSync(process.env.FACTORY_EVIDENCE_ROOT, { recursive: true });
       copyFileSync(reportPath, path.join(process.env.FACTORY_EVIDENCE_ROOT, "baseline.json"));
     }
-    if (![0, 1].includes(status)) throw new Error(`Baseline test process failed unexpectedly with exit ${status}.`);
-    const evidence = verifyRegressionResults(JSON.parse(readFileSync(reportPath, "utf8")), patch.regressionFiles, { phase: "baseline" });
-    if (status !== 1) throw new Error("The baseline assertion report did not agree with the test process exit code.");
-    return { phase: "baseline", ...evidence, regressionFiles: patch.regressionFiles };
+    const evidence = checkedResult(status, JSON.parse(readFileSync(reportPath, "utf8")), patch.regressionFiles, "baseline");
+    return { ...evidence, regressionFiles: patch.regressionFiles };
   } finally {
     if (created) git(repository, "worktree", "remove", "--force", checkout);
     rmSync(temporary, { recursive: true, force: true });

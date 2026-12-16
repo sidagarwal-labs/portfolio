@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { describe, test } from "node:test";
-import { inspectFactoryPatch, verifyRegressionResults } from "../factory-quality-gate.mjs";
+import { checkedResult, inspectFactoryPatch, verifyRegressionResults } from "../factory-quality-gate.mjs";
 
 const REGRESSION = "tests/e2e/nested/new behavior.spec.ts";
 const SECOND_REGRESSION = "tests/e2e/edge.spec.ts";
@@ -130,6 +130,17 @@ function reportFor(specs, rootDir = ROOT_DIR) {
     stats: { expected: 999, unexpected: 999, skipped: 999, flaky: 999 }
   };
 }
+
+test("the focused runner refuses a green pipeline exit hiding red JSON and reports a real failing process", () => {
+  const report = reportFor([spec(REGRESSION, failedTest(), passedTest())]);
+  assert.throws(() => checkedResult(0, report, [REGRESSION], "baseline"), /did not pass/);
+  assert.throws(() => checkedResult(null, report, [REGRESSION], "baseline"), /exit/);
+  const failed = checkedResult(1, report, [REGRESSION], "baseline");
+  assert.equal(failed.status, 1);
+  assert.equal(failed.totalTests, 2);
+  assert.equal(failed.failures[0].assertion, ASSERTION_MESSAGE);
+  assert.throws(() => checkedResult(1, reportFor([spec(REGRESSION, passedTest())]), [REGRESSION], "candidate"), /did not fail/);
+});
 
 test("return only concrete assertion failures, never retries, timeouts, setup errors or an incomplete report", () => {
   const feedback = (report) => verifyRegressionResults(report, [REGRESSION], { phase: "feedback" });

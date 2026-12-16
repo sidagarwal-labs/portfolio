@@ -3,6 +3,7 @@ import { automaticOrigin, completedJobs, eligibleProposal, replacementParent, re
 import { externalGate, verifyHandoff } from "./factory-handoff.mjs";
 import { portfolioLimits } from "./factory-quality-gate.mjs";
 import { repository } from "./factory-dashboard.mjs";
+import { publicationBase, verifyProposalScope } from "./factory-orders.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -30,18 +31,19 @@ async function proposal(github, target, draft) {
 
 export async function verifyOrigin(github, target) {
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: target.source });
-  const originalBase = target.resume ? run.head_sha : target.base;
+  const originalBase = await publicationBase(github, target.head, run.head_sha, target.base);
   const pr = await proposal(github, { ...target, originalBase }, !target.resume);
-  if (!sha.test(originalBase) || run.id !== target.source || !automaticOrigin(run, pr, originalBase)) {
+  if (!sha.test(run.head_sha) || !sha.test(originalBase) || run.id !== target.source || !automaticOrigin(run, pr, run.head_sha)) {
     throw new Error("No successful automatic Portfolio investigation on this base.");
   }
-  await completedJobs(github, target.source, ["queue", "agent", "detection", "safe_outputs", "conclusion"], originalBase);
+  await completedJobs(github, target.source, ["queue", "agent", "detection", "safe_outputs", "conclusion"], run.head_sha);
   if (target.resume) await verifyHandoff(github, { ...target, originalBase });
-  const parent = await replacementParent(github, run, { ...target, base: originalBase });
+  const parent = await replacementParent(github, run, { ...target, base: run.head_sha });
+  const ticket = await verifyProposalScope(github, run, pr, parent);
   if (parent?.number && !parent.branch && !new RegExp(`^Closes #${parent.number}\\s*$`, "m").test(pr.body)) {
     throw new Error("A returned finding must be closed by the verified merge.");
   }
-  return { nodeId: pr.node_id, run, parent, originalBase };
+  return { nodeId: pr.node_id, run, parent, originalBase, ticket };
 }
 
 async function verifyValidation(github, target) {
@@ -71,6 +73,7 @@ async function readyToMerge(github, target, baseTree) {
       pullRequest(number:$number) {
         baseRefOid headRefOid reviewDecision mergeStateStatus mergeable
         potentialMergeCommit { oid tree { oid } parents(first:2) { nodes { oid } } }
+        closingIssuesReferences(first:2) { nodes { number repository { nameWithOwner } } pageInfo { hasNextPage } }
         reviewRequests(first:1) { totalCount }
         reviewThreads(first:100) { nodes { isResolved } pageInfo { hasNextPage } }
       }
@@ -78,6 +81,10 @@ async function readyToMerge(github, target, baseTree) {
   }`, { ...repo, number: target.number });
   const merge = pr.potentialMergeCommit;
   const { proof } = target;
+  if (pr.closingIssuesReferences.pageInfo.hasNextPage || pr.closingIssuesReferences.nodes.some((issue) =>
+    issue.repository.nameWithOwner !== repository || issue.number !== target.ticket)) {
+    throw new Error("Proposal would close an unrelated issue.");
+  }
   const current = merge?.parents.nodes[0]?.oid === target.base;
   // A cached preview may catch up during validation. A fresh preview must
   // agree with the tested tree; a stale one must still be the pinned snapshot.
@@ -122,7 +129,7 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
   if (head.sha !== target.head || head.parents.length !== 1 || head.parents[0].sha !== target.originalBase) {
     throw new Error("The validated head must descend directly from the publication base.");
   }
-  const tree = await readyToMerge(github, target, main.commit.commit?.tree?.sha);
+  const tree = await readyToMerge(github, { ...target, ticket: finding }, main.commit.commit?.tree?.sha);
   // GitHub's PR merge endpoint can pin only the head. Prepare the regular two-parent
   // merge without moving any ref, then compare both refs in one non-forced transaction.
   const { data: merge } = await github.rest.git.createCommit({
@@ -135,7 +142,8 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
     throw new Error("Unexpected merge tree or parents. No refs updated.");
   }
   const pr = await proposal(github, target, false);
-  const parent = await replacementParent(github, run, { ...target, base: target.originalBase });
+  const parent = await replacementParent(github, run, { ...target, base: run.head_sha });
+  await verifyProposalScope(github, run, pr, parent);
   const id = `factory-${target.validation}`;
   const { updateRefs } = await github.graphql(`mutation($input:UpdateRefsInput!) {
     updateRefs(input:$input) { clientMutationId }
@@ -164,8 +172,8 @@ export async function deliverPortfolio(github, target, pause = sleep) {
   if (!target.resume || !sha.test(target.merge) || !sha.test(target.proof?.tree) || !sha.test(target.proof?.preview)) {
     throw new Error("Delivery requires a revalidated merge revision.");
   }
-  const { run, parent, originalBase } = await verifyValidation(github, target);
-  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause, parent?.branch ? null : parent?.number);
+  const { run, parent, originalBase, ticket } = await verifyValidation(github, target);
+  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause, ticket?.number ?? (parent?.branch ? null : parent?.number));
 
   // A merge made by GITHUB_TOKEN does not trigger the normal push deployment.
   await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge } });

@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
+import { publicationBase, ticketForRun, verifyTicket } from "./factory-orders.mjs";
+import { OrderHold } from "./factory-quality-gate.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -11,6 +13,7 @@ const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
 export const validationTitle = (number, head) => `Validate factory draft ${number} at ${head}`;
 export const deliveryTitle = (number, head) => `Resume factory delivery ${number} at ${head}`;
+export const checkpointTitle = (source, digest) => `Validate checkpoint ${source} at ${digest}`;
 const normalTitle = "Portfolio software factory";
 const prefix = "Portfolio repair ";
 const allowedLabels = (item) => item.labels.some(({ name }) => name === "software-factory") &&
@@ -34,6 +37,13 @@ export function firstAttempt(run, file, base) {
     run.head_repository?.full_name === repository && run.head_branch === "main" && run.head_sha === base &&
     run.status === "completed" && run.run_attempt === 1 &&
     ((file === factory && run.event === "schedule") || (run.event === "workflow_dispatch" && run.actor?.login === bot));
+}
+
+export function controllerCheck(run) {
+  return positive(run.id) && run.run_attempt === 1 && run.event === "workflow_dispatch" &&
+    run.actor?.login === bot && run.head_branch === "main" && sha.test(run.head_sha) &&
+    run.path === `.github/workflows/${validation}` && run.repository?.full_name === repository &&
+    run.head_repository?.full_name === repository;
 }
 
 export function automaticOrigin(run, pr, base) {
@@ -108,8 +118,15 @@ export async function history(github, file, since) {
 function publication(item) {
   const matches = [...(item.body ?? "").matchAll(/<!-- gh-aw-execution: (.+?) -->/g)];
   if (matches.length !== 1) return null;
-  const record = JSON.parse(matches[0][1]);
-  if (record.repository !== repository || record.aw_workflow_id !== "portfolio-factory" ||
+  let record;
+  try {
+    record = JSON.parse(matches[0][1]);
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    console.warn(`Invalid factory publication receipt on item ${item.number}.`);
+    return null;
+  }
+  if (record?.repository !== repository || record.aw_workflow_id !== "portfolio-factory" ||
       record.run_attempt !== "1" || !positive(Number(record.run_id))) return null;
   return record;
 }
@@ -134,18 +151,19 @@ export function verifiedHandoff(jobs, base) {
   return Boolean(promoted && finishedJob(jobs, "attest", base) && test && requiredSteps.every((name) => step(test, name)));
 }
 
-async function failedEvaluation(github, item, base, comments, originalBase) {
+async function failedEvaluation(github, item, base, comments, sourceBase) {
   const number = item.number;
   const ref = { ...repo, pull_number: number };
   const { data: pr } = await github.rest.pulls.get(ref);
   const head = pr.head.sha;
+  const originalBase = await publicationBase(github, head, sourceBase, base);
   if (!eligibleProposal(pr, { number, head, base, originalBase }) || pr.requested_reviewers?.length || pr.requested_teams?.length) return null;
-  const records = await history(github, validation, pr.created_at);
+  const records = (await history(github, validation, pr.created_at)).filter(controllerCheck);
   const checks = records.filter((run) => run.display_title === validationTitle(number, head));
   const [initial] = checks;
-  if (checks.length !== 1 || !firstAttempt(initial, validation, originalBase)) return null;
+  if (checks.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, validation, initial.head_sha)) return null;
   const resumed = records.filter((run) => run.display_title === deliveryTitle(number, head) && run.head_sha === base);
-  if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), originalBase)))) return null;
+  if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)))) return null;
   const check = resumed[0] ?? initial;
   if (!firstAttempt(check, validation, base) ||
       !(check.conclusion === "failure" || (!pr.draft && check.conclusion === "success"))) return null;
@@ -178,6 +196,23 @@ async function failedEvaluation(github, item, base, comments, originalBase) {
 async function unfinished(github, run, issue) {
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
   if (data.total_count !== data.artifacts.length) throw new Error("Incomplete return artifact evidence.");
+  const pending = data.artifacts.filter((entry) => entry.name.startsWith("factory-pending-"));
+  if (!issue && pending.length === 1 && !pending[0].expired) {
+    const revision = pending[0].name.slice("factory-pending-".length);
+    if (!/^[a-f0-9]{64}$/.test(revision)) return null;
+    const checks = (await history(github, validation, run.created_at)).filter((check) =>
+      controllerCheck(check) && check.display_title === checkpointTitle(run.id, revision));
+    const [check] = checks;
+    if (checks.length !== 1 || !firstAttempt(check, validation, run.head_sha) || check.conclusion !== "failure") return null;
+    const jobs = await runJobs(github, check.id);
+    const test = finishedJob(jobs, "test", run.head_sha, "failure");
+    const attest = finishedJob(jobs, "attest", run.head_sha);
+    if (!test || !attest || !step(test, "Build and test portfolio", "failure") ||
+        !step(test, "Independently reproduce new factory regressions on unfixed source") ||
+        test.steps.some((entry) => entry.conclusion === "failure" && entry.name !== "Build and test portfolio") ||
+        !step(attest, "Verify candidate assertion failures")) return null;
+    return { reason: "checkpoint", revision, evaluation: check.id };
+  }
   const evidence = data.artifacts.filter((artifact) => artifact.name.startsWith("factory-return-"));
   if (issue && !evidence.length && !issue.body.includes("Factory return:")) {
     // An automatic finding is evidence for one fresh investigation, never a patch.
@@ -205,21 +240,63 @@ async function unfinished(github, run, issue) {
 
 // The run title is the idempotency key, not authority. Rebuild the evidence
 // before spending, and again before a replacement can supersede its parent.
-export async function findRepair(github, items, { base, now = Date.now(), currentId } = {}) {
-  if (items.length > 1) return null;
-  const [item] = items;
+export async function findRepair(github, items, { base, now = Date.now(), currentId, key } = {}) {
+  const since = new Date(now - 7 * 86_400_000).toISOString();
+  const runs = await history(github, factory, since);
+  const candidates = items.filter((item) => item.user?.login === bot && item.title?.startsWith("[factory] "))
+    .sort((a, b) => a.number - b.number);
+  const parent = key && Number(key.split("-")[1]);
+  let spent = null;
+  for (const item of candidates) {
+    if (key && parent !== item.number) continue;
+    let result;
+    try {
+      result = await repairFor(github, item, items, runs, base, currentId, now);
+    } catch (error) {
+      if (error instanceof OrderHold) continue;
+      throw error;
+    }
+    if (!result || (key && result.key !== key)) continue;
+    if (!result.attempt || key) return result;
+    spent ??= result;
+  }
+  if (!parent) {
+    // A verified red checkpoint can belong to a successful source workflow.
+    // Search by evaluation rather than assuming the latest failure owns it.
+    const checks = runs.some((run) => run.conclusion === "success" && run.display_title?.startsWith("Portfolio "))
+      ? (await history(github, validation, since)).filter(controllerCheck) : [];
+    const ids = checks.filter((check) => check.conclusion === "failure")
+      .map((check) => Number(/^Validate checkpoint ([1-9]\d*) at [a-f0-9]{64}$/.exec(check.display_title)?.[1])).filter(positive);
+    const prior = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId)
+      .sort((a, b) => b.id - a.id)[0];
+    if (prior) ids.push(prior.id);
+    for (const id of new Set(ids)) {
+      if (key && id !== Number(key.split("-")[2])) continue;
+      const run = runs.find((entry) => entry.id === id);
+      if (!run || items.some((entry) => entry.user?.login === bot && publishedBy(entry) === id)) continue;
+      try {
+        const result = await repairFor(github, null, items, runs, base, currentId, now, run);
+        if (!result || (key && result.key !== key)) continue;
+        if (!result.attempt || key) return result;
+        spent ??= result;
+      } catch (error) {
+        if (!(error instanceof OrderHold)) throw error;
+      }
+    }
+  }
+  return spent;
+}
+
+async function repairFor(github, item, items, runs, base, currentId, now, unpublished) {
   if (item && (!allowedLabels(item) || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
   const source = item && publishedBy(item);
   if (item && !source) return null;
-  const since = new Date(now - 7 * 86_400_000).toISOString();
-  const runs = await history(github, factory, since);
-  const run = item ? runs.find((candidate) => candidate.id === source) :
-    runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId)
-      .sort((a, b) => b.id - a.id)[0];
-  if (!run || run.display_title !== normalTitle || !sha.test(run.head_sha)) return null;
+  const run = item ? runs.find((candidate) => candidate.id === source) : unpublished;
+  if (!run || (run.display_title !== normalTitle && !ticketForRun(run)) || !sha.test(run.head_sha)) return null;
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
   if (item ? !automaticOrigin(run, item, run.head_sha) : !firstAttempt(run, factory, base)) return null;
+  const ticket = await verifyTicket(github, run, items, now);
   const comments = item ? await github.paginate(github.rest.issues.listComments, {
     ...repo, issue_number: item.number, per_page: 100
   }) : [];
@@ -235,18 +312,18 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
   // Linking a draft can update the issue timestamp. After admission the run
   // name already pins its exact title and body; an edit cannot buy a new run.
   if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
-  return { ...failure, number, source: run.id, base, key,
+  return { ...failure, number, source: run.id, base, key, ...(ticket && { ticket }),
     ...(attempt ? { attempt: attempt.id, stopped: attempt.status === "completed" } : {}) };
 }
 
 export async function replacementParent(github, run, target, queue) {
-  if (run.display_title === normalTitle) return null;
+  if (run.display_title === normalTitle || ticketForRun(run)) return null;
   if (!run.display_title?.startsWith(prefix)) throw new Error("Unrecognized automatic Portfolio run.");
   const items = queue ?? await github.paginate(github.rest.issues.listForRepo, {
     ...repo, state: "open", labels: "software-factory", per_page: 100
   });
   const others = projectItems(items, "portfolio").filter((item) => item.number !== target.number);
-  const parent = await findRepair(github, others, { base: target.base });
+  const parent = await findRepair(github, others, { base: target.base, key: run.display_title.slice(prefix.length) });
   if (!parent || parent.attempt !== target.source || prefix + parent.key !== run.display_title || run.event !== "workflow_dispatch") {
     if (queue) return false;
     throw new Error("Repair parent, evaluation or hold changed.");
@@ -255,11 +332,10 @@ export async function replacementParent(github, run, target, queue) {
 }
 
 export async function repairStatus(github, items, now = Date.now()) {
-  if (items.length > 2) return null;
-  const [parent, replacement] = [...items].sort((a, b) => a.number - b.number);
-  const result = await findRepair(github, parent ? [parent] : [], { now });
+  const result = await findRepair(github, items, { now });
   if (!result) return null;
   const { reason, evaluation, attempt, stopped } = result;
+  const replacement = attempt && items.find((item) => item.pull_request && item.user?.login === bot && publishedBy(item) === attempt);
   if (!replacement) {
     if (!attempt) return { reason, evaluation, state: "queued" };
     return { reason, evaluation, state: stopped ? "stopped" : "requested", attempt };
@@ -269,7 +345,7 @@ export async function repairStatus(github, items, now = Date.now()) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: replacement.number });
   if (!factoryProposal(pr)) return null;
   const checks = (await history(github, validation, pr.created_at))
-    .filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha));
+    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha));
   const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success");
   return { reason, evaluation, state: failed ? "stopped" : "proposed", attempt };
 }

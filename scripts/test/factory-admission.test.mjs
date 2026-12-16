@@ -1,24 +1,50 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decideFactoryAdmission } from "../factory-quality-gate.mjs";
+import { decideFactoryAdmission, portfolioRoute, verifyContract } from "../factory-quality-gate.mjs";
 
 const request = (overrides = {}) => ({ mode: "investigate", issue: "", publish: false, items: [], ...overrides });
 
-test("discovery pauses for any open factory work, including pull requests", () => {
+test("incomplete queue evidence fails closed", () => {
   assert.equal(decideFactoryAdmission(request()).allow, true);
   const decision = decideFactoryAdmission(request({ items: [{ number: 138 }, { number: 140, pull_request: {} }] }));
   assert.equal(decision.allow, false);
   assert.deepEqual(decision.blockers, [138, 140]);
 });
 
-test("targeting one existing issue does not bypass other backlog items or accept a PR as an issue", () => {
-  assert.equal(decideFactoryAdmission(request({ issue: "138", items: [{ number: 138 }] })).allow, true);
+test("a ticket number is not approval and cannot select a PR", () => {
+  assert.equal(decideFactoryAdmission(request({ issue: "138", items: [{ number: 138 }] })).allow, false);
   assert.equal(decideFactoryAdmission(request({ issue: "138", items: [{ number: 138 }, { number: 140 }] })).allow, false);
   assert.throws(() => decideFactoryAdmission(request({ issue: "138" })), /open software-factory issue/);
   assert.throws(() => decideFactoryAdmission(request({ issue: "138", items: [{ number: 138, pull_request: {} }] })), /open software-factory issue/);
   for (const issue of ["0", "-1", "138; echo unsafe", "9007199254740993"]) {
     assert.throws(() => decideFactoryAdmission(request({ issue })), /positive integer/);
   }
+});
+
+test("supervised inventory, scoped holds and unrelated PRs do not take the entire queue offline", () => {
+  const issue = { number: 138, author_association: "OWNER", state: "open", user: { login: "sidagarwal-labs" },
+    title: "Phone navigation", body: "Factory scope: writing", locked: false, comments: 0, assignees: [],
+    labels: ["software-factory", "factory-ready", "enhancement"] };
+  const held = { ...issue, number: 150, labels: [...issue.labels, "parked"], body: "Factory scope: robotics" };
+  const supervised = { ...issue, number: 186, labels: ["software-factory", "enhancement"], body: "Migrate local telemetry" };
+  assert.equal(portfolioRoute(supervised).state, "supervised");
+  assert.equal(portfolioRoute(held).state, "held");
+  assert.equal(portfolioRoute(issue).state, "ready");
+  for (const change of [{ user: { login: "other" } }, { comments: 1 }, { locked: true },
+    { body: "Factory scope: ../workflows" }, { body: "Factory scope: writing\nFactory scope: robotics" },
+    { labels: [...issue.labels, "factory-design-approved"] }]) {
+    assert.notEqual(portfolioRoute({ ...issue, ...change }).state, "ready");
+  }
+  const pr = { number: 155, state: "open", labels: ["software-factory"], pull_request: {}, contracts: ["robotics"] };
+  const items = [supervised, held, pr, issue];
+  assert.equal(decideFactoryAdmission(request({ items: [supervised] })).allow, true);
+  assert.equal(decideFactoryAdmission(request({ items, issue: "138" })).allow, true);
+  pr.contracts = ["writing"];
+  assert.deepEqual(decideFactoryAdmission(request({ items, issue: "138" })).blockers, [155]);
+  assert.throws(() => verifyContract(["src/features/robotics/a.tsx"], { scope: "writing" }), /contract/);
+  assert.throws(() => verifyContract(["tests/e2e/robotics-a.spec.ts"], { scope: "writing" }), /contract/);
+  assert.throws(() => verifyContract(["src/features/robotics/index.ts"], { exclude: ["robotics"] }), /contract/);
+  verifyContract(["src/features/writing/a.tsx", "tests/e2e/writing-a.spec.ts"], { scope: "writing" });
 });
 
 test("explicit role verification is backlog-independent but cannot publish or select product work", () => {
