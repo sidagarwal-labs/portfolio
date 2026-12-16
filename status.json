@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T11:50:20.241Z",
+  "generatedAt": "2026-12-16T11:51:45.000Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -72,7 +72,7 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-16T11:48:08Z",
-      "updatedAt": "2026-12-16T11:49:14Z",
+      "updatedAt": "2026-12-16T11:50:12Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -93,10 +93,17 @@
         {
           "id": 153393525243,
           "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153394103584,
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Enforce shared paid admission"
+            "Compare view baseline outside the agent sandbox"
           ]
         }
       ]
@@ -1992,7 +1999,7 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-16T11:48:08Z",
-          "updatedAt": "2026-12-16T11:49:14Z",
+          "updatedAt": "2026-12-16T11:50:12Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -2013,10 +2020,17 @@
             {
               "id": 153393525243,
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153394103584,
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Enforce shared paid admission"
+                "Compare view baseline outside the agent sandbox"
               ]
             }
           ]
@@ -3834,11 +3848,6 @@
         "state": "stopped",
         "attempt": 49759498725
       },
-      "delivery": {
-        "number": 197,
-        "state": "review-needed",
-        "runId": 49785131179
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
@@ -4001,7 +4010,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T11:50:41.611Z",
+        "checkedAt": "2026-12-16T11:52:08.139Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
