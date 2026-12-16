@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T18:56:50.820Z",
+  "generatedAt": "2026-12-16T18:58:56.235Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,18 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 206,
-      "title": "[factory] Keep the room grid steady when switching Details",
-      "kind": "pull"
-    },
-    {
-      "number": 201,
-      "title": "[factory] Keep the room grid steady when opening Details",
-      "kind": "issues"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 49848820374,
@@ -2340,18 +2329,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 206,
-          "title": "[factory] Keep the room grid steady when switching Details",
-          "kind": "pull"
-        },
-        {
-          "number": 201,
-          "title": "[factory] Keep the room grid steady when opening Details",
-          "kind": "issues"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 49848820374,
@@ -4586,6 +4564,14 @@
         "intent": "repair",
         "outcomes": [
           {
+            "number": 206,
+            "outcome": "merged"
+          },
+          {
+            "number": 201,
+            "outcome": "resolved"
+          },
+          {
             "number": 205,
             "outcome": "merged"
           },
@@ -4625,32 +4611,20 @@
           {
             "number": 197,
             "outcome": "merged"
-          },
-          {
-            "number": 189,
-            "outcome": "merged"
-          },
-          {
-            "number": 186,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 206,
-            "stage": "sign-off",
-            "runId": 49875955602
+            "stage": "deployed",
+            "deployment": 49878177811,
+            "claimMinutes": null,
+            "deliveryMinutes": 39,
+            "credits": null
           },
-          {
-            "number": 201,
-            "stage": "inspect",
-            "runId": 49848820374,
-            "claimMinutes": 40
-          }
-        ],
-        "changes": [
           {
             "number": 205,
             "stage": "deployed",
@@ -4691,14 +4665,6 @@
             "deliveryMinutes": 74,
             "credits": 715.08,
             "source": 49781696875
-          },
-          {
-            "number": 189,
-            "stage": "deployed",
-            "deployment": 49725815217,
-            "claimMinutes": null,
-            "deliveryMinutes": 12,
-            "credits": null
           }
         ],
         "checkpoints": [],
@@ -4757,7 +4723,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T18:57:01.121Z",
+        "checkedAt": "2026-12-16T18:59:05.850Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
