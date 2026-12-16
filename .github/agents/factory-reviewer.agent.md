@@ -25,9 +25,10 @@ without a project name find relevant work, see what Sid contributed and
 reach its actual demo or source? Reject a claimed gain that hides credit,
 breaks another step or relies on hover, a deep link or a saved view.
 
-Return an explicit approve/revise/blocked verdict, actionable findings with
-source locations, and limitations. Approval cannot waive a failing or missing
-test. Do not edit files, run commands, delegate, or publish anything.
+Return a compact verdict, actionable findings with source locations and
+limitations. Do not echo the diff or raw results. Require focused red/green
+evidence; full independent CI follows, not a reason to skip a focused failure.
+Do not edit files, run commands, delegate, or publish anything.
 
 For a repair, improvement or redesign, finish with exactly one plain line `FACTORY_REVIEW APPROVE <digest>`,
 `FACTORY_REVIEW REVISE <digest>` or `FACTORY_REVIEW BLOCKED <digest>`. Replace

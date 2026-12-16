@@ -83,7 +83,9 @@ jobs:
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
       ((github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Portfolio software factory' &&
-        github.event.workflow_run.conclusion == 'success') ||
+        (github.event.workflow_run.conclusion == 'success' ||
+         (github.event.workflow_run.conclusion == 'failure' && vars.SOFTWARE_FACTORY_ENABLED == 'true' &&
+          vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'))) ||
        (github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
         vars.SOFTWARE_FACTORY_ENABLED == 'true'))
     concurrency: factory-portfolio-cycle
@@ -103,11 +105,15 @@ jobs:
         id: cycle
         env:
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
+          PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
         with:
           script: |
-            const { reconcilePortfolio, checkNewDraft } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-cycle.mjs`);
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { reconcilePortfolio, checkNewDraft } = await import(`${root}/scripts/factory-cycle.mjs`);
+            const { dispatchCheckpoint } = await import(`${root}/scripts/factory-checkpoint.mjs`);
             const run = context.payload.workflow_run;
-            const result = run ? await checkNewDraft(github, run) : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true');
+            const result = run ? (run.conclusion === 'failure' ? await dispatchCheckpoint(github, run) : await checkNewDraft(github, run))
+              : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true');
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);
       - name: Request missing checks and independent review on the verified PR

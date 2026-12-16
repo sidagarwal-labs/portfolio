@@ -101,6 +101,29 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
   assert.throws(() => selectPilot({ catalog, projectId: "portfolio", issue: "23", items: [item] }), /not allowlisted/);
 });
 
+test("only the funded, still-running first ticket can be covered by a paired reservation", () => {
+  const base = "b".repeat(40);
+  const peer = { id: 501, run_attempt: 1, status: "in_progress", head_sha: base, head_branch: "main",
+    actor: "github-actions[bot]", event: "workflow_dispatch", display_title: "Portfolio order approved" };
+  const runs = [peer, { ...peer, id: 502 }, { ...peer, id: 503 }];
+  const partner = { runId: peer.id, base, key: "approved", expiresAt: now + 60000 };
+  const jobs = [{ name: "queue", head_sha: base, conclusion: "success",
+    steps: [{ name: "Confirm paired reservation", conclusion: "success" }] }, { name: "agent", head_sha: base, status: "in_progress" }];
+  const read = () => admissionMetadata({ total_count: runs.length, workflow_runs: runs }, {
+    now, currentRunId: 502, currentJob: "queue", partner, report: { runs: [] }, modelsByRun: new Map(),
+    jobsByRun: new Map([[501, jobs], [502, [{ name: "queue", status: "in_progress" }]]])
+  });
+  assert.deepEqual(read().workflow_runs.map((run) => run.id), [503]);
+  partner.expiresAt = now;
+  assert.throws(read, /partner/);
+  partner.expiresAt += 60000;
+  jobs[0].steps[0].conclusion = "skipped";
+  assert.throws(read, /partner/);
+  jobs[0].steps[0].conclusion = "success";
+  peer.run_attempt++;
+  assert.throws(read, /partner/);
+});
+
 test("shared admission excludes only positively identified not-started runs that have not begun inference", () => {
   const queued = { id: 8, run_attempt: 1, status: "in_progress" };
   const active = { id: 9, run_attempt: 1, status: "in_progress" };

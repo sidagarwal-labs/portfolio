@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { createReadStream } from "node:fs";
-import { lstat, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { compactLimits, inspectFactoryPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, inspectFactoryPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -39,12 +39,26 @@ export async function session(root) {
   return records(path.join(sessions, dirs[0].name, "events.jsonl"));
 }
 
+export async function terminalOutcome(root) {
+  const calls = new Map();
+  const completed = [];
+  for await (const { type, data, agentId } of await session(root)) {
+    if (agentId) continue;
+    if (type === "tool.execution_start" && /^safeoutputs-(noop|report_incomplete|create_pull_request|create_issue)$/.test(data.toolName)) {
+      calls.set(data.toolCallId, data.toolName.slice("safeoutputs-".length));
+    }
+    if (type === "tool.execution_complete" && data.success === true && calls.has(data.toolCallId)) completed.push(calls.get(data.toolCallId));
+  }
+  if (completed.length > 1) throw new Error("Ambiguous terminal outcome.");
+  return completed[0] ?? "unfinished";
+}
+
 // Use specialists' own final messages, never a report copied by the coordinator.
 async function* specialistResults(events, prefix = "factory-") {
   const agents = new Map();
   let shutdown = false;
   for await (const { type, data, agentId } of events) {
-    if (type === "abort" || type === "subagent.failed") yield { interrupted: true };
+    if (type === "abort" || type === "subagent.failed") yield { interrupted: true, terminal: type === "abort" };
     if (type === "session.shutdown") shutdown = true;
     if (type === "subagent.started") {
       if (!agentId || agents.has(agentId) || !data.toolCallId) throw new Error("Ambiguous specialist identity.");
@@ -69,7 +83,8 @@ async function* specialistResults(events, prefix = "factory-") {
       yield { role: agent.role, message: agent.message };
     }
   }
-  if (!shutdown || [...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
+  if ([...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
+  if (!shutdown) yield { interrupted: true, terminal: true };
 }
 
 export async function verifyVisitorJourney(events) {
@@ -82,10 +97,11 @@ export async function verifyVisitorJourney(events) {
   throw new Error("Missing first-time visitor journey: the explorer must report Find, Contribution and Destination.");
 }
 
-export async function verifySpecialists(events, digest, prefix, requireExplorer = false) {
+export async function verifySpecialists(events, digest, prefix, requireExplorer = false, recovery = false) {
   const completed = new Set();
   let approved = false;
   for await (const result of specialistResults(events, prefix)) {
+    if (result.terminal && recovery && approved) continue;
     if (result.interrupted) throw new Error("Interrupted specialist session.");
     completed.add(result.role);
     if (result.role === "factory-builder" || result.role === "factory-test-author") approved = false;
@@ -98,6 +114,67 @@ export async function verifySpecialists(events, digest, prefix, requireExplorer 
       (!requireExplorer || completed.has("factory-explorer"));
   }
   if (!approved) throw new Error("Incomplete independent approval for this exact patch.");
+}
+
+function frozenFiles(checkout, patch) {
+  return patch.changedFiles.filter((file) => file.startsWith("tests/e2e/")).map((file) => ({
+    file, blob: gitText(checkout, "rev-parse", `${patch.tree}:${file}`)
+  }));
+}
+
+async function attestReview(root, patch, discovery, recovery) {
+  const large = patch.changedFiles.length > compactLimits.files || patch.patchBytes > compactLimits.bytes;
+  if (discovery) await verifyVisitorJourney(await session(root));
+  await verifySpecialists(await session(root), patch.patchDigest, "factory-", large, recovery);
+}
+
+// Trusted post-step: no additional model turn, terminal report or full suite is
+// needed to retain an independently approved candidate for read-only CI.
+export async function checkpointApproved({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+  let last;
+  for await (const result of specialistResults(await session(root))) {
+    if (["factory-test-author", "factory-builder"].includes(result.role)) last = undefined;
+    if (result.role === "factory-reviewer") last = result;
+  }
+  const outcome = await terminalOutcome(root);
+  if (last?.verdict !== "APPROVE") {
+    if (outcome === "create_pull_request") throw new Error("No independently approved proposal.");
+    return null;
+  }
+  const digest = last.digest;
+  const file = path.join(workRoot, `review-${digest}.patch`);
+  const patch = inspectReturnPatch({ repository: checkout, base, file, digest });
+  verifyContract(patch.changedFiles, bounds);
+  const pending = ["unfinished", "report_incomplete"].includes(outcome);
+  await attestReview(root, patch, !order && !repair, pending);
+  const receipt = { version: 1, source, base, digest, order, repair, verdict: "APPROVE", tree: patch.tree,
+    frozen: frozenFiles(checkout, patch), pending };
+  await mkdir(destination);
+  await writeFile(path.join(destination, "candidate.patch"), await readFile(file), { flag: "wx" });
+  await writeFile(path.join(destination, "receipt.json"), JSON.stringify(receipt), { flag: "wx" });
+  return `factory-${pending ? "pending" : "approved"}-${digest}`;
+}
+
+export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {
+  const receiptPath = path.join(root, "receipt.json");
+  const stat = await lstat(receiptPath);
+  if (!stat.isFile() || stat.size > 64 * 1024) throw new Error("Invalid checkpoint receipt.");
+  const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
+  const file = path.join(root, "candidate.patch");
+  const patch = inspectReturnPatch({ repository: checkout, base, file, digest });
+  if (receipt.version !== 1 || receipt.verdict !== "APPROVE" || receipt.source !== source || receipt.pending !== true ||
+      receipt.base !== base || receipt.digest !== digest || receipt.order !== order || receipt.repair !== repair ||
+      receipt.tree !== patch.tree || JSON.stringify(receipt.frozen) !== JSON.stringify(frozenFiles(checkout, patch))) {
+    throw new Error("Checkpoint identity, verdict or frozen tests changed.");
+  }
+  verifyContract(patch.changedFiles, bounds);
+  if (!["unfinished", "report_incomplete"].includes(await terminalOutcome(path.join(root, "agent")))) {
+    throw new Error("Not an unpublished checkpoint.");
+  }
+  await attestReview(path.join(root, "agent"), patch, !order && !repair, true);
+  if (current === base) return patch;
+  if (gitText(checkout, "merge-base", base, current) !== base) throw new Error("Checkpoint is not on current main history.");
+  return inspectReturnPatch({ repository: checkout, base: current, file, digest });
 }
 
 export async function rejectedReview(root, digest) {
@@ -171,14 +248,14 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
       if (base !== originalBase) patch = inspectReturnPatch({ repository: checkout, base, file, digest: patch.patchDigest });
     }
   } else {
-    download(source, `factory-return-${reason}-${revision}`, workRoot);
+    download(source, reason === "checkpoint" ? `factory-pending-${revision}` : `factory-return-${reason}-${revision}`, workRoot);
     patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
   }
   if (brief) {
     const temp = await mkdtemp(path.join(os.tmpdir(), "portfolio-feedback-"));
     try {
       let feedback = findings;
-      if (reason === "ci") {
+      if (reason === "ci" || reason === "checkpoint") {
         download(evaluation, "factory-assertions", temp);
         feedback = await assertionFeedback(path.join(temp, "results.json"), patch.regressionFiles);
       } else if (reason === "revise") {
@@ -187,7 +264,8 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
         if (!feedback) throw new Error("Missing original reviewer counterexample.");
       }
       await writeFile(path.join(workRoot, "repair.json"), JSON.stringify({
-        reason, number, base, source, evaluation, revision, digest: patch.patchDigest, regressions: patch.regressionFiles, feedback
+        reason, number, base, source, evaluation, revision, digest: patch.patchDigest, regressions: patch.regressionFiles, feedback,
+        ...(repair.ticket && { ticket: repair.ticket.number })
       }), { flag: "wx" });
     } finally {
       await rm(temp, { recursive: true, force: true });

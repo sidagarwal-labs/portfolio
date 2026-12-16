@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, portfolioReservation, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
 
 const day = 86_400_000;
@@ -78,7 +78,7 @@ export function selectPilot({ catalog, projectId, issue, items }) {
   return project;
 }
 
-export function admissionMetadata(metadata, { currentRunId, currentJob, requireCurrent = true, jobsByRun, report, modelsByRun }) {
+export function admissionMetadata(metadata, { currentRunId, currentJob, requireCurrent = true, jobsByRun, report, modelsByRun, partner, now = Date.now() }) {
   const current = metadata.workflow_runs.find((run) => run.id === currentRunId);
   if (requireCurrent && !current) throw new Error("The current admission run is absent from authoritative metadata.");
   if (current && (current.run_attempt !== 1 || current.status !== "in_progress")) {
@@ -112,7 +112,21 @@ export function admissionMetadata(metadata, { currentRunId, currentJob, requireC
       throw new Error("Unstarted admission work contradicts recorded inference charges.");
     }
   };
+  if (partner) {
+    const run = metadata.workflow_runs.find((entry) => entry.id === partner.runId);
+    const jobs = jobsByRun.get(partner.runId);
+    if (!current || !run || run === current || run.run_attempt !== 1 || run.status !== "in_progress" ||
+        run.actor !== "github-actions[bot]" || run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
+        run.head_sha !== partner.base || current.head_sha !== partner.base ||
+        run.display_title !== `Portfolio order ${partner.key}` || !(partner.expiresAt > now) ||
+        !jobs?.some((job) => job.name === "agent" && job.head_sha === partner.base && job.status === "in_progress") ||
+        !jobs.some((job) => job.name === "queue" && job.conclusion === "success" && job.head_sha === partner.base &&
+          job.steps.some((step) => step.name === "Confirm paired reservation" && step.conclusion === "success"))) {
+      throw new Error("The reserved Portfolio partner is missing, expired or no longer active.");
+    }
+  }
   const excluded = metadata.workflow_runs.filter((run) => {
+    if (partner && run.id === partner.runId) return true;
     if (run.id === currentRunId) {
       assertNoInferenceCharges(run.id);
       return true;
@@ -158,11 +172,15 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   const runs = snapshots.flatMap((snapshot) => snapshot.runs);
   if (new Set(runs.map((run) => run.id)).size !== runs.length) throw new Error("Duplicate cross-project run identity.");
   const portfolio = snapshots[catalog.projects.findIndex((project) => project.id === "portfolio")];
+  const budget = calculateBudget(runs, { now, limit: catalog.dailyLimit, windowComplete: snapshots.every((snapshot) => snapshot.budget.complete) });
+  if (portfolio.budget.reservedRun && snapshots.every((entry) => entry === portfolio || entry.budget.complete)) {
+    budget.reservedRun = portfolio.budget.reservedRun;
+  }
   return {
     ...portfolio,
     ...(catalog.localResearch ? { localResearch: researchOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
     generatedAt: new Date(now).toISOString(),
-    budget: calculateBudget(runs, { now, limit: catalog.dailyLimit, windowComplete: snapshots.every((snapshot) => snapshot.budget.complete) }),
+    budget,
     runs: portfolio.runs.slice(0, 100),
     projects: catalog.projects.map((project, index) => ({
       id: project.id,
@@ -179,7 +197,7 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   };
 }
 
-export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null } = {}) {
+export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null, partner } = {}) {
   const catalog = await projectCatalog();
   const selected = catalog.projects.find((project) => project.id === admissionProject);
   if (admissionProject && (!selected || selected.paused || !Number.isSafeInteger(currentRunId) || currentRunId <= 0)) {
@@ -188,6 +206,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   const items = api("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
   const snapshots = [];
   let currentFound = false;
+  let observedPartner = 0;
   await mkdir(outputRoot, { recursive: true });
   for (const project of catalog.projects) {
     const directory = path.join(outputRoot, project.id);
@@ -214,7 +233,8 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       if (report.runs.some((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt)) {
         modelsByRun.set(run.id, await readModels(path.join(directory, `run-${run.id}`)));
       }
-      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - day) {
+      const keepEvidence = !admissionProject && project.id === "portfolio" && run.conclusion === "failure";
+      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (keepEvidence ? 7 : 1) * day) {
         const pages = api("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
         const jobs = pages.flatMap((page) => page.jobs);
         if (pages.some((page) => !Number.isSafeInteger(page.total_count) || page.total_count !== jobs.length)) {
@@ -223,10 +243,16 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
         jobsByRun.set(run.id, jobs);
       }
     }
+    if (partner && project.id === "portfolio") {
+      const billing = report.runs.find((entry) => entry.run_id === partner.runId);
+      const usage = modelsByRun.get(partner.runId)?.models ?? [];
+      observedPartner = Math.max(billing?.aic ?? 0, usage.reduce((sum, model) => sum + (model.credits ?? 0), 0));
+      if (!Number.isFinite(observedPartner)) throw new Error("Invalid active partner charges.");
+    }
     snapshots.push(buildSnapshot({
       metadata: admissionProject ? admissionMetadata(metadata, {
         currentRunId, currentJob: process.env.GITHUB_JOB, requireCurrent: project.id === admissionProject,
-        jobsByRun, report, modelsByRun
+        jobsByRun, report, modelsByRun, partner: project.id === "portfolio" ? partner : undefined
       }) : metadata,
       report, modelsByRun, jobsByRun, items: projectItems(items, project.id),
       policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
@@ -235,6 +261,14 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   }
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
   const snapshot = sharedSnapshot({ catalog, snapshots, items });
+  if (admissionProject === "portfolio") {
+    const capacity = portfolioReservation(snapshot.policy);
+    const reserved = capacity + (partner ? Math.max(capacity, observedPartner) : process.env.FACTORY_RESERVE_PAIR === "true" ? capacity : 0);
+    if (snapshot.budget.knownCredits + reserved > catalog.dailyLimit) {
+      throw new Error(`Insufficient shared capacity for ${reserved} reserved Portfolio credits.`);
+    }
+    console.log(`Reserved ${reserved} combined credits for Portfolio admission.`);
+  }
   const pilot = snapshot.projects.find((project) => project.id === "mcp-typescript-sdk");
   if (!admissionProject && pilot?.policy.recurring && pilot.backlog.some((item) => item.number === pilotIssue) &&
       items.some((item) => item.number === pilotIssue && item.labels.some((label) => label.name === "factory-pilot-approved"))) {
@@ -259,7 +293,8 @@ async function main() {
         process.env.GITHUB_JOB !== "queue") {
       throw new Error("Paid admission requires the first queue job in the controller repository.");
     }
-    const snapshot = await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID) });
+    const partner = args[0] === "portfolio" && process.env.FACTORY_PARTNER ? parse(process.env.FACTORY_PARTNER) : undefined;
+    const snapshot = await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID), partner });
     if (!snapshot.budget.complete || snapshot.budget.state !== "below-limit") {
       throw new Error(`Shared paid admission denied: ${snapshot.budget.state}; ${snapshot.budget.knownCredits} known credits.`);
     }

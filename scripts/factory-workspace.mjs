@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compactLimits, inspectReturnPatch, portfolioLimits, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, focusedCheck, inspectReturnPatch, portfolioLimits, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
 const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
@@ -201,8 +201,14 @@ export function createReviewPatch(repository, workRoot) {
     const { files, bytes } = limits(state);
     if (changed.length > files || Buffer.byteLength(patch) > bytes) throw new Error(`The integrated candidate exceeds ${files} files / ${bytes / 1024} KiB.`);
     const patchPath = path.join(workRoot, "review.patch");
+    const patchDigest = digest(patch);
+    if (state.project === "portfolio") {
+      // Keep the exact input to each reviewer even if the next tool never runs.
+      const retained = path.join(workRoot, `review-${patchDigest}.patch`);
+      if (!existsSync(retained)) writeFileSync(retained, patch, { flag: "wx" });
+    }
     writeFileSync(patchPath, patch);
-    return { patchPath, patchDigest: digest(patch), changedFiles: changed };
+    return { patchPath, patchDigest, changedFiles: changed };
   });
 }
 
@@ -235,7 +241,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
+  else if (command === "check" && !reticle) {
+    result = focusedCheck(id, [role, ...files], workRoot);
+    process.exitCode = result.status;
+  }
   else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
-  else throw new Error("Use init, resume, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, or cleanup [id].");
+  else throw new Error("Use init, resume, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, check <phase> <specs...>, or cleanup [id].");
   console.log(JSON.stringify(result));
 }

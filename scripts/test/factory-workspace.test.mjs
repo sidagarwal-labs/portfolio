@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointReturn, integrationProof, prepareIntegration, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, integrationProof, prepareIntegration, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -248,6 +248,55 @@ test("a bounded follow-up builder starts from the integrated candidate, not stal
   f.write(followup.directory, "src/one.ts", "export const one = 11;\n");
   f.integrate("followup");
   assert.equal(readFileSync(path.join(f.repository, "src", "one.ts"), "utf8"), "export const one = 11;\n");
+});
+
+test("an approval followed by report_incomplete is independently recoverable without a terminal publish call", async (t) => {
+  const f = fixture(t);
+  const base = f.git("rev-parse", "HEAD").trim();
+  const spec = "tests/e2e/phone.spec.ts";
+  const files = [spec, "tests/e2e/helper.ts"];
+  const author = f.prepare("tests", "test-author", files);
+  for (const file of files) f.write(author.directory, file, "// frozen\n");
+  f.integrate("tests");
+  const builder = f.prepare("code", "builder", ["src/one.ts"]);
+  f.write(builder.directory, "src/one.ts", "export const one = 4;\n");
+  f.integrate("code");
+  const { patchDigest: digest } = createReviewPatch(f.repository, f.workRoot);
+  cleanupWorkspaces(f.repository, f.workRoot);
+  unlinkSync(path.join(f.workRoot, "review.patch"));
+  const events = [];
+  for (const role of ["explorer", "test-author", "builder", "reviewer"]) {
+    const data = { agentName: `factory-${role}`, toolCallId: role };
+    events.push({ type: "subagent.started", agentId: role, data });
+    if (role === "explorer" || role === "reviewer") events.push({ type: "assistant.message", agentId: role, data: {
+      content: role === "explorer" ? "Find: phone\nContribution: hidden\nDestination: reachable" : `FACTORY_REVIEW APPROVE ${digest}`
+    } });
+    events.push({ type: "subagent.completed", agentId: role, data });
+  }
+  events.push({ type: "tool.execution_start", data: { toolName: "safeoutputs-report_incomplete", toolCallId: "done" } },
+    { type: "tool.execution_complete", data: { toolCallId: "done", success: true } }, { type: "abort" });
+  const destination = path.join(f.workRoot, "approved");
+  const evidence = "sandbox/agent/logs/copilot-session-state/run/events.jsonl";
+  const logs = events.map((entry) => JSON.stringify(entry)).join("\n");
+  f.write(f.workRoot, evidence, logs);
+  const identity = { source: 555, base, digest };
+  assert.equal(await checkpointApproved({ ...identity, root: f.workRoot, workRoot: f.workRoot, destination, checkout: f.repository }),
+    `factory-pending-${digest}`);
+  f.write(destination, `agent/${evidence}`, logs);
+  const check = (change) => verifyCheckpoint(destination, { ...identity, ...change }, f.repository);
+  const patch = await check();
+  assert.deepEqual(patch.regressionFiles, [spec]);
+  assert.equal(patch.tree, f.git("write-tree").trim());
+  await assert.rejects(check({ source: 556 }), /identity/);
+  await assert.rejects(check({ bounds: { scope: "robotics" } }), /contract/);
+  f.write(destination, `agent/${evidence}`, logs.replace("APPROVE", "REVISE"));
+  await assert.rejects(check(), /blocked/);
+  f.write(destination, `agent/${evidence}`, logs);
+  const receipt = JSON.parse(readFileSync(path.join(destination, "receipt.json")));
+  assert.equal(receipt.frozen.length, 2);
+  receipt.frozen.pop();
+  f.write(destination, "receipt.json", JSON.stringify(receipt));
+  await assert.rejects(check(), /frozen/);
 });
 
 test("a watchdog after REVISE preserves the rejected candidate, not a stale verdict, and restores frozen tests on the next run", async (t) => {

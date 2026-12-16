@@ -29,7 +29,7 @@ export type DeliveryStatus = {
   check?: ActiveCheck;
 };
 type RepairStatus = {
-  reason: "ci" | "review" | "revise" | "tests" | "finding";
+  reason: "ci" | "review" | "revise" | "tests" | "finding" | "checkpoint";
   state: "queued" | "requested" | "proposed" | "stopped";
   evaluation: number;
   attempt?: number;
@@ -67,7 +67,29 @@ type LearningBrief = {
   goal?: string;
   focus: string;
   intent?: "improve" | "repair";
-  outcomes: { number: number; outcome: "merged" | "resolved" | "declined" }[];
+  outcomes: { number: number; outcome: "merged" | "resolved" | "declined"; replacement?: number }[];
+};
+const flowStages = [
+  "ready", "claimed", "inspect", "conflict", "supervised", "held", "finding", "awaiting-ci", "review",
+  "sign-off", "stranded", "investigate", "incomplete", "no-op", "working", "idle", "not-started",
+  "deployed", "deploy-failed", "unconfirmed"
+] as const;
+export type FlowStage = typeof flowStages[number];
+export type PortfolioFlow = {
+  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null }[];
+  checkpoints: { source: number; stage: FlowStage; runId?: number }[];
+  changes: {
+    number: number;
+    stage: "deployed" | "deploy-failed" | "unconfirmed";
+    source?: number;
+    ticket?: number;
+    deployment?: number;
+    claimMinutes?: number | null;
+    deliveryMinutes?: number | null;
+    credits?: number | null;
+  }[];
+  duplicateCI: number | null;
+  last?: { runId: number; stage: FlowStage };
 };
 export type FactoryRun = {
   id: number;
@@ -98,6 +120,7 @@ export type FactoryProjectSnapshot = {
   delivery?: DeliveryStatus;
   repair?: RepairStatus;
   learning?: LearningBrief;
+  flow?: PortfolioFlow;
   policy: FactoryPolicy;
   budget: FactoryBudget;
   backlog: FactoryBacklogItem[];
@@ -181,12 +204,30 @@ function isLearningBrief(value: unknown): value is LearningBrief {
     (value.goal === undefined || (typeof value.goal === "string" && value.goal.trim().length > 0 && value.goal.length <= 160)) &&
     (value.intent === undefined || value.intent === "improve" || value.intent === "repair") &&
     Array.isArray(value.outcomes) && value.outcomes.length <= 12 && value.outcomes.every((item: unknown) =>
-      record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined"));
+      record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined") &&
+      (item.replacement === undefined || (item.outcome === "resolved" && id(item.replacement))));
+}
+
+function isFlow(value: unknown): value is PortfolioFlow {
+  const stage = (input: unknown) => flowStages.some((name) => name === input);
+  const optionalId = (input: unknown) => input === undefined || id(input);
+  const duration = (input: unknown) => input === undefined || input === null || (numeric(input) && Number.isSafeInteger(input));
+  return record(value) && (value.duplicateCI === null || (numeric(value.duplicateCI) && Number.isSafeInteger(value.duplicateCI))) &&
+    (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
+    Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&
+      optionalId(item.runId) && duration(item.claimMinutes)) &&
+    Array.isArray(value.checkpoints) && value.checkpoints.every((item: unknown) => record(item) && id(item.source) &&
+      stage(item.stage) && optionalId(item.runId)) &&
+    Array.isArray(value.changes) && value.changes.length <= 12 && value.changes.every((item: unknown) =>
+      record(item) && id(item.number) && optionalId(item.source) && optionalId(item.ticket) &&
+      (item.stage === "deployed" ? id(item.deployment) && charge(item.credits)
+        : (item.stage === "deploy-failed" || item.stage === "unconfirmed") && item.deployment === undefined) &&
+      duration(item.claimMinutes) && duration(item.deliveryMinutes));
 }
 
 function isRepair(value: unknown): value is RepairStatus {
   return record(value) && id(value.evaluation) && typeof value.reason === "string" &&
-    ["ci", "review", "revise", "tests", "finding"].includes(value.reason) &&
+    ["ci", "review", "revise", "tests", "finding", "checkpoint"].includes(value.reason) &&
     (value.state === "queued" ? value.attempt === undefined :
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
 }
@@ -246,6 +287,7 @@ function isProject(value: unknown): value is FactoryProjectSnapshot {
       value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
       value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&
     (value.learning === undefined || (value.id === "portfolio" && isLearningBrief(value.learning))) &&
+    (value.flow === undefined || (value.id === "portfolio" && isFlow(value.flow))) &&
     (value.repair === undefined || (value.id === "portfolio" && value.mode === "reviewed-repair" &&
       value.policy.recurring && value.policy.autoMerge === true && isRepair(value.repair))) &&
     Array.isArray(value.runs) && value.runs.every(isRun);

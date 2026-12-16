@@ -3,7 +3,7 @@ name: Refresh factory dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio", "Deploy Portfolio"]
     types: [requested, in_progress, completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
@@ -24,6 +24,8 @@ jobs:
   snapshot:
     if: >-
       github.repository == 'sidagarwal-labs/portfolio' &&
+      (github.event_name != 'workflow_run' || !contains(fromJSON('["Test portfolio","Deploy Portfolio"]'), github.event.workflow_run.name) ||
+       (github.event.workflow_run.status == 'completed' && github.event.workflow_run.head_branch == 'main')) &&
       (github.event_name != 'issues' ||
        contains(github.event.issue.labels.*.name, 'software-factory') ||
        github.event.label.name == 'software-factory')
@@ -58,21 +60,24 @@ jobs:
             }
             const root = require('node:url').pathToFileURL(process.cwd());
             const { portfolioQueue, readLearningBrief } = await import(`${root}/scripts/factory-cycle.mjs`);
+            const { portfolioFlow } = await import(`${root}/scripts/factory-flow.mjs`);
             const { goal, focus, intent, outcomes } = await readLearningBrief(github);
             const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
+            const items = await portfolioQueue(github);
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
             if (portfolio.policy.autoMerge) {
               const { repairStatus } = await import(`${root}/scripts/factory-repair.mjs`);
               const { deliveryPlan } = await import(`${root}/scripts/factory-handoff.mjs`);
-              const items = await portfolioQueue(github);
               const repair = await repairStatus(github, items);
               if (repair) portfolio.repair = repair;
               const delivery = await deliveryPlan(github, items);
               if (delivery && (!repair || !['findings', 'held'].includes(delivery.status.state))) portfolio.delivery = delivery.status;
             }
             portfolio.learning = {
-              goal, focus, intent, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
+              goal, focus, intent, outcomes: outcomes.map(({ number, outcome, replacement }) =>
+                ({ number, outcome: replacement ? 'resolved' : outcome, replacement }))
             };
+            portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes);
             const reticle = snapshot.projects.find(project => project.id === 'reticle');
             if (reticle.policy.recurring) {
               const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);

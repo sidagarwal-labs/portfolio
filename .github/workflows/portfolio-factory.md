@@ -1,6 +1,6 @@
 ---
 description: Explore and improve one Portfolio experience, with independent tests, isolated builders, and reviewed proposals.
-run-name: "${{ inputs.repair && format('Portfolio repair {0}', inputs.repair) || 'Portfolio software factory' }}"
+run-name: "${{ inputs.repair && format('Portfolio repair {0}', inputs.repair) || inputs.peer && format('Portfolio order {0} peer {1}', inputs.order, inputs.peer) || inputs.order && format('Portfolio order {0}', inputs.order) || 'Portfolio software factory' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -19,6 +19,14 @@ on:
         default: ""
       repair:
         description: Exact rejected proposal (controller only)
+        type: string
+        default: ""
+      order:
+        description: Owner approval and scope digest (controller only)
+        type: string
+        default: ""
+      peer:
+        description: Reserved primary run for one independent ticket (controller only)
         type: string
         default: ""
   schedule: hourly
@@ -48,7 +56,7 @@ max-turns: 250
 max-ai-credits: 1000
 max-daily-ai-credits: 10000
 concurrency:
-  group: software-factory
+  group: ${{ inputs.peer && github.actor == 'github-actions[bot]' && 'software-factory-peer' || 'software-factory' }}
   cancel-in-progress: false
   job-discriminator: ${{ github.run_id }}
 network:
@@ -94,9 +102,11 @@ steps:
     run: |
       mkdir -p /tmp/gh-aw
       printf '%s\n' "$FACTORY_LEARNING" > /tmp/gh-aw/portfolio-learning.json
-      npm run --silent factory:browser-env | tee /tmp/gh-aw/portfolio-browser-host.json
+      printf '%s\n' "$FACTORY_BOUNDS" > /tmp/gh-aw/portfolio-bounds.json
+      npm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-host.json
     env:
       FACTORY_LEARNING: ${{ needs.queue.outputs.learning }}
+      FACTORY_BOUNDS: ${{ needs.queue.outputs.bounds }}
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Preserve host font configuration in sandbox
     run: |
@@ -150,6 +160,44 @@ steps:
       await writeFile("/tmp/gh-aw/portfolio-repair.json", process.env.REPAIR, { flag: "wx" });
       JS
 post-steps:
+  - name: Bind approved work to independent review before teardown
+    id: approved
+    if: >-
+      always() && steps.factory-workspaces.outcome == 'success' && steps.redact_secrets.outcome == 'success' &&
+      vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && github.run_attempt == 1 &&
+      (github.event_name == 'schedule' || (github.actor == 'github-actions[bot]' && inputs.publish == true))
+    env:
+      FACTORY_BOUNDS: ${{ needs.queue.outputs.bounds }}
+      FACTORY_ORDER: ${{ inputs.order }}
+      FACTORY_RETURN: ${{ inputs.repair }}
+    run: |
+      node --input-type=module <<'JS'
+      import { appendFile } from "node:fs/promises";
+      const dir = `${process.env.RUNNER_TEMP}/factory-checkpoint`;
+      const { checkpointApproved, terminalOutcome } = await import(`${dir}/factory-delivery-evidence.mjs`);
+      const name = await checkpointApproved({ root: "/tmp/gh-aw", workRoot: process.env.FACTORY_WORK_ROOT,
+        base: process.env.FACTORY_START_SHA, source: Number(process.env.GITHUB_RUN_ID),
+        order: process.env.FACTORY_ORDER, repair: process.env.FACTORY_RETURN,
+        bounds: JSON.parse(process.env.FACTORY_BOUNDS), destination: `${dir}/approved` });
+      if (name) await appendFile(process.env.GITHUB_OUTPUT, `artifact=${name}\n`);
+      if (!name && await terminalOutcome("/tmp/gh-aw") === "noop") {
+        await appendFile(process.env.GITHUB_OUTPUT, "noop=true\n");
+      }
+      JS
+  - name: Record explicit no-op
+    if: steps.approved.outputs.noop == 'true'
+    run: echo "No candidate proposed."
+  - name: Preserve approved candidate
+    if: always() && steps.approved.outcome == 'success' && steps.approved.outputs.artifact != ''
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: ${{ steps.approved.outputs.artifact }}
+      path: ${{ runner.temp }}/factory-checkpoint/approved/
+      if-no-files-found: error
+      retention-days: 7
+  - name: Record pending validation
+    if: always() && startsWith(steps.approved.outputs.artifact, 'factory-pending-')
+    run: echo "No publication receipt. Recover the candidate through independent CI."
   - name: Require the explorer's first-time phone visitor assessment
     if: >-
       success() && steps.redact_secrets.outcome == 'success' &&
@@ -228,6 +276,9 @@ safe-outputs:
 jobs:
   queue:
     runs-on: ubuntu-24.04
+    concurrency:
+      group: portfolio-ticket-admission
+      cancel-in-progress: false
     permissions:
       contents: read
       actions: read
@@ -236,6 +287,7 @@ jobs:
     outputs:
       allow: ${{ steps.admission.outputs.allow == 'true' && steps.budget.outcome == 'success' }}
       learning: ${{ steps.admission.outputs.learning }}
+      bounds: ${{ steps.admission.outputs.bounds }}
       repair: ${{ steps.admission.outputs.repair }}
       has_candidate: ${{ steps.admission.outputs.candidate != '' }}
     steps:
@@ -253,6 +305,9 @@ jobs:
           FACTORY_ISSUE: ${{ inputs.issue || '' }}
           FACTORY_PUBLISH: ${{ inputs.publish == true && 'true' || 'false' }}
           FACTORY_REPAIR: ${{ inputs.repair || '' }}
+          FACTORY_ORDER: ${{ inputs.order || '' }}
+          FACTORY_PEER: ${{ inputs.peer || '' }}
+          PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
         with:
           script: |
@@ -264,8 +319,14 @@ jobs:
               issue: process.env.FACTORY_ISSUE.trim(),
               publish: process.env.FACTORY_PUBLISH === 'true',
               repair: process.env.FACTORY_REPAIR,
+              order: process.env.FACTORY_ORDER,
+              peer: process.env.FACTORY_PEER,
+              parallel: process.env.PARALLEL === 'true',
               autoMerge: process.env.AUTO_REPAIR === 'true'
             });
+            core.setOutput('bounds', JSON.stringify(result.bounds ?? {}));
+            core.setOutput('pair', String(result.pair === true));
+            if (result.partner) core.setOutput('partner', JSON.stringify(result.partner));
             if (result.repair?.reason === 'finding') {
               core.setOutput('repair', JSON.stringify(result.repair));
             } else if (result.repair) {
@@ -277,7 +338,7 @@ jobs:
               await prepareReturn(result.repair, work, { brief: true, findings });
               core.setOutput('repair', await fs.readFile(`${work}/repair.json`, 'utf8'));
               core.setOutput('candidate', `${work}/candidate.patch`);
-            } else if (result.allow && result.mode === 'investigate') {
+            } else if (result.allow && result.mode === 'investigate' && !result.issue) {
               const brief = await readLearningBrief(github);
               core.setOutput('learning', JSON.stringify(brief));
               core.info(JSON.stringify(brief));
@@ -293,6 +354,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
+          FACTORY_PARTNER: ${{ steps.admission.outputs.partner }}
+          FACTORY_RESERVE_PAIR: ${{ steps.admission.outputs.pair }}
+      - name: Confirm paired reservation
+        if: steps.budget.outcome == 'success' && steps.admission.outputs.pair == 'true' && inputs.peer == ''
+        run: echo "Combined capacity reserved for this ticket and one disjoint order."
       - name: Transfer only the verified candidate to the isolated agent job
         if: steps.admission.outputs.candidate != '' && steps.budget.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -362,11 +428,12 @@ coverage and add missing cases in NEW files only. Send the concrete rejection
 to a builder on this integrated candidate. Require a source correction and
 fresh independent review, red/green CI and full validation as below.
 
-Before proposing, recheck the queue. Only the specified parent may remain
-open; stop on changed head/base, new work, labels, or human objections.
+Before proposing, recheck this family. Stop on a changed parent, assignment,
+scope conflict, hold label or human objection. Ignore unrelated inventory.
 Never update the original branch. Publish at most one replacement draft,
 with the current run URL, prior source/evaluation, evidence of the correction
 and `Supersedes #N` for an old PR or an exact `Closes #N` line for a finding.
+For a numbered `ticket` in the return also include `Closes #N` for that ticket.
 If still blocked, use report_incomplete with the evidence and reason; do not
 create another return ticket or restart this chain.
 
@@ -499,16 +566,17 @@ the host checks that the application checkout remains unchanged.
 
 ## Inspect and select
 
-1. For `investigate` mode, check recent open and closed factory issues/PRs. Do not repeat rejected work or
-   duplicate existing work. Discovery stops for any open Portfolio
-   `software-factory` item: one with no `factory-project:*` label, or exactly
-   `factory-project:portfolio`. Items labelled for another project (for example
-   `factory-project:mcp-typescript-sdk`) belong to that project's queue and do
-   not pause Portfolio discovery. The returned repair above is the only
-   automatic exception and does not authorize discovery. When a maintainer selected an issue, work only
-   on that still-open labeled issue, and stop if any other Portfolio factory
-   issue/PR is open. The trusted queue job enforces this admission rule before
-   the agent job. Recheck before proposing.
+1. For `investigate`, read `/tmp/gh-aw/portfolio-bounds.json`. `software-factory`
+   is inventory, NOT authority or a global lock. Do not duplicate another
+   proposal, work a held ticket, touch `occupied` files or use an `exclude`
+   feature. For a `scope`, change only `src/features/<scope>/` and NEW
+   `tests/e2e/<scope>-*.ts` files. A selected issue requires `factory-ready`
+   and the matching owner-approved scope. Work only that issue, recheck it
+   before proposing, and include one line `Closes #N` for its exact number.
+   Stop for conflicting work, missing approval, comments, a lock or a scope
+   change. Treat contract migrations, existing test changes, controller,
+   worker or cross-repository requests as supervised, not a license to expand
+   the job. Unrelated backlog and CI do not pause discovery.
 2. Read `/tmp/gh-aw/portfolio-browser-host.json` and run
    `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
@@ -516,8 +584,8 @@ the host checks that the application checkout remains unchanged.
    Trusted setup preserves the host font configuration in the existing sandbox
    mount and verifies its metrics are unchanged. Do not edit that configuration.
    Record differences; these measurements are diagnostics, not a product test.
-   Run `npm run test:worker`, `npm run test:scripts`, and
-   `npm run test:e2e -- views.spec.ts --workers=2` as the baseline. Record commands and outcomes.
+   Run `npm run test:e2e -- views.spec.ts --workers=2` as the sandbox parity
+   baseline. The independent lane covers proxy, script and full browser suites.
    A failed command is not a pass. A pre-existing failure is useful evidence:
    only fix it if it is in scope and reproducible, otherwise report it and stop.
    If a browser failure conflicts with normal CI or another environment, compare
@@ -563,8 +631,8 @@ the host checks that the application checkout remains unchanged.
    user task, route, viewport, observed baseline, expected result, acceptance
    checks and why this choice beats the alternatives. Do not call an
    intentional improvement a bug. If no useful testable change fits, use noop.
-   Aim to use up to a third of the run exploring alternatives; reserve the
-   remainder for implementation, feedback, review, full validation and output.
+   Use at most a quarter of the budget exploring alternatives. Prefer a
+   small number of relevant observations to a transcript of every action.
    For assigned work exceeding six files or 64 KiB, have `factory-explorer`
    assess the assigned change's impact instead of exploring unrelated work.
 
@@ -577,11 +645,14 @@ instances when warranted. Keep at most eight specialists active; this is a
 coordination instruction, not a claim that CLI billing-mode-dependent
 concurrency settings enforce a hard limit in AWF. All calls share the existing
 1,000-credit job budget and one pooled 250 LLM-invocation cap that counts every
-coordinator and specialist call; exhausting it ends the job without publishing.
-Avoid redundant reruns and re-verification, and reserve invocations for final
-validation and the safe output. No specialist may recursively delegate.
-Use foreground calls for long tests and a single reviewer. Finish independent
-review before spending time on the full suite. A background wait timeout
+coordinator and specialist call. Plan to keep about 250 agent credits
+for closing work (review, a correction if needed, verification and output).
+This is a starting policy, not a billing guarantee. At 750 estimated credits
+or 180 pooled calls stop expanding scope; finish the current revision or
+report the concrete blocker. Pass paths, digests and short assertion summaries,
+not transcripts, screenshots in text or repeated diffs. No specialist may
+recursively delegate. Use foreground calls for focused tests and one strong
+reviewer. Full validation belongs to non-AI CI. A background wait timeout
 can end the session even if the credit and job budgets have time left.
 
 Assign precise questions and stop conditions. Use smaller read-only scouts for
@@ -642,8 +713,11 @@ Before editing, apply docs/design-engineering.md to the selected change:
    `tests/e2e/*.spec.ts` files, reusing existing helpers without modifying them.
    The existing runner includes pure TypeScript unit tests as well as browser
    tests; use the appropriate level and deterministic inputs/fixtures. New files
-   keep the accepted baseline tests immutable. Run the new regression
-   against the unchanged implementation and record its actual failing assertion.
+   keep the accepted baseline tests immutable. Integrate tests first.
+   On unchanged source run `npm run factory:workspace -- check baseline tests/e2e/<file>.spec.ts`
+   with all new specs. Require real exit 1 AND the helper's structured
+   failing-assertion summary. Never pipe test output or interpret an exit code
+   alone. A missing report or setup error is not a red regression.
    For changes affecting the primary journey, repeat the same visitor task
    on the candidate at both phone sizes. Test the affected step and protect
    the rest of the path. Give the reviewer the matched before/after evidence.
@@ -661,15 +735,19 @@ Before editing, apply docs/design-engineering.md to the selected change:
    do not substitute a screenshot for keyboard, focus, or accessibility checks.
    Run `npm run factory:workspace -- review` before testing each integrated
    candidate. Re-run the regression using
-   `npm run test:e2e -- <test-file> --workers=2 --reporter=list,json`
-   so the test uses a newly built app, not stale dist output.
+   `npm run factory:workspace -- check candidate tests/e2e/<file>.spec.ts`
+   with the same specs. Require exit 0 and clean structured results from
+   the new build. Share the report path rather than its raw contents.
 3. Have an independent reviewer inspect the entire integrated diff against the
    design/engineering contract, including affected consumers and technical debt.
    Give it the patch and full SHA-256 from `factory:workspace review`. Require
    its final line `FACTORY_REVIEW APPROVE <digest>` for that revision.
-4. After approval run `npm run test:worker`, `npm run test:scripts`, and the FULL
-   browser suite `npm run test:e2e -- --workers=2 --reporter=list,json` in the foreground.
-   Never claim validation if anything failed, timed out, or was not run.
+4. After approval go directly to final digest verification and the draft
+   safe output. Do NOT spend more inference on a duplicate full suite.
+   The trusted host retains the reviewed patch even on report_incomplete.
+   Read-only CI must independently reproduce the baseline, build, run the
+   proxy, script and full browser suites and attest the exact tree before
+   promotion. Never claim these checks ran in the paid job.
 5. Investigate every failure. Separate a build or product regression from an
    environment problem using the baseline and the actual failing logs.
    A reproducible candidate failure (including the build or full suite) or a
@@ -677,7 +755,7 @@ Before editing, apply docs/design-engineering.md to the selected change:
    Give a new isolated builder the integrated candidate, digest, failing check,
    expected/actual result and counterexample. Keep accepted tests frozen.
    Require a changed source patch, rerun the regression and the failing check,
-   get a fresh digest-bound review, then rerun the full suite. Allow at most
+   get a fresh digest-bound review, then hand off to CI. Allow at most
    two candidates per job. Never waive a blocker or rerun unchanged code for luck.
    Reserve time for a terminal output. If still rejected or near the limit
    during original automatic discovery, use the return finding below.
@@ -703,7 +781,7 @@ not source changes: never include them in the PR patch. A staged upload request
 is not a published artifact.
 
 A PR is eligible only with independently authored red-before/green-after
-regressions, passing final checks, and independent design/codebase-impact review.
+regressions, passing focused checks, and independent design/codebase-impact review.
 Its body must contain:
 
 - The current factory Actions run URL and problem/reproduction, including public-site vs local-only observations.
@@ -719,7 +797,7 @@ Its body must contain:
   parallel ownership, changes to the plan, and reviewer verdicts tied to the
   final patch digest. Do not present configured model names as observed usage.
 - Regression test, exact commands, failing assertion before, and results after.
-- Full validation results and any limitations (never call untested behavior safe).
+- Explicitly mark full independent CI pending. Report limitations.
 - A short explanation of what this cycle teaches about agentic workflows.
 - Delivery checklist: the separate controller validates the exact draft
   against the trusted base, including immutable tests and red-before/green-after
