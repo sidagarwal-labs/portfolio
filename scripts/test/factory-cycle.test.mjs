@@ -78,6 +78,7 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
     created_at: created, updated_at: created, repository: { full_name: repository }, head_repository: { full_name: repository },
     run_attempt: 1, status: "in_progress", head_sha: base, head_branch: "main", event: "workflow_dispatch", actor: bot
   });
+
   const primary = makeRun(501, ticket.key);
   const runs = [primary];
   github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: runs.length, workflow_runs: runs } });
@@ -119,6 +120,24 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
   assert.equal(await approvedTicket(github, item, now), null);
 });
 
+test("a missed slot and a native cron both wait for unfinished Portfolio work, even after a failed source", async () => {
+  const item = { number: 198, state: "open", title: "[factory] Retry focus", user: bot,
+    labels: [{ name: "software-factory" }], body: "" };
+  for (const work of [item, { ...item, pull_request: {} }, { ...item, labels: [...item.labels, { name: "bug" }] }]) {
+    const { github, calls } = client({ items: [work] });
+    assert.match(await requestMissedSlot(github, now, true), /198/);
+    assert.deepEqual(calls, []);
+    const cron = client({ items: [work], runs: [{ id: 100 }] }).github;
+    const result = await admitPortfolio(cron, { runId: 100, actor: owner.login, eventName: "schedule" },
+      { mode: "investigate", autoMerge: true }, now);
+    assert.equal(result.allow, false);
+    assert.deepEqual(result.blockers, [198]);
+  }
+  const { github, calls } = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }] }] });
+  await requestMissedSlot(github, now, true);
+  assert.deepEqual(calls.map((entry) => entry.inputs), [{ mode: "investigate", publish: "true" }]);
+});
+
 test("a genuine automatic finding with no patch gets one fresh investigation, not a replay of unseen work", async () => {
   const created = "2026-12-14T11:50:00Z";
   const run = {
@@ -155,7 +174,9 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
     { body: item.body.replace("88", "89") }, { body: `Factory return: tests ${"c".repeat(64)}\n${item.body}` }]) {
     assert.equal(await find(change), null);
   }
-  await requestMissedSlot(github, now, true);
+  const freshSlot = slotStart(now) + 5 * 60_000;
+  repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify({ ...snapshot, generatedAt: new Date(freshSlot).toISOString() })).toString("base64") } });
+  await requestMissedSlot(github, freshSlot, true);
   assert.equal(calls.length, 1);
   const { repair } = calls[0].inputs;
   assert.match(repair, /^finding-175-37-37-[0-9a-f]{64}$/);
@@ -363,6 +384,23 @@ test("supervised proposals distinguish current native CI from sign-off, failures
   assert.equal((await ticket()).stage, "sign-off");
   pr.labels.push({ name: "factory-hold" });
   assert.equal((await ticket()).stage, "held");
+});
+
+test("failed discovery evidence is not displayed as awaiting a test run that cannot start", async () => {
+  const { github } = client();
+  const run = { id: 99, head_sha: "d".repeat(40), path: ".github/workflows/portfolio-factory.lock.yml",
+    event: "schedule", head_branch: "main", repository: { full_name: repository }, head_repository: { full_name: repository },
+    status: "completed", run_attempt: 1, conclusion: "failure" };
+  const issue = { number: 199, state: "open", user: bot, labels: [{ name: "software-factory" }],
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: "99", run_attempt: "1" })} -->` };
+  const pr = { ...issue, number: 200, pull_request: {}, draft: true, head: { sha: "b".repeat(40) } };
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method) => method === github.rest.pulls.listFiles ? [{ filename: "src/features/views/search/SearchPage.tsx" }] : [];
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => workflow_id === "portfolio-factory.lock.yml"
+    ? { data: { total_count: 1, workflow_runs: [run] } } : { data: { total_count: 0, workflow_runs: [] } };
+  const flow = await portfolioFlow(github, { runs: [] }, [pr, issue], [], now);
+  assert.deepEqual(flow.tickets, [200, 199].map((number) => ({ number, stage: "investigate", runId: 99 })));
 });
 
 test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {

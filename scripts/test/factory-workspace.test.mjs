@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, integrationProof, prepareIntegration, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, integrationProof, prepareIntegration, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -250,6 +250,24 @@ test("a bounded follow-up builder starts from the integrated candidate, not stal
   assert.equal(readFileSync(path.join(f.repository, "src", "one.ts"), "utf8"), "export const one = 11;\n");
 });
 
+test("a trailing acknowledgement after a single publication is not a second publication or a no-op", async (t) => {
+  const f = fixture(t);
+  const outcome = (...names) => {
+    const events = names.flatMap((name, i) => [
+      { type: "tool.execution_start", data: { toolCallId: String(i), toolName: `safeoutputs-${name}` } },
+      { type: "tool.execution_complete", data: { toolCallId: String(i), success: true } }
+    ]);
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl", events.map((e) => JSON.stringify(e)).join("\n"));
+    return terminalOutcome(f.workRoot);
+  };
+  for (const name of ["create_pull_request", "create_issue"]) {
+    assert.equal(await outcome("upload_artifact", name, "noop"), name);
+    await assert.rejects(outcome(name, "report_incomplete"), /Ambiguous/);
+    await assert.rejects(outcome(name, "create_issue"), /Ambiguous/);
+  }
+  assert.equal(await outcome("noop"), "noop");
+});
+
 test("an approval followed by report_incomplete is independently recoverable without a terminal publish call", async (t) => {
   const f = fixture(t);
   const base = f.git("rev-parse", "HEAD").trim();
@@ -331,6 +349,20 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   assert.equal(await save(), null);
   events(digest);
   assert.equal(await save(), `factory-return-revise-${digest}`);
+  const stream = "sandbox/agent/logs/copilot-session-state/run/events.jsonl";
+  const child = { agentName: "factory-test-author", toolCallId: "more" };
+  first.write(first.workRoot, stream, [
+    readFileSync(path.join(first.workRoot, stream), "utf8").split("\n").slice(0, -2).join("\n"),
+    JSON.stringify({ type: "subagent.started", agentId: "extra", data: child }),
+    JSON.stringify({ type: "subagent.completed", agentId: "extra", data: child }),
+    JSON.stringify({ type: "session.shutdown" })
+  ].join("\n"));
+  first.write(first.workRoot, "agent_output.json", JSON.stringify({ items: [{ type: "create_issue", body: `Factory return: revise ${digest}` }] }));
+  first.write(first.workRoot, "review.patch", "Unreviewed test changes\n");
+  const sealed = path.join(next.workRoot, "retained.patch");
+  assert.equal(await checkpointReturn({ root: first.workRoot, workRoot: first.workRoot, base, destination: sealed, repository: first.repository }),
+    `factory-return-revise-${digest}`);
+  assert.deepEqual(readFileSync(sealed), readFileSync(file));
   const nextBase = next.git("rev-parse", "HEAD").trim();
   const inspect = (expected) => inspectReturnPatch({ repository: next.repository, base: nextBase, file, digest: expected });
   assert.throws(() => inspect("a".repeat(64)), /digest mismatch/);

@@ -22,7 +22,7 @@ test("a ticket number is not approval and cannot select a PR", () => {
   }
 });
 
-test("supervised inventory, scoped holds and unrelated PRs do not take the entire queue offline", () => {
+test("open product work stops discovery, not targeted work on unrelated contracts", () => {
   const issue = { number: 138, author_association: "OWNER", state: "open", user: { login: "sidagarwal-labs" },
     title: "Phone navigation", body: "Factory scope: writing", locked: false, comments: 0, assignees: [],
     labels: ["software-factory", "factory-ready", "enhancement"] };
@@ -38,7 +38,8 @@ test("supervised inventory, scoped holds and unrelated PRs do not take the entir
   }
   const pr = { number: 155, state: "open", labels: ["software-factory"], pull_request: {}, contracts: ["robotics"] };
   const items = [supervised, held, pr, issue];
-  assert.equal(decideFactoryAdmission(request({ items: [supervised] })).allow, true);
+  assert.deepEqual(decideFactoryAdmission(request({ items })).blockers, [186, 155, 138]);
+  assert.equal(decideFactoryAdmission(request({ items: [held] })).allow, true, "explicitly parked work is not an active backlog");
   assert.equal(decideFactoryAdmission(request({ items, issue: "138" })).allow, true);
   pr.contracts = ["writing"];
   assert.deepEqual(decideFactoryAdmission(request({ items, issue: "138" })).blockers, [155]);

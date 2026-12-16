@@ -69,6 +69,11 @@ export function portfolioConflicts(items, exempt = []) {
   return { exclude: [...exclude], occupied: [...occupied] };
 }
 
+export function discoveryBlockers(items) {
+  return items.filter((item) => portfolioRoute(item).state === "unknown" || !labelsOf(item).includes("parked"))
+    .map((item) => item.number);
+}
+
 export function decideFactoryAdmission({ mode, issue, publish, items }) {
   if (!["investigate", "review", "verify-roles", "design-preview"].includes(mode) || !Array.isArray(items)) throw new Error("Invalid factory admission request.");
   if (mode === "verify-roles" || mode === "review") {
@@ -88,7 +93,11 @@ export function decideFactoryAdmission({ mode, issue, publish, items }) {
     }
     return { allow: true, mode, issue: selected, blockers: [] };
   }
-  const scope = selected && portfolioRoute(items.find((item) => item.number === selected)).scope;
+  if (!selected) {
+    const blockers = discoveryBlockers(items);
+    return { allow: blockers.length === 0, mode, issue: null, blockers };
+  }
+  const scope = portfolioRoute(items.find((item) => item.number === selected)).scope;
   const blockers = items.filter((item) => {
     const route = portfolioRoute(item);
     if (route.state === "unknown") return true;
