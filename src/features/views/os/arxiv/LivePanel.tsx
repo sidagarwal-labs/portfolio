@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { ExternalLink, LoaderCircle, Lock, RotateCw, Unplug } from "lucide-react";
 import { arxivSearchOrigin } from "../../../../content/arxivSearch";
 import { isStrayFrameMessage } from "../embed";
@@ -18,6 +18,7 @@ const isReady = (data: unknown) => typeof data === "object" && data !== null && 
    stays covered and a new-tab fallback appears. A late message still reveals the site. */
 export function LivePanel({ path }: { path: string }) {
   const frameRef = useRef<HTMLIFrameElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [phase, setPhase] = useState<Phase>("loading");
   const [cameBack, setCameBack] = useState(false);
@@ -42,6 +43,13 @@ export function LivePanel({ path }: { path: string }) {
   const reload = () => {
     setCameBack(false);
     setAttempt((current) => current + 1);
+  };
+
+  /* Reloading unmounts the focused Try again button, which would drop focus to body. When a keyboard user
+     activates it, move focus once, synchronously, to the stage they are already in. */
+  const retry = (event: MouseEvent<HTMLButtonElement>) => {
+    if (event.detail === 0 && document.activeElement === event.currentTarget) stageRef.current?.focus({ preventScroll: true });
+    reload();
   };
 
   /* A link in the live site led back to this site, which is already open around this window, so arXiv Search
@@ -84,7 +92,7 @@ export function LivePanel({ path }: { path: string }) {
           Agarwal Labs is already open, so arXiv Search was put back in this window.
         </p>
       )}
-      <div className="ax-live__stage">
+      <div className="ax-live__stage" ref={stageRef} tabIndex={-1}>
         <iframe
           key={`${src}#${attempt}`}
           ref={frameRef}
@@ -116,7 +124,7 @@ export function LivePanel({ path }: { path: string }) {
                   Open arXiv Search in a new tab
                   <ExternalLink size={14} strokeWidth={2} aria-hidden="true" />
                 </a>
-                <button type="button" className="os-button" onClick={reload}>
+                <button type="button" className="os-button" onClick={retry}>
                   <RotateCw size={14} strokeWidth={2} aria-hidden="true" />
                   Try again
                 </button>

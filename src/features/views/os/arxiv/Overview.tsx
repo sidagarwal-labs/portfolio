@@ -12,6 +12,7 @@ import {
   formatPercent,
   formatScore
 } from "../../../../content/arxivSearch";
+import { selectedProjects } from "../../../../content/journalContent";
 import { apps, type AppId } from "../apps";
 import type { OsActions } from "../types";
 import { HillChart, MilestoneTable } from "./HillChart";
@@ -24,6 +25,12 @@ const stageRange = (stage: 1 | 2) => {
 };
 const latest = arxivMilestones[arxivMilestones.length - 1];
 const previous = arxivMilestones[arxivMilestones.length - 2];
+
+/* The authored role statement: the first sentence of the arXiv Search entry in the Journal's selected projects. */
+const arxivProject = selectedProjects.find((item) => item.title === "arXiv Search");
+if (!arxivProject) throw new Error("Missing selected project for arXiv Search role statement");
+const roleEnd = arxivProject.description.indexOf(". ");
+const roleStatement = (roleEnd === -1 ? arxivProject.description : arxivProject.description.slice(0, roleEnd + 1)).trim();
 
 type Card = { app: AppId; eyebrow: string; title: string; blurb: string; action: string } & (
   | { href: string }
@@ -42,6 +49,7 @@ export function Overview({ actions, onTryLive }: { actions: OsActions; onTryLive
     <div className="ax-overview">
       <section className="ax-hero" aria-labelledby="ax-hero-title">
         <h3 id="ax-hero-title">An AI research assistant for arXiv papers</h3>
+        <p className="ax-role"><span className="ax-role__label">Sid's role</span> {roleStatement}</p>
         <p className="ax-lede">
           arXiv Search covers {formatCount(stats.papers)} recent arXiv papers in information retrieval, language, and machine learning (cs.IR,
           cs.CL, cs.LG). BM25 and semantic search build a shortlist, and an LLM reranks it. Each search gets an AI summary with citations, and
