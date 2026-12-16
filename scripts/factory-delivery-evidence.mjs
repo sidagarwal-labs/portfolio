@@ -49,6 +49,10 @@ export async function terminalOutcome(root) {
     }
     if (type === "tool.execution_complete" && data.success === true && calls.has(data.toolCallId)) completed.push(calls.get(data.toolCallId));
   }
+  // Copilot sometimes acknowledges a single completed write with a trailing noop.
+  if (completed.length === 2 && ["create_issue", "create_pull_request"].includes(completed[0]) && completed[1] === "noop") {
+    return completed[0];
+  }
   if (completed.length > 1) throw new Error("Ambiguous terminal outcome.");
   return completed[0] ?? "unfinished";
 }
@@ -90,7 +94,8 @@ async function* specialistResults(events, prefix = "factory-") {
 export async function verifyVisitorJourney(events) {
   for await (const { role, message } of specialistResults(events)) {
     if (role !== "factory-explorer" || typeof message !== "string") continue;
-    const lines = message.split(/\r?\n/).map((line) => line.trim());
+    const lines = message.split(/\r?\n/).map((line) =>
+      line.trim().replace(/^\*\*((?:Find|Contribution|Destination):)\*\*/, "$1"));
     const answered = (label) => lines.some((line) => line.startsWith(label) && line.slice(label.length).trim());
     if (["Find:", "Contribution:", "Destination:"].every(answered)) return;
   }
@@ -177,14 +182,14 @@ export async function verifyCheckpoint(root, { source, base, digest, order = "",
   return inspectReturnPatch({ repository: checkout, base: current, file, digest });
 }
 
-export async function rejectedReview(root, digest) {
+export async function rejectedReview(root, digest, pinned = false) {
   let last;
   const writers = new Set();
   for await (const result of specialistResults(await session(root))) {
-    if (result.role === "factory-reviewer") last = result;
+    if (result.role === "factory-reviewer") last = writers.size === 2 ? result : undefined;
     if (result.role === "factory-builder" || result.role === "factory-test-author") {
       writers.add(result.role);
-      last = undefined;
+      if (!pinned) last = undefined;
     }
   }
   if (writers.size === 2 && last?.verdict === "REVISE" && last.digest === digest) return last.message.slice(0, 4000);
@@ -198,7 +203,10 @@ export async function checkpointReturn({ root, workRoot, base, destination, repo
   const interrupted = output.collectorFailureCause === "missing_terminal_safe_output";
   const marker = issues.length === 1 && /^Factory return: (revise|tests) ([a-f0-9]{64})\s*$/m.exec(issues[0].body);
   if ((!marker && !interrupted) || output.items.some((item) => item.type === "create_pull_request")) return null;
-  const file = path.join(workRoot, "review.patch");
+  // A later unreviewed writer may have replaced review.patch. Only an explicit
+  // REVISE marker may recover the exact input to the last completed review.
+  const pinned = marker?.[1] === "revise";
+  const file = path.join(workRoot, pinned ? `review-${marker[2]}.patch` : "review.patch");
   const stat = await lstat(file).catch((error) => {
     if (error.code === "ENOENT" && interrupted) return null;
     throw error;
@@ -209,7 +217,7 @@ export async function checkpointReturn({ root, workRoot, base, destination, repo
   const digest = createHash("sha256").update(bytes).digest("hex");
   const reason = marker ? marker[1] : "revise";
   if (marker && marker[2] !== digest) throw new Error("Stale return marker.");
-  if (reason === "revise" && !await rejectedReview(root, digest)) {
+  if (reason === "revise" && !await rejectedReview(root, digest, pinned)) {
     if (interrupted) return null;
     throw new Error("No matching independent request for revision.");
   }
@@ -260,7 +268,7 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
         feedback = await assertionFeedback(path.join(temp, "results.json"), patch.regressionFiles);
       } else if (reason === "revise") {
         download(source, "agent", temp);
-        feedback = await rejectedReview(temp, revision);
+        feedback = await rejectedReview(temp, revision, true);
         if (!feedback) throw new Error("Missing original reviewer counterexample.");
       }
       await writeFile(path.join(workRoot, "repair.json"), JSON.stringify({

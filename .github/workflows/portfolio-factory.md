@@ -579,7 +579,12 @@ the host checks that the application checkout remains unchanged.
    Stop for conflicting work, missing approval, comments, a lock or a scope
    change. Treat contract migrations, existing test changes, controller,
    worker or cross-repository requests as supervised, not a license to expand
-   the job. Unrelated backlog and CI do not pause discovery.
+   the job. Unrelated work does not prevent a targeted builder assignment.
+   Start a new discovery ONLY with no open, non-parked Portfolio factory
+   issues or PRs. Recheck before selecting work: if a new item arrived,
+   stop discovery instead of adding another finding. Do not assign yourself
+   an arbitrary issue. Only the trusted queue can dispatch a keyed repair
+   or an owner-approved order. Other project controllers are separate.
 2. Read `/tmp/gh-aw/portfolio-browser-host.json` and run
    `npm run factory:browser-env`. Compare the sandbox's browser
    version and rendered fonts/widths with the host report. The setup step runs
@@ -773,7 +778,8 @@ Before editing, apply docs/design-engineering.md to the selected change:
 ## Output
 
 Emit either ONE draft pull request, ONE actionable finding issue, or noop.
-Do not emit both an issue and a PR for the same run.
+Do not emit both an issue and a PR for the same run. A completed publication
+is already the final output: do not append a second noop acknowledgement.
 Every discovery result, even noop, must answer the primary question. Include
 the visitor need, project, three observations, friction or uncertainty, and
 how that evidence informed the decision. For a change, compare before and

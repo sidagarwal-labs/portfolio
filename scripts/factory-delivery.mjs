@@ -189,7 +189,9 @@ export async function deliverPortfolio(github, target, pause = sleep) {
       const ref = { ...repo, pull_number: parent.number };
       const { data: prior } = await github.rest.pulls.get(ref);
       if (prior.state !== "closed") {
-        if (!eligibleProposal(prior, { number: parent.number, head: parent.revision, base: merge }) || prior.head.ref !== parent.branch) {
+        // GitHub can keep the predecessor's opening base even after main moved.
+        if (!eligibleProposal(prior, { number: parent.number, head: parent.revision, base: merge, originalBase: parent.originalBase }) ||
+            prior.head.ref !== parent.branch || prior.locked || prior.requested_reviewers?.length || prior.requested_teams?.length) {
           throw new Error("Deployed replacement; predecessor changed and was not closed.");
         }
         await github.rest.issues.createComment({ ...repo, issue_number: parent.number,

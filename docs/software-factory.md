@@ -38,10 +38,12 @@ The factory does not contact upstream or run an unbounded repair loop.
 the 15-minute heartbeat on `main`. The dashboard refresh itself never
 dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
 
-- **Portfolio:** cron gets the first 30 minutes of each hourly slot starting
-  at minute 21 UTC. If there is no Portfolio attempt on
-  `main` in that slot and fresh, complete budget evidence, the controller can
-  request a catch-up run. Verified returns and scoped orders take priority.
+- **Portfolio:** each hourly slot starts at minute 21 UTC. On the first
+  eligible heartbeat, a verified return or approved order can use the slot
+  without waiting for a discovery cron that cannot carry its key. Only when
+  the active backlog is empty does cron get a 30-minute head start before
+  the controller can recover a missed discovery. All paid work requires
+  fresh budget evidence.
   The trusted queue checks the slot again before inference. An earlier attempt
   (including manual, skipped or failed) suppresses discovery recovery. Late cron events
   do not authorize duplicate work. Keep the [slot offset](../scripts/factory-cycle.mjs)
@@ -116,6 +118,18 @@ not an unreviewed private agent diary.
 
 ### Portfolio work orders
 
+Finish first. Each heartbeat reconciles CI, review and delivery regardless of
+the paid slot. Builders get one verified correction first, then the oldest
+eligible owner order, with frozen tests, focused checks, independent review,
+full CI and verified delivery. If none qualifies but any non-parked Portfolio
+`software-factory` issue or PR remains open, **do not discover more work**.
+Both the dispatch controller and the queue immediately before inference
+enforce this, including for failed, exhausted, held and supervised work.
+Do not retry an unchanged failure. Finish it under supervision or explicitly
+mark it `parked` to defer it. Parking neither grants approval nor releases
+reserved files to another writer. Other project controllers, ordinary ideas
+and deliberately requested read-only assessments remain independent.
+
 `software-factory` is inventory. It is **not** permission to execute issue
 text, and it does not claim a worker. Controller, cross-repository, telemetry,
 shared-contract and existing-test changes stay supervised. For the bounded
@@ -142,7 +156,7 @@ product pilot:
    for a selected ticket. Use a separate `factory/` draft per job with
    `Closes #N`. Frozen tests, automatic scope, holds, collisions with other
    open proposals and rejected-parent evidence are checked per family.
-   Discovery remains broader but cannot take reserved features or files.
+   Targeted work may proceed alongside independent, non-conflicting CI.
    In `views`, reserve the exact owning directory, not every view. A phone
    test reserves its file, not all phone tests. Shared behavioral contracts
    still require coordination. A held checkpoint cannot block other families.
@@ -209,7 +223,9 @@ priority over discovery. It recognizes:
   If the coordinator loses its terminal output after that verdict, the host
   can recover the same rejected candidate without a ticket. The post-step
   checks the canonical diff on the original base and retains only that
-  in-scope patch for seven days. An `[aw]` incident alone is never a ticket.
+  in-scope patch for seven days. An explicit REVISE can retain the last
+  reviewed digest, not later unreviewed edits. An `[aw]` incident alone
+  is never a ticket.
 - **Draft failures:** trusted baseline checks passed, but the exact-head
   candidate suite failed by assertion. The separate read-only `attest` runner
   must verify the original publication, patch and review, and classify the
@@ -230,7 +246,7 @@ is eligible. The controller uses the existing hourly slots, not
 a new paid timer. The one exception for an occupied slot is a native cron
 whose queue skipped paid admission and whose agent **and** detection jobs
 were demonstrably skipped. The heartbeat can then dispatch the keyed repair
-after the usual grace period. Both the published budget check and the
+or approved order immediately. Both the published budget check and the
 authoritative shared paid admission still apply.
 
 The `Portfolio repair ...` run name records the failure type, original item
@@ -612,7 +628,7 @@ Initial controls:
 | Schedule when enabled | Hourly at :21 UTC (up to 24 slots/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One primary team plus independent CI; optional second funded, disjoint ticket only |
-| Backlog | Inventory is separate from owner-approved orders, holds and verified returns. Other projects have separate queues |
+| Backlog | Verified corrections, then approved orders. Discovery waits for an empty non-parked Portfolio queue. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
 | Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. |
@@ -762,8 +778,8 @@ failure issue when execution is incomplete; that is not a product finding.
 - A verified return or authenticated finding without a patch is handled
   [automatically](#returning-a-rejected-repair). Follow the [order policy](#portfolio-work-orders)
   for product tickets. Manual ticket inspection is staged only. Inspect held
-  work rather than accumulating replacements. An unrelated PR does not stop
-  new investigations while its checks run. Native tests run on open, sync and
+  work rather than accumulating replacements. An unrelated PR allows assigned
+  repairs, not discovery, while checks run. Native tests run on open, sync and
   reopen; label changes and promotion alone no longer start duplicate suites.
   Include `[factory]` in the title from opening for supervised factory replays.
 - Disable recurring runs and scouting by deleting `SOFTWARE_FACTORY_ENABLED`

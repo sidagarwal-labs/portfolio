@@ -117,6 +117,14 @@ function supervisedStatus(pr, native) {
 async function ticketStatus(github, item, items, runs, checks, native, now) {
   const route = portfolioRoute(item);
   const number = item.number;
+  const sourceId = item.user?.login === bot && publishedBy(item);
+  const source = sourceId && runs.find((run) => run.id === sourceId);
+  if (source && route.state === "finding") {
+    const correction = runs.find((run) => run.actor?.login === bot && run.event === "workflow_dispatch" &&
+      new RegExp(`^Portfolio repair (finding|revise|tests)-${number}-${source.id}-`).test(run.display_title));
+    if (correction) return { number, stage: correction.status === "completed" ? "inspect" : "claimed", runId: correction.id };
+    if (source.status === "completed" && source.conclusion !== "success") return { number, stage: "investigate", runId: source.id };
+  }
   if (route.state === "proposal") {
     const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
     const check = checks.find((run) => run.display_title === validationTitle(number, pr.head.sha));
@@ -127,6 +135,9 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
       return supervisedStatus(pr, native);
     }
     if (pr.user.login !== bot) return { number, stage: "held" };
+    if (!check && source?.status === "completed" && source.conclusion !== "success") {
+      return { number, stage: "investigate", runId: source.id };
+    }
     if (!check) return { number, stage: pr.draft ? "awaiting-ci" : "review" };
     return { number, runId: check.id, stage: check.status !== "completed" ? "awaiting-ci"
       : check.conclusion === "success" ? "review" : "investigate" };

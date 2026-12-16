@@ -177,6 +177,9 @@ test("discovery needs one completed explorer's own assessment of all three phone
   const complete = explorer("primary", assessment);
   const check = (entries) => verifyVisitorJourney([claim, ...entries, { type: "session.shutdown" }]);
   await check(complete);
+  const bold = assessment.map((line) => line.replace(/^(\w+:)/, "**$1**"));
+  await check(explorer("formatted", bold));
+  await assert.rejects(check(explorer("blank", [bold[0], "**Contribution:**  ", bold[2]])), /visitor journey/);
   await assert.rejects(check(complete.slice(0, 2)), /visitor journey/);
   await assert.rejects(check([
     ...explorer("first", [assessment[0], "Contribution:   ", assessment[2]]),
@@ -529,7 +532,7 @@ function returnedProposal(draft = true) {
     if (query.includes("updateRefs(") && prior.pull_request) {
       const [candidate, parent, main] = params.input.refUpdates;
       assert.deepEqual(parent, { name: "refs/heads/factory/previous", beforeOid: revision, afterOid: revision, force: false });
-      prior.base = { ...prior.base, sha: merged };
+      if (draft) prior.base = { ...prior.base, sha: merged };
       return graphql(query, { input: { ...params.input, refUpdates: [candidate, main] } });
     }
     return graphql(query, params);
@@ -636,7 +639,7 @@ test("a failing assertion on the refreshed merge sends the ready PR back to the 
   refreshed[1].steps[0].conclusion = "failure";
   await requestMissedSlot(f.github, f.now, true);
   assert.equal(f.dispatches.filter((entry) => entry.inputs.repair).length, 1);
-  assert.deepEqual(f.dispatches[1].inputs, { mode: "investigate", publish: "true" });
+  assert.equal(f.dispatches.length, 1, "an unverified failure holds discovery rather than triggering another investigation");
 });
 
 test("holds, infrastructure failures, manual origins, old reviews and spent returns do not start paid repairs", async () => {

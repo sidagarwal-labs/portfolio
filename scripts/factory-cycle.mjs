@@ -1,6 +1,6 @@
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
-import { decideFactoryAdmission, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
+import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, validationTitle } from "./factory-repair.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
@@ -23,7 +23,8 @@ export function slotStart(now) {
 
 export async function automaticSlot(github, currentId, now = Date.now(), repair = false) {
   const start = slotStart(now);
-  if (!currentId && now - start < hour / 2) return false;
+  // Only discovery waits for cron. Keyed builder jobs cannot be sent by cron.
+  if (!currentId && !repair && now - start < hour / 2) return false;
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, branch: "main",
     created: `>=${new Date(start).toISOString()}`, per_page: 100
@@ -93,33 +94,29 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
     if (pending && !pending.attempt) return { allow: false, reason: "Reserved for the interrupted repair." };
   }
   if (mode !== "investigate") return decideFactoryAdmission({ mode, issue, publish, items });
-  const queue = await withContracts(github, items);
+  const queue = issue ? await withContracts(github, items) : items;
   const decision = decideFactoryAdmission({ mode, issue, publish, items: queue });
   if (!decision.allow) return decision;
-  const bounds = portfolioConflicts(queue);
-  if (order || (automatic && autoMerge && hasOrders(items))) {
+  if (order) {
     const runs = await orderHistory(github, now);
     const available = await availableTickets(github, queue, runs, now, context.runId);
-    if (order) {
-      const ticket = available.find((entry) => entry.key === order && String(entry.number) === issue);
-      const run = runs.find((entry) => entry.id === context.runId);
-      if (!run || run.head_sha !== context.sha) throw new Error("Missing current claim on this revision.");
-      const lease = checkLease(run, ticket, now, Number(peer || 0));
-      const partner = peer && await activePartner(github, runs, items, now, run.id);
-      if (peer && (partner?.runId !== lease.peer || partner.base !== context.sha || partner.scope === lease.scope)) {
-        throw new Error("No active, disjoint, reserved partner.");
-      }
-      return { ...decision, lease, pair: Boolean(peer || (parallel && available.some((entry) => entry.scope !== lease.scope))),
-        bounds: { scope: lease.scope }, ...(partner && { partner }) };
+    const ticket = available.find((entry) => entry.key === order && String(entry.number) === issue);
+    const run = runs.find((entry) => entry.id === context.runId);
+    if (!run || run.head_sha !== context.sha) throw new Error("Missing current claim on this revision.");
+    const lease = checkLease(run, ticket, now, Number(peer || 0));
+    const partner = peer && await activePartner(github, runs, items, now, run.id);
+    if (peer && (partner?.runId !== lease.peer || partner.base !== context.sha || partner.scope === lease.scope)) {
+      throw new Error("No active, disjoint, reserved partner.");
     }
-    if (available.length) return { allow: false, reason: "Reserved for an approved ticket." };
+    return { ...decision, lease, pair: Boolean(peer || (parallel && available.some((entry) => entry.scope !== lease.scope))),
+      bounds: { scope: lease.scope }, ...(partner && { partner }) };
   }
   if (issue) {
     const ticket = await approvedTicket(github, items.find((item) => item.number === decision.issue), now, { claiming: true });
     if (!ticket || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
     return { ...decision, bounds: { scope: ticket.scope } };
   }
-  return { ...decision, bounds };
+  return { ...decision, bounds: portfolioConflicts(await withContracts(github, items)) };
 }
 
 const visitorGoal = "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?";
@@ -182,27 +179,27 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   const runs = tickets ? await orderHistory(github, now) : [];
   const partner = tickets && parallel && await activePartner(github, runs, items, now);
   if (!free && !reclaim && !partner) return "No missed Portfolio slot.";
+  const pending = autoMerge && !partner && await findRepair(github, items, { now });
+  const repair = pending && !pending.attempt ? pending.key : null;
+  let ticket;
+  if (!repair && tickets) {
+    const available = await availableTickets(github, await withContracts(github, items), runs, now);
+    ticket = available.find((entry) => !partner || (entry.scope !== partner.scope && entry.number !== partner.number));
+  }
+  if (!repair && !ticket) {
+    const blockers = discoveryBlockers(items);
+    if (blockers.length) return `Discovery paused: finish or explicitly park Portfolio work ${blockers.join(", ")}.`;
+    if (!free || partner) return "No eligible Portfolio ticket.";
+  }
   if (!await publishedBudgetReady(github, now, partner?.runId)) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
-  const pending = autoMerge && !partner && await findRepair(github, items, { now });
-  const repair = pending && !pending.attempt ? pending.key : null;
-  if (!repair && tickets) {
-    const available = await availableTickets(github, await withContracts(github, items), runs, now);
-    const ticket = available.find((entry) => !partner || (entry.scope !== partner.scope && entry.number !== partner.number));
-    if (ticket) {
-      await github.rest.actions.createWorkflowDispatch({
-        ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true",
-          issue: String(ticket.number), order: ticket.key, ...(partner && { peer: String(partner.runId) }) }
-      });
-      return `Requested scoped Portfolio ticket #${ticket.number}.`;
-    }
-  }
-  if (!repair && (!free || partner)) return "No eligible Portfolio ticket.";
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
   await github.rest.actions.createWorkflowDispatch({
-    ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true", ...(repair ? { repair } : {}) }
+    ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true", ...(repair && { repair }),
+      ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
   });
+  if (ticket) return `Requested scoped Portfolio ticket #${ticket.number}.`;
   return repair ? `Returned ${repair} for one correction.` : "Requested one missed Portfolio investigation.";
 }
 

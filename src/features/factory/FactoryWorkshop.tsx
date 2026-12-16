@@ -46,7 +46,7 @@ const flowLabels: Record<FlowStage, [string, string]> = {
   stranded: ["Saved patch", "Check why the saved candidate has no unique validation."],
   investigate: ["Check failed", "Inspect the failing job. Only verified assertions go back to a builder."],
   incomplete: ["Incomplete", "The worker stopped without a verified result. Inspect its run."],
-  "no-op": ["No change", "No change proposed. Discovery continues next slot."],
+  "no-op": ["No change", "No change proposed. The next slot checks existing work first."],
   deployed: ["Deployed", "The accepted change is live on Pages."],
   "deploy-failed": ["Deploy failed", "The merge landed but Pages failed. Inspect deployment logs."],
   unconfirmed: ["Merged", "Waiting for proof of deployment on the exact merge."],
@@ -379,12 +379,12 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           {pilot && !paused && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
           {scheduled && !unverified && <>
             {project.learning?.goal && <p className="factory-decision"><strong>Primary goal:</strong> {project.learning.goal}</p>}
-            <p className="factory-muted">Each hour, the factory checks the queue and budget. The explorer compares user journeys and ranks fixes, new capabilities and redesigns for this site.</p>
+            <p className="factory-muted">Each hour, builders prioritize verified repairs and approved tickets. Only when the active backlog is empty does the explorer look for new fixes, capabilities and redesigns.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
               {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. A verified rejection goes back to the builder, with one follow-up run if needed."
                 : "Changes stay in draft for a maintainer to review."}</p>
           </>}
-          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Only conflicting work is held. Inventory is not an assignment." : "GitHub can delay or skip scheduled runs."}</p>}
+          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work must be finished or parked before discovery. A ticket alone does not start a builder." : "GitHub can delay or skip scheduled runs."}</p>}
           {flow && <DeliveryHistory flow={flow} />}
           {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
             <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
