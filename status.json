@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T15:54:15.735Z",
+  "generatedAt": "2026-12-16T16:00:27.453Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,11 +40,16 @@
   },
   "budget": {
     "knownCredits": 7327.20086,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 201,
+      "title": "[factory] Keep the room grid steady when opening Details",
+      "kind": "issues"
+    },
     {
       "number": 200,
       "title": "[factory] Move keyboard focus to Sid Search results after pressing Enter",
@@ -77,6 +82,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 49838680318,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T15:53:44Z",
+      "updatedAt": "2026-12-16T15:55:23Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153566019205,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153566335038,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153567246790,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Execute GitHub Copilot CLI"
+          ]
+        }
+      ]
+    },
     {
       "id": 49825162550,
       "attempt": 1,
@@ -2253,11 +2299,16 @@
       },
       "budget": {
         "knownCredits": 7327.20086,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 201,
+          "title": "[factory] Keep the room grid steady when opening Details",
+          "kind": "issues"
+        },
         {
           "number": 200,
           "title": "[factory] Move keyboard focus to Sid Search results after pressing Enter",
@@ -2290,6 +2341,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 49838680318,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T15:53:44Z",
+          "updatedAt": "2026-12-16T15:55:23Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153566019205,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153566335038,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153567246790,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Execute GitHub Copilot CLI"
+              ]
+            }
+          ]
+        },
         {
           "id": 49825162550,
           "attempt": 1,
@@ -4474,6 +4566,10 @@
       "flow": {
         "tickets": [
           {
+            "number": 201,
+            "stage": "ready"
+          },
+          {
             "number": 200,
             "stage": "awaiting-ci"
           },
@@ -4548,8 +4644,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49825162550,
-          "stage": "no-op"
+          "runId": 49838680318,
+          "stage": "working"
         }
       }
     },
@@ -4601,7 +4697,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T15:54:34.571Z",
+        "checkedAt": "2026-12-16T16:00:54.075Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
