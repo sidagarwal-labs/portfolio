@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T02:27:19.829Z",
+  "generatedAt": "2026-12-16T02:41:54.116Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -49,11 +49,6 @@
       "number": 179,
       "title": "[factory] Move keyboard focus with in-page section links in Journal and Lab OS windows",
       "kind": "pull"
-    },
-    {
-      "number": 175,
-      "title": "[factory] In-page section links in Journal and Lab OS windows leave keyboard focus behind",
-      "kind": "issues"
     }
   ],
   "runs": [
@@ -800,11 +795,6 @@
           "number": 179,
           "title": "[factory] Move keyboard focus with in-page section links in Journal and Lab OS windows",
           "kind": "pull"
-        },
-        {
-          "number": 175,
-          "title": "[factory] In-page section links in Journal and Lab OS windows leave keyboard focus behind",
-          "kind": "issues"
         }
       ],
       "runs": [
@@ -1490,17 +1480,19 @@
           "jobs": []
         }
       ],
-      "repair": {
-        "reason": "finding",
-        "evaluation": 49622976206,
-        "state": "stopped",
-        "attempt": 49678381362
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "navigation",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 182,
+            "outcome": "merged"
+          },
+          {
+            "number": 175,
+            "outcome": "resolved"
+          },
           {
             "number": 169,
             "outcome": "merged"
@@ -1568,7 +1560,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T02:27:23.112Z",
+        "checkedAt": "2026-12-16T02:41:55.825Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
