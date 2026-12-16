@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T16:02:12.400Z",
+  "generatedAt": "2026-12-16T16:09:36.623Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -66,11 +66,6 @@
       "kind": "issues"
     },
     {
-      "number": 196,
-      "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
-      "kind": "pull"
-    },
-    {
       "number": 194,
       "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
       "kind": "issues"
@@ -85,9 +80,10 @@
     {
       "id": 49838680318,
       "attempt": 1,
+      "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T15:53:44Z",
-      "updatedAt": "2026-12-16T15:55:23Z",
+      "updatedAt": "2026-12-16T16:08:35Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -115,10 +111,31 @@
         {
           "id": 153567246790,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153576447731,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153577518098,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153577738894,
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Setup Scripts"
           ]
         }
       ]
@@ -2325,11 +2342,6 @@
           "kind": "issues"
         },
         {
-          "number": 196,
-          "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
-          "kind": "pull"
-        },
-        {
           "number": 194,
           "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
           "kind": "issues"
@@ -2344,9 +2356,10 @@
         {
           "id": 49838680318,
           "attempt": 1,
+          "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T15:53:44Z",
-          "updatedAt": "2026-12-16T15:55:23Z",
+          "updatedAt": "2026-12-16T16:08:35Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -2374,10 +2387,31 @@
             {
               "id": 153567246790,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153576447731,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153577518098,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153577738894,
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Setup Scripts"
               ]
             }
           ]
@@ -4506,16 +4540,16 @@
           "jobs": []
         }
       ],
-      "delivery": {
-        "number": 196,
-        "state": "findings",
-        "runId": 49776232481
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "navigation",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 196,
+            "outcome": "resolved",
+            "replacement": 197
+          },
           {
             "number": 197,
             "outcome": "merged"
@@ -4580,11 +4614,6 @@
           {
             "number": 198,
             "stage": "finding"
-          },
-          {
-            "number": 196,
-            "runId": 49776232481,
-            "stage": "review"
           },
           {
             "number": 194,
@@ -4697,7 +4726,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T16:02:33.777Z",
+        "checkedAt": "2026-12-16T16:09:52.524Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
