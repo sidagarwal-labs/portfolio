@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T03:33:34.811Z",
+  "generatedAt": "2026-12-16T03:36:44.151Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,7 +44,13 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 186,
+      "title": "[factory] Show local model training and experiments in the LLM research room",
+      "kind": "issues"
+    }
+  ],
   "runs": [
     {
       "id": 49705880964,
@@ -838,7 +844,13 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 186,
+          "title": "[factory] Show local model training and experiments in the LLM research room",
+          "kind": "issues"
+        }
+      ],
       "runs": [
         {
           "id": 49705880964,
@@ -1664,7 +1676,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T03:33:36.500Z",
+        "checkedAt": "2026-12-16T03:36:45.236Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
