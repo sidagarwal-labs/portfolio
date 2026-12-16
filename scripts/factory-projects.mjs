@@ -192,7 +192,11 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
       policy: project.paused ? { ...snapshots[index].policy, recurring: false, paused: true } : snapshots[index].policy,
       budget: snapshots[index].budget,
       backlog: snapshots[index].backlog,
-      runs: snapshots[index].runs.slice(0, 100)
+      // The publisher trims the Portfolio list only after computing the
+      // seven-day delivery projection. Older usage must not become "unknown"
+      // merely because it fell off the display.
+      runs: snapshots[index].runs.filter((run, position) =>
+        position < 100 || (project.id === "portfolio" && Date.parse(run.createdAt) >= now - 7 * day))
     }))
   };
 }
@@ -221,10 +225,11 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       currentFound = true;
     }
     // An empty history is zero only after a successful authoritative metadata query.
+    const deliveryWindow = !admissionProject && project.id === "portfolio";
     const report = metadata.total_count === 0 ? { runs: [] } : parse(execFileSync("gh", [
       "aw", "logs", project.workflow.replace(/\.lock\.yml$/, ""), "--repo", repository,
-      "--start-date=-7d", "--count", "100", "--artifacts", "usage", "--output", directory, "--json"
-    ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 }));
+      "--start-date=-7d", "--count", deliveryWindow ? "1000" : "100", "--artifacts", "usage", "--output", directory, "--json"
+    ], { encoding: "utf8", maxBuffer: (deliveryWindow ? 64 : 16) * 1024 * 1024 }));
     await writeFile(path.join(directory, "report.json"), `${JSON.stringify(report)}\n`);
     const modelsByRun = new Map();
     const jobsByRun = new Map();
@@ -233,7 +238,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       if (report.runs.some((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt)) {
         modelsByRun.set(run.id, await readModels(path.join(directory, `run-${run.id}`)));
       }
-      const keepEvidence = !admissionProject && project.id === "portfolio" && run.conclusion === "failure";
+      const keepEvidence = deliveryWindow && run.conclusion === "failure";
       if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (keepEvidence ? 7 : 1) * day) {
         const pages = api("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
         const jobs = pages.flatMap((page) => page.jobs);

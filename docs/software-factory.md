@@ -432,8 +432,10 @@ model/phase aggregates, not per-specialist invoices. Historical artifacts can
 expire, and in-flight usage is generally unavailable until upload; partial
 breakdowns are labeled accordingly. Metadata is paginated independently of
 original creation dates (bounded to 100 pages); incomplete metadata prevents
-complete admission. Usage retrieval is limited to 100 reports from seven days,
-so older reruns without retained evidence remain unknown rather than free.
+complete admission. Admission and external projects retrieve up to 100 usage
+reports. The Portfolio dashboard requests up to 1,000 over seven days and
+computes checkpoint and delivery metrics **before** trimming its display.
+Older reruns without retained evidence remain unknown rather than free.
 The public snapshot keeps 100 records ordered by active status and last update;
 the UI shows the latest 20. Detailed reports and evidence stay linked in Actions.
 

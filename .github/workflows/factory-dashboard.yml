@@ -78,6 +78,7 @@ jobs:
                 ({ number, outcome: replacement ? 'resolved' : outcome, replacement }))
             };
             portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes);
+            portfolio.runs = portfolio.runs.slice(0, 100);
             const reticle = snapshot.projects.find(project => project.id === 'reticle');
             if (reticle.policy.recurring) {
               const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);

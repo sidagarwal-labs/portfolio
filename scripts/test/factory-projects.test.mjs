@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
 import { admissionMetadata, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const catalog = JSON.parse(readFileSync(path.join(root, ".github/factory-projects.json"), "utf8"));
@@ -250,6 +251,44 @@ test("shared ledger sums all allowlisted projects and fails closed on missing co
   assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, oss] }), /Every allowlisted/);
   assert.throws(() => sharedSnapshot({ catalog, snapshots: [portfolio, reticle, projectSnapshot("mcp-typescript-sdk", 100)] }), /Duplicate/);
   assert.equal(sharedSnapshot({ catalog, snapshots: [portfolio, reticle, { ...oss, budget: { ...oss.budget, complete: false } }] }).budget.complete, false);
+});
+
+test("the display cap cannot drop a saved candidate or linked delivery charges from a busy week", async () => {
+  const portfolio = projectSnapshot("portfolio", 100, 2);
+  const earlier = "2026-12-04T10:00:00Z";
+  portfolio.runs = Array.from({ length: 168 }, (_, index) => ({
+    ...portfolio.runs[0], id: 1500 - index, createdAt: index >= 100 ? earlier : portfolio.runs[0].createdAt
+  }));
+  const saved = portfolio.runs[160];
+  saved.saved = true;
+  saved.conclusion = "failure";
+  const source = portfolio.runs[165];
+  const snapshot = sharedSnapshot({ catalog, snapshots: [portfolio, projectSnapshot("reticle", 2), projectSnapshot("mcp-typescript-sdk", 3)], now });
+  const name = { full_name: repository };
+  const run = { id: source.id, created_at: earlier, updated_at: "2026-12-04T10:50:00Z", conclusion: "success", status: "completed",
+    path: ".github/workflows/portfolio-factory.lock.yml", run_attempt: 1, head_branch: "main", head_sha: "d".repeat(40),
+    event: "schedule", repository: name, head_repository: name, display_title: "Portfolio software factory" };
+  const merge = "c".repeat(40);
+  const deployment = { ...run, id: 901, path: ".github/workflows/deploy.yml", head_sha: merge, updated_at: "2026-12-04T11:10:00Z" };
+  const pr = { number: 21, merged: true, base: { ref: "main" }, merge_commit_sha: merge, merged_at: "2026-12-04T11:00:00Z",
+    user: { login: "github-actions[bot]" }, created_at: "2026-12-04T10:45:00Z",
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: String(source.id), run_attempt: "1" })} -->` };
+  const github = { paginate: () => [], rest: {
+    pulls: { get: () => ({ data: pr }) },
+    actions: {
+      listWorkflowRuns: ({ workflow_id }) => {
+        const rows = workflow_id === "deploy.yml" ? [deployment] : workflow_id === "portfolio-factory.lock.yml" ? [run] : [];
+        return { data: { total_count: rows.length, workflow_runs: rows } };
+      },
+      listJobsForWorkflowRun: () => ({ data: { total_count: 1, jobs: [{ name: "deploy", conclusion: "success", head_sha: merge,
+        steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }], completed_at: deployment.updated_at }] } })
+    }
+  } };
+  const flow = await portfolioFlow(github, snapshot.projects[0], [], [{ number: pr.number, outcome: "merged" }], now);
+  assert.deepEqual(flow.checkpoints, [{ source: saved.id, stage: "stranded" }]);
+  assert.equal(flow.changes[0].credits, 2);
+  assert.equal(flow.changes[0].deliveryMinutes, 70);
+  assert.equal(snapshot.runs.length, 100);
 });
 
 test("successful workflows with queued inference jobs are counted as zero only when both jobs are verified skipped", () => {
