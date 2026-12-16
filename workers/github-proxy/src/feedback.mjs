@@ -21,7 +21,7 @@ const PLACE_NAMES = {
   search: "Sid Search", library: "Library", github: "GitHub", reader: "Reader", journal: "Journal", forward: "Forward pass",
   training: "Training run", terminal: "Terminal", resume: "Resume.pdf", readme: "README.txt", designs: "Other designs",
   games: "Games", projects: "Projects", arxiv: "arXiv Search", blocks: "Blocks", markets: "Markets", launches: "SpaceX launches",
-  leaderboards: "AI leaderboards", snake: "Snake", mines: "Mines", rankit: "Rank It", settings: "Settings", nexttoken: "Next Token",
+  leaderboards: "AI leaderboards", factory: "Software factory", snake: "Snake", mines: "Mines", rankit: "Rank It", settings: "Settings", nexttoken: "Next Token",
   nvdocs: "NVDocs RAG", hireme: "HireMe.AI", finmodels: "Financial models", os: "Lab OS"
 };
 export const placeName = (context) =>

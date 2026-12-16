@@ -50,6 +50,56 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+test("the Factory desktop icon, Start search and live-page links share one dashboard window", async ({ page, baseURL }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  const icon = page.getByRole("list", { name: "Desktop" }).getByRole("button", { name: "Factory", exact: true });
+  await expect(icon).toBeInViewport({ ratio: 1 });
+  const win = page.locator('.os-win[data-app="factory"]');
+  await expect(win).toHaveCount(0);
+  await icon.click();
+  const frame = win.frameLocator('iframe[title="Software factory"]');
+  await expect(win).toHaveClass(/is-active/);
+  await expect(win.locator(".os-address__text")).toHaveText("agarwal-labs.com/factory");
+  await expect(win.getByRole("link", { name: "Open Software factory as a full page in a new tab" })).toHaveAttribute("href", `${baseURL}factory`);
+  await expect(frame.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
+  await expect(frame.getByRole("region", { name: "Active work" })).toBeVisible();
+  await expect(frame.locator(".market-bar, .view-switcher")).toHaveCount(0);
+  await frame.locator(".factory-details > summary").click();
+  await win.getByRole("button", { name: "Minimize Software factory" }).click();
+  await page.locator(".os-start").click();
+  const menu = page.getByRole("dialog", { name: "Start menu" });
+  await menu.getByRole("searchbox", { name: "Search apps" }).fill("software factory");
+  await menu.getByRole("button", { name: "Factory", exact: true }).press("Enter");
+  await expect(win).toHaveClass(/is-active/);
+  await expect(frame.locator(".factory-details")).toHaveAttribute("open", "");
+
+  await frame.getByRole("link", { name: "Launches", exact: true }).click();
+  const launches = page.locator('.os-win[data-app="launches"]');
+  await expect(launches).toHaveClass(/is-active/);
+  await launches.frameLocator("iframe").getByRole("link", { name: "Factory", exact: true }).click();
+  await expect(win).toHaveClass(/is-active/);
+  await expect(win).toHaveCount(1);
+  await expect(launches.locator(".os-address__text")).toHaveText("agarwal-labs.com/launches");
+  await expect(page).toHaveURL("./");
+});
+
+test("the Factory phone shortcut opens full screen and returns to Home", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./?style=retro");
+  const icon = page.locator(".os-home").getByRole("button", { name: "Factory", exact: true });
+  await expect(icon).toBeVisible();
+  await icon.click();
+  const win = page.locator('.os-win[data-app="factory"]');
+  const frame = win.frameLocator("iframe");
+  await expect(frame.getByRole("region", { name: "Your projects" })).toContainText("Portfolio");
+  expect((await win.boundingBox())?.width).toBe(320);
+  expect(await frame.locator("html").evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(0);
+  await win.getByRole("button", { name: "Home", exact: true }).click();
+  await expect(win).toHaveClass(/is-minimized/);
+  await expect(icon).toBeVisible();
+});
+
 test("shows project-level work and aggregate metrics without write controls", async ({ page }) => {
   await page.goto("./factory");
   await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();

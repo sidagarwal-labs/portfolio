@@ -1,10 +1,10 @@
-import { Activity, Blocks, Bomb, BookOpen, BrainCircuit, BriefcaseBusiness, Calculator, ChartCandlestick, Database, FileText, Folder, GitGraph, LibraryBig, ListOrdered, MessageSquareText, Newspaper, NotebookText, RobotVacuum, Rocket, ScanSearch, Search, Settings, SquareTerminal, Trash2, Trophy, Worm, type LucideIcon } from "lucide-react";
+import { Activity, Blocks, Bomb, BookOpen, BrainCircuit, BriefcaseBusiness, Calculator, ChartCandlestick, Database, Factory, FileText, Folder, GitGraph, LibraryBig, ListOrdered, MessageSquareText, Newspaper, NotebookText, RobotVacuum, Rocket, ScanSearch, Search, Settings, SquareTerminal, Trash2, Trophy, Worm, type LucideIcon } from "lucide-react";
 import { selectedProjects } from "../../../content/journalContent";
 import type { SiteView } from "../siteViews";
 
 export type AppId =
   | "search" | "library" | "github" | "reader" | "journal" | "forward" | "training" | "terminal"
-  | "resume" | "readme" | "designs" | "games" | "markets" | "launches" | "leaderboards"
+  | "resume" | "readme" | "designs" | "games" | "markets" | "launches" | "leaderboards" | "factory"
   | "snake" | "mines" | "rankit" | "nexttoken" | "blocks"
   | "projects" | "arxiv" | "robotvacuum" | "nvdocs" | "hireme" | "finmodels" | "settings" | "recyclebin";
 
@@ -66,6 +66,7 @@ export const apps: Record<AppId, AppDef> = {
   markets: app({ id: "markets", title: "Markets", label: "Markets", blurb: "The AI / LLM stack I track, layer by layer, with charts, financials, and news for each company.", icon: ChartCandlestick, tint: "linear-gradient(145deg, #4cb5ba, #22616f)", kind: "site", view: "journal", path: "/markets", size: { w: 1180, h: 820 } }),
   launches: app({ id: "launches", title: "SpaceX launches", label: "Launches", blurb: "A SpaceX launch tracker with countdowns, live streams, and replays.", icon: Rocket, tint: "linear-gradient(145deg, #4f5b86, #1b2140)", kind: "site", view: "journal", path: "/launches", size: { w: 1120, h: 820 } }),
   leaderboards: app({ id: "leaderboards", title: "AI leaderboards", label: "AI leaderboards", blurb: "Arena rankings and frontier benchmark results, kept current.", icon: Trophy, tint: "linear-gradient(145deg, #e0b04a, #a8741b)", kind: "site", view: "journal", path: "/leaderboards", size: { w: 1080, h: 820 } }),
+  factory: app({ id: "factory", title: "Software factory", label: "Factory", blurb: "See what my software factory is building, testing, and reviewing across projects.", icon: Factory, tint: "linear-gradient(145deg, #d96728, #983a1c)", kind: "site", view: "journal", path: "/factory", size: { w: 1180, h: 820 } }),
   snake: app({ id: "snake", title: "Snake", label: "Snake", blurb: "Eat tokens, grow your context window.", icon: Worm, tint: "linear-gradient(145deg, #5dbf78, #2f8a4b)", kind: "game", size: { w: 440, h: 650 } }),
   mines: app({ id: "mines", title: "Mines", label: "Mines", blurb: "Classic minesweeper, 9 by 9.", icon: Bomb, tint: "linear-gradient(145deg, #7b8494, #4a5160)", kind: "game", size: { w: 420, h: 580 } }),
   rankit: app({ id: "rankit", title: "Rank It", label: "Rank It", blurb: "Beat Sid's arXiv search engine: rank real papers, scored with nDCG.", icon: ListOrdered, tint: "linear-gradient(145deg, #4cc3d9, #1f8aa3)", kind: "game", size: { w: 640, h: 700 } }),
@@ -75,7 +76,7 @@ export const apps: Record<AppId, AppDef> = {
 
 export const desktopRows: AppId[][] = [
   ["search", "library", "github"],
-  ["projects", "arxiv", "robotvacuum"],
+  ["projects", "arxiv", "robotvacuum", "factory"],
   ["forward", "designs"],
   ["games", "markets", "launches", "leaderboards"]
 ];

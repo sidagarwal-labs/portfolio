@@ -13,9 +13,11 @@ const linkApps = new Set<string>(["library", "reader", "github", "arxiv"] satisf
 export const isLinkApp = (app: unknown): app is LinkApp => typeof app === "string" && linkApps.has(app);
 
 /* Site pages that run as their own Lab OS app (apps.ts paths). A same-origin link to one opens that app's window. */
-export type PageApp = "markets" | "launches" | "leaderboards";
+export type PageApp = "markets" | "launches" | "leaderboards" | "factory";
 
-const pageApps = new Map<string, PageApp>([["/markets", "markets"], ["/launches", "launches"], ["/leaderboards", "leaderboards"]]);
+const pageApps = new Map<string, PageApp>([
+  ["/markets", "markets"], ["/launches", "launches"], ["/leaderboards", "leaderboards"], ["/factory", "factory"]
+]);
 
 export function pageApp(path: string): PageApp | undefined {
   return pageApps.get(path.split(/[?#]/)[0].replace(/(.)\/+$/, "$1"));
