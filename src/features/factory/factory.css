@@ -32,6 +32,12 @@
 .factory-project.live-card { --room-accent: #ffc38d; padding: 0; background: var(--cp-surface); box-shadow: 0 3px 0 var(--line); scroll-margin-top: 72px; }
 .factory-project[data-mode="staged-review"] { --room-accent: #88e3d5; --room-offset: -3s; }
 .factory-project[data-mode="staged-repair"] { --room-accent: #a3defc; --room-offset: -1.5s; }
+.factory-project[data-mode="local-research"] { --room-accent: #e1b8ff; }
+.factory-project[data-mode="local-research"] .factory-project__heading { flex-wrap: wrap; }
+.factory-project[data-mode="local-research"] .factory-workshop__state { white-space: normal; }
+.factory-research__network, .factory-research__gpu { color: #818eaf; }
+.factory-research__network { opacity: .55; }
+.factory-project__summary:is([data-activity="training"], [data-activity="experimenting"]) :is(.factory-workshop__state, .factory-research__network, .factory-research__gpu) { color: #81f1e0; opacity: 1; }
 .factory-project__summary { display: block; border-radius: 13px; color: #f9f6ed; background: #222639; cursor: pointer; list-style: none; }
 .factory-project__summary::-webkit-details-marker { display: none; }
 .factory-project__heading { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-radius: 13px 13px 0 0; background: linear-gradient(110deg, #303348, #1b2132); box-shadow: inset 0 0 0 2px #41465f; }
@@ -73,6 +79,9 @@
 .factory-workshop__stations li { display: grid; gap: 2px; padding: 8px 10px; background: var(--cp-surface-soft); border-radius: 8px; font-size: 13px; }
 .factory-workshop__stations span { color: var(--muted); font-size: 12px; }
 @media (prefers-reduced-motion: no-preference) {
+  .factory-project__summary:is([data-activity="training"], [data-activity="experimenting"]) .factory-research__network {
+    animation: factory-signal 2.4s steps(5) infinite;
+  }
   .factory-desk { --phase: calc(var(--room-offset, 0s) + var(--desk-offset, -5.7s)); }
   .factory-desk[data-side="right"] { --desk-offset: -.2s; }
   .factory-project__summary:is([data-activity="idle"], [data-activity="reported"]) .factory-worker__eyes {
@@ -91,6 +100,7 @@
   .factory-projects[data-motion="paused"] .factory-workshop__scene :is(g, path) { animation-play-state: paused; }
   .factory-projects[data-motion="off"] .factory-workshop__scene :is(g, path) { animation: none; }
 }
+@keyframes factory-signal { 50% { opacity: .66; } }
 @keyframes factory-blink { 91% { transform: scaleY(.33); } 95% { transform: none; } }
 @keyframes factory-rest { 30% { transform: translateY(1px); } 54% { transform: none; } 77% { transform: translateX(-1px); } }
 @keyframes factory-sip {

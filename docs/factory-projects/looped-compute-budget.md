@@ -13,7 +13,7 @@ machine, reads local logs, calls a hosted model for this project, grants merge
 rights or registers a self-hosted Actions runner. The three hosted workflows
 still require complete credit coverage. Desktop activity is not in that ledger.
 
-`Enrolled` means the global switch is on and the exact owner-authored issue
+Eligibility means the global switch is on and the exact owner-authored issue
 is open and unlocked, with just `software-factory` and
 `factory-project:looped-compute-budget`. It does not mean a process is running.
 Close or lock the ticket, add a hold label, or disable recurring work to
@@ -28,3 +28,22 @@ negative outcomes and use measured speed, quality and limits to choose the
 next question. The [research log](https://github.com/sidagarwal-labs/looped-compute-budget/blob/main/docs/log.md)
 records decisions and the [results](https://github.com/sidagarwal-labs/looped-compute-budget/tree/main/results)
 hold the evidence. Only the local dashboard can show live machine progress.
+
+### Public phase (optional local reporter)
+
+The pinned supervisors compare `localResearch` for **exact equality**. Leave
+that admission record unchanged. The separate [reporter](../../scripts/factory-research.mjs)
+reads the existing research dashboard on `127.0.0.1:8050` once a minute.
+Run `node scripts/factory-research.mjs` to preview, or add `--watch` to publish
+using the owner's existing `gh` login. `--once` sends one observation. Stop
+the watcher before using `--stop` to explicitly withdraw activity. Nothing
+starts, pauses or restarts a study. No browser or hosted runner contacts the PC.
+
+Only `phase` and `reportedAt` are sent to `factory-status:research.json`.
+An unfinished validation step in a registered pipeline is `training`; a fresh
+running phase without a matching training checkpoint is `experimenting`.
+Use the observation time, not the poll time. On a phase change publish
+immediately; otherwise coalesce updates for two minutes. A completed or
+waiting worker reports `stopped`. Network errors or silence cannot renew a
+report: after eight minutes without evidence the room goes neutral. A held
+order or unverified snapshot overrides any signal. Allow for GitHub caching.

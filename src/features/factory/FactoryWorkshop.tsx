@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { factoryRepository, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ResearchOrder, type ReticleWorkOrder } from "./factoryData";
-import FactoryRoom from "./FactoryRoom";
+import { factoryRepository, isResearchSignal, researchSignalUrl, type DeliveryStatus, type FactoryProjectSnapshot, type PilotScout, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
+import FactoryRoom, { ResearchStation } from "./FactoryRoom";
 
 type Props = {
   project: FactoryProjectSnapshot;
@@ -144,38 +144,88 @@ function PilotDecision({ scout }: { scout: PilotScout }) {
   );
 }
 
-export function ResearchWorkshop({ order, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { order: ResearchOrder }) {
+const researchStates = {
+  unverified: ["Unverified", "Refresh to verify local activity."],
+  paused: ["On hold", "No new work admitted. An existing experiment may still be finishing."],
+  idle: ["Activity not reported", "No fresh report from the local worker."],
+  stopped: ["Stopped", "The local worker reported that the experiment stopped."],
+  training: ["Training locally", "Experimenting with a new model on a local GPU"],
+  experimenting: ["Experimenting locally", "Running a local experiment outside the training phase."]
+};
+
+export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Props, "roomNumber" | "unverified" | "now"> & { order: ResearchOrder }) {
   const repo = `https://github.com/${order.repository}`;
+  const [report, setReport] = useState<ResearchSignal | "invalid" | null>(null);
+  useEffect(() => {
+    if (unverified || !order.enabled) {
+      setReport(null);
+      return;
+    }
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(new Error("Local activity request timed out.")), 10000);
+    let disposed = false;
+    async function refresh() {
+      try {
+        const response = await fetch(`${researchSignalUrl}?minute=${Math.floor(now / 60000)}`, { credentials: "omit", signal: controller.signal });
+        if (response.status === 404) {
+          if (!disposed) setReport(null);
+          return;
+        }
+        if (!response.ok) throw new Error(`Activity request returned HTTP ${response.status}.`);
+        const signal: unknown = await response.json();
+        if (!isResearchSignal(signal) || Date.parse(signal.reportedAt) > Date.now()) throw new Error("Invalid activity report.");
+        if (!disposed) setReport(signal);
+      } catch (error) {
+        if (!disposed) {
+          console.warn("Could not verify local research activity.", error);
+          setReport("invalid");
+        }
+      } finally {
+        clearTimeout(timeout);
+      }
+    }
+    void refresh();
+    return () => { disposed = true; controller.abort(); clearTimeout(timeout); };
+  }, [order.enabled, unverified, now]);
+
+  const observation = report && report !== "invalid" ? report : null;
+  const expires = observation && observation.phase !== "stopped" ? Date.parse(observation.reportedAt) + 8 * 60000 : null;
+  useEffect(() => {
+    if (!expires) return;
+    const timer = setTimeout(() => setReport(null), Math.max(0, expires - Date.now()));
+    return () => clearTimeout(timer);
+  }, [expires]);
+  const activity = unverified ? "unverified" : !order.enabled ? "paused" : report === "invalid" ? "unverified"
+    : observation && (!expires || expires > Date.now()) ? observation.phase : "idle";
+  const [label, caption] = researchStates[activity];
   return (
     <details className="factory-project live-card" data-mode="local-research">
-      <summary className="factory-project__summary" data-activity={unverified ? "unverified" : order.enabled ? "idle" : "paused"}>
+      <summary className="factory-project__summary" data-activity={activity}>
         <span className="factory-project__heading">
           <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
           <strong>LLM research</strong>
-          <span className="factory-workshop__state">{unverified ? "Unverified" : order.enabled ? "Enrolled" : "On hold"}</span>
+          <span className="factory-workshop__state">{label}</span>
         </span>
-        <FactoryRoom night />
+        <ResearchStation />
         <span className="factory-project__plates">
           <span><Radar size={14} aria-hidden="true" />Local GPU</span>
           <span><Inbox size={14} aria-hidden="true" />Order #{order.ticket}</span>
         </span>
         <span className="factory-project__caption">
-          <span>How much accuracy can a looped model gain per GPU-hour?</span>
+          <span>{caption}</span>
           <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
         </span>
       </summary>
       <div className="factory-project__body">
         <h3>Research cycle</h3>
-        <p>Explore a hypothesis, run a controlled experiment, evaluate it on fresh seeds and use the result to choose the next test.</p>
+        <p>How much accuracy can a looped model gain per GPU-hour? Compare models, evaluate them on fresh seeds and use the result to choose the next test.</p>
         <div className="factory-decision">
-          <p>{unverified ? "Refresh to verify the work order." : order.enabled
-            ? "The local worker can check for available compute. This is not a live training signal."
-            : "No new work admitted. An existing experiment may still be finishing."}</p>
+          {observation && order.enabled && !unverified && activity !== "idle" && <p>Worker report: {new Date(observation.reportedAt).toLocaleString()}</p>}
           <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Work order #{order.ticket}</a>
             {" · "}<a href={`${repo}/blob/main/docs/log.md`}>Research log</a>
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
         </div>
-        <p className="factory-muted">One local worker. GitHub does not run training or measure desktop activity.</p>
+        <p className="factory-muted">One local worker reports only its phase and time. Active reports expire after eight minutes. GitHub does not run training.</p>
       </div>
     </details>
   );

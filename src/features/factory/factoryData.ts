@@ -1,5 +1,7 @@
 export const factoryRepository = "https://github.com/sidagarwal-labs/portfolio";
 export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json";
+export const researchSignalUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/research.json";
+export type ResearchSignal = { phase: "training" | "experimenting" | "stopped"; reportedAt: string };
 
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
 type FactoryPolicy = {
@@ -126,6 +128,12 @@ const date = (value: unknown) => typeof value === "string" && Number.isFinite(Da
 const charge = (value: unknown) => value === null || numeric(value);
 const nullableText = (value: unknown) => value === null || typeof value === "string";
 const repositoryName = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(value);
+
+export function isResearchSignal(value: unknown): value is ResearchSignal {
+  return record(value) && Object.keys(value).length === 2 &&
+    (value.phase === "training" || value.phase === "experimenting" || value.phase === "stopped") &&
+    typeof value.reportedAt === "string" && date(value.reportedAt) && new Date(value.reportedAt).toISOString() === value.reportedAt;
+}
 
 function isPolicy(value: unknown): value is FactoryPolicy {
   return record(value) && typeof value.recurring === "boolean" &&
