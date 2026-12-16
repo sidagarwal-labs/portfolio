@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T17:13:48.207Z",
+  "generatedAt": "2026-12-16T17:15:15.707Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 205,
+      "title": "[factory] Finish the arXiv role statement and keep keyboard retry focus visible",
+      "kind": "pull"
+    },
     {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
@@ -2364,6 +2369,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 205,
+          "title": "[factory] Finish the arXiv role statement and keep keyboard retry focus visible",
+          "kind": "pull"
+        },
         {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
@@ -4816,7 +4826,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T17:14:02.340Z",
+        "checkedAt": "2026-12-16T17:15:31.169Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
