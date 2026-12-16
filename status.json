@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T21:59:42.992Z",
+  "generatedAt": "2026-12-16T22:14:53.655Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -52,6 +52,66 @@
     }
   ],
   "runs": [
+    {
+      "id": 49915295671,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T21:59:06Z",
+      "updatedAt": "2026-12-16T22:00:40Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 0,
+      "detectionCredits": 0,
+      "knownCredits": 0,
+      "credits": 0,
+      "models": [],
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 153839267735,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153839508180,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 153840306876,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153840308166,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153840310945,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153840313614,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 49906094670,
       "attempt": 1,
@@ -2643,6 +2703,66 @@
       ],
       "runs": [
         {
+          "id": 49915295671,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T21:59:06Z",
+          "updatedAt": "2026-12-16T22:00:40Z",
+          "status": "completed",
+          "conclusion": "failure",
+          "branch": "main",
+          "agentCredits": 0,
+          "detectionCredits": 0,
+          "knownCredits": 0,
+          "credits": 0,
+          "models": [],
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 153839267735,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153839508180,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 153840306876,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153840308166,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153840310945,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153840313614,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
+        {
           "id": 49906094670,
           "attempt": 1,
           "event": "schedule",
@@ -5171,7 +5291,7 @@
       "repair": {
         "reason": "revise",
         "evaluation": 49903144629,
-        "state": "requested",
+        "state": "stopped",
         "attempt": 49915295671
       },
       "learning": {
@@ -5234,7 +5354,7 @@
         "tickets": [
           {
             "number": 208,
-            "stage": "claimed",
+            "stage": "inspect",
             "runId": 49915295671
           }
         ],
@@ -5345,7 +5465,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T21:59:53.519Z",
+        "checkedAt": "2026-12-16T22:15:03.841Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
