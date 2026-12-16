@@ -95,6 +95,7 @@ html.se-booting { overflow: hidden; }
 .se-main { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 
 .se-main:focus { outline: none; }
+.se-matches:focus { outline: none; }
 
 .se-stats { margin: 14px 0 18px; color: var(--muted); font-size: 13.5px; line-height: 1.5; }
 

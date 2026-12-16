@@ -148,6 +148,7 @@ function SearchPage() {
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const target = searching ? matchesRef.current : document.getElementById("intro");
+    if (searching) matchesRef.current?.focus({ preventScroll: true });
     target?.scrollIntoView({ block: "start" });
   };
 
@@ -221,7 +222,7 @@ function SearchPage() {
           <div className="se-layout">
             <div className="se-top">
               {searching && (
-                <section className="se-matches" ref={matchesRef} aria-labelledby="se-matches-heading">
+                <section className="se-matches" ref={matchesRef} tabIndex={-1} aria-labelledby="se-matches-heading">
                   <div className="se-matches__head">
                     <h2 id="se-matches-heading">Results for “{trimmed}”</h2>
                     <label className="se-explain">
