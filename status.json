@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T05:00:03.090Z",
+  "generatedAt": "2026-12-16T05:10:27.812Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -383,7 +383,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 152169907460,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152170090790,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152170363398,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152182082561,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152182848358,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152183072452,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49401069077,
@@ -419,7 +462,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 152050724923,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152051258742,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152051676597,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152065541110,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152066361085,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 152066583814,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49218655783,
@@ -430,13 +516,56 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
-      "jobs": []
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 151414910948,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 151414911482,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 151414911826,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 151414912611,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 151414913181,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 151414913881,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49073181550,
@@ -447,13 +576,56 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
-      "jobs": []
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 150951200411,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150951201034,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150951201285,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150951201362,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150951201985,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150951202010,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49029943314,
@@ -489,7 +661,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 150811284086,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150811455102,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150811612173,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150817821343,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150818257439,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150818411804,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49026733307,
@@ -525,7 +740,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 150800921308,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150801015662,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150801188011,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 150806276231,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150806654988,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150806746674,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49023622263,
@@ -555,7 +813,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 150790862043,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150790962509,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150791114077,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150793849181,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150794222443,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150794363961,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 49021409133,
@@ -585,7 +886,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 150783677146,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150783821682,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150784028482,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150785486996,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150785846049,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 150785984305,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 48946008764,
@@ -596,13 +940,56 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
-      "jobs": []
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 150541876388,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150541877149,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150541877353,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150541907681,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150541916232,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 150541920343,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 48735454529,
@@ -613,13 +1000,56 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
-      "jobs": []
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 149814681883,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 149814682566,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 149814682662,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 149814683151,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 149814683211,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 149814684548,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 48478360358,
@@ -630,13 +1060,56 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
-      "jobs": []
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 148919414939,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 148919415163,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 148919416229,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 148919416438,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 148919416555,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 148919417293,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 48364316073,
@@ -666,7 +1139,50 @@
         }
       ],
       "modelsComplete": true,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 148519057665,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 148519737959,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 148519874722,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 148527767688,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 148528625809,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 148528826298,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        }
+      ]
     },
     {
       "id": 48215913994,
@@ -1183,7 +1699,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 152169907460,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152170090790,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152170363398,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152182082561,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152182848358,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152183072452,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49401069077,
@@ -1219,7 +1778,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 152050724923,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152051258742,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152051676597,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152065541110,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152066361085,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 152066583814,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49218655783,
@@ -1230,13 +1832,56 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
-          "jobs": []
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 151414910948,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 151414911482,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 151414911826,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 151414912611,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 151414913181,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 151414913881,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49073181550,
@@ -1247,13 +1892,56 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
-          "jobs": []
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 150951200411,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150951201034,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150951201285,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150951201362,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150951201985,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150951202010,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49029943314,
@@ -1289,7 +1977,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 150811284086,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150811455102,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150811612173,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150817821343,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150818257439,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150818411804,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49026733307,
@@ -1325,7 +2056,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 150800921308,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150801015662,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150801188011,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 150806276231,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150806654988,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150806746674,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49023622263,
@@ -1355,7 +2129,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 150790862043,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150790962509,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150791114077,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150793849181,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150794222443,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150794363961,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 49021409133,
@@ -1385,7 +2202,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 150783677146,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150783821682,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150784028482,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150785486996,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150785846049,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 150785984305,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 48946008764,
@@ -1396,13 +2256,56 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
-          "jobs": []
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 150541876388,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150541877149,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150541877353,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150541907681,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150541916232,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 150541920343,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 48735454529,
@@ -1413,13 +2316,56 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
-          "jobs": []
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 149814681883,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 149814682566,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 149814682662,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 149814683151,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 149814683211,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 149814684548,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 48478360358,
@@ -1430,13 +2376,56 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
-          "jobs": []
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 148919414939,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 148919415163,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 148919416229,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 148919416438,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 148919416555,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 148919417293,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 48364316073,
@@ -1466,7 +2455,50 @@
             }
           ],
           "modelsComplete": true,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 148519057665,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 148519737959,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 148519874722,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 148527767688,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 148528625809,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 148528826298,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            }
+          ]
         },
         {
           "id": 48215913994,
@@ -1603,7 +2635,8 @@
           },
           {
             "number": 179,
-            "outcome": "declined"
+            "outcome": "resolved",
+            "replacement": 182
           },
           {
             "number": 182,
@@ -1630,6 +2663,49 @@
             "outcome": "resolved"
           }
         ]
+      },
+      "flow": {
+        "tickets": [
+          {
+            "number": 185,
+            "stage": "held"
+          }
+        ],
+        "changes": [
+          {
+            "number": 182,
+            "stage": "deployed",
+            "deployment": 49703681665,
+            "claimMinutes": 264,
+            "deliveryMinutes": 431,
+            "credits": 1444.16,
+            "source": 49678381362,
+            "ticket": 175
+          },
+          {
+            "number": 169,
+            "stage": "deployed",
+            "deployment": 49615402347,
+            "claimMinutes": null,
+            "deliveryMinutes": 1045,
+            "credits": 514.5,
+            "source": 49435110717
+          },
+          {
+            "number": 158,
+            "stage": "deployed",
+            "deployment": 49033389888,
+            "claimMinutes": null,
+            "deliveryMinutes": 14,
+            "credits": null
+          }
+        ],
+        "checkpoints": [],
+        "duplicateCI": 3,
+        "last": {
+          "runId": 49705880964,
+          "stage": "incomplete"
+        }
       }
     },
     {
@@ -1680,7 +2756,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T05:00:04.122Z",
+        "checkedAt": "2026-12-16T05:10:36.394Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
