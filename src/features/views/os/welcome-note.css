@@ -26,6 +26,13 @@
 
 .os-welcome--card .os-welcome__text { min-height: 150px; }
 
+/* Short phones: a tighter card so app icons reach the first screen. The greeting still fits the 150px text area. */
+@media (max-height: 700px) {
+  .os--modern .os-home .os-welcome--card .os-welcome__bar { min-height: 28px; }
+  .os--modern .os-home .os-welcome--card .os-welcome__text { padding-top: 4px; padding-bottom: 4px; }
+  .os--modern .os-home .os-welcome--card .os-welcome__hint { padding-bottom: 6px; }
+}
+
 .os-welcome__hint { margin: 0; padding: 0 12px 8px; color: #665c38; font-size: 11.5px; line-height: 1.3; }
 
 /* Shown briefly where the note was, so it's clear how to bring it back. */
@@ -49,6 +56,9 @@
 .os--retro .os-welcome__ctl:disabled { opacity: 1; color: #808080; }
 
 .os--retro .os-welcome__ctl--close { margin-left: 2px; }
+
+/* Touch access (WCAG 2.5.8): the 18x16 phone-card buttons need a wider gap so their centres are at least 24px apart. */
+.os--retro .os-welcome--card .os-welcome__ctl--close { margin-left: 8px; }
 
 .os--retro .os-welcome__text { margin-top: 3px; padding: 4px 6px; background: #fff; box-shadow: var(--bevel-in); font-family: "Courier New", Courier, monospace; font-size: 13px; line-height: 1.35; }
 
