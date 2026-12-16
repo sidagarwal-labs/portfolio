@@ -9,6 +9,27 @@ const embedded = embeddedView !== undefined;
 /* How long a window waits for the OS to confirm it opened a page app before showing the page itself. */
 const confirmMs = 500;
 
+/* Native fragment links also move the keyboard's sequential focus position to their target. Navigating through the
+   router only scrolls (RouteScrollReset), so an in-page link clicked in a window does the focus half here. Scrolling
+   stays with RouteScrollReset. */
+function focusFragmentTarget(hash: string) {
+  if (hash.length < 2) return;
+  let id: string;
+  try { id = decodeURIComponent(hash.slice(1)); } catch { return; }
+  const target = document.getElementById(id);
+  if (!target) return;
+  if (!target.hasAttribute("tabindex")) {
+    // Temporary focus target: journal.css hides its ring, and it stops being focusable once focus leaves.
+    target.tabIndex = -1;
+    target.setAttribute("data-fragment-target", "");
+    target.addEventListener("blur", () => {
+      target.removeAttribute("tabindex");
+      target.removeAttribute("data-fragment-target");
+    }, { once: true });
+  }
+  target.focus({ preventScroll: true });
+}
+
 /* Runs inside a Lab OS window. Outside links to books, podcasts, Microsoft pages, Sid's GitHub profile/notes, and the arXiv Search
    site open in the OS's Library, Reader, GitHub, and arXiv Search apps; other outside sites open in a new tab (most
    refuse to load in frames). The decision is made here, during the click, so the new-tab fallback keeps the user
@@ -55,7 +76,12 @@ export function useFrameBridge() {
         const path = routerPath(url);
         const app = pageApp(path);
         if (app && app !== pageApp(routerPath(new URL(window.location.href)))) openPage(app, path);
-        else navigateRef.current(path, { replace: true, state: anchor.dataset.labosHistory === "replace" ? replaceHistoryState : undefined });
+        else {
+          /* Decided before navigating, which changes window.location. */
+          const sameDocument = url.pathname === window.location.pathname && url.search === window.location.search;
+          navigateRef.current(path, { replace: true, state: anchor.dataset.labosHistory === "replace" ? replaceHistoryState : undefined });
+          if (sameDocument) focusFragmentTarget(url.hash);
+        }
       }
     };
     const onPointerDown = () => postToOs({ type: "labos:focus" });

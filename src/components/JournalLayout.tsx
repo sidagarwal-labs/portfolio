@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { profileContent } from "../content/siteContent";
 
+const sections = [["lab", "Projects"], ["writing", "Writing"], ["impact", "About"]] as const;
+
 function JournalLayout({ children, home = false }: { children: ReactNode; home?: boolean }) {
   const email = profileContent.socials.find((social) => social.label === "Email");
 
@@ -19,9 +21,10 @@ function JournalLayout({ children, home = false }: { children: ReactNode; home?:
 
           <div className="masthead__bar">
             <nav className="site-links" aria-label="Primary">
-              <Link to="/#lab">Projects</Link>
-              <Link to="/#writing">Writing</Link>
-              <Link to="/#impact">About</Link>
+              {/* On the home page these are native fragment links, which keep the URL and move where the next Tab starts. */}
+              {sections.map(([hash, label]) => home
+                ? <a key={hash} href={`#${hash}`}>{label}</a>
+                : <Link key={hash} to={`/#${hash}`}>{label}</Link>)}
             </nav>
             <ul className="masthead__actions" aria-label="Resume and email">
               <li><a className="masthead__resume" href={profileContent.resumeHref}>Resume</a></li>
