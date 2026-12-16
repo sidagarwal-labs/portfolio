@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T05:22:06.928Z",
+  "generatedAt": "2026-12-16T05:23:32.128Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,11 +45,6 @@
     "nextEligibleAt": null
   },
   "backlog": [
-    {
-      "number": 189,
-      "title": "[factory] Show contribution details and GitHub destinations in phone folders",
-      "kind": "pull"
-    },
     {
       "number": 185,
       "title": "[aw] Portfolio software factory: reported incomplete result",
@@ -1408,11 +1403,6 @@
       },
       "backlog": [
         {
-          "number": 189,
-          "title": "[factory] Show contribution details and GitHub destinations in phone folders",
-          "kind": "pull"
-        },
-        {
           "number": 185,
           "title": "[aw] Portfolio software factory: reported incomplete result",
           "kind": "issues"
@@ -2770,7 +2760,11 @@
         "changes": [
           {
             "number": 189,
-            "stage": "unconfirmed"
+            "stage": "deployed",
+            "deployment": 49725815217,
+            "claimMinutes": null,
+            "deliveryMinutes": 12,
+            "credits": null
           },
           {
             "number": 182,
@@ -2856,7 +2850,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T05:22:14.840Z",
+        "checkedAt": "2026-12-16T05:23:41.004Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
