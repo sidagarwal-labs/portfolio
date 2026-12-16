@@ -133,6 +133,14 @@ async function attestReview(root, patch, discovery, recovery) {
   await verifySpecialists(await session(root), patch.patchDigest, "factory-", large, recovery);
 }
 
+async function saveCheckpoint(destination, file, receipt) {
+  const bytes = await readFile(file);
+  if (createHash("sha256").update(bytes).digest("hex") !== receipt.digest) throw new Error("Checkpoint patch changed during retention.");
+  await mkdir(destination);
+  await writeFile(path.join(destination, "candidate.patch"), bytes, { flag: "wx" });
+  await writeFile(path.join(destination, "receipt.json"), JSON.stringify(receipt), { flag: "wx" });
+}
+
 // Trusted post-step: no additional model turn, terminal report or full suite is
 // needed to retain an independently approved candidate for read-only CI.
 export async function checkpointApproved({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
@@ -154,10 +162,52 @@ export async function checkpointApproved({ root, workRoot, base, source, destina
   await attestReview(root, patch, !order && !repair, pending);
   const receipt = { version: 1, source, base, digest, order, repair, verdict: "APPROVE", tree: patch.tree,
     frozen: frozenFiles(checkout, patch), pending };
-  await mkdir(destination);
-  await writeFile(path.join(destination, "candidate.patch"), await readFile(file), { flag: "wx" });
-  await writeFile(path.join(destination, "receipt.json"), JSON.stringify(receipt), { flag: "wx" });
+  await saveCheckpoint(destination, file, receipt);
   return `factory-${pending ? "pending" : "approved"}-${digest}`;
+}
+
+// Only a completed workspace command after the final writer identifies the
+// prepared bytes. Never take a digest from the coordinator's narrative.
+async function lastPreparation(root) {
+  let call;
+  let digest;
+  for await (const { type, data, agentId } of await session(root)) {
+    if (type === "subagent.completed" && ["factory-builder", "factory-test-author"].includes(data.agentName)) {
+      call = digest = undefined;
+    }
+    if (agentId) continue;
+    if (type === "tool.execution_start" && data.toolName === "bash" &&
+        /^npm run(?: --silent)? factory:workspace -- review$/.test(data.arguments?.command?.trim())) {
+      call = data.toolCallId;
+      digest = undefined;
+    }
+    if (type !== "tool.execution_complete" || !call || call !== data.toolCallId) continue;
+    call = undefined;
+    if (data.success !== true) continue;
+    const results = [...(data.result?.content ?? "").matchAll(/"patchDigest"\s*:\s*"([a-f0-9]{64})"/g)];
+    if (results.length === 1) digest = results[0][1];
+  }
+  return digest;
+}
+
+// Evidence for a supervisor only. No completed or interrupted reviewer may
+// be reclassified as missing, and this is never a pending CI or repair input.
+export async function checkpointUnreviewed({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+  if (!["report_incomplete", "unfinished"].includes(await terminalOutcome(root))) return null;
+  const writers = new Set();
+  for await (const result of specialistResults(await session(root))) {
+    if (result.role === "factory-reviewer" || (result.interrupted && !result.terminal)) return null;
+    if (result.role === "factory-builder" || result.role === "factory-test-author") writers.add(result.role);
+  }
+  if (writers.size !== 2) return null;
+  const digest = await lastPreparation(root);
+  if (!digest) return null;
+  const file = path.join(workRoot, `review-${digest}.patch`);
+  const patch = inspectReturnPatch({ repository: checkout, base, file, digest });
+  verifyContract(patch.changedFiles, bounds);
+  await saveCheckpoint(destination, file, { version: 1, source, base, digest, order, repair, verdict: "UNREVIEWED",
+    tree: patch.tree, frozen: frozenFiles(checkout, patch), pending: false });
+  return `factory-unreviewed-${digest}`;
 }
 
 export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {

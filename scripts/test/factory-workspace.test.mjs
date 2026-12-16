@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, integrationProof, prepareIntegration, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -40,6 +41,63 @@ function fixture(t, project) {
   };
   return { repository, workRoot, git, prepare, integrate, write };
 }
+
+function check(f, phase, ...files) {
+  const cli = fileURLToPath(new URL("../factory-workspace.mjs", import.meta.url));
+  return spawnSync(process.execPath, [cli, "check", phase, ...files], {
+    cwd: f.repository, encoding: "utf8",
+    env: { ...process.env, FACTORY_PROJECT: "portfolio", FACTORY_WORK_ROOT: f.workRoot, npm_execpath: path.join(f.workRoot, "probe.cjs") }
+  });
+}
+
+test("a late baseline runs all frozen specs and helpers on original source without disturbing the integrated checkout", (t) => {
+  const f = fixture(t);
+  const specs = ["tests/e2e/first.spec.ts", "tests/e2e/late.spec.ts"];
+  const helper = "tests/e2e/support/fixture.ts";
+  const first = f.prepare("first", "test-author", [specs[0], helper]);
+  f.write(first.directory, specs[0], "// first\n");
+  f.write(first.directory, helper, "// fixture\n");
+  f.integrate("first");
+  const builder = f.prepare("fix", "builder", ["src/one.ts"]);
+  f.write(builder.directory, "src/one.ts", "export const one = 10;\n");
+  f.integrate("fix");
+  const late = f.prepare("late", "test-author", [specs[1]]);
+  f.write(late.directory, specs[1], "// late\n");
+  f.integrate("late");
+  f.write(f.repository, "node_modules/staged.txt", "locked");
+  f.write(f.workRoot, "probe.cjs", `
+    const fs = require("node:fs");
+    const assert = require("node:assert/strict");
+    const read = file => fs.readFileSync(file, "utf8").trim();
+    assert.equal(read("node_modules/staged.txt"), "locked");
+    assert.equal(read("${helper}"), "// fixture");
+    const red = read("src/one.ts") === "export const one = 1;";
+    const specs = ["first", "late"].map(title => {
+      const file = title + ".spec.ts";
+      assert.equal(read("tests/e2e/" + file), "// " + title);
+      const result = red ? { status: "failed", error: { message: "AssertionError: one" } } : { status: "passed" };
+      return { file, title, tests: [{ expectedStatus: "passed", status: red ? "unexpected" : "expected", results: [result] }] };
+    });
+    const report = { config: { rootDir: require("node:path").resolve("tests/e2e") }, suites: [{ specs }], errors: [] };
+    fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify(report));
+    process.exitCode = red ? 1 : 0;
+  `);
+  const before = () => [f.git("write-tree"), f.git("diff", "HEAD"), f.git("worktree", "list", "--porcelain")];
+  const original = before();
+  const red = check(f, "baseline", ...specs);
+  assert.equal(red.status, 1);
+  assert.ok(red.stdout, red.stderr);
+  assert.equal(JSON.parse(red.stdout).failingAssertions, 2);
+  const green = check(f, "candidate", ...specs);
+  assert.equal(green.status, 0, green.stderr);
+  assert.equal(JSON.parse(green.stdout).regressionTests, 2);
+  assert.match(check(f, "baseline", "tests/e2e/existing.spec.ts").stderr, /accepted regression/i);
+  unlinkSync(path.join(f.workRoot, "probe.cjs"));
+  assert.match(check(f, "baseline", ...specs).stderr, /No focused report/);
+  assert.deepEqual(before(), original, "success and infrastructure failure both release the temporary worktree");
+  f.write(f.repository, helper, "// modified\n");
+  assert.match(check(f, "baseline", ...specs).stderr, /Accepted regression was changed/);
+});
 
 test("isolated writers integrate disjoint changes without losing frozen regressions", (t) => {
   const f = fixture(t);
@@ -268,7 +326,7 @@ test("a trailing acknowledgement after a single publication is not a second publ
   assert.equal(await outcome("noop"), "noop");
 });
 
-test("an approval followed by report_incomplete is independently recoverable without a terminal publish call", async (t) => {
+function preparedCandidate(t) {
   const f = fixture(t);
   const base = f.git("rev-parse", "HEAD").trim();
   const spec = "tests/e2e/phone.spec.ts";
@@ -279,9 +337,71 @@ test("an approval followed by report_incomplete is independently recoverable wit
   const builder = f.prepare("code", "builder", ["src/one.ts"]);
   f.write(builder.directory, "src/one.ts", "export const one = 4;\n");
   f.integrate("code");
-  const { patchDigest: digest } = createReviewPatch(f.repository, f.workRoot);
+  const review = createReviewPatch(f.repository, f.workRoot);
   cleanupWorkspaces(f.repository, f.workRoot);
   unlinkSync(path.join(f.workRoot, "review.patch"));
+  return { f, base, spec, review, digest: review.patchDigest };
+}
+
+test("interrupted work before review is recoverable only as an unreviewed, scoped patch", async (t) => {
+  const { f, base, review, digest } = preparedCandidate(t);
+  const destination = path.join(f.workRoot, "supervised");
+  const options = { root: f.workRoot, workRoot: f.workRoot, base, source: 555, destination, checkout: f.repository };
+  const save = (change) => checkpointUnreviewed({ ...options, ...change });
+  const specialist = (role, id = role, message = "") => {
+    const data = { agentName: `factory-${role}`, toolCallId: id };
+    return [
+      { type: "subagent.started", agentId: id, data },
+      { type: "assistant.message", agentId: id, data: { content: message } },
+      { type: "subagent.completed", agentId: id, data }
+    ];
+  };
+  const writers = [...specialist("test-author"), ...specialist("builder")];
+  const preparation = [
+    { type: "tool.execution_start", data: { toolName: "bash", toolCallId: "prep", arguments: { command: "npm run factory:workspace -- review" } } },
+    { type: "tool.execution_complete", data: { toolCallId: "prep", success: true, result: { content: `npm output\n${JSON.stringify(review)}\n` } } }
+  ];
+  const emit = (events, outcome = "report_incomplete") => {
+    const records = !outcome ? [...events, { type: "abort" }] : [...events,
+      { type: "tool.execution_start", data: { toolName: `safeoutputs-${outcome}`, toolCallId: "done" } },
+      { type: "tool.execution_complete", data: { toolCallId: "done", success: true } }, { type: "session.shutdown" }];
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl", records.map((r) => JSON.stringify(r)).join("\n"));
+  };
+  for (const name of ["noop", "create_pull_request", "create_issue"]) {
+    emit([...writers, ...preparation], name);
+    assert.equal(await save(), null);
+  }
+  for (const verdict of ["REVISE", "BLOCKED", "APPROVE"]) {
+    emit([...writers, ...preparation, ...specialist("reviewer", "read", `FACTORY_REVIEW ${verdict} ${digest}`)]);
+    assert.equal(await save(), null);
+  }
+  emit([...specialist("builder"), ...preparation]);
+  assert.equal(await save(), null, "an independent author must finish");
+  emit([...writers, ...preparation, specialist("reviewer")[0]], null);
+  assert.equal(await save(), null, "a started reviewer who never finished is not a missing review");
+  emit([...writers, ...preparation, ...specialist("builder", "late")]);
+  assert.equal(await save(), null, "a stale preparation is not the final candidate");
+  emit([...writers, ...preparation], null);
+  assert.equal(await save({ destination: path.join(f.workRoot, "aborted") }), `factory-unreviewed-${digest}`);
+  emit([...writers, ...preparation]);
+  assert.equal(await checkpointApproved(options), null);
+  await assert.rejects(save({ bounds: { scope: "factory" } }), /contract/);
+  assert.equal(await save(), `factory-unreviewed-${digest}`);
+  const receipt = JSON.parse(readFileSync(path.join(destination, "receipt.json")));
+  assert.equal(receipt.verdict, "UNREVIEWED");
+  assert.equal(receipt.pending, false);
+  assert.equal(receipt.source, 555);
+  assert.equal(receipt.base, base);
+  assert.equal(receipt.digest, digest);
+  assert.equal(receipt.tree, f.git("write-tree").trim());
+  assert.deepEqual(receipt.frozen.map(({ file }) => file), ["tests/e2e/helper.ts", "tests/e2e/phone.spec.ts"]);
+  await assert.rejects(verifyCheckpoint(destination, { source: 555, base, digest }, f.repository), /verdict/);
+  f.write(f.workRoot, `review-${digest}.patch`, "substitution");
+  await assert.rejects(save(), /digest mismatch/);
+});
+
+test("an approval followed by report_incomplete is independently recoverable without a terminal publish call", async (t) => {
+  const { f, base, spec, digest } = preparedCandidate(t);
   const events = [];
   for (const role of ["explorer", "test-author", "builder", "reviewer"]) {
     const data = { agentName: `factory-${role}`, toolCallId: role };
@@ -384,6 +504,7 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   assert.notEqual(createReviewPatch(next.repository, next.workRoot).patchDigest, digest);
   verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim());
   next.write(next.repository, helper, "// weakened\n");
+  assert.match(check(next, "baseline", spec).stderr, /Accepted regression was changed/);
   assert.throws(() => createReviewPatch(next.repository, next.workRoot), /Accepted regression was changed/);
   next.git("add", helper);
   assert.throws(() => verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim()), /frozen/);
