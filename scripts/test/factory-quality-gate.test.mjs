@@ -382,6 +382,31 @@ describe("verifyRegressionResults", () => {
     );
   });
 
+  test("recognizes colored Playwright poll assertions without turning a red candidate green", () => {
+    const message = "Error: focus after Tab from Projects\n\n" +
+      "\x1b[2mexpect(\x1b[22m\x1b[31mreceived\x1b[39m\x1b[2m).\x1b[22mtoMatchObject\x1b[2m(\x1b[22mexpected\x1b[2m)\x1b[22m";
+    const error = { message };
+    const report = reportFor([spec(REGRESSION, failedTest({ error, errors: [{ message: `${message}\n\n- Expected true` }] }), passedTest())]);
+    const verify = (phase) => verifyRegressionResults(report, [REGRESSION], { phase });
+    assert.deepEqual(verify("baseline"), { totalTests: 2, regressionTests: 2, failingAssertions: 1 });
+    assert.equal(verify("feedback")[0].assertion, "Error: focus after Tab from Projects\n\nexpect(received).toMatchObject(expected)\n\n- Expected true");
+    assert.throws(() => verify("candidate"), /did not pass/);
+    assert.equal(error.message, message);
+  });
+
+  test("color never makes a timeout, partial matcher name or mixed infrastructure failure valid evidence", () => {
+    const timeout = { message: "\x1b[31mpage.goto: Timeout 30000ms exceeded\x1b[39m", stack: "at expect(page)" };
+    for (const errors of [
+      [timeout], [{ message: "unexpected re\x1b[2mexpect(value)\x1b[22m" }],
+      [{ message: "\x1b[2mexpect(received).toBe(true)\x1b[22m" }, timeout]
+    ]) {
+      const report = reportFor([spec(REGRESSION, failedTest({ errors }))]);
+      for (const phase of ["baseline", "feedback"]) {
+        assert.throws(() => verifyRegressionResults(report, [REGRESSION], { phase }), /assertion|infrastructure/);
+      }
+    }
+  });
+
   test("rejects invalid execution records anywhere, even alongside a genuine regression assertion", () => {
     const cases = [
       ["skip/fixme", passedTest({

@@ -4,6 +4,7 @@ import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSy
 import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 
 const git = (repository, ...args) => execFileSync("git", ["--literal-pathspecs", ...args], { cwd: repository, maxBuffer: 8 * 1024 * 1024 });
 const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
@@ -167,11 +168,13 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
               result.status !== "failed" || test.status !== "unexpected") {
             throw new Error(`Test did not pass cleanly: ${file} (${result.status}, ${test.status})`);
           }
-          const assertion = (error) => typeof error?.message === "string" && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(error.message);
-          if (!errors.some(assertion)) throw new Error(`Failure is not an observed assertion about the regression: ${file}`);
-          if (phase === "feedback") {
-            if (!errors.every(assertion)) throw new Error(`Mixed test and infrastructure errors: ${file}`);
-            if (failures.length < 5) failures.push({ file, title: spec.title.slice(0, 160), assertion: errors[0].message.slice(0, 800) });
+          // Playwright can put an ANSI color code directly before `expect`, hiding the word boundary.
+          const messages = errors.map((error) => typeof error?.message === "string" ? stripVTControlCharacters(error.message) : null);
+          const assertion = (message) => message && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(message);
+          if (!messages.some(assertion)) throw new Error(`Failure is not an observed assertion about the regression: ${file}`);
+          if (!messages.every(assertion)) throw new Error(`Mixed test and infrastructure errors: ${file}`);
+          if (phase === "feedback" && failures.length < 5) {
+            failures.push({ file, title: spec.title.slice(0, 160), assertion: messages[0].slice(0, 800) });
           }
           failingAssertions++;
         }
