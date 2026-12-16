@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T16:43:47.503Z",
+  "generatedAt": "2026-12-16T16:48:25.910Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 204,
+      "title": "[factory] Finish Sid Search keyboard submission and phone suggestions",
+      "kind": "pull"
+    },
     {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
@@ -108,7 +113,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Compare view baseline outside the agent sandbox"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -2375,6 +2380,11 @@
       },
       "backlog": [
         {
+          "number": 204,
+          "title": "[factory] Finish Sid Search keyboard submission and phone suggestions",
+          "kind": "pull"
+        },
+        {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
           "kind": "issues"
@@ -2437,7 +2447,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Compare view baseline outside the agent sandbox"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -4706,6 +4716,11 @@
       "flow": {
         "tickets": [
           {
+            "number": 204,
+            "stage": "awaiting-ci",
+            "runId": 49850553702
+          },
+          {
             "number": 201,
             "stage": "claimed",
             "runId": 49848820374,
@@ -4846,7 +4861,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T16:44:01.754Z",
+        "checkedAt": "2026-12-16T16:48:42.465Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
