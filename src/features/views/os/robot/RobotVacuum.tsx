@@ -9,6 +9,9 @@ import { loadRobotStatus, type BatteryReading, type Consumable, type RobotStatus
 import "./robot.css";
 
 const def = apps.robotvacuum;
+const myApp = robotVacuumLog.content.find(
+  (block): block is string => typeof block === "string" && block.startsWith("Then I built my own app for it")
+);
 const tabs = [
   { id: "status", label: "Status" },
   { id: "log", label: "Build log" },
@@ -350,6 +353,12 @@ export default function RobotVacuum({ target, actions }: { target?: OsTarget; ac
 
       <div className="rv-panel" ref={statusPanelRef} {...panel("status")}>
         <div className="rv-page">
+          {myApp && (
+            <section className="rv-mine" aria-labelledby={`${baseId}-mine`}>
+              <h3 id={`${baseId}-mine`} className="rv-mine__label">What I built</h3>
+              <p className="rv-mine__text">{myApp}</p>
+            </section>
+          )}
           <p className="rv-notice">
             <ShieldCheck size={15} strokeWidth={2} aria-hidden="true" />
             <span>A read-only public snapshot. There are no remote controls here, and the robot-control code stays private.</span>
