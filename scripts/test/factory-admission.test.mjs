@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decideFactoryAdmission, portfolioRoute, verifyContract } from "../factory-quality-gate.mjs";
+import { decideFactoryAdmission, portfolioConflicts, portfolioRoute, verifyContract } from "../factory-quality-gate.mjs";
+import { withContracts } from "../factory-orders.mjs";
 
 const request = (overrides = {}) => ({ mode: "investigate", issue: "", publish: false, items: [], ...overrides });
 
@@ -45,6 +46,18 @@ test("supervised inventory, scoped holds and unrelated PRs do not take the entir
   assert.throws(() => verifyContract(["tests/e2e/robotics-a.spec.ts"], { scope: "writing" }), /contract/);
   assert.throws(() => verifyContract(["src/features/robotics/index.ts"], { exclude: ["robotics"] }), /contract/);
   verifyContract(["src/features/writing/a.tsx", "tests/e2e/writing-a.spec.ts"], { scope: "writing" });
+});
+
+test("a pending phone folder change protects its Lab OS contract, not every view and phone test", async () => {
+  const files = ["src/features/views/os/AppBody.tsx", "src/features/views/os/folder-manager.css",
+    "tests/e2e/phone-folder-descriptions.spec.ts"];
+  const github = { rest: { pulls: { listFiles() {} } }, paginate: () => files.map((filename) => ({ filename })) };
+  const queue = await withContracts(github, [{ number: 189, pull_request: {}, state: "open", labels: ["software-factory"] }]);
+  const bounds = portfolioConflicts(queue);
+  verifyContract(["src/features/views/search/Search.tsx", "tests/e2e/phone-search.spec.ts"], bounds);
+  verifyContract(["src/features/views/os/arxiv/Overview.tsx"], bounds);
+  assert.throws(() => verifyContract(["src/features/views/os/FolderContents.tsx"], bounds), /contract/);
+  assert.throws(() => verifyContract([files[2]], bounds), /contract/);
 });
 
 test("explicit role verification is backlog-independent but cannot publish or select product work", () => {

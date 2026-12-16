@@ -334,7 +334,11 @@ test("learning shows reviewed evidence as a suggestion, never a live assignment"
 
 test("a validated checkpoint needs sign-off, and verified replacement delivery is not a decline or live inference", async ({ page }) => {
   const project: FactoryProjectSnapshot = { ...portfolio,
-    learning: { focus: "navigation", outcomes: [{ number: 179, outcome: "resolved", replacement: 182 }] },
+    learning: { focus: "navigation", outcomes: [
+      { number: 189, outcome: "merged" }, { number: 186, outcome: "resolved" },
+      { number: 183, outcome: "resolved" }, { number: 182, outcome: "merged" },
+      { number: 179, outcome: "resolved", replacement: 182 }
+    ] },
     flow: {
       checkpoints: [{ source: 505, stage: "sign-off", runId: 506 }], duplicateCI: 1,
       tickets: [{ number: 155, stage: "supervised" }],

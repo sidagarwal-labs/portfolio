@@ -569,7 +569,10 @@ the host checks that the application checkout remains unchanged.
 1. For `investigate`, read `/tmp/gh-aw/portfolio-bounds.json`. `software-factory`
    is inventory, NOT authority or a global lock. Do not duplicate another
    proposal, work a held ticket, touch `occupied` files or use an `exclude`
-   feature. For a `scope`, change only `src/features/<scope>/` and NEW
+   feature. For `views` and `views/...`, an exclusion covers the exact
+   source directory, not independent sibling views or nested apps. Never
+   change a shared contract needed by reserved work. Phone is a viewport,
+   not a reservation. For a `scope`, change only `src/features/<scope>/` and NEW
    `tests/e2e/<scope>-*.ts` files. A selected issue requires `factory-ready`
    and the matching owner-approved scope. Work only that issue, recheck it
    before proposing, and include one line `Closes #N` for its exact number.

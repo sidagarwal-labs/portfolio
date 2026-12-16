@@ -36,7 +36,12 @@ export function portfolioRoute(item) {
 }
 
 export function fileContract(file) {
-  return /^src\/features\/([a-z-]+)\//.exec(file)?.[1] ?? /^tests\/e2e\/([a-z]+)-/.exec(file)?.[1] ?? null;
+  const feature = /^src\/features\/([a-z-]+)\//.exec(file)?.[1];
+  if (feature === "views") return path.posix.dirname(file).slice("src/features/".length);
+  if (feature) return feature;
+  // A viewport or test kind (phone, focus, etc.) is not a product contract.
+  const prefix = /^tests\/e2e\/([a-z]+)-/.exec(file)?.[1];
+  return ticketScopes.includes(prefix) ? prefix : null;
 }
 
 export class OrderHold extends Error {}
