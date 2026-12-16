@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T10:19:20.777Z",
+  "generatedAt": "2026-12-16T10:34:35.778Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,12 +39,17 @@
     ]
   },
   "budget": {
-    "knownCredits": 4609.71689,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 5087.37094,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 196,
+      "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
+      "kind": "pull"
+    },
     {
       "number": 194,
       "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
@@ -62,16 +67,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T10:03:47Z",
-      "updatedAt": "2026-12-16T10:05:13Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T10:25:58Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 419.59023,
+      "detectionCredits": 58.06382,
+      "knownCredits": 477.65405,
+      "credits": 477.65405,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 58,
+          "credits": 376.84094
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.06382
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 25,
+          "credits": 42.749289999999995
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153328278641,
@@ -90,11 +114,30 @@
         {
           "id": 153329131774,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153340963851,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153341846628,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153342104818,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -1798,12 +1841,17 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4609.71689,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 5087.37094,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 196,
+          "title": "[factory] Show what Sid built on the Robot Vacuum app's first screen",
+          "kind": "pull"
+        },
         {
           "number": 194,
           "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
@@ -1821,16 +1869,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T10:03:47Z",
-          "updatedAt": "2026-12-16T10:05:13Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T10:25:58Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 419.59023,
+          "detectionCredits": 58.06382,
+          "knownCredits": 477.65405,
+          "credits": 477.65405,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 58,
+              "credits": 376.84094
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.06382
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 25,
+              "credits": 42.749289999999995
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153328278641,
@@ -1849,11 +1916,30 @@
             {
               "id": 153329131774,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153340963851,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153341846628,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153342104818,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -3514,8 +3600,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
-        "intent": "improve",
+        "focus": "navigation",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 189,
@@ -3562,6 +3648,11 @@
       },
       "flow": {
         "tickets": [
+          {
+            "number": 196,
+            "runId": 49776232481,
+            "stage": "awaiting-ci"
+          },
           {
             "number": 194,
             "stage": "finding"
@@ -3612,7 +3703,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49770650371,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -3664,7 +3755,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T10:19:30.759Z",
+        "checkedAt": "2026-12-16T10:34:49.598Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
