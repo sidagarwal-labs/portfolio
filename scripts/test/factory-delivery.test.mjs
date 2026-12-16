@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deliveryTarget, deliverPortfolio, promotePortfolio } from "../factory-delivery.mjs";
-import { verifySpecialists } from "../factory-delivery-evidence.mjs";
+import { verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, requestMissedSlot } from "../factory-cycle.mjs";
 import { deliveryPlan, requestHandoff } from "../factory-handoff.mjs";
 import { repairStatus, reviewFeedback } from "../factory-repair.mjs";
@@ -155,6 +155,32 @@ test("only trusted main bot dispatches can reach automatic delivery", () => {
     { payload: { ...context.payload, repository: { full_name: "sidagarwal-labs/typescript-sdk" } } }]) {
     assert.throws(() => deliveryTarget({ ...context, ...change }), /trusted Portfolio/);
   }
+});
+
+test("discovery needs one completed explorer's own assessment of all three phone journey steps", async () => {
+  const assessment = [
+    "Find: After scrolling, Projects leads to Financial models.",
+    "Contribution: Unclear on touch; the description is only in metadata.",
+    "Destination: Two taps open the models repository; remote availability unverified."
+  ];
+  function explorer(id, lines) {
+    const data = { agentName: "factory-explorer", toolCallId: id };
+    return [
+      { type: "subagent.started", agentId: id, data },
+      { type: "assistant.message", agentId: id, data: { content: lines.join("\n") } },
+      { type: "subagent.completed", agentId: id, data }
+    ];
+  }
+  const claim = { type: "assistant.message", data: { content: assessment.join("\n") } };
+  const complete = explorer("primary", assessment);
+  const check = (entries) => verifyVisitorJourney([claim, ...entries, { type: "session.shutdown" }]);
+  await check(complete);
+  await assert.rejects(check(complete.slice(0, 2)), /visitor journey/);
+  await assert.rejects(check([
+    ...explorer("first", [assessment[0], "Contribution:   ", assessment[2]]),
+    ...explorer("other", [assessment[1]])
+  ]), /visitor journey/);
+  await assert.rejects(check([complete[0], complete[1], { ...complete[1], data: { content: "Looks good" } }, complete[2]]), /visitor journey/);
 });
 
 test("a coordinator claim, a different digest or a revise verdict never counts as independent approval", async () => {

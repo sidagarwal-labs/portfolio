@@ -274,6 +274,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
           {pilot && !paused && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
           {scheduled && !unverified && <>
+            {project.learning?.goal && <p className="factory-decision"><strong>Primary goal:</strong> {project.learning.goal}</p>}
             <p className="factory-muted">Each hour, the factory checks the queue and budget. The explorer compares user journeys and ranks fixes, new capabilities and redesigns for this site.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
               {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. A verified rejection goes back to the builder, with one follow-up run if needed."

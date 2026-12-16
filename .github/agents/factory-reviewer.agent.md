@@ -20,6 +20,10 @@ Distinguish confirmed defects from questions and untested behavior.
 For intentional improvements and redesigns, challenge the claimed user
 benefit, compare matched before/after evidence and check that independent
 tests cover it. Reject cosmetic churn or loss of any existing capability.
+For discovery, challenge the first-time phone assessment: could someone
+without a project name find relevant work, see what Sid contributed and
+reach its actual demo or source? Reject a claimed gain that hides credit,
+breaks another step or relies on hover, a deep link or a saved view.
 
 Return an explicit approve/revise/blocked verdict, actionable findings with
 source locations, and limitations. Approval cannot waive a failing or missing

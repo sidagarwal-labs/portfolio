@@ -150,6 +150,15 @@ steps:
       await writeFile("/tmp/gh-aw/portfolio-repair.json", process.env.REPAIR, { flag: "wx" });
       JS
 post-steps:
+  - name: Require the explorer's first-time phone visitor assessment
+    if: >-
+      success() && steps.redact_secrets.outcome == 'success' &&
+      (inputs.mode == '' || inputs.mode == 'investigate') && inputs.issue == '' && inputs.repair == ''
+    run: |
+      node --input-type=module <<'JS'
+      const { session, verifyVisitorJourney } = await import(`${process.env.RUNNER_TEMP}/factory-checkpoint/factory-delivery-evidence.mjs`);
+      await verifyVisitorJourney(await session("/tmp/gh-aw"));
+      JS
   - name: Check for an unfinished automatic repair
     id: checkpoint
     if: >-
@@ -312,6 +321,24 @@ Requested mode: `${{ github.event.inputs.mode }}` (empty means `investigate`).
 Selected issue: `${{ github.event.inputs.issue }}` (empty means discovery).
 Controller return: `${{ github.event.inputs.repair }}` (when present this takes priority over discovery).
 
+## Primary Portfolio goal
+
+**Can a first-time visitor find a relevant project, understand my contribution
+and reach the demo or source easily on a phone?** "My" means Sid's.
+
+Start every discovery and read-only website review with this journey, before
+rotating topics or looking at alternate views. Follow the first-visit protocol
+in docs/design-engineering.md. Start from `/` in fresh phone sessions at
+390x844 and 320x640, without saved state, a forced view or a deep link. Pick
+a visitor interest before choosing a project. Use visible touch controls;
+record the cues, scrolling, taps, detours, visible evidence of Sid's role and
+the actual demo or source target. Identify missing or blocked evidence.
+Never invent a contribution, change authored claims or treat a link as
+proof that a person understood the work.
+
+This is not a second assignment. For a selected issue, returned repair or
+approved preview, stay on that task and check this journey only if affected.
+
 ## Returned repair
 
 When a controller return is present, work ONLY on that previously rejected
@@ -376,7 +403,8 @@ If the mode is `review`, follow the Trust and scope rules below, but perform onl
 this assessment and then stop. The repair backlog remains intact; this mode
 cannot publish issues or PRs, select a repair, or change the checkout.
 
-- Use the browser to inspect https://agarwal-labs.com/ on desktop and phone.
+- Use the browser to inspect https://agarwal-labs.com/ on phone first, then desktop.
+  Lead the report with the primary journey, even when no change is needed.
   Explore the main views and representative navigation, keyboard, layout,
   loading/error, and accessibility behavior. Do not submit forms or download
   model weights. Distinguish a failed external service or sandbox restriction
@@ -497,9 +525,11 @@ the host checks that the application checkout remains unchanged.
    Repeating it in the same sandbox is not proof that users see it. Do not change
    CSS, tests, font configuration, or proxy settings to hide the discrepancy;
    report an environment blocker if you cannot establish a product defect.
-3. Use the prepared Playwright tool to explore up to three related user journeys on the public site
-   and its local build. For discovery read `/tmp/gh-aw/portfolio-learning.json`.
-   Start with its suggested focus and intent (improvement or repair). Use the recent merged/resolved IDs to locate
+3. For discovery read `/tmp/gh-aw/portfolio-learning.json`. Use Playwright to
+   assess its primary goal on the public site and local build first. Explore
+   up to two adjacent journeys. The suggested focus and intent (improvement
+   or repair) are secondary, never a substitute for the phone check.
+   Use the recent merged/resolved IDs to locate
    existing regression tests and exercise an adjacent uncovered case. Do not
    reopen declined work or repeat a proposal without new evidence. Describe how
    a past result informed this cycle, including on noop. For a controller return,
@@ -521,12 +551,15 @@ the host checks that the application checkout remains unchanged.
    proxy topology. If that topology is unavailable, report the blocker rather
    than changing proxy settings. The test suite uses its own server on 4175;
    never reuse it for exploration.
-5. On discovery, give `factory-explorer` your observations and the learning
-   brief. Have it rank up to three opportunities by user value, evidence,
-   feasibility and regression risk. Select at most ONE coherent change: a
+5. On every discovery, give `factory-explorer` the phone observations and
+   learning brief. Require one completed explorer report with plain `Find:`,
+   `Contribution:` and `Destination:` lines, including when recommending
+   no change. Rank up to three opportunities by their effect on that journey,
+   evidence, feasibility and regression risk. Select at most ONE coherent change: a
    reproduced defect, a missing capability or a redesign with a measurable
    improvement. An improvement slot should actively seek a better experience,
-   not just hunt for a bug. A serious defect can take priority. Record the
+   not just hunt for a bug. Explain any higher-priority defect or why an
+   adjacent opportunity matters more when the journey already works. Record the
    user task, route, viewport, observed baseline, expected result, acceptance
    checks and why this choice beats the alternatives. Do not call an
    intentional improvement a bug. If no useful testable change fits, use noop.
@@ -611,6 +644,9 @@ Before editing, apply docs/design-engineering.md to the selected change:
    tests; use the appropriate level and deterministic inputs/fixtures. New files
    keep the accepted baseline tests immutable. Run the new regression
    against the unchanged implementation and record its actual failing assertion.
+   For changes affecting the primary journey, repeat the same visitor task
+   on the candidate at both phone sizes. Test the affected step and protect
+   the rest of the path. Give the reviewer the matched before/after evidence.
    For redesigns, measure a user outcome such as steps to reach content,
    discoverability, keyboard path or responsive legibility. Assert it against
    the old UI too; a missing selector timeout, a screenshot or a style constant
@@ -657,6 +693,10 @@ Before editing, apply docs/design-engineering.md to the selected change:
 
 Emit either ONE draft pull request, ONE actionable finding issue, or noop.
 Do not emit both an issue and a PR for the same run.
+Every discovery result, even noop, must answer the primary question. Include
+the visitor need, project, three observations, friction or uncertainty, and
+how that evidence informed the decision. For a change, compare before and
+after. Separate live observations, local tests and unverified destinations.
 Use upload_artifact once for supporting screenshots when applicable; reference
 the artifact name and this run's URL in the proposal. Screenshots are evidence,
 not source changes: never include them in the PR patch. A staged upload request

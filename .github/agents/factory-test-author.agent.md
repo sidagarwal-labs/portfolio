@@ -25,6 +25,9 @@ An assertion must demonstrate the defect or measurable unmet user need on the ba
 missing imports, crashes, and navigation timeouts are not substitutes.
 For a redesign, exercise the existing journey and measure the intended
 improvement rather than asserting a new class, pixel value or DOM structure.
+For project discovery, start from `/` in a clean phone context. Check visible
+evidence of Sid's work and the actual demo or repository destination, not just
+an accessible name. Intercept external navigation; do not rely on live services.
 
 Return the test files, intended assertions, assumptions, and cases not covered.
 Do not claim execution: the coordinator and independent CI execute the tests.

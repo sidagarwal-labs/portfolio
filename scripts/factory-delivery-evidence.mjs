@@ -39,7 +39,7 @@ export async function session(root) {
   return records(path.join(sessions, dirs[0].name, "events.jsonl"));
 }
 
-// Use the reviewer's own final message, never a verdict copied into the PR by the coordinator.
+// Use specialists' own final messages, never a report copied by the coordinator.
 async function* specialistResults(events, prefix = "factory-") {
   const agents = new Map();
   let shutdown = false;
@@ -54,7 +54,7 @@ async function* specialistResults(events, prefix = "factory-") {
     }
     const agent = agents.get(agentId);
     if (!agent) continue;
-    if (type === "assistant.message" && agent.role === "factory-reviewer") agent.message = data.content;
+    if (type === "assistant.message" && ["factory-reviewer", "factory-explorer"].includes(agent.role)) agent.message = data.content;
     if (type !== "subagent.completed") continue;
     if (agent.done || agent.name !== data.agentName || agent.call !== data.toolCallId) throw new Error("Mismatched specialist completion.");
     agent.done = true;
@@ -66,10 +66,20 @@ async function* specialistResults(events, prefix = "factory-") {
       }
       yield { role: agent.role, verdict: verdict[1], digest: verdict[2], message: agent.message };
     } else {
-      yield { role: agent.role };
+      yield { role: agent.role, message: agent.message };
     }
   }
   if (!shutdown || [...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
+}
+
+export async function verifyVisitorJourney(events) {
+  for await (const { role, message } of specialistResults(events)) {
+    if (role !== "factory-explorer" || typeof message !== "string") continue;
+    const lines = message.split(/\r?\n/).map((line) => line.trim());
+    const answered = (label) => lines.some((line) => line.startsWith(label) && line.slice(label.length).trim());
+    if (["Find:", "Contribution:", "Destination:"].every(answered)) return;
+  }
+  throw new Error("Missing first-time visitor journey: the explorer must report Find, Contribution and Destination.");
 }
 
 export async function verifySpecialists(events, digest, prefix, requireExplorer = false) {
