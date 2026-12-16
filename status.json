@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T11:48:58.176Z",
+  "generatedAt": "2026-12-16T11:50:20.241Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -72,7 +72,7 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-16T11:48:08Z",
-      "updatedAt": "2026-12-16T11:48:16Z",
+      "updatedAt": "2026-12-16T11:49:14Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -86,10 +86,17 @@
         {
           "id": 153392921342,
           "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153393525243,
+          "name": "queue",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Check daily workflow token guardrail"
+            "Enforce shared paid admission"
           ]
         }
       ]
@@ -1985,7 +1992,7 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-16T11:48:08Z",
-          "updatedAt": "2026-12-16T11:48:16Z",
+          "updatedAt": "2026-12-16T11:49:14Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -1999,10 +2006,17 @@
             {
               "id": 153392921342,
               "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153393525243,
+              "name": "queue",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Check daily workflow token guardrail"
+                "Enforce shared paid admission"
               ]
             }
           ]
@@ -3822,7 +3836,7 @@
       },
       "delivery": {
         "number": 197,
-        "state": "approval",
+        "state": "review-needed",
         "runId": 49785131179
       },
       "learning": {
@@ -3987,7 +4001,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T11:49:18.538Z",
+        "checkedAt": "2026-12-16T11:50:41.611Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
