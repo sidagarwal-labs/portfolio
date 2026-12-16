@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T06:30:47.912Z",
+  "generatedAt": "2026-12-16T06:46:02.777Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,28 +39,53 @@
     ]
   },
   "budget": {
-    "knownCredits": 2648.96508,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 3454.72551,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 192,
+      "title": "[factory] Show the first row of apps on short phone home screens",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 49730970092,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T05:59:54Z",
-      "updatedAt": "2026-12-16T06:01:00Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T06:38:54Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 743.62421,
+      "detectionCredits": 62.13622,
+      "knownCredits": 805.76043,
+      "credits": 805.76043,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 106,
+          "credits": 666.15624
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 62.13622
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 36,
+          "credits": 77.46797
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153196765667,
@@ -79,11 +104,30 @@
         {
           "id": 153197267655,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 153213929924,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153214562331,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153214789177,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -1470,28 +1514,53 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 2648.96508,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 3454.72551,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 192,
+          "title": "[factory] Show the first row of apps on short phone home screens",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 49730970092,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T05:59:54Z",
-          "updatedAt": "2026-12-16T06:01:00Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T06:38:54Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 743.62421,
+          "detectionCredits": 62.13622,
+          "knownCredits": 805.76043,
+          "credits": 805.76043,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 106,
+              "credits": 666.15624
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 62.13622
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 36,
+              "credits": 77.46797
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153196765667,
@@ -1510,11 +1579,30 @@
             {
               "id": 153197267655,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 153213929924,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153214562331,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153214789177,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -2899,7 +2987,12 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 192,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 189,
@@ -2941,7 +3034,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49730970092,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -2993,7 +3086,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T06:30:57.246Z",
+        "checkedAt": "2026-12-16T06:46:13.488Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
