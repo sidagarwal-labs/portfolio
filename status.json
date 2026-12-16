@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T05:14:37.450Z",
+  "generatedAt": "2026-12-16T05:22:06.928Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 2436.97619,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,6 +57,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 49724728881,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T05:14:14Z",
+      "updatedAt": "2026-12-16T05:15:24Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153176440814,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153176655023,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153176940467,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Execute GitHub Copilot CLI"
+          ]
+        }
+      ]
+    },
     {
       "id": 49705880964,
       "attempt": 1,
@@ -1361,8 +1402,8 @@
       },
       "budget": {
         "knownCredits": 2436.97619,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1378,6 +1419,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 49724728881,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T05:14:14Z",
+          "updatedAt": "2026-12-16T05:15:24Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153176440814,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153176655023,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153176940467,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Execute GitHub Copilot CLI"
+              ]
+            }
+          ]
+        },
         {
           "id": 49705880964,
           "attempt": 1,
@@ -2632,9 +2714,13 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
+        "focus": "mobile layout",
         "intent": "improve",
         "outcomes": [
+          {
+            "number": 189,
+            "outcome": "merged"
+          },
           {
             "number": 186,
             "outcome": "resolved"
@@ -2677,15 +2763,15 @@
       "flow": {
         "tickets": [
           {
-            "number": 189,
-            "stage": "held"
-          },
-          {
             "number": 185,
             "stage": "held"
           }
         ],
         "changes": [
+          {
+            "number": 189,
+            "stage": "unconfirmed"
+          },
           {
             "number": 182,
             "stage": "deployed",
@@ -2717,8 +2803,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49705880964,
-          "stage": "incomplete"
+          "runId": 49724728881,
+          "stage": "working"
         }
       }
     },
@@ -2770,7 +2856,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T05:14:45.381Z",
+        "checkedAt": "2026-12-16T05:22:14.840Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
