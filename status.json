@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T19:57:34.462Z",
+  "generatedAt": "2026-12-16T20:12:56.379Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,12 +40,75 @@
   },
   "budget": {
     "knownCredits": 8204.57919,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 49890711586,
+      "attempt": 1,
+      "noChange": true,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T19:56:58Z",
+      "updatedAt": "2026-12-16T20:11:57Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153750665664,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153751046313,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153751774423,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153760598272,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153761639326,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153761931137,
+          "name": "conclusion",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Generate usage activity summary and unified session"
+          ]
+        }
+      ]
+    },
     {
       "id": 49881200379,
       "attempt": 1,
@@ -2405,12 +2468,75 @@
       },
       "budget": {
         "knownCredits": 8204.57919,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 49890711586,
+          "attempt": 1,
+          "noChange": true,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T19:56:58Z",
+          "updatedAt": "2026-12-16T20:11:57Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153750665664,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153751046313,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153751774423,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153760598272,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153761639326,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153761931137,
+              "name": "conclusion",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Generate usage activity summary and unified session"
+              ]
+            }
+          ]
+        },
         {
           "id": 49881200379,
           "attempt": 1,
@@ -4830,8 +4956,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 49881200379,
-          "stage": "no-op"
+          "runId": 49890711586,
+          "stage": "working"
         }
       }
     },
@@ -4883,7 +5009,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T19:57:43.642Z",
+        "checkedAt": "2026-12-16T20:13:06.723Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
