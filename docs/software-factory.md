@@ -464,8 +464,10 @@ not the proposed patch, and:
    24 files or 262,144 bytes.
 2. Copies only newly added regression files/helpers onto a clean baseline
    worktree, installs that baseline's locked dependencies, builds it, and
-   requires a genuine failing assertion. Missing imports, infrastructure
-   failures, and navigation timeouts do not qualify.
+   requires a genuine failing assertion. The guard removes terminal formatting
+   from Playwright messages before checking assertions or returning feedback.
+   It never edits the original report. Missing imports, navigation timeouts
+   and mixed assertion/infrastructure failures do not qualify.
 3. Runs the full candidate suites. The JSON-report check requires every new
    regression file to execute and every reported test to actually pass.
    Skips/fixmes, expected failures, retries/flakes, and empty reports cannot
