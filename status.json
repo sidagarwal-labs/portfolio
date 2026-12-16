@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T13:37:11.673Z",
+  "generatedAt": "2026-12-16T13:52:24.899Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,12 +39,17 @@
     ]
   },
   "budget": {
-    "knownCredits": 5870.16449,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 6524.51636,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 199,
+      "title": "[factory] Sid Search: tapping a \"Try searching\" chip on a phone leaves its results off-screen",
+      "kind": "issues"
+    },
     {
       "number": 198,
       "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
@@ -72,16 +77,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T13:06:22Z",
-      "updatedAt": "2026-12-16T13:07:54Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T13:42:31Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 601.08041,
+      "detectionCredits": 53.27146,
+      "knownCredits": 654.35187,
+      "credits": 654.35187,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 81,
+          "credits": 542.0165399999998
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 53.27146
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 30,
+          "credits": 59.063869999999994
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153441864800,
@@ -100,11 +124,30 @@
         {
           "id": 153442835976,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 153464727851,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153465587877,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153465781472,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -2045,12 +2088,17 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 5870.16449,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 6524.51636,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 199,
+          "title": "[factory] Sid Search: tapping a \"Try searching\" chip on a phone leaves its results off-screen",
+          "kind": "issues"
+        },
         {
           "number": 198,
           "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
@@ -2078,16 +2126,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T13:06:22Z",
-          "updatedAt": "2026-12-16T13:07:54Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T13:42:31Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 601.08041,
+          "detectionCredits": 53.27146,
+          "knownCredits": 654.35187,
+          "credits": 654.35187,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 81,
+              "credits": 542.0165399999998
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 53.27146
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 30,
+              "credits": 59.063869999999994
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153441864800,
@@ -2106,11 +2173,30 @@
             {
               "id": 153442835976,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 153464727851,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153465587877,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153465781472,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -4060,6 +4146,10 @@
       "flow": {
         "tickets": [
           {
+            "number": 199,
+            "stage": "finding"
+          },
+          {
             "number": 198,
             "stage": "finding"
           },
@@ -4127,7 +4217,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49803620908,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -4179,7 +4269,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T13:37:28.214Z",
+        "checkedAt": "2026-12-16T13:52:43.012Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
