@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T21:44:06.164Z",
+  "generatedAt": "2026-12-16T21:45:18.781Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 9284.39829,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,25 +57,58 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-16T21:12:27Z",
-      "updatedAt": "2026-12-16T21:43:24Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T21:44:08Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153828263268,
           "name": "activation",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Check daily workflow token guardrail"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153828729016,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 153828820557,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153828822765,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153828824448,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 153828824833,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
         }
       ]
     },
@@ -2597,8 +2630,8 @@
       },
       "budget": {
         "knownCredits": 9284.39829,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -2614,25 +2647,58 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-16T21:12:27Z",
-          "updatedAt": "2026-12-16T21:43:24Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T21:44:08Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153828263268,
               "name": "activation",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Check daily workflow token guardrail"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153828729016,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 153828820557,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153828822765,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153828824448,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 153828824833,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
             }
           ]
         },
@@ -5224,8 +5290,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 49906094670,
-          "stage": "working"
+          "runId": 49903144629,
+          "stage": "idle"
         }
       }
     },
@@ -5277,7 +5343,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T21:44:16.875Z",
+        "checkedAt": "2026-12-16T21:45:29.294Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
