@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T04:13:43.322Z",
+  "generatedAt": "2026-12-16T04:24:16.895Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,13 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 186,
-      "title": "[factory] Show local model training and experiments in the LLM research room",
-      "kind": "issues"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 49705880964,
@@ -844,13 +838,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 186,
-          "title": "[factory] Show local model training and experiments in the LLM research room",
-          "kind": "issues"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 49705880964,
@@ -1590,9 +1578,13 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "navigation",
-        "intent": "repair",
+        "focus": "storage and reload",
+        "intent": "improve",
         "outcomes": [
+          {
+            "number": 186,
+            "outcome": "resolved"
+          },
           {
             "number": 183,
             "outcome": "resolved"
@@ -1676,7 +1668,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T04:13:44.278Z",
+        "checkedAt": "2026-12-16T04:24:18.754Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
