@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T17:10:28.472Z",
+  "generatedAt": "2026-12-16T17:12:08.591Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -4662,6 +4662,18 @@
         "intent": "improve",
         "outcomes": [
           {
+            "number": 200,
+            "outcome": "merged"
+          },
+          {
+            "number": 204,
+            "outcome": "merged"
+          },
+          {
+            "number": 199,
+            "outcome": "resolved"
+          },
+          {
             "number": 192,
             "outcome": "merged"
           },
@@ -4698,43 +4710,16 @@
           {
             "number": 182,
             "outcome": "merged"
-          },
-          {
-            "number": 175,
-            "outcome": "resolved"
-          },
-          {
-            "number": 169,
-            "outcome": "merged"
-          },
-          {
-            "number": 158,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
         "tickets": [
           {
-            "number": 204,
-            "stage": "awaiting-ci",
-            "runId": 49853608084
-          },
-          {
             "number": 201,
             "stage": "claimed",
             "runId": 49848820374,
             "claimMinutes": 40
-          },
-          {
-            "number": 200,
-            "stage": "investigate",
-            "runId": 49815484678
-          },
-          {
-            "number": 199,
-            "stage": "investigate",
-            "runId": 49803620908
           },
           {
             "number": 198,
@@ -4748,6 +4733,14 @@
           }
         ],
         "changes": [
+          {
+            "number": 200,
+            "stage": "unconfirmed"
+          },
+          {
+            "number": 204,
+            "stage": "unconfirmed"
+          },
           {
             "number": 192,
             "stage": "unconfirmed"
@@ -4786,23 +4779,6 @@
             "credits": 1444.16,
             "source": 49678381362,
             "ticket": 175
-          },
-          {
-            "number": 169,
-            "stage": "deployed",
-            "deployment": 49615402347,
-            "claimMinutes": null,
-            "deliveryMinutes": 1045,
-            "credits": 514.5,
-            "source": 49435110717
-          },
-          {
-            "number": 158,
-            "stage": "deployed",
-            "deployment": 49033389888,
-            "claimMinutes": null,
-            "deliveryMinutes": 14,
-            "credits": null
           }
         ],
         "checkpoints": [],
@@ -4861,7 +4837,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T17:10:44.233Z",
+        "checkedAt": "2026-12-16T17:12:23.120Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
