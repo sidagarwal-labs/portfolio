@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
@@ -51,6 +51,22 @@ function FactoryPage() {
   const reducedMotion = usePrefersReducedMotion();
   const [clock, setClock] = useState(Date.now);
   const request = useRef<AbortController>();
+
+  // The standalone ticker can grow a horizontal scrollbar. Embedded windows omit it.
+  useLayoutEffect(() => {
+    const ticker = document.querySelector(".market-bar");
+    if (!ticker) return;
+    const style = document.documentElement.style;
+    const measure = () => style.setProperty("--factory-dock-offset", `${Math.ceil(ticker.getBoundingClientRect().height)}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(ticker, { box: "border-box" });
+    return () => {
+      observer.disconnect();
+      style.removeProperty("--factory-dock-offset");
+    };
+  }, []);
+
   const refresh = useCallback(async () => {
     request.current?.abort();
     const controller = new AbortController();
