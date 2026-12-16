@@ -1,5 +1,5 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
-import { Folder } from "lucide-react";
+import { Fragment, useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { ExternalLink, Folder } from "lucide-react";
 import { apps, type AppId } from "./apps";
 import { folderTrail, isFolder, useFolderOrganization, type EntryId, type FolderId } from "./folderOrganization";
 import { useFolderDrag } from "./FolderDrag";
@@ -7,13 +7,18 @@ import { FolderMenuButton, FolderNameEditor, useFolderActions } from "./FolderAc
 import { useActivationFocus } from "./useActivationFocus";
 import type { OsActions } from "./types";
 
-export default function FolderContents({ folderId, actions }: { folderId: FolderId; actions: OsActions }) {
+function hostOf(href: string) {
+  return new URL(href).hostname.replace(/^www\./, "");
+}
+
+export default function FolderContents({ folderId, actions, phone = false }: { folderId: FolderId; actions: OsActions; phone?: boolean }) {
   const { organization } = useFolderOrganization();
   const { create } = useFolderActions();
   const { startDrag, consumeClick, clipboard, cutEntries, pasteEntries, handleKeys } = useFolderDrag();
   const folder = organization.folders[folderId];
   const [selected, setSelected] = useState<EntryId[]>([]);
   const [selecting, setSelecting] = useState(false);
+  const uid = useId();
   const ref = useRef<HTMLDivElement>(null);
   useActivationFocus(ref);
 
@@ -67,9 +72,13 @@ export default function FolderContents({ folderId, actions }: { folderId: Folder
           const label = childFolder ? organization.folders[id].name : def.label;
           const description = childFolder ? `${organization.folders[id].items.length} items` : def.blurb;
           const isSelected = selected.includes(id);
+          const host = phone && !childFolder && def.kind === "link" ? hostOf(def.href) : "";
+          const descId = `${uid}-${id}-desc`;
+          const hostId = `${uid}-${id}-host`;
+          const describedBy = host ? `${descId} ${hostId}` : descId;
           return (
-            <li key={id} className="os-folder__item">
-              <button type="button" className={`os-icon${isSelected ? " is-selected" : ""}${clipboard.includes(id) ? " is-cut" : ""}`} data-entry-id={id} data-folder-drop={childFolder ? id : undefined} aria-label={label} aria-description={description} aria-pressed={isSelected} title={description} onPointerDown={(event) => {
+            <li key={id} className={`os-folder__item${childFolder ? " os-folder__item--folder" : ""}`}>
+              <button type="button" className={`os-icon${isSelected ? " is-selected" : ""}${clipboard.includes(id) ? " is-cut" : ""}`} data-entry-id={id} data-folder-drop={childFolder ? id : undefined} aria-label={label} aria-description={phone ? undefined : description} aria-describedby={phone ? describedBy : undefined} aria-pressed={isSelected} title={phone ? undefined : description} onPointerDown={(event) => {
                 if (event.pointerType === "touch" && !selecting) return;
                 const group = selected.includes(id) ? selected : [id];
                 startDrag(event, group, () => setSelected(group));
@@ -83,7 +92,13 @@ export default function FolderContents({ folderId, actions }: { folderId: Folder
                 }
               }}>
                 <span className="os-icon__tile" style={{ "--tint": def.tint } as CSSProperties} aria-hidden="true"><Icon size={24} strokeWidth={1.8} /></span>
-                <span className="os-icon__label">{label}</span>
+                {phone ? (
+                  <span className="os-folder__text">
+                    <span className="os-icon__label">{label}</span>
+                    <span className="os-folder__desc" id={descId}>{description}</span>
+                    {host && <span className="os-folder__host" id={hostId}><ExternalLink size={12} strokeWidth={2} aria-hidden="true" />{host}</span>}
+                  </span>
+                ) : <span className="os-icon__label">{label}</span>}
               </button>
               {childFolder && <><FolderNameEditor id={id} scope={folderId} /><FolderMenuButton id={id} scope={folderId} /></>}
             </li>
