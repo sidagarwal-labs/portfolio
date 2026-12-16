@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T13:52:24.899Z",
+  "generatedAt": "2026-12-16T14:08:00.248Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 6524.51636,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -72,6 +72,33 @@
     }
   ],
   "runs": [
+    {
+      "id": 49815484678,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-16T14:07:10Z",
+      "updatedAt": "2026-12-16T14:07:10Z",
+      "status": "queued",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 153483529709,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Setup Scripts"
+          ]
+        }
+      ]
+    },
     {
       "id": 49803620908,
       "attempt": 1,
@@ -2089,8 +2116,8 @@
       },
       "budget": {
         "knownCredits": 6524.51636,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -2121,6 +2148,33 @@
         }
       ],
       "runs": [
+        {
+          "id": 49815484678,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-16T14:07:10Z",
+          "updatedAt": "2026-12-16T14:07:10Z",
+          "status": "queued",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 153483529709,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Setup Scripts"
+              ]
+            }
+          ]
+        },
         {
           "id": 49803620908,
           "attempt": 1,
@@ -4216,8 +4270,8 @@
         "checkpoints": [],
         "duplicateCI": 3,
         "last": {
-          "runId": 49803620908,
-          "stage": "idle"
+          "runId": 49815484678,
+          "stage": "working"
         }
       }
     },
@@ -4269,7 +4323,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T13:52:43.012Z",
+        "checkedAt": "2026-12-16T14:08:21.582Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
