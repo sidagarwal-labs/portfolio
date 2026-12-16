@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T17:26:56.654Z",
+  "generatedAt": "2026-12-16T17:28:54.883Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,23 +46,8 @@
   },
   "backlog": [
     {
-      "number": 205,
-      "title": "[factory] Finish the arXiv role statement and keep keyboard retry focus visible",
-      "kind": "pull"
-    },
-    {
       "number": 201,
       "title": "[factory] Keep the room grid steady when opening Details",
-      "kind": "issues"
-    },
-    {
-      "number": 198,
-      "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
-      "kind": "issues"
-    },
-    {
-      "number": 194,
-      "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
       "kind": "issues"
     }
   ],
@@ -2408,23 +2393,8 @@
       },
       "backlog": [
         {
-          "number": 205,
-          "title": "[factory] Finish the arXiv role statement and keep keyboard retry focus visible",
-          "kind": "pull"
-        },
-        {
           "number": 201,
           "title": "[factory] Keep the room grid steady when opening Details",
-          "kind": "issues"
-        },
-        {
-          "number": 198,
-          "title": "[factory] arXiv Search live panel: keyboard \"Try again\" drops focus to body; candidate fix lacks a visible focus indicator",
-          "kind": "issues"
-        },
-        {
-          "number": 194,
-          "title": "[factory] arXiv Search Overview never says what Sid built; the role-line repair was rejected because its dark-mode regression times out in",
           "kind": "issues"
         }
       ],
@@ -4718,16 +4688,16 @@
         "intent": "improve",
         "outcomes": [
           {
+            "number": 205,
+            "outcome": "merged"
+          },
+          {
             "number": 198,
             "outcome": "resolved"
           },
           {
             "number": 194,
             "outcome": "resolved"
-          },
-          {
-            "number": 205,
-            "outcome": "merged"
           },
           {
             "number": 200,
@@ -4780,7 +4750,11 @@
         "changes": [
           {
             "number": 205,
-            "stage": "unconfirmed"
+            "stage": "deployed",
+            "deployment": 49859183712,
+            "claimMinutes": null,
+            "deliveryMinutes": 14,
+            "credits": null
           },
           {
             "number": 200,
@@ -4880,7 +4854,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T17:27:05.385Z",
+        "checkedAt": "2026-12-16T17:29:05.335Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
