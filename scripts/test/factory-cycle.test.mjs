@@ -352,7 +352,8 @@ test("supervised proposals distinguish current native CI from sign-off, failures
   github.rest.pulls.get = () => ({ data: pr });
   github.rest.pulls.listFiles = () => {};
   github.paginate = (method) => method === github.rest.pulls.listFiles ? [{ filename: "src/features/views/os/AppBody.tsx" }]
-    : [current, { ...current, id: 60, head_sha: "b".repeat(40), conclusion: "failure", status: "completed" }];
+    : [{ ...current, id: 60, conclusion: "failure", status: "completed" }, current,
+        { ...current, id: 62, head_sha: "b".repeat(40), conclusion: "failure", status: "completed" }];
   const ticket = async () => (await portfolioFlow(github, { runs: [] }, [pr], [], now)).tickets[0];
   assert.deepEqual(await ticket(), { number: 189, stage: "awaiting-ci", runId: 61 });
   current.status = "completed";

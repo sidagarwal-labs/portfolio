@@ -103,14 +103,15 @@ async function deployedChange(github, pr, source, runs, costs, deployments) {
 
 function supervisedStatus(pr, native) {
   const number = pr.number;
-  const current = native.filter((run) => run.event === "pull_request" && run.path === `.github/workflows/${validation}` &&
+  const [current] = native.filter((run) => run.event === "pull_request" && run.path === `.github/workflows/${validation}` &&
     run.repository?.full_name === repository && run.head_repository?.full_name === repository &&
-    run.head_sha === pr.head.sha && run.head_branch === pr.head.ref && run.pull_requests?.some((ref) => ref.number === number));
-  if (!current.length || native.length >= 1000) return { number, stage: "supervised" };
-  const failed = current.find((run) => run.status === "completed" && run.conclusion !== "success");
-  if (failed) return { number, stage: "investigate", runId: failed.id };
-  const pending = current.find((run) => run.status !== "completed");
-  return pending ? { number, stage: "awaiting-ci", runId: pending.id } : { number, stage: "sign-off", runId: current[0].id };
+    run.head_sha === pr.head.sha && run.head_branch === pr.head.ref && run.pull_requests?.some((ref) => ref.number === number))
+    .sort((a, b) => b.id - a.id);
+  if (!current || native.length >= 1000) return { number, stage: "supervised" };
+  // A reopened supervisor PR can have a new run on the same commit. This is
+  // presentation only; automatic delivery still checks every relevant run.
+  const stage = current.status !== "completed" ? "awaiting-ci" : current.conclusion === "success" ? "sign-off" : "investigate";
+  return { number, stage, runId: current.id };
 }
 
 async function ticketStatus(github, item, items, runs, checks, native, now) {
