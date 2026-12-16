@@ -30,6 +30,8 @@
 /* Hero and headline numbers */
 .ax-hero { display: grid; gap: 10px; }
 .ax-hero h3 { font-size: 21px; line-height: 1.25; }
+.ax-role { max-width: 72ch; font-size: 13px; line-height: 1.4; }
+.ax-role__label { color: var(--ax-stage1); font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .ax-lede { max-width: 72ch; color: #3b4250; font-size: 14.5px; }
 .ax-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
@@ -119,6 +121,13 @@
 .ax-live__note { margin: 0; padding: 6px 12px; border-bottom: 1px solid #e3e6ea; background: #eef6f1; color: #2c4a3c; font-size: 12.5px; line-height: 1.4; }
 .os--retro .ax-live__note { border-bottom-color: #808080; background: #ffffe1; color: #000; }
 .ax-live__stage { position: relative; flex: 1 1 auto; min-height: 0; background: #fff; }
+/* The stage's own outline is painted under its positioned frame/cover children, so draw the indicator on a
+   top-most, non-interactive overlay instead. Two tones keep it visible on light, dark, and Retro surfaces. */
+.ax .ax-live__stage[tabindex]:focus-visible { outline: none; }
+.ax-live__stage:focus-visible::after { content: ""; position: absolute; inset: 0; z-index: 10; pointer-events: none; box-sizing: border-box; border: 2px solid #2a4fbf; box-shadow: inset 0 0 0 2px #fff; }
+@media (forced-colors: active) {
+  .ax-live__stage:focus-visible::after { border-color: Highlight; box-shadow: inset 0 0 0 2px Canvas; }
+}
 .ax-live__frame { position: absolute; inset: 0; }
 /* Clicks inside the cross-origin site never reach Lab OS, so an inactive window's site is covered until focused. */
 .ax-live__shield { position: absolute; inset: 0; }
@@ -145,6 +154,9 @@
   .ax-tab { flex: 1 1 0; }
   .ax-overview { gap: 22px; padding: 16px 14px 24px; }
   .ax-hero h3 { font-size: 19px; }
+  .ax-hero { gap: 8px; }
+  .ax-role { font-size: 12.5px; line-height: 1.35; }
+  .ax-actions { margin-top: 0; }
   .ax-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .ax-stat--wide, .ax-stat:last-child { grid-column: 1 / -1; }
   .ax-stat__value { font-size: 21px; }
