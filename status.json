@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T00:25:37.333Z",
+  "generatedAt": "2026-12-16T00:40:50.788Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -57,7 +57,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-15T23:54:54Z",
-      "updatedAt": "2026-12-15T23:56:58Z",
+      "updatedAt": "2026-12-16T00:40:07Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -85,10 +85,17 @@
         {
           "id": 153021865459,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153045782993,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Download container images"
           ]
         }
       ]
@@ -808,7 +815,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-15T23:54:54Z",
-          "updatedAt": "2026-12-15T23:56:58Z",
+          "updatedAt": "2026-12-16T00:40:07Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -836,10 +843,17 @@
             {
               "id": 153021865459,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153045782993,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Download container images"
               ]
             }
           ]
@@ -1567,7 +1581,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T00:25:39.942Z",
+        "checkedAt": "2026-12-16T00:40:53.163Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
