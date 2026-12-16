@@ -29,7 +29,7 @@
 
 :root[data-theme="dark"] .os :is(
   .os-icon__blurb, .os-loading, .os-note__links, .os-set__hint, .os-set-wall__suits, .os-set-view__about, .os-set__specs dt,
-  .os-folder-manager__hint, .os-folder-empty, .os-folder-menu kbd, .os-recycle-bin small, .os-menu__who span,
+  .os-folder-manager__hint, .os-folder-empty, .os-folder__desc, .os-folder__host, .os-folder-menu kbd, .os-recycle-bin small, .os-menu__who span,
   .os-menu__where, .os-widget__who span, .os-fb__label span, .os-fb__count, .os-fb__hint
 ) { color: var(--cp-text-soft); }
 

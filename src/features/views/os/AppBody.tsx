@@ -168,7 +168,7 @@ type AppBodyProps = {
   actions: OsActions;
 };
 
-function AppBody({ id, app, folderId, src, target, active, actions }: AppBodyProps) {
+function AppBody({ id, app, folderId, src, target, active, phone, actions }: AppBodyProps) {
   const def = apps[app];
   const frameRef = useCallback((frame: HTMLIFrameElement | null) => actions.registerFrame(id, frame), [actions, id]);
 
@@ -177,7 +177,7 @@ function AppBody({ id, app, folderId, src, target, active, actions }: AppBodyPro
   }
   if (def.kind === "pdf") return <ResumeViewer />;
   if (def.kind === "note") return <Readme actions={actions} />;
-  if (def.kind === "folder") return <FolderContents folderId={folderId ?? app} actions={actions} />;
+  if (def.kind === "folder") return <FolderContents folderId={folderId ?? app} actions={actions} phone={phone} />;
   if (def.kind === "link") return null;
   if (def.kind === "app") {
     const Native = nativeApps[app as keyof typeof nativeApps];
