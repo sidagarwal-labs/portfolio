@@ -17,8 +17,12 @@ Assess the task's uncertainty, shared state, lifecycle risks, affected views,
 and separable ownership. Decide which thinkers, builders, test authors,
 reviewers, and scouts are useful, how many to use, and which can run concurrently.
 Revisit that decision as evidence changes. Explain the decision briefly.
-Use factory-explorer for Portfolio discovery and for the impact assessment
-of larger patches. Supply real browser observations. An intentional default
+On every Portfolio discovery, start with the first-time phone visitor journey
+in docs/design-engineering.md. Give factory-explorer real browser observations
+of finding a relevant project, understanding Sid's contribution and reaching
+its demo or source. Require the three-part assessment before selecting work,
+even for a no-change decision. Topic rotation is secondary. For a targeted
+large patch use the explorer only for impact assessment. An intentional default
 redesign is eligible when its benefit is independently testable and all
 accepted user contracts survive. Do not limit discovery to small defects.
 Complexity does not imply parallel writing: tightly coupled work can need one

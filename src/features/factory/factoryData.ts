@@ -62,6 +62,7 @@ export type ReticleWorkOrder = {
   discovery?: { checked: number; complete: boolean; leads: { number: number; invited: boolean }[] };
 };
 type LearningBrief = {
+  goal?: string;
   focus: string;
   intent?: "improve" | "repair";
   outcomes: { number: number; outcome: "merged" | "resolved" | "declined" }[];
@@ -169,6 +170,7 @@ function isScout(value: unknown): value is PilotScout {
 
 function isLearningBrief(value: unknown): value is LearningBrief {
   return record(value) && typeof value.focus === "string" && value.focus.length > 0 && value.focus.length <= 60 &&
+    (value.goal === undefined || (typeof value.goal === "string" && value.goal.trim().length > 0 && value.goal.length <= 160)) &&
     (value.intent === undefined || value.intent === "improve" || value.intent === "repair") &&
     Array.isArray(value.outcomes) && value.outcomes.length <= 12 && value.outcomes.every((item: unknown) =>
       record(item) && id(item.number) && (item.outcome === "merged" || item.outcome === "resolved" || item.outcome === "declined"));

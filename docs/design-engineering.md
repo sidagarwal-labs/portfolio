@@ -16,6 +16,35 @@ steps, a legible phone layout or access to previously hidden information.
 Compare the same task and viewports before and after. A new selector, a new
 color or a personal preference alone is not an acceptance criterion.
 
+## First-time phone visitor
+
+**Can a first-time visitor find a relevant project, understand my contribution
+and reach the demo or source easily on a phone?**
+
+Start discovery with a need, not a project name. For example, someone wants
+to see how Sid evaluates search results. Open `/` in fresh touch sessions at
+390x844 and 320x640. Use the default experience, not a saved layout, a view
+parameter, a section link or a preselected app. Follow the cues a visitor can
+actually see. Assess three things separately:
+
+- **Find:** Which project fits the need? Record the first useful cue, what
+  required scrolling, taps and any wrong turns. Auto-scrolling to a test
+  locator does not demonstrate discoverability.
+- **Contribution:** What did Sid personally build, improve or maintain?
+  Cite readable, supported copy and preserve collaborator credit. A title,
+  hover hint or screen-reader description alone is not visible touch guidance.
+  If the answer is unclear, say so. Never fill a gap with a new factual claim.
+- **Destination:** Follow the visible action to its intended demo **or** source.
+  Check the actual project URL or in-app destination. Distinguish a verified
+  link target from a remote service that was unavailable or not tested.
+
+Prefer the change that removes the clearest obstacle to this journey. Compare
+the same task before and after, including the other two steps. Fewer taps are
+not a win if a visitor loses context or accessibility. Browser observations
+show what information is available, not what a human understood. A serious
+defect can take priority; explain why. Do not force a redesign when the evidence
+supports a smaller improvement or no change.
+
 ## Maintain the design system
 
 | Concern | Source of truth | Rule |

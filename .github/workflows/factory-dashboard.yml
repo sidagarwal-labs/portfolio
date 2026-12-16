@@ -58,7 +58,7 @@ jobs:
             }
             const root = require('node:url').pathToFileURL(process.cwd());
             const { portfolioQueue, readLearningBrief } = await import(`${root}/scripts/factory-cycle.mjs`);
-            const { focus, intent, outcomes } = await readLearningBrief(github);
+            const { goal, focus, intent, outcomes } = await readLearningBrief(github);
             const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
             if (portfolio.policy.autoMerge) {
@@ -71,7 +71,7 @@ jobs:
               if (delivery && (!repair || !['findings', 'held'].includes(delivery.status.state))) portfolio.delivery = delivery.status;
             }
             portfolio.learning = {
-              focus, intent, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
+              goal, focus, intent, outcomes: outcomes.map(({ number, outcome }) => ({ number, outcome }))
             };
             const reticle = snapshot.projects.find(project => project.id === 'reticle');
             if (reticle.policy.recurring) {

@@ -69,6 +69,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
   return decideFactoryAdmission({ mode, issue, publish, items });
 }
 
+const visitorGoal = "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?";
 const topics = [
   ["keyboard and focus", /\b(keyboard|focus|tab|escape)\b/i],
   ["navigation", /\b(nav|navigation|link|back|history|route)\b/i],
@@ -109,7 +110,8 @@ export async function readLearningBrief(github, now = Date.now()) {
   const cost = (area) => outcomes.reduce((sum, item) =>
     sum + (item.areas.includes(area) ? (item.outcome === "declined" ? 3 : 1) : 0), 0);
   const intent = slot % 4 < 2 ? "improve" : "repair";
-  return { intent, focus: slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0], outcomes };
+  const focus = slot % 2 ? areas[0] : areas.sort((a, b) => cost(a) - cost(b))[0];
+  return { goal: visitorGoal, intent, focus, outcomes };
 }
 
 export async function requestMissedSlot(github, now = Date.now(), autoMerge = false) {

@@ -10,6 +10,7 @@ API subscription. The website itself is unchanged by installing the factory.
 manual run / opt-in hourly schedule
   -> trusted backlog and spending checks
   -> host browser diagnostics + unchanged view tests (before AI)
+  -> first visit on a phone: find relevant work, understand Sid's role, open demo or source
   -> product explorer ranks opportunities, coordinator selects ONE outcome
        thinkers / scouts / isolated builders / independent test authors
        <-> evidence, design decisions, tests, and independent reviewers
@@ -46,17 +47,25 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   do not authorize a second paid run. Keep the [slot offset](../scripts/factory-cycle.mjs)
   aligned with the compiled schedule. Recovery uses dispatch, so the shared
   queue check, not gh-aw's native daily guard, is mandatory.
+- **First visit:** every discovery brief carries the same [primary question](design-engineering.md#first-time-phone-visitor).
+  The coordinator tries the journey on a phone before exploring other topics.
+  The explorer reports `Find:`, `Contribution:` and `Destination:` with
+  observations or specific gaps. The host checks for all three in one
+  completed explorer's final response, even for a no-change decision. It
+  checks reporting, not whether the site passed. Independent tests and review
+  challenge the evidence. A hold or targeted return does not start discovery.
 - **Feedback:** the controller selects up to twelve recent closed Portfolio
-  factory items authored by the owner or Actions. It passes only IDs, outcomes
-  and recognized topic names to the coordinator, not issue text. The brief
+  factory items authored by the owner or Actions. It passes only their IDs,
+  outcomes and recognized topics to the coordinator, not issue text. The brief
   alternates pairs of improvement and repair slots. The explorer compares
   up to three user journeys, including promising adjacent opportunities.
   The focus and intent are suggestions, not permission to ignore a
   serious defect or change unrelated areas in one patch. Alternate
   slots favor areas with fewer recent resolutions and penalize declined
   proposals; a full rotation prevents starvation. The agent must use prior
-  regressions and avoid repeating rejected proposals. The dashboard shows
-  this suggestion, not an assignment. This is feedback through GitHub history
+  regressions and avoid repeating rejected proposals. The Portfolio room
+  separates the primary goal from the rotating suggestion and live assignments.
+  This is feedback through GitHub history
   and tests, not model retraining or self-editing permissions.
 - **Draft CI:** after successful Portfolio execution, a new same-repository
   bot draft linked to that run can trigger `Test portfolio` on trusted `main`.

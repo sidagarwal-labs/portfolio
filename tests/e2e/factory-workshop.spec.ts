@@ -312,13 +312,24 @@ test("Reticle waits for assignment without prompting for a command or showing an
 });
 
 test("learning shows reviewed evidence as a suggestion, never a live assignment", async ({ page }) => {
-  const learning = { focus: "mobile layout", intent: "improve", outcomes: [{ number: 158, outcome: "merged" }] };
-  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning }] } }));
+  const goal = "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?";
+  const learning = { goal, focus: "mobile layout", intent: "improve", outcomes: [{ number: 158, outcome: "merged" }] };
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning }, pilot] } }));
   const project = await openPortfolio(page);
+  await expect(project).toContainText(goal);
   await expect(project).toContainText("Suggested focus: mobile layout");
   await expect(project).toContainText("Explore a new capability or redesign");
   await expect(project.getByRole("link", { name: "#158" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/158");
   await expect(page.getByRole("region", { name: "Active work" })).not.toContainText("mobile layout");
+  await expect(page.locator(".factory-project").filter({ hasText: pilot.name })).not.toContainText(goal);
+  const repair = { reason: "finding", evaluation: 22, state: "queued" };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [{ ...portfolio, learning, repair, policy: { ...policy, autoMerge: true } }] } }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(project).toContainText("Repair queued");
+  await expect(project).not.toContainText("Suggested focus");
+  await expect(project).toContainText(goal);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
 
 test("idle workers take breaks without typing, with a pause button and reduced-motion support", async ({ page }) => {

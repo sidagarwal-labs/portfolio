@@ -212,6 +212,9 @@ test("reviewed outcomes shift the next focus without importing arbitrary text or
   assert.ok(briefs.some((brief, index) => brief.focus !== empty[index].focus));
   assert.equal(new Set(briefs.map((brief) => brief.focus)).size, 6);
   assert.deepEqual(new Set(briefs.map((brief) => brief.intent)), new Set(["improve", "repair"]));
+  const goals = new Set([...briefs, ...empty].map((brief) => brief.goal));
+  assert.equal(goals.size, 1, "past decisions and slot rotation must not replace the primary goal");
+  assert.match(briefs[0].goal, /first-time visitor.*project.*contribution.*demo or source.*phone/i);
   assert.equal(JSON.stringify(briefs).includes("DO_NOT_COPY"), false);
 });
 
