@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T06:00:42.266Z",
+  "generatedAt": "2026-12-16T06:01:39.632Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -51,7 +51,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T05:59:54Z",
-      "updatedAt": "2026-12-16T05:59:59Z",
+      "updatedAt": "2026-12-16T06:01:00Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -72,10 +72,17 @@
         {
           "id": 153196910441,
           "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153197267655,
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Check the factory backlog"
+            "Install the test suite's Chromium"
           ]
         }
       ]
@@ -1475,7 +1482,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T05:59:54Z",
-          "updatedAt": "2026-12-16T05:59:59Z",
+          "updatedAt": "2026-12-16T06:01:00Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -1496,10 +1503,17 @@
             {
               "id": 153196910441,
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153197267655,
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Check the factory backlog"
+                "Install the test suite's Chromium"
               ]
             }
           ]
@@ -2979,7 +2993,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T06:00:51.015Z",
+        "checkedAt": "2026-12-16T06:01:48.641Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
