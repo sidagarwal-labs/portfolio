@@ -1,7 +1,8 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
 import { factoryRepository, isResearchSignal, researchSignalUrl, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom, { ResearchStation } from "./FactoryRoom";
+import { useRoomReader } from "./useRoomReader";
 
 type Props = {
   project: FactoryProjectSnapshot;
@@ -202,6 +203,40 @@ const researchStates = {
   experimenting: ["Experimenting locally", "Running a local experiment outside the training phase."]
 };
 
+function RoomShell({ name, roomNumber, mode, activity, state, scene, plates, caption, children }: {
+  name: string; roomNumber: number; mode: string; activity: string; state: ReactNode; scene: ReactNode;
+  plates: ReactNode; caption: ReactNode; children: ReactNode;
+}) {
+  const { room, onToggle, close, switchRoom } = useRoomReader();
+  const number = String(roomNumber).padStart(2, "0");
+  return (
+    <details className="factory-project live-card" data-mode={mode} name="factory-room" ref={room} onToggle={onToggle}>
+      <summary className="factory-project__summary" data-activity={activity}>
+        <span className="factory-project__heading">
+          <span className="factory-project__number" aria-hidden="true">{number}</span>
+          <strong>{name}</strong>
+          {state}
+        </span>
+        {scene}
+        <span className="factory-project__plates">{plates}</span>
+        <span className="factory-project__caption">
+          <span>{caption}</span>
+          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
+        </span>
+      </summary>
+      <div className="factory-project__body" role="region" aria-label={`${name} details`}>
+        <div className="factory-project__reader">
+          <span id={`room-reader-${number}`}>Room {number} · {name}</span>
+          <button type="button" data-room-step="-1" onClick={() => switchRoom(-1)} aria-label="Previous room" aria-describedby={`room-reader-${number}`}><ChevronLeft size={18} aria-hidden="true" /></button>
+          <button type="button" data-room-step="1" onClick={() => switchRoom(1)} aria-label="Next room" aria-describedby={`room-reader-${number}`}><ChevronRight size={18} aria-hidden="true" /></button>
+          <button type="button" onClick={close} aria-label={`Close ${name} details`}>Close</button>
+        </div>
+        {children}
+      </div>
+    </details>
+  );
+}
+
 export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Props, "roomNumber" | "unverified" | "now"> & { order: ResearchOrder }) {
   const repo = `https://github.com/${order.repository}`;
   const [report, setReport] = useState<ResearchSignal | "invalid" | null>(null);
@@ -248,24 +283,12 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
     : observation && observation.phase !== "unreported" && expires && expires > Date.now() ? observation.phase : "idle";
   const [label, caption] = researchStates[activity];
   return (
-    <details className="factory-project live-card" data-mode="local-research">
-      <summary className="factory-project__summary" data-activity={activity}>
-        <span className="factory-project__heading">
-          <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
-          <strong>LLM research</strong>
-          <span className="factory-workshop__state">{label}</span>
-        </span>
-        <ResearchStation />
-        <span className="factory-project__plates">
-          <span><Radar size={14} aria-hidden="true" />Local GPU</span>
-          <span><Inbox size={14} aria-hidden="true" />Order #{order.ticket}</span>
-        </span>
-        <span className="factory-project__caption">
-          <span>{caption}</span>
-          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
-        </span>
-      </summary>
-      <div className="factory-project__body">
+    <RoomShell name="LLM research" roomNumber={roomNumber} mode="local-research" activity={activity}
+      state={<span className="factory-workshop__state">{label}</span>} scene={<ResearchStation />} caption={caption}
+      plates={<>
+        <span><Radar size={14} aria-hidden="true" />Local GPU</span>
+        <span><Inbox size={14} aria-hidden="true" />Order #{order.ticket}</span>
+      </>}>
         <h3>Research cycle</h3>
         <p>How much accuracy can a looped model gain per GPU-hour? Compare models, evaluate them on fresh seeds and use the result to choose the next test.</p>
         <div className="factory-decision">
@@ -275,8 +298,7 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
         </div>
         <p className="factory-muted">One local worker reports only its phase and time. Active reports expire after eight minutes. GitHub does not run training.</p>
-      </div>
-    </details>
+    </RoomShell>
   );
 }
 
@@ -334,27 +356,16 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : "No runs recorded";
 
   return (
-    <details className="factory-project live-card" data-mode={project.mode}>
-      <summary className="factory-project__summary" data-activity={activity}>
-        <span className="factory-project__heading">
-          <span className="factory-project__number" aria-hidden="true">{String(roomNumber).padStart(2, "0")}</span>
-          <strong>{project.name}</strong>
-          <span className="factory-workshop__state" data-pending={activity === "idle" && (queued > 0 || !!repair) && (!pilot || review || scout?.state === "candidate")}>{state}</span>
+    <RoomShell name={project.name} roomNumber={roomNumber} mode={project.mode} activity={activity}
+      state={<span className="factory-workshop__state" data-pending={activity === "idle" && (queued > 0 || !!repair) && (!pilot || review || scout?.state === "candidate")}>{state}</span>}
+      scene={<FactoryRoom night={pilot || staged} />} caption={caption}
+      plates={<>
+        <span>
+          {paused ? <Pause size={14} aria-hidden="true" /> : scheduled ? <Clock3 size={14} aria-hidden="true" /> : scout || order ? <Radar size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
+          {unverified ? "Schedule unknown" : paused ? "On pause" : scheduled ? "Hourly" : order ? "15m watch" : scout ? "Auto scout" : "Manual only"}
         </span>
-        <FactoryRoom night={pilot || staged} />
-        <span className="factory-project__plates">
-          <span>
-            {paused ? <Pause size={14} aria-hidden="true" /> : scheduled ? <Clock3 size={14} aria-hidden="true" /> : scout || order ? <Radar size={14} aria-hidden="true" /> : <MousePointerClick size={14} aria-hidden="true" />}
-            {unverified ? "Schedule unknown" : paused ? "On pause" : scheduled ? "Hourly" : order ? "15m watch" : scout ? "Auto scout" : "Manual only"}
-          </span>
-          <span><Inbox size={14} aria-hidden="true" />{unverified ? "Queue unknown" : queueLabel}</span>
-        </span>
-        <span className="factory-project__caption">
-          <span>{caption}</span>
-          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
-        </span>
-      </summary>
-      <div className="factory-project__body">
+        <span><Inbox size={14} aria-hidden="true" />{unverified ? "Queue unknown" : queueLabel}</span>
+      </>}>
         <section className="factory-workshop" aria-labelledby={`${project.id}-workshop-title`} data-activity={activity}>
           <h3 id={`${project.id}-workshop-title`}>Factory floor</h3>
           <p role="status">
@@ -417,8 +428,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           </ul>
         </section>
         {children}
-      </div>
-    </details>
+    </RoomShell>
   );
 }
 
