@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T05:23:32.128Z",
+  "generatedAt": "2026-12-16T05:27:25.088Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,20 +44,15 @@
     "state": "unknown",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 185,
-      "title": "[aw] Portfolio software factory: reported incomplete result",
-      "kind": "issues"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 49724728881,
       "attempt": 1,
+      "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T05:14:14Z",
-      "updatedAt": "2026-12-16T05:15:24Z",
+      "updatedAt": "2026-12-16T05:26:02Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -85,11 +80,23 @@
         {
           "id": 153176940467,
           "name": "agent",
-          "status": "in_progress",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153181811697,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153182327280,
+          "name": "safe_outputs",
+          "status": "queued",
           "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "currentSteps": []
         }
       ]
     },
@@ -1401,20 +1408,15 @@
         "state": "unknown",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 185,
-          "title": "[aw] Portfolio software factory: reported incomplete result",
-          "kind": "issues"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 49724728881,
           "attempt": 1,
+          "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T05:14:14Z",
-          "updatedAt": "2026-12-16T05:15:24Z",
+          "updatedAt": "2026-12-16T05:26:02Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -1442,11 +1444,23 @@
             {
               "id": 153176940467,
               "name": "agent",
-              "status": "in_progress",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153181811697,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153182327280,
+              "name": "safe_outputs",
+              "status": "queued",
               "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "currentSteps": []
             }
           ]
         },
@@ -2751,12 +2765,7 @@
         ]
       },
       "flow": {
-        "tickets": [
-          {
-            "number": 185,
-            "stage": "held"
-          }
-        ],
+        "tickets": [],
         "changes": [
           {
             "number": 189,
@@ -2850,7 +2859,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T05:23:41.004Z",
+        "checkedAt": "2026-12-16T05:27:33.962Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
