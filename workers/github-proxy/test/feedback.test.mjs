@@ -100,6 +100,7 @@ describe("POST /feedback/v1", () => {
   it("titles issues with fixed display names, falling back to Lab OS", () => {
     const title = (context) => buildIssue({ rating: "up", comment: "", context }).title;
     assert.equal(title({ app: "leaderboards", view: "os" }), "Feedback: 👍 on AI leaderboards");
+    assert.equal(title({ app: "factory", view: "os" }), "Feedback: 👍 on Software factory");
     assert.equal(title({ app: "search" }), "Feedback: 👍 on Sid Search");
     assert.equal(title({ view: "forward" }), "Feedback: 👍 on Forward pass");
     assert.equal(title({ app: "made-up-app", view: "terminal" }), "Feedback: 👍 on Terminal");
