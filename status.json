@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-16T09:18:39.958Z",
+  "generatedAt": "2026-12-16T09:33:54.479Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 4388.00255,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 4609.71689,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -62,16 +62,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-16T09:02:52Z",
-      "updatedAt": "2026-12-16T09:04:33Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-16T09:22:17Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 168.87288,
+      "detectionCredits": 52.84146,
+      "knownCredits": 221.71434,
+      "credits": 221.71434,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 27,
+          "credits": 164.57686000000004
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 52.84146
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 3,
+          "credits": 4.29602
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 153290595820,
@@ -90,11 +109,30 @@
         {
           "id": 153291550327,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153301045302,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153302094389,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 153302253970,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
         }
       ]
     },
@@ -1719,9 +1757,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4388.00255,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 4609.71689,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -1742,16 +1780,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-16T09:02:52Z",
-          "updatedAt": "2026-12-16T09:04:33Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-16T09:22:17Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 168.87288,
+          "detectionCredits": 52.84146,
+          "knownCredits": 221.71434,
+          "credits": 221.71434,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 27,
+              "credits": 164.57686000000004
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 52.84146
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 3,
+              "credits": 4.29602
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 153290595820,
@@ -1770,11 +1827,30 @@
             {
               "id": 153291550327,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153301045302,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153302094389,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 153302253970,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
             }
           ]
         },
@@ -3351,7 +3427,7 @@
       "repair": {
         "reason": "revise",
         "evaluation": 49749169096,
-        "state": "requested",
+        "state": "stopped",
         "attempt": 49759498725
       },
       "learning": {
@@ -3454,7 +3530,7 @@
         "duplicateCI": 3,
         "last": {
           "runId": 49759498725,
-          "stage": "working"
+          "stage": "incomplete"
         }
       }
     },
@@ -3506,7 +3582,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-16T09:18:51.646Z",
+        "checkedAt": "2026-12-16T09:34:06.571Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
