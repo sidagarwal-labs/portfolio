@@ -92,6 +92,7 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   project-specific approval rules or start a paid Portfolio investigation.
 - **LLM research:** [work order #177](factory-projects/looped-compute-budget.md)
   uses the dashboard heartbeat to signal eligibility to a local GPU worker.
+  Only fresh, separately published local observations indicate activity.
   It is not an Actions runner, a Portfolio repair or a hosted agent job.
 
 The workflow source is

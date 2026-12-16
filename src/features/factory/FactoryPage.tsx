@@ -179,7 +179,7 @@ function FactoryPage() {
             </FactoryWorkshop>
           ))}
           {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
-            roomNumber={projectSnapshots.length + 1} unverified={unverified} />}
+            roomNumber={projectSnapshots.length + 1} unverified={unverified} now={clock} />}
         </div>}
       </section>
 

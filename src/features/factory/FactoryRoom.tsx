@@ -142,6 +142,45 @@ function Desk({ night, right }: { night: boolean; right: boolean }) {
   );
 }
 
+export function ResearchStation() {
+  return (
+    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#272d47" d="M0 0h200v94H0z" />
+      <path fill="#394160" d="M3 4h194v76H3z" />
+      <path stroke="#465176" d="M5 14h190M5 47h190M13 5v57M71 5v57M129 5v57M187 5v57" />
+      <path fill="#131933" d="M26 0h2v7h-2zM114 0h2v7h-2zM21 6h100v5H21zM7 67h186v7H7zM15 74h9v17h-9zM176 74h9v17h-9z" />
+      <path fill="#f4d4a0" d="M24 8h94v2H24zM7 66h186v2H7z" />
+      <path fill="#7573a0" d="M7 68h186v3H7zM15 75h5v16h-5zM176 75h5v16h-5zM59 55h20v8H59zM49 62h40v3H49z" />
+      <path fill="#171e36" d="M14 16h110v43H14zM50 63h39v2H50zM38 69h63v3H38zM0 90h200v4H0z" />
+      <path fill="#242f46" d="M18 20h102v34H18z" />
+      <path fill="#b0aaca" d="M14 16h110v1H14zM37 66h65v3H37zM108 66h7v3h-7zM60 56h17v1H60z" />
+      <g className="factory-research__network">
+        <path fill="none" stroke="currentColor" d="m27 31 20-6 22 24 22-24 20 12-20 12-22-24-22 24-20-18 20 6h44l20 0M27 44l20-19 22 12 22 12M27 44l20 5 22-12 22-12" />
+        {[27, 47, 69, 91, 111].map((x, column) => (
+          <g key={x} fill={column % 2 ? "#edacff" : "currentColor"} stroke="#222a44">
+            {(column === 0 ? [31, 44] : column === 4 ? [37] : [25, 37, 49]).map((y) => (
+              <rect key={y} x={x - 3} y={y - 3} width="6" height="6" />
+            ))}
+          </g>
+        ))}
+      </g>
+      <g className="factory-research__gpu">
+        <path fill="#151a31" d="M132 11h54v55h-54z" />
+        <path fill="#747aa6" d="M134 12h50v2h-50zM134 15h2v47h-2zM137 17h39v21h-39zM137 41h39v19h-39z" />
+        <path fill="#353c5c" d="M138 18h37v19h-37zM138 42h37v17h-37zM178 21h5v39h-5z" />
+        {[147, 165].map((x) => <g key={x} transform={`translate(${x} 50)`}>
+          <path fill="#171c31" d="M-7-4h3v-3h8v3h3v8H4v3h-8V4h-3z" />
+          <path fill="currentColor" d="M-2-5h4v4h3v3H1v3h-3V1h-3v-3h3z" />
+          <path fill="#29304a" d="M-1-1h2v2h-2z" />
+        </g>)}
+        <path fill="currentColor" d="M142 22h13v11h-13zM160 22h3v10h-3zM166 22h3v10h-3zM179 16h3v3h-3zM140 61h33v1h-33z" />
+        <path fill="#262941" d="M144 24h9v7h-9z" />
+      </g>
+      <path fill="none" stroke="#1e2237" strokeWidth="2" d="M81 77v5h63v-5M19 85h162" />
+    </svg>
+  );
+}
+
 export default function FactoryRoom({ night }: { night: boolean }) {
   const wall = useId();
   return (

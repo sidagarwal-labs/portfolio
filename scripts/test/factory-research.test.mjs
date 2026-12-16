@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projectCatalog, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+import { researchSignal } from "../factory-research.mjs";
 
 const catalog = await projectCatalog();
 const owner = "sidagarwal-labs";
@@ -39,4 +40,20 @@ test("local work is held on disable, closure, untrusted ownership, PRs or ambigu
     { labels: item.labels.slice(1) }, { labels: [...item.labels, { name: "hold" }] },
     { labels: [...item.labels, { name: "factory-project:portfolio" }] }
   ]) assert.equal(snapshot([{ ...item, ...change }]).localResearch.enabled, false);
+});
+
+test("registered local pipelines report only a recent observed phase and timestamp, never a waiting supervisor or device data", () => {
+  const now = Date.parse("2026-12-16T01:00:00Z");
+  const stamp = new Date(now - 60_000).toISOString();
+  const trial = { starting: false, validation_step: 100, steps: 500, history: [{ time: stamp, step: 100 }] };
+  const pipeline = { name: "exp12", status: "running", updated: stamp, active: [trial] };
+  const sample = (...pipelines) => researchSignal({ now: new Date(now).toISOString(), pipelines, gpu: "private", root: "private" }, now);
+  const waiting = { ...pipeline, name: "campaign", status: "waiting", active: [] };
+  assert.deepEqual(sample(waiting, pipeline), { phase: "training", reportedAt: stamp });
+  assert.deepEqual(sample({ ...pipeline, active: [] }), { phase: "experimenting", reportedAt: stamp });
+  assert.equal(sample(waiting, { ...pipeline, status: "done" }).phase, "stopped");
+  assert.equal(sample({ ...pipeline, updated: new Date(now - 9 * 60_000).toISOString() }), null);
+  assert.equal(sample({ ...pipeline, name: "other" }), null);
+  assert.equal(sample({ ...pipeline, updated: new Date(now + 60_000).toISOString() }), null);
+  assert.throws(() => researchSignal({ now: stamp, pipelines: null }, now), /local dashboard/);
 });
