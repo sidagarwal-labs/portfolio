@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T16:04:21.037Z",
+  "generatedAt": "2026-12-17T16:13:59.989Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 2852.16,
+    "knownCredits": 2616.71567,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
@@ -93,7 +93,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Compare view baseline outside the agent sandbox"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -134,7 +134,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Start MCP Gateway"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -2992,7 +2992,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 2852.16,
+        "knownCredits": 2616.71567,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
@@ -3046,7 +3046,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Compare view baseline outside the agent sandbox"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -3087,7 +3087,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Start MCP Gateway"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -6078,7 +6078,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T16:04:35.270Z",
+        "checkedAt": "2026-12-17T16:14:14.480Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
