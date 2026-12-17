@@ -210,6 +210,17 @@ and `repair=<PR number>-<head SHA>-<SHA-256 of exact PR body>`. Leave issue,
 order and peer empty. One attempt per head in the seven-day history; a body
 edit does not authorize a duplicate. No parallel or auto-publication lane.
 
+After integrating a staged correction, an unresolved GitHub app finding on
+the **new head** can go back to the hosted factory on the same PR. Reproduce the
+finding, convert the PR back to draft and pin the updated supervisor brief
+as above. A multi-commit draft must descend from the previous assignment's
+input and match that assignment's successful supervised artifact for this PR
+byte-for-byte, including all carried tests. The queue verifies the app
+summary and inline finding, checks for holds, and compares the entire PR
+from its merge base, not just the last commit. An unrelated main update is
+allowed only if the canonical patch reproduces unchanged. Missing evidence
+or an expired proposal stops the return before paid admission.
+
 The host checks the draft identity, ancestry, scope and other contracts
 before shared paid admission. The worker receives the canonical proposal and
 bounded feedback, freezes the tests on resume and returns a changed patch

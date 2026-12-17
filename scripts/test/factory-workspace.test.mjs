@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
 import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
-import { inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { inspectFactoryPatch, inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
@@ -659,6 +659,43 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   assert.throws(() => createReviewPatch(next.repository, next.workRoot), /Accepted regression was changed/);
   next.git("add", helper);
   assert.throws(() => verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim()), /frozen/);
+});
+
+test("a reviewed draft return restores the whole staged patch on newer main, never just the last commit", (t) => {
+  const f = fixture(t);
+  const commit = (message) => {
+    f.git("add", ".");
+    f.git("commit", "-qm", `${message}\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`);
+    return f.git("rev-parse", "HEAD").trim();
+  };
+  const originalBase = f.git("rev-parse", "HEAD").trim();
+  f.write(f.repository, "src/one.ts", "export const one = 3;\n");
+  f.write(f.repository, "tests/e2e/first.spec.ts", "// frozen\n");
+  const first = commit("Recovered draft");
+  f.write(f.repository, "src/one.ts", "export const one = 4;\n");
+  f.write(f.repository, "tests/e2e/second.spec.ts", "// new regression\n");
+  const revision = commit("Integrated correction");
+  f.git("update-ref", "refs/pull/218/head", revision);
+  const digest = (base) => inspectFactoryPatch({ repository: f.repository, base, head: revision }).patchDigest;
+  f.git("switch", "--detach", originalBase);
+  f.write(f.repository, "src/two.ts", "export const two = 22;\n");
+  const base = commit("Unrelated update");
+  const checkout = path.join(f.workRoot, "shallow");
+  f.git("clone", "-q", "--no-local", "--depth=1", f.repository, checkout);
+  const cli = new URL("../factory-delivery-evidence.mjs", import.meta.url);
+  const run = (stagedDigest) => {
+    const repair = { reason: "supervised", number: 218, branch: "topic", revision, base, originalBase, stagedDigest };
+    return spawnSync(process.execPath, ["--input-type=module", "-e",
+      `import { prepareReturn } from "${cli}"; await prepareReturn(${JSON.stringify(repair)}, ${JSON.stringify(f.workRoot)}, { brief: true });`
+    ], { cwd: checkout, encoding: "utf8" });
+  };
+  assert.match(run().stderr, /rejected proposal changed/);
+  assert.match(run(digest(first)).stderr, /complete PR differs/);
+  const returned = run(digest(originalBase));
+  assert.equal(returned.status, 0, returned.stderr);
+  const receipt = JSON.parse(readFileSync(path.join(f.workRoot, "repair.json"), "utf8"));
+  assert.equal(receipt.digest, digest(originalBase));
+  assert.deepEqual(receipt.regressions, ["tests/e2e/first.spec.ts", "tests/e2e/second.spec.ts"]);
 });
 
 test("only the supervisor-pinned, same-author correction of a new timed-out test can be carried forward", async (t) => {
