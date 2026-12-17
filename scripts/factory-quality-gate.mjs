@@ -310,7 +310,7 @@ export function checkedResult(status, report, files, phase) {
   return { phase, status, ...evidence, failures };
 }
 
-function withBaseline(repository, base, tests, check) {
+function withBaseline(repository, base, tests, check, proposed) {
   const temporary = mkdtempSync(path.join(os.tmpdir(), "portfolio-regression-"));
   const checkout = path.join(temporary, "baseline");
   let created = false;
@@ -323,7 +323,8 @@ function withBaseline(repository, base, tests, check) {
       }
       const destination = path.join(checkout, ...file.split("/"));
       mkdirSync(path.dirname(destination), { recursive: true });
-      copyFileSync(path.join(repository, ...file.split("/")), destination, constants.COPYFILE_EXCL);
+      const source = proposed?.get(file) ?? repository;
+      copyFileSync(path.join(source, ...file.split("/")), destination, constants.COPYFILE_EXCL);
     }
     return check(checkout, temporary);
   } finally {
@@ -332,7 +333,7 @@ function withBaseline(repository, base, tests, check) {
   }
 }
 
-export function focusedCheck({ repository, base, tests, phase, files, workRoot }) {
+export function focusedCheck({ repository, base, tests, phase, files, workRoot, proposed }) {
   if (!process.env.npm_execpath || !["baseline", "candidate"].includes(phase) || !files.length ||
       files.some((file) => !/^tests\/e2e\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/.test(file))) {
     throw new Error("Run the workspace check with a phase and explicit regression specs.");
@@ -353,7 +354,7 @@ export function focusedCheck({ repository, base, tests, phase, files, workRoot }
     } finally {
       unlinkSync(link);
     }
-  });
+  }, proposed);
   if (child.error) throw child.error;
   if (child.signal || !existsSync(report)) {
     throw new Error(`No focused report (exit ${child.status}, signal ${child.signal}): ${child.stdout.slice(-600)} ${child.stderr.slice(-600)}`);

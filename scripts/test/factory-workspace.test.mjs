@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, stageReporter, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageReporter, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -55,6 +55,39 @@ function check(f, phase, ...files) {
     env: { ...process.env, FACTORY_PROJECT: "portfolio", FACTORY_WORK_ROOT: f.workRoot, npm_execpath: path.join(f.workRoot, "probe.cjs") }
   });
 }
+
+test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {
+  const f = fixture(t);
+  const spec = "tests/e2e/frame.spec.ts";
+  const author = f.prepare("frame", "test-author", [spec]);
+  f.write(f.repository, "node_modules/fixture", "locked");
+  f.write(f.workRoot, "probe.cjs", `
+    const fs = require("node:fs");
+    const rootDir = require("node:path").resolve("tests/e2e");
+    const timedOut = fs.readFileSync("${spec}", "utf8").includes("goBack");
+    const result = { status: timedOut ? "timedOut" : "failed", error: { message: "AssertionError: still open" } };
+    const specs = [{ title: "Back", file: "frame.spec.ts", tests: [{ expectedStatus: "passed", status: "unexpected", results: [result] }] }];
+    fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({ config: { rootDir }, suites: [{ specs }], errors: [] }));
+    process.exitCode = 1;
+  `);
+  const integrate = () => integrateWorkspace(f.repository, f.workRoot, "frame", true);
+  const initial = f.git("write-tree");
+  f.write(author.directory, spec, "await page.goBack();\n");
+  assert.match(check(f, "author", "frame").stderr, /timedOut/);
+  assert.throws(integrate, /check author/);
+  assert.equal(f.git("write-tree"), initial);
+  const fixed = "await page.evaluate(() => history.back());\n";
+  f.write(author.directory, spec, fixed);
+  const red = check(f, "author", "frame");
+  assert.equal(red.status, 1);
+  assert.ok(red.stdout, red.stderr);
+  assert.equal(JSON.parse(red.stdout).failingAssertions, 1);
+  f.write(author.directory, spec, "// edited after preview\n");
+  assert.throws(integrate, /check author/);
+  f.write(author.directory, spec, fixed);
+  assert.deepEqual(integrate().integrated, [spec]);
+  assert.throws(() => f.prepare("another", "test-author", [spec]), /frozen/);
+});
 
 test("a late baseline runs all frozen specs and helpers on original source without disturbing the integrated checkout", (t) => {
   const f = fixture(t);
@@ -597,6 +630,65 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   assert.throws(() => createReviewPatch(next.repository, next.workRoot), /Accepted regression was changed/);
   next.git("add", helper);
   assert.throws(() => verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim()), /frozen/);
+});
+
+test("only the supervisor-pinned, same-author correction of a new timed-out test can be carried forward", async (t) => {
+  const { f, base, spec, review, digest } = preparedCandidate(t);
+  const inspect = (file, expected) => inspectReturnPatch({ repository: f.repository, base, file, digest: expected });
+  const prior = inspect(path.join(f.workRoot, `review-${digest}.patch`), digest);
+  const name = "tests/e2e/new.spec.ts";
+  const candidate = (command) => {
+    f.write(f.repository, name, `${command}; verifyHome();\n`);
+    f.write(f.repository, "src/one.ts", "export const one = 5;\n");
+    f.git("add", ".");
+    const diff = f.git("diff", "--cached", "--binary", "--full-index", "--no-renames", base);
+    const revision = createHash("sha256").update(diff).digest("hex");
+    f.write(f.workRoot, `${revision}.patch`, diff);
+    return inspect(path.join(f.workRoot, `${revision}.patch`), revision);
+  };
+  const patch = candidate("waitForNavigation()");
+  const corrected = candidate("back()");
+  const approval = { file: name, revision: patch.patchDigest, digest: corrected.patchDigest };
+  const data = { agentName: "factory-test-author", toolCallId: "author" };
+  const file = review.patchPath;
+  const pathInWriter = `/tmp/gh-aw/worktrees/author/${name}`;
+  const record = (writer = "author", error = "timedOut", verdict = "REVISE") => {
+    const builder = { agentName: "factory-builder", toolCallId: "build" };
+    const reviewer = { agentName: "factory-reviewer", toolCallId: "review" };
+    const entries = [
+      { type: "subagent.started", agentId: "author", data },
+      { type: "tool.execution_start", agentId: "author", data: { toolName: "create", toolCallId: "create", arguments: { path: pathInWriter } } },
+      { type: "tool.execution_complete", agentId: "author", data: { toolCallId: "create", success: true } },
+      { type: "subagent.completed", agentId: "author", data },
+      { type: "tool.execution_start", data: { toolName: "bash", toolCallId: "base", arguments: { command: `npm run factory:workspace -- check baseline ${name}` } } },
+      { type: "tool.execution_complete", data: { toolCallId: "base", result: { content: `Error: Test did not pass cleanly: ${name} (${error}, unexpected)` } } },
+      { type: "subagent.started", agentId: "builder", data: builder },
+      { type: "tool.execution_start", agentId: writer, data: { toolCallId: "edit", toolName: "edit", arguments: {
+        path: pathInWriter, old_str: "waitForNavigation()", new_str: "back()"
+      } } },
+      { type: "tool.execution_complete", agentId: writer, data: { toolCallId: "edit", success: true } },
+      { type: "subagent.completed", agentId: "builder", data: builder },
+      { type: "subagent.started", agentId: "reviewer", data: reviewer },
+      { type: "assistant.message", agentId: "reviewer", data: { content: `FACTORY_REVIEW ${verdict} ${patch.patchDigest}` } },
+      { type: "subagent.completed", agentId: "reviewer", data: reviewer }, { type: "session.shutdown" }
+    ];
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/session/events.jsonl", entries.map((e) => JSON.stringify(e)).join("\n"));
+  };
+  const recover = (change) => recoverProvisionalTest({ base, approval: { ...approval, ...change }, file,
+    root: f.workRoot, checkout: f.repository, patch, prior });
+  record("builder");
+  await assert.rejects(recover(), /independent correction/);
+  record("author", "failed");
+  await assert.rejects(recover(), /timed-out/);
+  record("author", "timedOut", "BLOCKED");
+  await assert.rejects(recover(), /independent rejection/);
+  record();
+  await assert.rejects(recover({ file: spec }), /new provisional/);
+  await assert.rejects(recover({ digest }), /approval/);
+  const before = f.git("write-tree");
+  assert.equal((await recover()).tree, corrected.tree);
+  assert.equal(inspect(file, approval.digest).tree, corrected.tree);
+  assert.equal(f.git("write-tree"), before);
 });
 
 test("binary and oversized writer patches are rejected before touching the candidate", (t) => {

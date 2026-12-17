@@ -214,6 +214,7 @@ test("a refused reservation does not spend a return; a new rejected revision get
   Object.assign(retry, { status: "completed", conclusion: "failure" });
   const correction = await select();
   assert.equal(correction.key, `revise-208-39-39-${next}`);
+  assert.equal(correction.priorRevision, digest);
   assert.equal(correction.attempt, undefined);
   assert.equal(correction.round, 2);
   retained.name = `factory-return-revise-${digest}`;

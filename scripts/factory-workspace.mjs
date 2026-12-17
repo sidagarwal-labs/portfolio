@@ -164,10 +164,38 @@ export function inspectWorkspace(repository, workRoot, id) {
   return { id, role: item.role, directory: item.directory, changedFiles: changed };
 }
 
-export function integrateWorkspace(repository, workRoot, id) {
+const fingerprints = (directory, files) => Object.fromEntries(files.map((file) => [file, fingerprint(directory, file)]));
+
+function previewAuthor(repository, workRoot, id) {
+  return withState(repository, workRoot, (state) => {
+    const { item, changed } = inspectWriter(state, id);
+    if (item.role !== "test-author" || !changed.some((file) => file.endsWith(".spec.ts"))) {
+      throw new Error("Preview a test-author workspace with a new browser regression.");
+    }
+    const proposed = new Map(changed.filter((file) => file.startsWith("tests/e2e/")).map((file) => [file, item.directory]));
+    const tests = new Set([...acceptedTests(state), ...proposed.keys()].filter((file) => file.startsWith("tests/e2e/")));
+    const before = fingerprints(item.directory, changed);
+    // A failed repeat preview cannot leave an older proof behind.
+    if (item.preview) {
+      delete item.preview;
+      writeState(workRoot, state);
+    }
+    const result = focusedCheck({ repository, base: state.base, workRoot, phase: "baseline", proposed, tests,
+      files: [...tests].filter((file) => file.endsWith(".spec.ts")) });
+    item.preview = before;
+    return result;
+  });
+}
+
+export function integrateWorkspace(repository, workRoot, id, requirePreview = false) {
   return withState(repository, workRoot, (state) => {
     const { item, changed } = inspectWriter(state, id);
     if (!changed.length) throw new Error(`Workspace ${id} has no changes to integrate.`);
+    if (state.project !== "reticle" && item.role === "test-author" && (item.preview ||
+        (requirePreview && changed.some((file) => file.endsWith(".spec.ts")))) &&
+        JSON.stringify(item.preview) !== JSON.stringify(fingerprints(item.directory, changed))) {
+      throw new Error(`Preview the exact provisional files with check author ${id} before freezing them.`);
+    }
     git(item.directory, "add", "--all", "--", ...changed);
     const raw = git(item.directory, "diff", "--cached", "--raw", "--no-abbrev", item.snapshot);
     if (raw.split("\n").some((line) => line && !/^:(100644|100755|000000) (100644|100755|000000) /.test(line))) throw new Error("Only regular source/test files may be integrated.");
@@ -179,7 +207,7 @@ export function integrateWorkspace(repository, workRoot, id) {
     execFileSync("git", ["apply", "--index", "--check"], { cwd: state.repository, input: patch, encoding: "utf8" });
     execFileSync("git", ["apply", "--index"], { cwd: state.repository, input: patch, encoding: "utf8" });
     item.status = "integrated";
-    item.accepted = Object.fromEntries(changed.map((file) => [file, fingerprint(state.repository, file)]));
+    item.accepted = fingerprints(state.repository, changed);
     return { id, integrated: changed, patchDigest: digest(patch) };
   });
 }
@@ -248,8 +276,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   else if (command === "resume" && !id && !reticle) result = resumeWorkspace(repository, workRoot);
   else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
-  else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id);
+  else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id, true);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
+  else if (command === "check" && !reticle && id === "author" && role && !files.length) {
+    result = previewAuthor(repository, workRoot, role);
+    process.exitCode = result.status;
+  }
   else if (command === "check" && !reticle) {
     result = withState(repository, workRoot, (state) => focusedCheck({
       repository: state.repository, base: state.base,
@@ -259,6 +291,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     process.exitCode = result.status;
   }
   else if (command === "cleanup" && !role) result = cleanupWorkspaces(repository, workRoot, id);
-  else throw new Error("Use init, resume, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, check <phase> <specs...>, or cleanup [id].");
+  else throw new Error("Use init, resume, prepare <id> <builder|test-author> <files...>, inspect <id>, integrate <id>, review, check author <id>, check <phase> <specs...>, or cleanup [id].");
   console.log(JSON.stringify(result));
 }
