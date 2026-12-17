@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T15:53:22.619Z",
+  "generatedAt": "2026-12-17T15:54:43.383Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 2852.16,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -62,16 +62,16 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-17T15:52:15Z",
-      "updatedAt": "2026-12-17T15:52:19Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-17T15:52:55Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 154447022937,
@@ -2911,8 +2911,8 @@
       },
       "budget": {
         "knownCredits": 2852.16,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -2933,16 +2933,16 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-17T15:52:15Z",
-          "updatedAt": "2026-12-17T15:52:19Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-17T15:52:55Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 154447022937,
@@ -5857,8 +5857,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50093863158,
-          "stage": "working"
+          "runId": 49974724738,
+          "stage": "deployed"
         }
       }
     },
@@ -5910,7 +5910,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T15:53:35.437Z",
+        "checkedAt": "2026-12-17T15:54:55.234Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
