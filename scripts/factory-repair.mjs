@@ -110,9 +110,30 @@ export async function history(github, file, since) {
       seen.add(run.id);
       runs.push(run);
     }
-    if (runs.length === total) return runs;
+    if (runs.length === total) {
+      if (file !== factory) return runs;
+      const attempts = [];
+      for (const run of runs) {
+        if (!await deferredBeforeInference(github, run)) attempts.push(run);
+      }
+      return attempts;
+    }
   }
   throw new Error("Incomplete repair history.");
+}
+
+// Keep the dispatch in slot history and billing, but not in the paid work
+// ledger. Never infer non-execution just from a failed run or a missing cost.
+async function deferredBeforeInference(github, run) {
+  if (run.conclusion !== "failure" || run.event !== "workflow_dispatch" ||
+      !firstAttempt(run, factory, run.head_sha) || !sha.test(run.head_sha) ||
+      !(ticketForRun(run) || run.display_title?.startsWith(prefix))) return false;
+  const jobs = await runJobs(github, run.id);
+  const queue = finishedJob(jobs, "queue", run.head_sha, "failure");
+  return !!queue && step(queue, "Check the factory backlog") &&
+    step(queue, "Enforce shared paid admission", "failure") &&
+    queue.steps.every((s) => s.conclusion !== "failure" || s.name === "Enforce shared paid admission") &&
+    ["agent", "detection"].every((name) => finishedJob(jobs, name, run.head_sha, "skipped"));
 }
 
 function publication(item) {
@@ -251,7 +272,7 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
     if (key && parent !== item.number) continue;
     let result;
     try {
-      result = await repairFor(github, item, items, runs, base, currentId, now);
+      result = await repairFor(github, item, items, runs, base, currentId, now, key);
     } catch (error) {
       if (error instanceof OrderHold) continue;
       throw error;
@@ -271,11 +292,10 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
       .sort((a, b) => b.id - a.id)[0];
     if (prior) ids.push(prior.id);
     for (const id of new Set(ids)) {
-      if (key && id !== Number(key.split("-")[2])) continue;
       const run = runs.find((entry) => entry.id === id);
       if (!run || items.some((entry) => entry.user?.login === bot && publishedBy(entry) === id)) continue;
       try {
-        const result = await repairFor(github, null, items, runs, base, currentId, now, run);
+        const result = await repairFor(github, null, items, runs, base, currentId, now, key, run);
         if (!result || (key && result.key !== key)) continue;
         if (!result.attempt || key) return result;
         spent ??= result;
@@ -287,8 +307,8 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
   return spent;
 }
 
-async function repairFor(github, item, items, runs, base, currentId, now, unpublished) {
-  if (item && (!allowedLabels(item) || !positive(item.number) || item.user?.login !== bot ||
+async function repairFor(github, item, items, runs, base, currentId, now, selectedKey, unpublished) {
+  if (item && (!allowedLabels(item) || item.locked || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
   const source = item && publishedBy(item);
   if (item && !source) return null;
@@ -297,23 +317,61 @@ async function repairFor(github, item, items, runs, base, currentId, now, unpubl
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
   if (item ? !automaticOrigin(run, item, run.head_sha) : !firstAttempt(run, factory, base)) return null;
   const ticket = await verifyTicket(github, run, items, now);
-  const comments = item ? await github.paginate(github.rest.issues.listComments, {
-    ...repo, issue_number: item.number, per_page: 100
-  }) : [];
-  if (comments.some(humanHold)) return null;
-  const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments, run.head_sha) : await unfinished(github, run, item);
-  if (!failure || (!item?.pull_request && failure.reason !== "finding" && run.head_sha !== base)) return null;
-  const number = item?.number ?? 0;
-  const key = `${failure.reason}-${number}-${run.id}-${failure.evaluation}-${failure.revision}`;
-  const attempts = runs.filter((r) => r.display_title === prefix + key && (!currentId || r.id < currentId) &&
-    r.event === "workflow_dispatch" && r.actor?.login === bot);
-  if (attempts.length > 1) throw new Error("Ambiguous repair attempts.");
-  const [attempt] = attempts;
-  // Linking a draft can update the issue timestamp. After admission the run
-  // name already pins its exact title and body; an edit cannot buy a new run.
-  if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
-  return { ...failure, number, source: run.id, base, key, ...(ticket && { ticket }),
-    ...(attempt ? { attempt: attempt.id, stopped: attempt.status === "completed" } : {}) };
+  if (ticket?.reporter) return null;
+  const root = item?.number ?? 0;
+  const finding = item && !item.pull_request ? root : null;
+  const branches = [];
+  const revisions = new Set();
+  let origin = run;
+  let last = null;
+  // Follow the authenticated family forward, never a replacement title in
+  // isolation. Each new leg needs a different, independently rejected input.
+  while (true) {
+    const comments = item ? await github.paginate(github.rest.issues.listComments, {
+      ...repo, issue_number: item.number, per_page: 100
+    }) : [];
+    if (comments.some(humanHold)) return null;
+    const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments, origin.head_sha)
+      : await unfinished(github, origin, item);
+    if (!failure || revisions.has(failure.revision)) return last;
+    if (!item?.pull_request && failure.reason !== "finding" && origin.head_sha !== base) {
+      // A numbered retained patch must still reproduce byte-for-byte on the
+      // descendant in prepareReturn, before paid admission and on attestation.
+      if (!root) return last;
+      const { data } = await github.rest.repos.compareCommits({ ...repo, base: origin.head_sha, head: base, per_page: 1 });
+      if (data.status !== "ahead" || data.merge_base_commit?.sha !== origin.head_sha) return null;
+    }
+    revisions.add(failure.revision);
+    const number = item?.number ?? branches.at(-1)?.number ?? root;
+    if (failure.branch) {
+      if (branches.some((prior) => prior.branch === failure.branch)) return null;
+      branches.push({ number, branch: failure.branch, revision: failure.revision, originalBase: failure.originalBase });
+    }
+    const key = `${failure.reason}-${root}-${origin.id}-${failure.evaluation}-${failure.revision}`;
+    const attempts = runs.filter((r) => r.display_title === prefix + key && (!currentId || r.id < currentId) &&
+      r.event === "workflow_dispatch" && r.actor?.login === bot);
+    if (attempts.length > 1) throw new Error("Ambiguous repair attempts.");
+    const [attempt] = attempts;
+    // Linking a draft can change updated_at, but not the pinned finding digest.
+    if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
+    last = { ...failure, number, source: origin.id, base, key, branches, finding, round: revisions.size,
+      ...(!item?.pull_request && origin.head_sha !== base && { retainedBase: origin.head_sha }),
+      ...(ticket && { ticket }), ...(attempt && { attempt: attempt.id, stopped: attempt.status === "completed" }) };
+    if (!last.stopped || selectedKey === key || attempt.id <= origin.id ||
+        !firstAttempt(attempt, factory, attempt.head_sha) || !sha.test(attempt.head_sha)) return last;
+    const proposals = items.filter((entry) => entry.pull_request && entry.user?.login === bot && publishedBy(entry) === attempt.id);
+    if (proposals.length === 1) {
+      const [proposal] = proposals;
+      if (!allowedLabels(proposal) || proposal.locked || proposal.state !== "open" ||
+          !automaticOrigin(attempt, proposal, attempt.head_sha)) return last;
+      item = proposal;
+    } else if (!proposals.length && attempt.conclusion === "failure") {
+      const agent = finishedJob(await runJobs(github, attempt.id), "agent", attempt.head_sha);
+      if (!agent || !step(agent, "Preserve rejected candidate")) return last;
+      item = null;
+    } else return last;
+    origin = attempt;
+  }
 }
 
 export async function replacementParent(github, run, target, queue) {
@@ -334,11 +392,12 @@ export async function replacementParent(github, run, target, queue) {
 export async function repairStatus(github, items, now = Date.now()) {
   const result = await findRepair(github, items, { now });
   if (!result) return null;
-  const { reason, evaluation, attempt, stopped } = result;
+  const { reason, evaluation, attempt, stopped, round } = result;
+  const status = { reason, evaluation, round };
   const replacement = attempt && items.find((item) => item.pull_request && item.user?.login === bot && publishedBy(item) === attempt);
   if (!replacement) {
-    if (!attempt) return { reason, evaluation, state: "queued" };
-    return { reason, evaluation, state: stopped ? "stopped" : "requested", attempt };
+    if (!attempt) return { ...status, state: "queued" };
+    return { ...status, state: stopped ? "stopped" : "requested", attempt };
   }
   if (!attempt || !replacement.pull_request || replacement.user?.login !== bot || !allowedLabels(replacement) ||
       publishedBy(replacement) !== attempt) return null;
@@ -347,7 +406,7 @@ export async function repairStatus(github, items, now = Date.now()) {
   const checks = (await history(github, validation, pr.created_at))
     .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha));
   const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success");
-  return { reason, evaluation, state: failed ? "stopped" : "proposed", attempt };
+  return { ...status, state: failed ? "stopped" : "proposed", attempt };
 }
 
 function reviewerFinding(comment, head) {

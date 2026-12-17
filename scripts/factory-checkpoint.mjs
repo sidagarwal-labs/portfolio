@@ -56,7 +56,9 @@ export async function loadCheckpoint(github, context, testedTree = null) {
   const parent = await replacementParent(github, run, { source, base, number: 0 });
   const order = await verifyTicket(github, run, items);
   const ticket = order ?? parent?.ticket;
-  const held = items.filter((item) => item.number !== parent?.number && !(ticket && portfolioRoute(item).state === "ready"));
+  if (ticket?.reporter) throw new OrderHold("A staged reporter has no automatic checkpoint.");
+  const held = items.filter((item) => item.number !== parent?.number && !parent?.branches?.some((prior) => prior.number === item.number) &&
+    !(ticket && portfolioRoute(item).state === "ready"));
   const bounds = { ...portfolioConflicts(await withContracts(github, held)), scope: ticket?.scope };
   const root = path.join(process.env.RUNNER_TEMP, "portfolio-checkpoint");
   const download = (name, dir) => execFileSync("gh", ["run", "download", input, "--repo", repository, "-n", name, "--dir", dir]);

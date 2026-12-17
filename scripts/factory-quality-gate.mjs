@@ -23,7 +23,10 @@ export function portfolioRoute(item) {
     return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
   }
   const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
-  const scope = matches.length === 1 && ticketScopes.includes(matches[0][1]) ? matches[0][1] : null;
+  const requested = matches.length === 1 ? matches[0][1] : null;
+  // Reporter proposals share the Factory room's files, but never its publication authority.
+  const reporter = requested === "research-reporter";
+  const scope = reporter ? "factory" : ticketScopes.includes(requested) ? requested : null;
   if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };
   if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
     return { state: "held", scope };
@@ -32,16 +35,24 @@ export function portfolioRoute(item) {
     ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement", "bug"].includes(label))) {
     return { state: "supervised", scope };
   }
-  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope };
+  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope, ...(reporter && { reporter }) };
 }
 
 export function fileContract(file) {
+  if (reporterRole(file)) return "factory";
   const feature = /^src\/features\/([a-z-]+)\//.exec(file)?.[1];
   if (feature === "views") return path.posix.dirname(file).slice("src/features/".length);
   if (feature) return feature;
   // A viewport or test kind (phone, focus, etc.) is not a product contract.
   const prefix = /^tests\/e2e\/([a-z]+)-/.exec(file)?.[1];
   return ticketScopes.includes(prefix) ? prefix : null;
+}
+
+export function reporterRole(file) {
+  if (["scripts/factory-research.mjs", "docs/factory-projects/looped-compute-budget.md",
+    "src/features/factory/factoryData.ts", "src/features/factory/FactoryWorkshop.tsx", "src/features/factory/factory.css"].includes(file)) return "builder";
+  if (/^(?:scripts\/test\/factory-research-[\w-]+\.test\.mjs|tests\/e2e\/factory-research-[\w-]+\.spec\.ts)$/.test(file)) return "test-author";
+  return null;
 }
 
 export class OrderHold extends Error {}
@@ -114,7 +125,7 @@ export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
   return inspectRange(repository, before, after);
 }
 
-function inspectRange(repository, before, after) {
+function inspectRange(repository, before, after, reporter = false) {
   const changes = fields(git(repository, "diff", "--name-status", "-z", "--no-renames", before, after, "--"));
   const changedFiles = [];
   const regressionFiles = [];
@@ -122,7 +133,11 @@ function inspectRange(repository, before, after) {
     const [status, file] = changes.slice(i, i + 2);
     if (!["A", "M", "D", "T"].includes(status) || !file) throw new Error("Unrecognized Git change record.");
     if (file.startsWith("src/content/generated/")) throw new Error(`Generated content is protected: ${file}`);
-    if (file.startsWith("tests/e2e/")) {
+    if (reporter) {
+      const role = reporterRole(file);
+      if (!role || status !== (role === "builder" ? "M" : "A")) throw new Error(`Outside staged research reporter scope: ${file}`);
+      if (file.endsWith(".spec.ts")) regressionFiles.push(file);
+    } else if (file.startsWith("tests/e2e/")) {
       if (status !== "A") throw new Error(`Existing tests and helpers are immutable for factory PRs: ${file}`);
       if (file.endsWith(".spec.ts")) regressionFiles.push(file);
     } else if (!file.startsWith("src/")) {
@@ -137,6 +152,9 @@ function inspectRange(repository, before, after) {
     changedFiles.push(file);
   }
   if (!regressionFiles.length) throw new Error("A factory fix requires at least one new regression .spec.ts file.");
+  if (reporter && (!changedFiles.includes("scripts/factory-research.mjs") || !changedFiles.some((file) => file.endsWith(".test.mjs")))) {
+    throw new Error("A staged reporter change requires the reporter and an independent script regression.");
+  }
   if (changedFiles.length > portfolioLimits.files) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is ${portfolioLimits.files}.`);
   const numstat = git(repository, "diff", "--numstat", "--no-renames", before, after, "--").toString("utf8");
   if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
@@ -156,6 +174,14 @@ export function requireAutomaticScope(patch) {
 // Reconstruct a rejected candidate as Git data only. No checkout of the patch,
 // alternate worktree code, or artifact-supplied script runs on the trusted host.
 export function inspectReturnPatch({ repository, base, file, digest }) {
+  return inspectSavedPatch({ repository, base, file, digest }, false);
+}
+
+export function inspectReporterPatch({ repository, base, file, digest }) {
+  return inspectSavedPatch({ repository, base, file, digest }, true);
+}
+
+function inspectSavedPatch({ repository, base, file, digest }, reporter) {
   const stat = lstatSync(file);
   if (!stat.isFile() || stat.size > portfolioLimits.bytes || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
   const raw = readFileSync(file);
@@ -167,8 +193,8 @@ export function inspectReturnPatch({ repository, base, file, digest }) {
     execFileSync("git", ["read-tree", base], options);
     execFileSync("git", ["apply", "--cached", "--whitespace=nowarn"], { ...options, input: raw });
     const tree = execFileSync("git", ["write-tree"], options).toString("utf8").trim();
-    const patch = inspectRange(repository, base, tree);
-    requireAutomaticScope(patch);
+    const patch = inspectRange(repository, base, tree, reporter);
+    if (!reporter) requireAutomaticScope(patch);
     if (patch.patchDigest !== actual) throw new Error("Repair is not the canonical patch on the selected base.");
     return { ...patch, tree };
   } finally {

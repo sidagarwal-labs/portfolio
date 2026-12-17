@@ -16,7 +16,7 @@ const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.p
 const text = (value, limit = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").slice(0, limit) : "";
 
 // A conservative dispatch check only. The paid queue still rebuilds the complete ledger.
-export async function publishedBudgetReady(github, now, peerId) {
+export async function publishedBudgetReady(github, now, { portfolio = false, peerId } = {}) {
   const [owner, repo] = repository.split("/");
   const { data } = await github.rest.repos.getContent({ owner, repo, ref: "factory-status", path: "status.json" });
   const status = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
@@ -26,7 +26,8 @@ export async function publishedBudgetReady(github, now, peerId) {
   return status.repository === repository && status.version === 1 && age >= 0 && age <= 30 * 60_000 &&
     status.policy?.recurring === true && (reserved || (status.budget?.complete === true && status.budget.state === "below-limit")) &&
     finite(status.budget.knownCredits) && finite(status.policy.dailyLimit) && status.budget.knownCredits < status.policy.dailyLimit &&
-    (!peerId || status.budget.knownCredits + 2 * portfolioReservation(status.policy) <= status.policy.dailyLimit) &&
+    (!portfolio || (finite(status.policy.jobLimit) && finite(status.policy.detectionLimit) &&
+      status.budget.knownCredits + (peerId ? 2 : 1) * portfolioReservation(status.policy) <= status.policy.dailyLimit)) &&
     Array.isArray(status.projects) && projects.length === status.projects.length &&
     projects.every(({ id }) => status.projects.some((p) => p.id === id)) &&
     status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed" ||

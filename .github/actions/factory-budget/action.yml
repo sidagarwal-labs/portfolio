@@ -4,6 +4,10 @@ inputs:
   project:
     description: Exact allowlisted project ID
     required: true
+outputs:
+  paired:
+    description: The primary reserved both Portfolio allowances
+    value: ${{ steps.admit.outputs.paired }}
 runs:
   using: composite
   steps:
@@ -14,6 +18,7 @@ runs:
       shell: bash
       run: gh extension install github/gh-aw --pin v1.4.8
     - name: Enforce fresh combined admission
+      id: admit
       shell: bash
       env:
         FACTORY_PROJECT: ${{ inputs.project }}

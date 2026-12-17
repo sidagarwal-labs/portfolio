@@ -51,11 +51,14 @@ export async function approvedTicket(github, item, now, { claiming = false } = {
   if (!Number.isFinite(approved) || approved > now || (claiming && (now - approved >= 6 * 24 * hour ||
       Date.parse(item.updated_at) !== approved))) return null;
   const digest = createHash("sha256").update(JSON.stringify([item.number, last.id, item.title, item.body])).digest("hex");
-  return { number: item.number, scope: route.scope, key: `${item.number}-${route.scope}-${digest}` };
+  return { number: item.number, scope: route.scope, key: `${item.number}-${route.scope}-${digest}`, ...(route.reporter && { reporter: true }) };
 }
 
 export async function availableTickets(github, items, runs, now, currentId = null) {
-  const claimed = runs.filter((run) => !currentId || run.id < currentId).map(ticketForRun).filter(Boolean);
+  const claimed = runs.filter((run) => !currentId || run.id < currentId)
+    .map((run) => ({ claim: ticketForRun(run), finished: run.status === "completed" }))
+    .filter(({ claim, finished }) => claim && (!finished || items.some((item) => item.number === claim.number)))
+    .map(({ claim }) => claim);
   const ready = [];
   for (const item of [...items].sort((a, b) => a.number - b.number)) {
     const ticket = await approvedTicket(github, item, now, { claiming: true });
@@ -91,7 +94,9 @@ export async function verifyTicket(github, run, items, now = Date.now()) {
 export async function verifyProposalScope(github, run, pr, parent, queue) {
   const items = queue ?? await portfolioQueue(github);
   const ticket = parent?.ticket ?? await verifyTicket(github, run, items);
-  const held = items.filter((item) => item.number !== pr.number && item.number !== parent?.number &&
+  if (ticket?.reporter) throw new OrderHold("The research reporter is staged for supervision only.");
+  const held = items.filter((item) => item.number !== pr.number && !parent?.branches?.some((prior) => prior.number === item.number) &&
+    item.number !== parent?.number &&
     !(ticket && portfolioRoute(item).state === "ready" && portfolioRoute(item).scope === ticket.scope));
   const contracts = await withContracts(github, held);
   const bounds = { ...portfolioConflicts(contracts), scope: ticket?.scope };

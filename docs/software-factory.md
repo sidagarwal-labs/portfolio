@@ -119,7 +119,7 @@ not an unreviewed private agent diary.
 ### Portfolio work orders
 
 Finish first. Each heartbeat reconciles CI, review and delivery regardless of
-the paid slot. Builders get one verified correction first, then the oldest
+the paid slot. Builders get a verified correction first, then the oldest
 eligible owner order, with frozen tests, focused checks, independent review,
 full CI and verified delivery. If none qualifies but any non-parked Portfolio
 `software-factory` issue or PR remains open, **do not discover more work**.
@@ -132,8 +132,9 @@ and deliberately requested read-only assessments remain independent.
 
 `software-factory` is inventory. It is **not** permission to execute issue
 text, and it does not claim a worker. Controller, cross-repository, telemetry,
-shared-contract and existing-test changes stay supervised. For the bounded
-product pilot:
+shared-contract and existing-test changes stay supervised. A narrowly scoped
+reporter proposal can be **built** on Actions, not published by the agent.
+For the bounded product pilot:
 
 1. The owner opens an unassigned, uncommented issue with measurable acceptance
    criteria, `software-factory` and exactly one line such as `Factory scope: writing`.
@@ -148,8 +149,9 @@ product pilot:
    auto-dispatch title binds the issue, scope and approval digest to its
    immutable Actions run ID. Serialized admission uses complete seven-day
    history and the first run ID as the winner. An owner approval lasts six
-   days, permits **one** first attempt, and grants a 90-minute build lease.
-   Expiry releases the lane, not a free retry. Inspect an exhausted attempt
+   days, permits one paid first attempt, and grants a 90-minute build lease.
+   A completed run whose order has closed releases its scope. Lease expiry
+   releases the lane, not a free retry. Inspect an exhausted attempt
    before explicitly renewing the label. Publication must finish within the
    lease; a later CI job rechecks the same order and approval.
 4. Only `src/features/<scope>/` and new `tests/e2e/<scope>-*.ts` are eligible
@@ -163,14 +165,38 @@ product pilot:
 
 One paid team can run while independent CI handles a different candidate.
 Only after that lane is working, `SOFTWARE_FACTORY_PARALLEL=true` permits
-one additional Portfolio team. Both orders must be ready before the primary
-reserves two allowances. Another heartbeat can join only its active, verified
-primary on the same revision with a different issue and contract. The peer
-cannot recruit another team. No second discovery, repair, manual or OSS lane.
+one additional Portfolio team. A primary order or a verified repair with
+a retained patch can reserve two allowances. For a repair the queue checks
+the input patch against the reserved contracts and records the exact eligible
+companion key. If only one team fits, start just the primary. The controller
+checks for the funded agent for up to two minutes; subsequent heartbeats can
+still join it on the same revision. The second assignment must be a different
+approved order with a disjoint contract. It cannot recruit another team.
+No second discovery, simultaneous repairs, manual or OSS lane.
 The primary keeps the shared group. Both admissions recheck capacity and
 the peer must prove the successful paired reservation and live agent job.
 Unknown activity elsewhere blocks admission. Disable the variable to revert
 to one team. Final merge and deployment remain serialized.
+
+### Staged research reporter orders
+
+Use exactly `Factory scope: research-reporter` on an owner order with the
+same final `factory-ready` approval. This reserves the **factory** contract,
+including the room, so two teams never own the same UI. Only the bot's
+matching lease may request `mode=reporter`, with publication off. The hosted
+specialists use synthetic observations, not the local monitor or GPU. They
+can propose changes to the Portfolio reporter, its guide, room component,
+signal validator and CSS, with new `factory-research-*` Node and browser
+tests. No existing tests, enrollment data, worker, permissions or workflow
+edits. The normal product writer and automatic delivery scopes do not expand.
+
+The host checks the exact patch, file roles, tests and reviewer digest and
+stores `factory-supervised-<sha256>` for seven days. This is not an approved
+automatic checkpoint. A supervisor verifies the order, source, receipt,
+frozen files and patch against current main, reproduces red/green with
+synthetic data and submits a separate ordinary PR for full CI and independent
+review. Deploy the reader before updating an existing local reporter. No
+Actions job connects to the machine or starts or stops research.
 
 ### Durable reviewed candidates
 
@@ -225,12 +251,13 @@ does not use this path.
 **Within a run**, a candidate-only regression or `REVISE` goes back to an
 isolated builder with the failed check, expected/actual behavior and reviewer
 counterexample. An independent test author can extend coverage from the
-unfixed baseline, never edit accepted tests. Allow two candidates per job.
+unfixed baseline, never edit accepted tests. Iterate on distinct revisions
+while the check is actionable and sufficient closing budget remains.
 Rebuild and test the changed patch, get a fresh digest-bound review and send
 it to full CI. An approval without a new builder after `REVISE` is not enough.
 
 **Between runs**, with both recurring AI and automatic delivery enabled, the
-[return selector](../scripts/factory-repair.mjs) gives one verified correction
+[return selector](../scripts/factory-repair.mjs) gives a verified correction
 priority over discovery. It recognizes:
 
 - **Findings without a patch:** one unedited, unlocked and uncommented
@@ -263,8 +290,10 @@ The original must be automatic and unequivocally linked to its own family.
 A manual origin, changed revision, human intervention, extra label,
 incomplete evidence, setup failure,
 blocked review or expired checkpoint is not authority to start a repair.
-An unpublished checkpoint requires its unchanged original base. No SDK work
-is eligible. The controller uses the existing hourly slots, not
+An unpublished checkpoint requires its unchanged original base. A numbered
+rejected patch can follow unrelated main changes only with proven ancestry
+and the exact canonical patch on both bases before spending and at attestation.
+No SDK work is eligible. The controller uses the existing hourly slots, not
 a new paid timer. The one exception for an occupied slot is a native cron
 whose queue skipped paid admission and whose agent **and** detection jobs
 were demonstrably skipped. The heartbeat can then dispatch the keyed repair
@@ -274,10 +303,20 @@ authoritative shared paid admission still apply.
 The `Portfolio repair ...` run name records the failure type, original item
 (zero for an interruption), source and evaluation IDs and rejected revision.
 The queue verifies those against GitHub, not a requester's assertion. The
-first dispatch consumes the one return, even if unsuccessful. A replacement
-cannot itself enqueue a replacement. A second failure stays visible for
-maintainer inspection; never force-push, weaken tests or retry an identical
-head to get a green result.
+controller funds a particular rejected revision only once. Before dispatch
+it checks the full reservation, not just whether the ledger is below the
+threshold. The queue rechecks actual usage. Only a first bot attempt that
+passed the backlog check, failed solely at budget admission and verifiably
+skipped **both** inference jobs is deferred rather than spent. The original
+dispatch still occupies its hourly slot. Missing evidence never grants a retry.
+
+After a paid attempt the controller follows the verified family, not just
+the latest run title. A changed patch with a fresh independent `REVISE`
+or a replacement draft with a newly attested failing assertion or exact-head
+review finding can start the next round. Every round requires fresh capacity
+and complete seven-day evidence. Repeated revisions, missing proof, expired
+artifacts, human holds or no actionable result stop the loop. Pin all
+predecessor branches at merge and retire them only after deployment.
 
 The trusted queue supplies the rejected patch and bounded feedback as data.
 It transfers the verified patch through a one-day run artifact, not a large
@@ -405,10 +444,10 @@ unapproved leads from the active work order, links to workflow evidence and
 shows the next action. An open pilot ticket alone never counts as a pending
 approval. The Portfolio room shows the current delivery gate (CI approval,
 review, current-merge checks or a hold) and links to the PR and evidence.
-A Portfolio return shows the failed evaluation, whether
-its one retry has been used, and the correction run when available. A queued
-return does not mean an agent is running. **Repair stopped** means the return
-was consumed without delivery. Otherwise an open PR is marked **PR open**.
+A Portfolio return shows the failed evaluation, current correction round
+and the correction run when available. A queued return does not mean an
+agent is running. **Repair stopped** means no new verified correction can
+be assigned. Otherwise an open PR is marked **PR open**.
 
 Idle characters blink, shift and take coffee breaks. Only a fresh snapshot
 with an `agent` job `in_progress` triggers typing, the robot and conveyor.

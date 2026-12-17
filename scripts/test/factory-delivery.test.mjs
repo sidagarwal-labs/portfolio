@@ -4,7 +4,7 @@ import { deliveryTarget, deliverPortfolio, promotePortfolio } from "../factory-d
 import { verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, requestMissedSlot } from "../factory-cycle.mjs";
 import { deliveryPlan, requestHandoff } from "../factory-handoff.mjs";
-import { repairStatus, reviewFeedback } from "../factory-repair.mjs";
+import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
 
 const name = "sidagarwal-labs/portfolio";
 const bot = "github-actions[bot]";
@@ -493,7 +493,7 @@ function returnedProposal(draft = true) {
   const checks = [check];
   const dispatches = [];
   const ledger = {
-    version: 1, repository: name, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000 },
+    version: 1, repository: name, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000, jobLimit: 1000, detectionLimit: 30 },
     budget: { state: "below-limit", complete: true, knownCredits: 90 },
     projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
   };
@@ -549,12 +549,12 @@ function returnedProposal(draft = true) {
   return { ...f, now, key, prior, initial, check, previous, comments, inline, reviews, queue, runs, checks, dispatches, ledger, start };
 }
 
-test("a red draft or exact review finding goes back once, then a new head must pass its own evaluation before superseding", async (t) => {
+test("each red draft or exact review finding gets one dispatch and a fresh head evaluation before superseding", async (t) => {
   t.mock.method(Date, "now", () => Date.parse("2026-12-14T13:30:00Z"));
   for (const draft of [true, false]) {
     const f = returnedProposal(draft);
     const { github, now, dispatches, source, queue, pr, calls, key } = f;
-    const status = { reason: draft ? "ci" : "review", evaluation: 4 };
+    const status = { reason: draft ? "ci" : "review", evaluation: 4, round: 1 };
     assert.deepEqual(await repairStatus(github, queue, now), { ...status, state: "queued" });
     await requestMissedSlot(github, now, true);
     assert.deepEqual(dispatches[0].inputs, { mode: "investigate", publish: "true", repair: key });
@@ -615,6 +615,38 @@ test("an investigation closes only the exact verified finding after independent 
   await release(github, () => {});
   assert.deepEqual(calls.map(([name]) => name), ["ready", "prepare", "merge", "deploy"]);
   assert.match(calls[1][1].message, /^Closes #10$/m);
+});
+
+test("a newly rejected replacement can advance only along its verified chain of pinned predecessors", async (t) => {
+  const f = returnedProposal();
+  f.start();
+  f.queue.push({ ...f.pr, pull_request: {} });
+  const later = { ...f.check, id: 89, created_at: "2026-12-14T13:15:00Z",
+    display_title: `Validate factory draft 21 at ${head}` };
+  f.checks.push(later);
+  const actions = f.github.rest.actions;
+  const original = actions.listJobsForWorkflowRun;
+  actions.listJobsForWorkflowRun = (args) => args.run_id === later.id
+    ? { data: { total_count: f.previous.length, jobs: f.previous } } : original(args);
+  const after = Date.parse("2026-12-14T14:15:00Z");
+  t.mock.method(Date, "now", () => after);
+  const select = () => findRepair(f.github, f.queue, { now: after, base });
+  const next = await select();
+  assert.equal(next.key, `ci-10-19-89-${head}`);
+  assert.equal(next.round, 2);
+  assert.deepEqual(await repairStatus(f.github, f.queue, after), { reason: "ci", state: "queued", evaluation: 89, round: 2 });
+  assert.equal(next.attempt, undefined);
+  assert.equal(next.number, 21);
+  assert.deepEqual(next.branches.map((entry) => entry.revision), [f.prior.head.sha, head]);
+  const worker = { ...f.source, id: 90, display_title: `Portfolio repair ${next.key}` };
+  f.runs.push(worker);
+  const recover = () => replacementParent(f.github, worker, { source: 90, base, number: 31 }, f.queue);
+  assert.equal((await recover()).attempt, 90);
+  f.prior.labels.push({ name: "hold" });
+  assert.equal(await recover(), false, "an earlier human hold invalidates even the newest replacement");
+  f.prior.labels.pop();
+  f.previous[1].steps[0].conclusion = "skipped";
+  assert.equal(await select(), null, "no chain without the exact assertion attestation");
 });
 
 test("a failing assertion on the refreshed merge sends the ready PR back to the builder with the new evidence", async () => {
