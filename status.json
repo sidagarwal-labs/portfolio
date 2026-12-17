@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T22:56:44.911Z",
+  "generatedAt": "2026-12-17T22:58:21.164Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,7 +62,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T22:54:10Z",
-      "updatedAt": "2026-12-17T22:54:50Z",
+      "updatedAt": "2026-12-17T22:56:00Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -93,7 +93,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Install locked dependencies"
+            "Compare view baseline outside the agent sandbox"
           ]
         }
       ]
@@ -3508,7 +3508,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T22:54:10Z",
-          "updatedAt": "2026-12-17T22:54:50Z",
+          "updatedAt": "2026-12-17T22:56:00Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3539,7 +3539,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Install locked dependencies"
+                "Compare view baseline outside the agent sandbox"
               ]
             }
           ]
@@ -7051,7 +7051,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T22:57:01.917Z",
+        "checkedAt": "2026-12-17T22:58:38.457Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
