@@ -13,7 +13,10 @@ import type { SiteView } from "../siteViews";
    frame entries and reports completion, so no step is ever issued blind. Elsewhere one navigate(-1) is issued and the
    outcome is observed, never guessed: a top-level popstate that leaves the marker ends it; a popstate in a frame (the step
    only rewound the frame) means the marker may still be current, so the step is repeated, once per observed signal. The
-   marker is never adopted mid-consume: once it is gone, settle pushes a fresh one if an app is showing. */
+   marker is never adopted mid-consume: once it is gone, settle pushes a fresh one if an app is showing.
+
+   A direct Back can also only rewind a frame entry above the marker. While an app shows, listenForFrameBack detects that
+   (a back traversal in a shown same-origin frame) and goes home, which consumes the marker as above. */
 
 /* Safety only: clears stuck state if no signal ever arrives (e.g. a cross-origin frame). It never navigates. */
 const STUCK_MS = 5000;
@@ -58,6 +61,66 @@ function listenForFrameStep(onSignal: () => void): () => void {
     }
   });
   return detach;
+}
+
+interface FrameNavigation extends EventTarget { currentEntry: NavEntry | null }
+interface EntryChange extends Event { navigationType?: string | null; from?: NavEntry }
+
+/* Calls `onBack` when a same-origin frame in a shown (not minimized) window is rewound by a Back traversal. Frames that
+   mount or reload later are re-attached (a reload drops listeners on the old inner Window). With the Navigation API the
+   frame's `currententrychange` is used, and only a traverse to a lower index counts, so forward steps, pushes and
+   replaces are ignored; without it, a frame popstate is the signal. Returns the detach function. */
+function listenForFrameBack(onBack: () => void): () => void {
+  const bound = new Map<HTMLIFrameElement, { onLoad: () => void; unbind: () => void }>();
+  const shown = (frame: HTMLIFrameElement) => frame.isConnected && !frame.closest(".is-minimized");
+
+  const bindWindow = (frame: HTMLIFrameElement): (() => void) => {
+    try {
+      const win = frame.contentWindow;
+      if (!win) return () => undefined;
+      const nav = (win as Window & { navigation?: FrameNavigation }).navigation;
+      if (nav) {
+        const onChange = (event: Event) => {
+          const { navigationType, from } = event as EntryChange;
+          const to = nav.currentEntry;
+          if (navigationType === "traverse" && from && to && from.index > to.index && shown(frame)) onBack();
+        };
+        nav.addEventListener("currententrychange", onChange);
+        return () => nav.removeEventListener("currententrychange", onChange);
+      }
+      const onPop = () => {
+        if (shown(frame)) onBack();
+      };
+      win.addEventListener("popstate", onPop);
+      return () => win.removeEventListener("popstate", onPop);
+    } catch {
+      return () => undefined; // cross-origin or detached: not observed
+    }
+  };
+
+  const attach = (frame: HTMLIFrameElement) => {
+    if (bound.has(frame)) return;
+    const entry = { onLoad: () => undefined as void, unbind: bindWindow(frame) };
+    entry.onLoad = () => {
+      entry.unbind();
+      entry.unbind = bindWindow(frame);
+    };
+    frame.addEventListener("load", entry.onLoad);
+    bound.set(frame, entry);
+  };
+  const scan = () => document.querySelectorAll("iframe").forEach(attach);
+  scan();
+  const observer = new MutationObserver(scan);
+  observer.observe(document.body, { childList: true, subtree: true });
+
+  return () => {
+    observer.disconnect();
+    bound.forEach(({ onLoad, unbind }, frame) => {
+      frame.removeEventListener("load", onLoad);
+      unbind();
+    });
+    bound.clear();
+  };
 }
 
 const markerId = (): string | undefined => {
@@ -217,6 +280,15 @@ export function usePhoneAppHistory({ covered, home, setSiteView }: Options) {
       detach.current = undefined;
     };
   }, []);
+
+  /* Direct Back while an app shows: the marker is still the top-level entry and only a frame was rewound. Go home; once
+     uncovered, the marker is consumed as for Home. Ignored while consuming (our own traversal) or with no marker. */
+  useEffect(() => {
+    if (!covered) return;
+    return listenForFrameBack(() => {
+      if (consuming.current === undefined && coveredRef.current && markerId()) homeRef.current();
+    });
+  }, [covered]);
 
   useEffect(() => {
     const onPop = () => {
