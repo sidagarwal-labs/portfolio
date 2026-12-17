@@ -261,6 +261,7 @@ jobs:
           TESTED_TREE: ${{ needs.test.outputs.tested_tree }}
           ORIGINAL_BASE: ${{ steps.origin.outputs.base }}
           PARENT: ${{ steps.origin.outputs.parent }}
+          FACTORY_PROVISIONAL_TEST: ${{ vars.FACTORY_PROVISIONAL_TEST }}
           GH_TOKEN: ${{ github.token }}
         run: |
           git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$GITHUB_SHA"

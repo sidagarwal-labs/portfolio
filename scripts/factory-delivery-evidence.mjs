@@ -322,6 +322,111 @@ export async function assertionFeedback(file, regressionFiles, after = 0) {
   return verifyRegressionResults(JSON.parse(await readFile(file, "utf8")), regressionFiles, { phase: "feedback" });
 }
 
+// A supervisor may pin an independent author's already-recorded correction
+// to an unpublished spec that timed out before it could establish a baseline.
+// No test text comes from the approval, issue, coordinator or a builder.
+function baselineInvocation(command, specs) {
+  const match = /^npm run(?: --silent)? factory:workspace -- check baseline ((?:tests\/e2e\/[\w./-]+\.spec\.ts)(?: tests\/e2e\/[\w./-]+\.spec\.ts)*)$/.exec(command);
+  if (!match) return false;
+  const files = match[1].split(" ");
+  return files.length === specs.length && specs.every((file) => files.includes(file));
+}
+
+function timeoutExit(data, name) {
+  const id = data.result?.structuredContent?.shellId;
+  const lines = data.result?.content?.trimEnd().split(/\r?\n/) ?? [];
+  return data.success === true && /^\d+$/.test(id) && lines.at(-1) === `<shellId: ${id} completed with exit code 1>` &&
+    lines.includes(`Error: Test did not pass cleanly: ${name} (timedOut, unexpected)`) &&
+    lines.some((line) => /^\s+at verifyRegressionResults \(file:\/\/.*\/factory-quality-gate\.mjs:\d+:\d+\)$/.test(line));
+}
+
+async function provisionalEdits(root, name, specs) {
+  const authors = new Set();
+  const pending = new Map();
+  let baseline, report, writerPath, author, rejected = false, timedOut = false;
+  const edits = [];
+  for await (const { type, data, agentId } of await session(root)) {
+    if (type === "subagent.started" && data.agentName === "factory-test-author" && agentId) authors.add(agentId);
+    if (type === "tool.execution_start") {
+      const args = data.arguments;
+      if (!agentId && data.toolName === "bash" && args?.command?.includes("factory:workspace -- check ")) {
+        baseline = baselineInvocation(args.command, specs) ? data.toolCallId : undefined;
+        report = undefined;
+        rejected = timedOut = false;
+      }
+      if (!agentId && rejected && data.toolName === "grep" && args?.output_mode === "content" &&
+          args.paths === `${writerPath.split("/worktrees/")[0]}/results.json`) {
+        report = data.toolCallId;
+      }
+      if (!authors.has(agentId) || !args?.path?.endsWith(`/${name}`)) continue;
+      if (data.toolName === "create" && /^\/tmp\/gh-aw\/factory-workspaces\.[\w-]+\/worktrees\/[\w-]+\//.test(args.path)) {
+        if (author) throw new Error("Ambiguous provisional author.");
+        author = agentId;
+        writerPath = args.path;
+      }
+      if (data.toolName === "edit" && timedOut && agentId === author && args.path === writerPath) {
+        pending.set(data.toolCallId, args);
+      }
+    }
+    if (type !== "tool.execution_complete") continue;
+    if (!agentId && baseline && data.toolCallId === baseline) {
+      rejected = !!author && timeoutExit(data, name);
+      baseline = undefined;
+    }
+    // Legacy runs persisted the Playwright report's matched JSON lines in a
+    // separate read tool result. A shell diagnostic alone is not a timeout.
+    if (!agentId && report && data.toolCallId === report) {
+      timedOut = data.success === true && data.result?.content?.split(/\r?\n/).some((line) =>
+        /^results\.json:\s+"message": "Error: .*Test timeout of \d+ms exceeded\./.test(line) &&
+        line.includes(`/baseline/${name} `));
+      report = undefined;
+    }
+    if (agentId === author && pending.has(data.toolCallId)) {
+      if (data.success !== true) throw new Error("Unconfirmed provisional edit.");
+      edits.push(pending.get(data.toolCallId));
+      pending.delete(data.toolCallId);
+    }
+  }
+  if (pending.size || !edits.length) throw new Error("Missing timed-out baseline or independent correction.");
+  return edits;
+}
+
+export async function recoverProvisionalTest({ root, file, checkout, base, patch, prior, approval }) {
+  const name = approval.file;
+  if (!/^tests\/e2e\/[\w.-]+\.spec\.ts$/.test(name) || !patch.regressionFiles.includes(name) ||
+      prior.changedFiles.includes(name) || patch.patchDigest !== approval.revision || !/^[a-f0-9]{64}$/.test(approval.digest)) {
+    throw new Error("Only a new provisional test can be recovered.");
+  }
+  verifyReplacement(checkout, prior.tree, patch.tree);
+  if (!await rejectedReview(root, patch.patchDigest)) throw new Error("Missing matching independent rejection.");
+  const temporary = await mkdtemp(path.join(os.tmpdir(), "factory-provisional-"));
+  try {
+    const env = { ...process.env, GIT_INDEX_FILE: path.join(temporary, "index") };
+    const git = (args, input) => execFileSync("git", args, { cwd: checkout, env, input });
+    let text = git(["show", `${patch.tree}:${name}`]).toString("utf8");
+    for (const { old_str: before, new_str: after } of await provisionalEdits(root, name, patch.regressionFiles)) {
+      if (!before || typeof after !== "string" || text.split(before).length !== 2) throw new Error("Provisional edit no longer matches.");
+      text = text.replace(before, () => after);
+      if (Buffer.byteLength(text) > portfolioLimits.bytes) throw new Error("Provisional test exceeds the patch allowance.");
+    }
+    git(["read-tree", patch.tree]);
+    const blob = git(["hash-object", "-w", "--stdin"], text).toString().trim();
+    git(["update-index", "--cacheinfo", `100644,${blob},${name}`]);
+    const bytes = git(["diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--"]);
+    if (createHash("sha256").update(bytes).digest("hex") !== approval.digest || approval.digest === patch.patchDigest) {
+      throw new Error("No supervisor approval for these exact bytes.");
+    }
+    const corrected = path.join(temporary, "candidate.patch");
+    await writeFile(corrected, bytes);
+    const accepted = inspectReturnPatch({ repository: checkout, base, file: corrected, digest: approval.digest });
+    verifyReplacement(checkout, prior.tree, accepted.tree);
+    await writeFile(file, bytes);
+    return accepted;
+  } finally {
+    await rm(temporary, { recursive: true, force: true });
+  }
+}
+
 export async function prepareReturn(repair, workRoot, { brief = false, findings } = {}) {
   const { base, reason, source, revision, evaluation, number } = repair;
   const checkout = process.cwd();
@@ -350,6 +455,19 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
     }
     patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
   }
+  const approval = process.env.FACTORY_PROVISIONAL_TEST && JSON.parse(process.env.FACTORY_PROVISIONAL_TEST);
+  if (approval?.source === source && approval.revision === revision) {
+    if (reason !== "revise" || !repair.priorRevision) throw new Error("Only a rejected follow-up has a provisional test.");
+    const root = await mkdtemp(path.join(os.tmpdir(), "factory-author-"));
+    try {
+      download(source, "portfolio-return-input", root);
+      const prior = inspectReturnPatch({ repository: checkout, base, file: path.join(root, "candidate.patch"), digest: repair.priorRevision });
+      download(source, "agent", root);
+      patch = await recoverProvisionalTest({ root, file, checkout, base, patch, prior, approval });
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  }
   if (brief) {
     const temp = await mkdtemp(path.join(os.tmpdir(), "portfolio-feedback-"));
     try {
@@ -361,6 +479,9 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
         download(source, "agent", temp);
         feedback = await rejectedReview(temp, revision, true);
         if (!feedback) throw new Error("Missing original reviewer counterexample.");
+        if (patch.patchDigest !== revision) {
+          feedback = `The independent author's provisional test correction has already been verified and applied. All tests are now frozen. Reproduce the combined red baseline and repair the remaining source defects.\n${feedback}`;
+        }
       }
       await writeFile(path.join(workRoot, "repair.json"), JSON.stringify({
         reason, number, base, source, evaluation, revision, digest: patch.patchDigest, regressions: patch.regressionFiles, feedback,

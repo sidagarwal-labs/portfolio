@@ -200,6 +200,17 @@ Actions job connects to the machine or starts or stops research.
 
 ### Durable reviewed candidates
 
+Before integrating a new browser spec, run
+`npm run factory:workspace -- check author <workspace-id>`. This checks
+the writer's provisional files together with the accepted specs and helpers
+against clean, unfixed source. Require a real assertion failure in each
+proposed spec file (exit 1 and the structured report). A previously accepted
+regression cannot supply that evidence for a new file. Passing controls can
+accompany its failing case. A navigation timeout, missing report or invalid
+baseline leaves the writer active. Return that evidence to the same author
+and repeat the preview; the builder may not edit tests. The CLI requires
+the exact previewed bytes before integration freezes the files.
+
 `npm run factory:workspace -- check baseline tests/e2e/<name>.spec.ts`
 and `check candidate` build and verify actual Playwright JSON, return the
 real test status (1 for a reproduced assertion, 0 for a clean pass), and
@@ -245,6 +256,29 @@ review the contents as untrusted data, reproduce red/green on isolated
 source and obtain fresh independent review and full current-tree CI before
 merging a supervised PR. A no-op, issued proposal or reviewer rejection
 does not use this path.
+
+### Recovering a prematurely frozen provisional spec
+
+An older interrupted job can have integrated a **new** spec before its
+baseline timed out. Never change an accepted test, helper, published PR
+or original return to work around this. Hold the affected issue. A
+supervisor may recover an already-recorded correction by the same
+independent test author only after verifying the original input and the
+new independent REVISE, reviewing the correction for unchanged assertions
+and reproducing both the proper red baseline and remaining candidate failure.
+
+The temporary repository variable `FACTORY_PROVISIONAL_TEST` is a JSON
+receipt: `source` (numeric run ID), `revision` (rejected patch SHA-256),
+`file` (the new spec path) and `digest` (SHA-256 of the entire corrected
+canonical patch). It contains no code, credentials or prompt. The queue
+and independent attester separately reconstruct the failed baseline,
+recorded author edits and unchanged source in temporary Git indexes.
+Both require the original retained input and exact digests. An existing
+file in that input is ineligible. Release the hold only after verifying
+both paths. Accepted bytes are frozen again on resume; a builder must
+still change source, pass the regressions, independent review and CI.
+Remove the variable after delivery or withdrawal. If evidence is missing
+or expired, stop rather than assuming the amendment was approved.
 
 ### Returning a rejected repair
 

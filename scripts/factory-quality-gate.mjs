@@ -231,7 +231,7 @@ function reportFile(file, rootDir) {
   return `tests/e2e/${relative}`;
 }
 
-export function verifyRegressionResults(report, regressionFiles, { phase = "candidate" } = {}) {
+export function verifyRegressionResults(report, regressionFiles, { phase = "candidate", proposed = [] } = {}) {
   if (!["candidate", "baseline", "feedback"].includes(phase)) throw new Error(`Unknown validation phase: ${phase}`);
   if (!Array.isArray(regressionFiles) || !regressionFiles.length || regressionFiles.some((file) => !/^tests\/e2e\/.+\.spec\.ts$/.test(file))) {
     throw new Error("Specify the new regression files to verify.");
@@ -240,6 +240,7 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
     throw new Error("The test report is missing, malformed, or contains infrastructure errors.");
   }
   const executed = new Set();
+  const unproven = new Set(proposed);
   let totalTests = 0;
   let regressionTests = 0;
   let failingAssertions = 0;
@@ -275,6 +276,7 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
           const assertion = (message) => message && /\b(?:expect\(|AssertionError\b|ERR_ASSERTION\b)/.test(message);
           if (!messages.some(assertion)) throw new Error(`Failure is not an observed assertion about the regression: ${file}`);
           if (!messages.every(assertion)) throw new Error(`Mixed test and infrastructure errors: ${file}`);
+          unproven.delete(file);
           if (phase === "feedback" && failures.length < 5) {
             failures.push({ file, title: spec.title.slice(0, 160), assertion: messages[0].slice(0, 800) });
           }
@@ -287,6 +289,7 @@ export function verifyRegressionResults(report, regressionFiles, { phase = "cand
   visit(report.suites);
   if (!totalTests || regressionFiles.some((file) => !executed.has(file))) throw new Error("Every new regression file must actually execute.");
   if (phase === "baseline" && !failingAssertions) throw new Error("The unfixed baseline did not fail a regression assertion.");
+  if (phase === "baseline" && unproven.size) throw new Error(`No failing assertion in proposed spec: ${[...unproven].join(", ")}`);
   if (phase === "feedback") {
     if (!failingAssertions) throw new Error("No failed candidate assertions to repair.");
     return failures;
@@ -301,16 +304,16 @@ function run(repository, args, env = process.env) {
   return result.status;
 }
 
-export function checkedResult(status, report, files, phase) {
+export function checkedResult(status, report, files, phase, proposed) {
   if (!["baseline", "candidate"].includes(phase) || ![0, 1].includes(status)) throw new Error(`Unexpected ${phase} exit: ${status}.`);
   const failed = status === 1;
-  const evidence = verifyRegressionResults(report, files, { phase: failed ? "baseline" : "candidate" });
+  const evidence = verifyRegressionResults(report, files, { phase: failed ? "baseline" : "candidate", proposed });
   if (phase === "baseline" && !failed) throw new Error("The baseline did not reproduce a failing assertion.");
   const failures = failed ? verifyRegressionResults(report, files, { phase: "feedback" }) : [];
   return { phase, status, ...evidence, failures };
 }
 
-function withBaseline(repository, base, tests, check) {
+function withBaseline(repository, base, tests, check, proposed) {
   const temporary = mkdtempSync(path.join(os.tmpdir(), "portfolio-regression-"));
   const checkout = path.join(temporary, "baseline");
   let created = false;
@@ -323,7 +326,8 @@ function withBaseline(repository, base, tests, check) {
       }
       const destination = path.join(checkout, ...file.split("/"));
       mkdirSync(path.dirname(destination), { recursive: true });
-      copyFileSync(path.join(repository, ...file.split("/")), destination, constants.COPYFILE_EXCL);
+      const source = proposed?.get(file) ?? repository;
+      copyFileSync(path.join(source, ...file.split("/")), destination, constants.COPYFILE_EXCL);
     }
     return check(checkout, temporary);
   } finally {
@@ -332,7 +336,7 @@ function withBaseline(repository, base, tests, check) {
   }
 }
 
-export function focusedCheck({ repository, base, tests, phase, files, workRoot }) {
+export function focusedCheck({ repository, base, tests, phase, files, workRoot, proposed }) {
   if (!process.env.npm_execpath || !["baseline", "candidate"].includes(phase) || !files.length ||
       files.some((file) => !/^tests\/e2e\/(?:[\w-]+\/)*[\w.-]+\.spec\.ts$/.test(file))) {
     throw new Error("Run the workspace check with a phase and explicit regression specs.");
@@ -353,12 +357,13 @@ export function focusedCheck({ repository, base, tests, phase, files, workRoot }
     } finally {
       unlinkSync(link);
     }
-  });
+  }, proposed);
   if (child.error) throw child.error;
   if (child.signal || !existsSync(report)) {
     throw new Error(`No focused report (exit ${child.status}, signal ${child.signal}): ${child.stdout.slice(-600)} ${child.stderr.slice(-600)}`);
   }
-  return checkedResult(child.status, JSON.parse(readFileSync(report, "utf8")), files, phase);
+  const newSpecs = proposed && files.filter((file) => proposed.has(file));
+  return checkedResult(child.status, JSON.parse(readFileSync(report, "utf8")), files, phase, newSpecs);
 }
 
 function verifyBaseline(repository, base) {

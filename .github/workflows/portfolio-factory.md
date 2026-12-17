@@ -361,6 +361,7 @@ jobs:
           FACTORY_REPAIR: ${{ inputs.repair || '' }}
           FACTORY_ORDER: ${{ inputs.order || '' }}
           FACTORY_PEER: ${{ inputs.peer || '' }}
+          FACTORY_PROVISIONAL_TEST: ${{ vars.FACTORY_PROVISIONAL_TEST }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
         with:
@@ -471,7 +472,8 @@ observations and mocked browser responses. The builder may own only
 `src/features/factory/FactoryWorkshop.tsx`, `src/features/factory/factory.css`
 and `docs/factory-projects/looped-compute-budget.md`. Keep all existing tests.
 
-Integrate the tests first. Require `npm run test:scripts` to fail on the
+Preview each new browser spec with `npm run factory:workspace -- check author <id>`
+before integrating it. Integrate the tests first. Require `npm run test:scripts` to fail on the
 new assertion, and a real red `factory:workspace -- check baseline` on
 the new browser spec. After integration require both script tests and
 `check candidate` green. Give `factory-reviewer` the result of
@@ -783,6 +785,14 @@ themselves may run concurrently:
 - `npm run factory:workspace -- integrate <id>` validates ownership and refuses
   conflicting destination changes before applying/staging that writer's patch.
   Integrate serially after the relevant writer finishes. No forced resolution.
+- BEFORE integrating any test author with a new browser spec run
+  `npm run factory:workspace -- check author <id>`. This tests their provisional
+  files plus all accepted specs on the unfixed source. Require exit 1 with
+  a structured failing assertion in EACH new spec file; put its passing
+  controls alongside the red case. A timeout, setup error, or no
+  structured report does NOT freeze the files. Return the specific problem
+  to that same isolated author, never a builder. Recheck before integrating.
+  The successful red preview is the combined baseline; do not pay for a duplicate.
 - `npm run factory:workspace -- inspect <id>` checks a writer's changed-file
   ownership and destination conflicts without staging or integrating anything.
   Use this instead of trying to run `git -C` outside the shared checkout.
@@ -821,8 +831,10 @@ Before editing, apply docs/design-engineering.md to the selected change:
    `tests/e2e/*.spec.ts` files, reusing existing helpers without modifying them.
    The existing runner includes pure TypeScript unit tests as well as browser
    tests; use the appropriate level and deterministic inputs/fixtures. New files
-   keep the accepted baseline tests immutable. Integrate tests first.
-   Run `npm run factory:workspace -- check baseline tests/e2e/<file>.spec.ts`
+   keep the accepted baseline tests immutable. Run `check author <id>` as
+   above, then integrate the exact tests before integrating any source.
+   If only carried tests exist or you need to confirm an integrated baseline,
+   run `npm run factory:workspace -- check baseline tests/e2e/<file>.spec.ts`
    with all new and carried specs. The helper checks out the original source
    separately with only frozen tests and helpers, even after a builder or
    `resume`. Repeat the combined baseline when an author adds tests, not

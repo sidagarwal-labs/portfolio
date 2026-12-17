@@ -355,6 +355,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     // Linking a draft can change updated_at, but not the pinned finding digest.
     if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
     last = { ...failure, number, source: origin.id, base, key, branches, finding, round: revisions.size,
+      ...(last?.reason === "revise" && failure.reason === "revise" && { priorRevision: last.revision }),
       ...(!item?.pull_request && origin.head_sha !== base && { retainedBase: origin.head_sha }),
       ...(ticket && { ticket }), ...(attempt && { attempt: attempt.id, stopped: attempt.status === "completed" }) };
     if (!last.stopped || selectedKey === key || attempt.id <= origin.id ||
