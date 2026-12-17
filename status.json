@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T22:50:32.273Z",
+  "generatedAt": "2026-12-17T22:55:13.043Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 4124.52562,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,6 +57,38 @@
     }
   ],
   "runs": [
+    {
+      "id": 50177627300,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-17T22:54:10Z",
+      "updatedAt": "2026-12-17T22:54:16Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154741841285,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154742191979,
+          "name": "queue",
+          "status": "queued",
+          "conclusion": null,
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 50166604169,
       "attempt": 1,
@@ -3445,8 +3477,8 @@
       },
       "budget": {
         "knownCredits": 4124.52562,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -3462,6 +3494,38 @@
         }
       ],
       "runs": [
+        {
+          "id": 50177627300,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-17T22:54:10Z",
+          "updatedAt": "2026-12-17T22:54:16Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154741841285,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154742191979,
+              "name": "queue",
+              "status": "queued",
+              "conclusion": null,
+              "currentSteps": []
+            }
+          ]
+        },
         {
           "id": 50166604169,
           "attempt": 1,
@@ -6916,8 +6980,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50166604169,
-          "stage": "idle"
+          "runId": 50177627300,
+          "stage": "working"
         }
       }
     },
@@ -6969,7 +7033,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T22:50:47.418Z",
+        "checkedAt": "2026-12-17T22:55:29.092Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
