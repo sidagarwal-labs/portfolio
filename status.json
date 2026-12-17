@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T04:04:40.219Z",
+  "generatedAt": "2026-12-17T04:08:20.583Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 209,
+      "title": "[factory] Report verified LLM research waiting periods without implying training",
+      "kind": "issues"
+    },
     {
       "number": 208,
       "title": "[factory] Phone Back from a full-screen Lab OS app leaves the portfolio (candidate needs revision)",
@@ -2755,6 +2760,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 209,
+          "title": "[factory] Report verified LLM research waiting periods without implying training",
+          "kind": "issues"
+        },
         {
           "number": 208,
           "title": "[factory] Phone Back from a full-screen Lab OS app leaves the portfolio (candidate needs revision)",
@@ -5473,6 +5483,14 @@
       "flow": {
         "tickets": [
           {
+            "number": 210,
+            "stage": "ready"
+          },
+          {
+            "number": 209,
+            "stage": "supervised"
+          },
+          {
             "number": 208,
             "stage": "inspect",
             "runId": 49915295671
@@ -5585,7 +5603,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T04:04:51.218Z",
+        "checkedAt": "2026-12-17T04:08:31.558Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
