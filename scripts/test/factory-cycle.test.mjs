@@ -11,7 +11,7 @@ const now = Date.parse("2026-12-14T13:00:00Z");
 const bot = { login: "github-actions[bot]" };
 const owner = { login: "sidagarwal-labs" };
 const snapshot = {
-  version: 1, repository, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000 },
+  version: 1, repository, generatedAt: new Date(now).toISOString(), policy: { recurring: true, dailyLimit: 10000, jobLimit: 1000, detectionLimit: 30 },
   budget: { state: "below-limit", complete: true, knownCredits: 45 },
   projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] }))
 };
@@ -136,6 +136,163 @@ test("a missed slot and a native cron both wait for unfinished Portfolio work, e
   const { github, calls } = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }] }] });
   await requestMissedSlot(github, now, true);
   assert.deepEqual(calls.map((entry) => entry.inputs), [{ mode: "investigate", publish: "true" }]);
+});
+
+test("a single team needs its whole reservation, not just a below-limit snapshot", async () => {
+  const ledger = structuredClone(snapshot);
+  const { github, calls } = client({ status: ledger });
+  ledger.budget.knownCredits = 9284.39829;
+  await requestMissedSlot(github, now, true);
+  ledger.budget.knownCredits = 8900.01;
+  await requestMissedSlot(github, now, true);
+  assert.equal(calls.length, 0);
+  ledger.budget.knownCredits = 8900;
+  await requestMissedSlot(github, now, true);
+  assert.equal(calls.length, 1);
+});
+
+test("a refused reservation does not spend a return; a new rejected revision gets its own key, never a replay", async () => {
+  const base = "b".repeat(40);
+  const before = "a".repeat(40);
+  const digest = "c".repeat(64);
+  const next = "d".repeat(64);
+  const run = {
+    id: 37, head_branch: "main", head_sha: before, run_attempt: 1, repository: { full_name: repository },
+    head_repository: { full_name: repository }, event: "workflow_dispatch", actor: bot, status: "completed",
+    path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio software factory", conclusion: "success",
+    created_at: "2026-12-14T09:00:00Z", updated_at: "2026-12-14T09:40:00Z"
+  };
+  const issue = { number: 208, state: "open", title: "[factory] Phone Back", user: bot, labels: [{ name: "software-factory" }],
+    created_at: "2026-12-14T09:39:00Z", comments: 0, locked: false,
+    body: `Factory return: revise ${digest}\n<!-- gh-aw-execution: ${JSON.stringify({
+      repository, aw_workflow_id: "portfolio-factory", run_attempt: "1", run_id: "37"
+    })} -->` };
+  const key = `revise-208-37-37-${digest}`;
+  const wait = { ...run, id: 38, display_title: `Portfolio repair ${key}`, conclusion: "failure" };
+  const runs = [run, wait];
+  const { github, calls } = client();
+  const { actions, issues, repos } = github.rest;
+  repos.getBranch = () => ({ data: { commit: { sha: base } } });
+  repos.compareCommits = () => ({ data: { status: "ahead", merge_base_commit: { sha: before } } });
+  issues.listComments = () => {};
+  const items = [issue];
+  github.paginate = (method) => method === issues.listComments ? [] : items;
+  actions.listWorkflowRuns = ({ created }) => {
+    const found = Date.parse(created.slice(2)) === slotStart(now) ? [] : runs;
+    return { data: { total_count: found.length, workflow_runs: found } };
+  };
+  const jobs = (sha) => ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, head_sha: sha, run_attempt: 1, status: "completed", conclusion: "success", steps: []
+  }));
+  const original = jobs(before);
+  original[1].steps.push({ name: "Preserve rejected candidate", conclusion: "success" });
+  const skipped = jobs(before);
+  skipped[0].conclusion = "failure";
+  skipped[0].steps.push({ name: "Check the factory backlog", conclusion: "success" },
+    { name: "Enforce shared paid admission", conclusion: "failure" });
+  for (const job of skipped.slice(1)) job.conclusion = "skipped";
+  const revised = jobs(base);
+  revised[1].steps.push({ name: "Preserve rejected candidate", conclusion: "success" });
+  revised.at(-1).conclusion = "failure";
+  actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const result = run_id === 37 ? original : run_id === 38 ? skipped : revised;
+    return { data: { total_count: result.length, jobs: result } };
+  };
+  const retained = { name: `factory-return-revise-${next}`, expired: false };
+  actions.listWorkflowRunArtifacts = ({ run_id }) => ({ data: { total_count: 1, artifacts: [
+    run_id === 37 ? { name: `factory-return-revise-${digest}`, expired: false } : retained
+  ] } });
+  const select = () => findRepair(github, items, { base, now });
+  await requestMissedSlot(github, now, true);
+  assert.equal(calls[0]?.inputs.repair, key, "a pre-inference budget wait must not strand the original return");
+  skipped[1].conclusion = "failure";
+  assert.equal((await select()).attempt, 38, "ambiguous execution cannot buy an unchanged retry");
+  skipped[1].conclusion = "skipped";
+  const retry = { ...wait, id: 39, head_sha: base, status: "in_progress", conclusion: null };
+  runs.push(retry);
+  assert.equal((await select()).attempt, 39);
+  Object.assign(retry, { status: "completed", conclusion: "failure" });
+  const correction = await select();
+  assert.equal(correction.key, `revise-208-39-39-${next}`);
+  assert.equal(correction.attempt, undefined);
+  assert.equal(correction.round, 2);
+  retained.name = `factory-return-revise-${digest}`;
+  assert.equal((await select()).attempt, 39, "identical evidence stops the loop");
+  retained.name = `factory-return-revise-${next}`;
+  revised[1].steps[0].conclusion = "skipped";
+  assert.equal((await select()).attempt, 39, "an unverified artifact cannot fund work");
+  issue.labels.push({ name: "hold" });
+  assert.equal(await select(), null);
+});
+
+test("a staged research order can share the reserved lane of a disjoint, authenticated repair only", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const { github, calls } = client();
+  const { repos, actions, issues } = github.rest;
+  const base = "a".repeat(40);
+  const digest = "c".repeat(64);
+  const created = new Date(now - 60000).toISOString();
+  const item = { number: 209, user: owner, state: "open", author_association: "OWNER", comments: 0, assignees: [],
+    locked: false, title: "Report waiting", body: "Factory scope: research-reporter", updated_at: created,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const event = { event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, id: 77, created_at: created };
+  const items = [item];
+  issues.listEvents = () => {};
+  github.paginate = (method) => method === issues.listEvents ? [event] : items;
+  const ticket = await approvedTicket(github, item, now);
+  const initial = {
+    id: 51, path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio software factory",
+    created_at: created, updated_at: created, repository: { full_name: repository }, head_repository: { full_name: repository },
+    run_attempt: 1, status: "completed", conclusion: "failure", head_sha: base, head_branch: "main", event: "workflow_dispatch", actor: bot
+  };
+  const repair = `revise-0-51-51-${digest}`;
+  const primary = { ...initial, id: 52, display_title: `Portfolio repair ${repair}`, status: "in_progress", conclusion: null };
+  repos.getBranch = () => ({ data: { commit: { sha: base } } });
+  const runs = [initial];
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, head_sha: base, run_attempt: 1, status: "completed", conclusion: name === "conclusion" ? "failure" : "success", steps: []
+  }));
+  jobs[1].steps.push({ name: "Preserve rejected candidate", conclusion: "success" });
+  const active = [{ ...jobs[0], steps: [{ name: "Confirm paired reservation", conclusion: "success" },
+    { name: `Pair with ${ticket.key}`, conclusion: "success" }] }, { ...jobs[1], status: "in_progress", conclusion: null }];
+  actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const selected = run_id === 51 ? jobs : active;
+    return { data: { jobs: selected, total_count: selected.length } };
+  };
+  actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 1, artifacts: [{ name: `factory-return-revise-${digest}`, expired: false }] } });
+  actions.listWorkflowRuns = ({ created }) => {
+    const result = Date.parse(created.slice(2)) === slotStart(now) ? runs.slice(1) : runs;
+    return { data: { total_count: result.length, workflow_runs: result } };
+  };
+  const ctx = { sha: base, ref: "refs/heads/main", runId: 52, eventName: "workflow_dispatch", actor: bot.login };
+  const opts = { mode: "investigate", publish: true, autoMerge: true, parallel: true };
+  const ledger = structuredClone(snapshot);
+  repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify(ledger)).toString("base64") } });
+  const start = async () => {
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].inputs.repair, repair);
+    runs.push(primary);
+    const first = await admitPortfolio(github, ctx, { ...opts, repair }, now);
+    assert.equal(first.companion, ticket.key);
+    assert.deepEqual(first.bounds.exclude, ["factory"]);
+    ledger.budget = { state: "unknown", knownCredits: 7000, complete: false, reservedRun: 52 };
+    ledger.projects[0].runs.push({ id: 52, status: "in_progress", attempt: 1 });
+  };
+  await requestMissedSlot(github, now, true, true, start);
+  const expected = { mode: "reporter", publish: "false", order: ticket.key, issue: "209", peer: "52" };
+  assert.deepEqual(calls.slice(1).map((entry) => entry.inputs), [expected]);
+  const peer = { ...primary, id: 53, display_title: `Portfolio order ${ticket.key} peer 52` };
+  runs.push(peer);
+  const join = (change) => admitPortfolio(github, { ...ctx, runId: 53 }, { ...opts, ...expected, publish: false, ...change }, now);
+  assert.equal((await join()).partner.runId, 52);
+  await assert.rejects(join({ publish: true }), /controller/);
+  await assert.rejects(join({ mode: "investigate", publish: true }), /reporter/);
+  active[0].steps.pop();
+  await assert.rejects(join(), /partner/);
+  const overlapping = { ...primary, id: 54, display_title: `Portfolio order 210-factory-${"e".repeat(64)}` };
+  assert.deepEqual(await availableTickets(github, items, [overlapping], now), [], "the room and reporter cannot write concurrently");
+  overlapping.status = "completed";
+  assert.deepEqual(await availableTickets(github, items, [overlapping], now), [ticket], "a finished, closed order releases its files");
 });
 
 test("a genuine automatic finding with no patch gets one fresh investigation, not a replay of unseen work", async () => {

@@ -108,7 +108,17 @@ jobs:
                 return;
               }
             }
-            await github.rest.repos.createOrUpdateFileContents({
+            const publish = () => github.rest.repos.createOrUpdateFileContents({
               ...context.repo, path: 'status.json', branch, message,
               content: Buffer.from(content).toString('base64'), ...(existing ? { sha: existing.sha } : {})
             });
+            try {
+              await publish();
+            } catch (error) {
+              // The local reporter can advance the same branch while writing research.json.
+              if (error.status !== 409 || !existing) throw error;
+              const { data } = await github.rest.repos.getContent({ ...context.repo, path: 'status.json', ref: branch });
+              if (data.sha !== existing.sha) throw error;
+              core.info('Data branch advanced without changing the snapshot. Retrying the same conditional write once.');
+              await publish();
+            }

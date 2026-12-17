@@ -7,6 +7,7 @@ const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
+const correctionTitle = /^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint)-(\d+)-(\d+)-/;
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const minutes = (start, end) => {
   const elapsed = Date.parse(end) - Date.parse(start);
@@ -83,7 +84,7 @@ async function deployedChange(github, pr, source, runs, costs, deployments) {
   if (!source) return result;
   result.source = source.id;
   result.deliveryMinutes = minutes(source.created_at, job.completed_at);
-  const correction = /^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint)-(\d+)-(\d+)-/.exec(source.display_title);
+  const correction = correctionTitle.exec(source.display_title);
   const ticket = ticketForRun(source)?.number ?? (correction && Number(correction[1]));
   if (ticket) {
     const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: ticket });
@@ -93,7 +94,15 @@ async function deployedChange(github, pr, source, runs, costs, deployments) {
       result.deliveryMinutes = minutes(issue.created_at, job.completed_at);
     }
   }
-  const ids = correction ? [Number(correction[2]), source.id] : [source.id];
+  const ids = [source.id];
+  let previous = correction;
+  while (previous) {
+    const id = Number(previous[2]);
+    if (!positive(id) || id >= ids.at(-1)) return result;
+    ids.push(id);
+    const prior = runs.find((run) => run.id === id);
+    previous = correctionTitle.exec(prior?.display_title);
+  }
   const charges = ids.map((id) => costs.find((row) => row.id === id && row.attempt === 1 && row.status === "completed")?.credits);
   if (ids.every((id) => runs.some((run) => run.id === id && firstAttempt(run, factory, run.head_sha))) && charges.every(Number.isFinite)) {
     result.credits = Math.round(charges.reduce((sum, amount) => sum + amount, 0) * 100) / 100;
@@ -121,7 +130,7 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
   const source = sourceId && runs.find((run) => run.id === sourceId);
   if (source && route.state === "finding") {
     const correction = runs.find((run) => run.actor?.login === bot && run.event === "workflow_dispatch" &&
-      new RegExp(`^Portfolio repair (finding|revise|tests)-${number}-${source.id}-`).test(run.display_title));
+      Number(correctionTitle.exec(run.display_title)?.[1]) === number);
     if (correction) return { number, stage: correction.status === "completed" ? "inspect" : "claimed", runId: correction.id };
     if (source.status === "completed" && source.conclusion !== "success") return { number, stage: "investigate", runId: source.id };
   }

@@ -84,7 +84,7 @@ const repairStates = {
   queued: ["Repair queued", "The next eligible slot goes to this fix, subject to budget and queue checks."],
   requested: ["Repair requested", "The correction run was requested. Check Actions for progress."],
   proposed: ["Re-evaluating", "A replacement is open. Its new revision must pass all tests and reviews."],
-  stopped: ["Repair stopped", "The automatic return was used. A maintainer needs to inspect the remaining blocker."]
+  stopped: ["Repair stopped", "No new verified correction is available. A maintainer needs to inspect the remaining blocker."]
 };
 
 const deliveryLabels: Record<DeliveryStatus["state"], [string, string]> = {
@@ -350,7 +350,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     idle: idleState
   }[activity];
   const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair?.reason === "finding" ? "Follow-up"
-    : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
+    : repair?.round ? `Round ${repair.round}` : repair ? (repair.attempt ? "Retry 1 of 1" : "1 retry left")
     : scout && !overdue && scout.state === "watching" ? `${scout.checked} checked`
     : flow && queued ? `${queued} open`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
@@ -403,7 +403,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
             {project.learning?.goal && <p className="factory-decision"><strong>Primary goal:</strong> {project.learning.goal}</p>}
             <p className="factory-muted">Each hour, builders prioritize verified repairs and approved tickets. Only when the active backlog is empty does the explorer look for new fixes, capabilities and redesigns.</p>
             <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
-              {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. A verified rejection goes back to the builder, with one follow-up run if needed."
+              {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. Each new verified rejection goes back to a builder. Budget waits do not spend a repair attempt."
                 : "Changes stay in draft for a maintainer to review."}</p>
           </>}
           {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work must be finished or parked before discovery. A ticket alone does not start a builder." : "GitHub can delay or skip scheduled runs."}</p>}

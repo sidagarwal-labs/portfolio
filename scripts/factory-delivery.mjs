@@ -40,7 +40,7 @@ export async function verifyOrigin(github, target) {
   if (target.resume) await verifyHandoff(github, { ...target, originalBase });
   const parent = await replacementParent(github, run, { ...target, base: run.head_sha });
   const ticket = await verifyProposalScope(github, run, pr, parent);
-  if (parent?.number && !parent.branch && !new RegExp(`^Closes #${parent.number}\\s*$`, "m").test(pr.body)) {
+  if (parent?.finding && !new RegExp(`^Closes #${parent.finding}\\s*$`, "m").test(pr.body)) {
     throw new Error("A returned finding must be closed by the verified merge.");
   }
   return { nodeId: pr.node_id, run, parent, originalBase, ticket };
@@ -151,7 +151,9 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
     repositoryId: config.node_id, clientMutationId: id,
     refUpdates: [
       { name: `refs/heads/${pr.head.ref}`, beforeOid: target.head, afterOid: target.head, force: false },
-      ...(parent?.branch ? [{ name: `refs/heads/${parent.branch}`, beforeOid: parent.revision, afterOid: parent.revision, force: false }] : []),
+      ...(parent?.branches ?? []).map(({ branch, revision }) => ({
+        name: `refs/heads/${branch}`, beforeOid: revision, afterOid: revision, force: false
+      })),
       { name: "refs/heads/main", beforeOid: target.base, afterOid: merge.sha, force: false }
     ]
   } });
@@ -173,7 +175,7 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     throw new Error("Delivery requires a revalidated merge revision.");
   }
   const { run, parent, originalBase, ticket } = await verifyValidation(github, target);
-  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause, ticket?.number ?? (parent?.branch ? null : parent?.number));
+  const merge = await mergeValidatedTree(github, { ...target, originalBase }, run, pause, ticket?.number ?? parent?.finding);
 
   // A merge made by GITHUB_TOKEN does not trigger the normal push deployment.
   await github.rest.actions.createWorkflowDispatch({ ...repo, workflow_id: "deploy.yml", ref: "main", inputs: { factory_merge: merge } });
@@ -185,16 +187,16 @@ export async function deliverPortfolio(github, target, pause = sleep) {
     const deployment = data.workflow_runs.find((run) => run.actor.login === bot && run.head_sha === merge);
     if (deployment?.status !== "completed") continue;
     if (deployment.conclusion !== "success") throw new Error(`Pages deployment ${deployment.id} failed.`);
-    if (parent?.branch) {
-      const ref = { ...repo, pull_number: parent.number };
+    for (const predecessor of parent?.branches ?? []) {
+      const ref = { ...repo, pull_number: predecessor.number };
       const { data: prior } = await github.rest.pulls.get(ref);
       if (prior.state !== "closed") {
         // GitHub can keep the predecessor's opening base even after main moved.
-        if (!eligibleProposal(prior, { number: parent.number, head: parent.revision, base: merge, originalBase: parent.originalBase }) ||
-            prior.head.ref !== parent.branch || prior.locked || prior.requested_reviewers?.length || prior.requested_teams?.length) {
+        if (!eligibleProposal(prior, { number: predecessor.number, head: predecessor.revision, base: merge, originalBase: predecessor.originalBase }) ||
+            prior.head.ref !== predecessor.branch || prior.locked || prior.requested_reviewers?.length || prior.requested_teams?.length) {
           throw new Error("Deployed replacement; predecessor changed and was not closed.");
         }
-        await github.rest.issues.createComment({ ...repo, issue_number: parent.number,
+        await github.rest.issues.createComment({ ...repo, issue_number: predecessor.number,
           body: `Superseded by #${target.number}, verified and deployed in [Actions](https://github.com/${repository}/actions/runs/${deployment.id}).` });
         await github.rest.pulls.update({ ...ref, state: "closed" });
       }

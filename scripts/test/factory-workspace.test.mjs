@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -6,8 +7,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
-import { inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, stageReporter, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
@@ -25,6 +26,11 @@ function fixture(t, project) {
   writeFileSync(path.join(repository, "src", "one.ts"), "export const one = 1;\n");
   writeFileSync(path.join(repository, "src", "two.ts"), "export const two = 2;\n");
   writeFileSync(path.join(repository, "tests", "e2e", "existing.spec.ts"), "// existing test contract\n");
+  if (project === "reporter") {
+    mkdirSync(path.join(repository, "scripts", "test"), { recursive: true });
+    writeFileSync(path.join(repository, "scripts", "factory-research.mjs"), "export const phase = 'unknown';\n");
+    writeFileSync(path.join(repository, "scripts", "test", "factory-research-old.test.mjs"), "// accepted\n");
+  }
   git("add", ".");
   git("commit", "-qm", "Seed fixture\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
   initializeWorkspaces(repository, workRoot, project);
@@ -437,6 +443,78 @@ test("an approval followed by report_incomplete is independently recoverable wit
   await assert.rejects(check(), /frozen/);
 });
 
+test("the reporter host enforces the six-file and 64 KiB limits even for a patch prepared outside the workspace", (t) => {
+  const f = fixture(t, "reporter");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const script = "scripts/factory-research.mjs";
+  const specs = Array.from({ length: 5 }, (_, i) => `tests/e2e/factory-research-case${i}.spec.ts`);
+  const tests = ["scripts/test/factory-research-wait.test.mjs", ...specs];
+  f.prepare("builder", "builder", [script]);
+  assert.throws(() => f.prepare("author", "test-author", tests), /6-file/);
+  const file = path.join(f.workRoot, "supplied.patch");
+  const makePatch = (size) => {
+    f.write(f.repository, script, `export const message = '${"x".repeat(size)}';\n`);
+    f.git("add", "--all");
+    const data = f.git("diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--");
+    writeFileSync(file, data);
+    return { repository: f.repository, base, file, digest: createHash("sha256").update(data).digest("hex") };
+  };
+  for (const name of tests.slice(0, -1)) f.write(f.repository, name, "// test\n");
+  const padding = 64 * 1024 - inspectReporterPatch(makePatch(0)).patchBytes;
+  const exact = inspectReporterPatch(makePatch(padding));
+  assert.equal(exact.changedFiles.length, 6);
+  assert.equal(exact.patchBytes, 65536);
+  assert.throws(() => inspectReporterPatch(makePatch(padding + 1)), /Invalid repair patch|maximum is 65536/);
+  f.write(f.repository, specs.at(-1), "// additional test\n");
+  assert.throws(() => inspectReporterPatch(makePatch(0)), /maximum is 6\./);
+});
+
+test("a reporter team can stage its exact reviewed proposal, never publish it or modify other automation", async (t) => {
+  const f = fixture(t, "reporter");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const script = "scripts/factory-research.mjs";
+  const tests = ["scripts/test/factory-research-wait.test.mjs", "tests/e2e/factory-research-wait.spec.ts"];
+  assert.throws(() => f.prepare("scheduler", "builder", ["scripts/factory-cycle.mjs"]), /scope/);
+  assert.throws(() => f.prepare("unrelated", "builder", ["src/one.ts"]), /scope/);
+  assert.throws(() => f.prepare("edit", "test-author", ["scripts/test/factory-research-old.test.mjs"]), /frozen/);
+  assert.throws(() => f.prepare("unauthorized", "builder", tests), /scope/);
+  const author = f.prepare("author", "test-author", tests);
+  for (const file of tests) f.write(author.directory, file, "// regression\n");
+  f.integrate("author");
+  const builder = f.prepare("code", "builder", [script]);
+  f.write(builder.directory, script, "export const phase = 'observed';\n");
+  f.integrate("code");
+  const { patchDigest: digest, patchPath: file } = createReviewPatch(f.repository, f.workRoot);
+  const args = { repository: f.repository, base, file, digest };
+  assert.throws(() => inspectReturnPatch(args), /cannot modify/);
+  assert.equal(inspectReporterPatch(args).tree, f.git("write-tree").trim());
+  const dest = path.join(f.workRoot, "supervised");
+  const options = { root: f.workRoot, workRoot: f.workRoot, source: 42, base, checkout: f.repository,
+    order: `209-factory-${"a".repeat(64)}`, destination: dest, bounds: { scope: "factory" } };
+  const events = [];
+  const record = (role) => {
+    const data = { agentName: `factory-${role}`, toolCallId: role };
+    events.push({ type: "subagent.started", agentId: role, data });
+    if (role === "reviewer") events.push({ type: "assistant.message", agentId: role, data: { content: `FACTORY_REVIEW APPROVE ${digest}` } });
+    events.push({ type: "subagent.completed", agentId: role, data });
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl",
+      [...events, { type: "session.shutdown" }].map((entry) => JSON.stringify(entry)).join("\n"));
+  };
+  record("test-author");
+  record("builder");
+  assert.equal(await stageReporter(options), null);
+  record("reviewer");
+  await assert.rejects(stageReporter({ ...options, order: "" }), /order/);
+  assert.equal(await stageReporter(options), `factory-supervised-${digest}`);
+  const receipt = JSON.parse(readFileSync(path.join(dest, "receipt.json")));
+  assert.equal(receipt.supervised, true);
+  assert.equal(receipt.pending, false);
+  assert.deepEqual(receipt.frozen.map(({ file }) => file), tests);
+  await assert.rejects(verifyCheckpoint(dest, { source: 42, base, digest, order: options.order }, f.repository), /cannot modify/);
+  f.write(f.repository, tests[0], "// tampered\n");
+  assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression was changed/);
+});
+
 test("a watchdog after REVISE preserves the rejected candidate, not a stale verdict, and restores frozen tests on the next run", async (t) => {
   const first = fixture(t);
   const base = first.git("rev-parse", "HEAD").trim();
@@ -501,8 +579,19 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   next.integrate("boundary");
   next.write(followup.directory, "src/one.ts", "export const one = 3;\n");
   next.integrate("return");
-  assert.notEqual(createReviewPatch(next.repository, next.workRoot).patchDigest, digest);
+  const amended = createReviewPatch(next.repository, next.workRoot).patchDigest;
+  assert.notEqual(amended, digest);
   verifyReplacement(next.repository, prior.tree, next.git("write-tree").trim());
+  const further = path.join(next.workRoot, "next-rejection.patch");
+  const retain = () => checkpointReturn({ root: first.workRoot, workRoot: next.workRoot, base: nextBase,
+    destination: further, repository: next.repository, repair: { base: nextBase, digest, reason: "revise" } });
+  events(amended);
+  assert.equal(await retain(), `factory-return-revise-${amended}`);
+  assert.equal(inspectReturnPatch({ repository: next.repository, base: nextBase, file: further, digest: amended }).tree,
+    next.git("write-tree").trim());
+  events(digest);
+  next.write(next.workRoot, `review-${digest}.patch`, readFileSync(file));
+  await assert.rejects(retain(), /changed source/);
   next.write(next.repository, helper, "// weakened\n");
   assert.match(check(next, "baseline", spec).stderr, /Accepted regression was changed/);
   assert.throws(() => createReviewPatch(next.repository, next.workRoot), /Accepted regression was changed/);

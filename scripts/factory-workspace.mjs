@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compactLimits, focusedCheck, inspectReturnPatch, portfolioLimits, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, focusedCheck, inspectReturnPatch, portfolioLimits, reporterRole, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
 const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
@@ -59,7 +59,7 @@ function withState(repository, workRoot, operation) {
 }
 
 export function initializeWorkspaces(repository, workRoot, project = "portfolio") {
-  if (!["portfolio", "reticle"].includes(project)) throw new Error("Unsupported workspace project.");
+  if (!["portfolio", "reticle", "reporter"].includes(project)) throw new Error("Unsupported workspace project.");
   const root = realpathSync(repository);
   const workspaceRoot = realpathSync(workRoot);
   const relative = path.relative(root, workspaceRoot);
@@ -83,7 +83,7 @@ export function reticleRole(file) {
 
 export function resumeWorkspace(repository, workRoot) {
   return withState(repository, workRoot, (state) => {
-    if (state.carried || state.workspaces.length || git(repository, "status", "--porcelain")) {
+    if (state.project !== "portfolio" || state.carried || state.workspaces.length || git(repository, "status", "--porcelain")) {
       throw new Error("Resume only once on the clean, unfixed baseline before assigning writers.");
     }
     const file = path.join(workRoot, "candidate.patch");
@@ -115,11 +115,13 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
       }
       if (state.project === "reticle") {
         if (reticleRole(file) !== role) throw new Error(`Outside Reticle ${role} scope: ${file}`);
+      } else if (state.project === "reporter") {
+        if (reporterRole(file) !== role) throw new Error(`Outside reporter ${role} scope: ${file}`);
       } else if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
         throw new Error(`Builders may own only non-generated source files: ${file}`);
       }
       if (role === "test-author") {
-        if (state.project !== "reticle" && !file.startsWith("tests/e2e/")) throw new Error(`Test authors may own only new regression files: ${file}`);
+        if (state.project === "portfolio" && !file.startsWith("tests/e2e/")) throw new Error(`Test authors may own only new regression files: ${file}`);
         const present = spawnSync("git", ["cat-file", "-e", `${state.base}:${file}`], { cwd: state.repository, encoding: "utf8" });
         if (present.error) throw present.error;
         if (present.status !== 0 && present.status !== 128) throw new Error(`Could not inspect baseline path: ${file}`);
@@ -209,7 +211,7 @@ export function createReviewPatch(repository, workRoot) {
     if (changed.length > files || Buffer.byteLength(patch) > bytes) throw new Error(`The integrated candidate exceeds ${files} files / ${bytes / 1024} KiB.`);
     const patchPath = path.join(workRoot, "review.patch");
     const patchDigest = digest(patch);
-    if (state.project === "portfolio") {
+    if (state.project !== "reticle") {
       // Keep the exact input to each reviewer even if the next tool never runs.
       const retained = path.join(workRoot, `review-${patchDigest}.patch`);
       if (!existsSync(retained)) writeFileSync(retained, patch, { flag: "wx" });
@@ -242,7 +244,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   if (!workRoot || !path.isAbsolute(workRoot)) throw new Error("FACTORY_WORK_ROOT must name the trusted setup's absolute temporary directory.");
   const [command, id, role, ...files] = process.argv.slice(2);
   let result;
-  if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot, reticle ? "reticle" : "portfolio");
+  if (command === "init" && !id) result = initializeWorkspaces(repository, workRoot, process.env.FACTORY_PROJECT || "portfolio");
   else if (command === "resume" && !id && !reticle) result = resumeWorkspace(repository, workRoot);
   else if (command === "prepare") result = prepareWorkspace(repository, workRoot, id, role, files);
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
@@ -250,7 +252,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
   else if (command === "check" && !reticle) {
     result = withState(repository, workRoot, (state) => focusedCheck({
-      repository: state.repository, base: state.base, tests: acceptedTests(state), workRoot, phase: id, files: [role, ...files]
+      repository: state.repository, base: state.base,
+      tests: new Set([...acceptedTests(state)].filter((file) => file.startsWith("tests/e2e/"))),
+      workRoot, phase: id, files: [role, ...files]
     }));
     process.exitCode = result.status;
   }

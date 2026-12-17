@@ -32,6 +32,7 @@ type RepairStatus = {
   reason: "ci" | "review" | "revise" | "tests" | "finding" | "checkpoint";
   state: "queued" | "requested" | "proposed" | "stopped";
   evaluation: number;
+  round?: number;
   attempt?: number;
 };
 export type PilotScout = {
@@ -226,7 +227,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
 }
 
 function isRepair(value: unknown): value is RepairStatus {
-  return record(value) && id(value.evaluation) && typeof value.reason === "string" &&
+  return record(value) && id(value.evaluation) && (value.round === undefined || id(value.round)) && typeof value.reason === "string" &&
     ["ci", "review", "revise", "tests", "finding", "checkpoint"].includes(value.reason) &&
     (value.state === "queued" ? value.attempt === undefined :
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));

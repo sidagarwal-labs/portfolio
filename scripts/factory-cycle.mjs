@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
@@ -55,22 +56,34 @@ async function activePartner(github, runs, items, now, currentId) {
   const active = runs.filter((run) => run.status !== "completed" && run.id !== currentId);
   if (active.length !== 1) return null;
   const [run] = active;
-  const lease = ticketForRun(run);
-  if (!lease || lease.peer || run.status !== "in_progress" || run.run_attempt !== 1 || lease.expiresAt <= now ||
+  if (run.status !== "in_progress" || run.run_attempt !== 1 ||
       runs.some((entry) => entry.id !== currentId && ticketForRun(entry)?.peer === run.id)) return null;
-  const ticket = await approvedTicket(github, items.find((item) => item.number === lease.number), now);
-  if (ticket?.key !== lease.key) return null;
   const jobs = await runJobs(github, run.id);
   const queue = finishedJob(jobs, "queue", run.head_sha);
   if (!queue?.steps.some((step) => step.name === "Confirm paired reservation" && step.conclusion === "success") ||
       !jobs.some((job) => job.name === "agent" && job.head_sha === run.head_sha && job.status === "in_progress")) return null;
-  return { ...lease, base: run.head_sha };
+  const lease = ticketForRun(run);
+  if (lease) {
+    if (lease.peer || lease.expiresAt <= now) return null;
+    const ticket = await approvedTicket(github, items.find((item) => item.number === lease.number), now);
+    return ticket?.key === lease.key ? { ...lease, base: run.head_sha } : null;
+  }
+  if (run.actor?.login !== bot || run.event !== "workflow_dispatch" || !run.display_title?.startsWith("Portfolio repair ")) return null;
+  const key = run.display_title.slice("Portfolio repair ".length);
+  const repair = await findRepair(github, items, { base: run.head_sha, key, now });
+  const expiresAt = Date.parse(run.created_at) + 90 * 60_000;
+  if (repair?.attempt !== run.id || !(expiresAt > now)) return null;
+  const companion = queue.steps.find((step) => step.name.startsWith("Pair with ") && step.conclusion === "success")?.name.slice(10);
+  if (!companion) return null;
+  return { key, runId: run.id, base: run.head_sha, expiresAt, companion, scope: repair.ticket?.scope, number: repair.number };
 }
 
 export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel }, now = Date.now()) {
   const automatic = context.eventName === "schedule" || context.actor === bot;
-  if ((order || peer) && !(autoMerge && context.eventName === "workflow_dispatch" && context.actor === bot &&
-      context.ref === "refs/heads/main" && mode === "investigate" && publish && issue && order && !repair && (!peer || parallel))) {
+  const reporter = mode === "reporter";
+  if ((order || peer || reporter) && !(autoMerge && context.eventName === "workflow_dispatch" && context.actor === bot &&
+      context.ref === "refs/heads/main" && (reporter ? publish === false : mode === "investigate" && publish) &&
+      issue && order && !repair && (!peer || parallel))) {
     throw new Error("Only the automatic Portfolio controller can claim a ticket.");
   }
   if (repair && !(autoMerge && context.eventName === "workflow_dispatch" && context.actor === bot &&
@@ -88,14 +101,21 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
     const pending = await findRepair(github, items, { base: context.sha, currentId: context.runId, now, key: repair });
     if (repair) {
       if (!pending || pending.key !== repair || pending.attempt) throw new Error("Unverified, stale or exhausted repair request.");
-      const other = await withContracts(github, items.filter((item) => item.number !== pending.number && item.number !== pending.ticket?.number));
-      return { allow: true, mode, repair: pending, bounds: { ...portfolioConflicts(other), scope: pending.ticket?.scope } };
+      const other = await withContracts(github, items.filter((item) => item.number !== pending.number && item.number !== pending.ticket?.number &&
+        !pending.branches.some((prior) => prior.number === item.number)));
+      // The repair must exclude this exact companion's contract from the
+      // input patch and every subsequent revision through delivery.
+      const companion = parallel && pending.reason !== "finding" && hasOrders(other)
+        ? (await availableTickets(github, other, await orderHistory(github, now), now, context.runId))
+          .find((entry) => entry.scope !== pending.ticket?.scope) : null;
+      return { allow: true, mode, repair: pending, bounds: { ...portfolioConflicts(other), scope: pending.ticket?.scope },
+        ...(companion && { pair: true, companion: companion.key }) };
     }
     if (pending && !pending.attempt) return { allow: false, reason: "Reserved for the interrupted repair." };
   }
-  if (mode !== "investigate") return decideFactoryAdmission({ mode, issue, publish, items });
+  if (mode !== "investigate" && !reporter) return decideFactoryAdmission({ mode, issue, publish, items });
   const queue = issue ? await withContracts(github, items) : items;
-  const decision = decideFactoryAdmission({ mode, issue, publish, items: queue });
+  const decision = decideFactoryAdmission({ mode: "investigate", issue, publish, items: queue });
   if (!decision.allow) return decision;
   if (order) {
     const runs = await orderHistory(github, now);
@@ -104,16 +124,18 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
     const run = runs.find((entry) => entry.id === context.runId);
     if (!run || run.head_sha !== context.sha) throw new Error("Missing current claim on this revision.");
     const lease = checkLease(run, ticket, now, Number(peer || 0));
+    if (reporter !== !!ticket.reporter) throw new Error("The staged reporter mode must match the approved contract.");
     const partner = peer && await activePartner(github, runs, items, now, run.id);
-    if (peer && (partner?.runId !== lease.peer || partner.base !== context.sha || partner.scope === lease.scope)) {
+    if (peer && (partner?.runId !== lease.peer || partner.base !== context.sha || partner.scope === lease.scope ||
+        (partner.companion && partner.companion !== ticket.key))) {
       throw new Error("No active, disjoint, reserved partner.");
     }
-    return { ...decision, lease, pair: Boolean(peer || (parallel && available.some((entry) => entry.scope !== lease.scope))),
+    return { ...decision, mode, lease, pair: Boolean(peer || (parallel && available.some((entry) => entry.scope !== lease.scope))),
       bounds: { scope: lease.scope }, ...(partner && { partner }) };
   }
   if (issue) {
     const ticket = await approvedTicket(github, items.find((item) => item.number === decision.issue), now, { claiming: true });
-    if (!ticket || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
+    if (!ticket || ticket.reporter || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
     return { ...decision, bounds: { scope: ticket.scope } };
   }
   return { ...decision, bounds: portfolioConflicts(await withContracts(github, items)) };
@@ -169,7 +191,48 @@ export async function readLearningBrief(github, now = Date.now()) {
   return { goal: visitorGoal, intent, focus, outcomes };
 }
 
-export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false) {
+async function dispatchWork(github, now, { ticket, repair, partner }) {
+  if (!await publishedBudgetReady(github, now, { portfolio: true, peerId: partner?.runId })) {
+    return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
+  }
+  // The actual workflow rechecks this slot, the queue and all paid admission evidence.
+  await github.rest.actions.createWorkflowDispatch({
+    ...repo, workflow_id: workflow, ref: "main", inputs: {
+      mode: ticket?.reporter ? "reporter" : "investigate", publish: String(!ticket?.reporter), ...(repair && { repair }),
+      ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
+  });
+  return null;
+}
+
+const disjoint = (ticket, primary) => ticket.scope !== primary.scope && ticket.number !== primary.number &&
+  (!primary.companion || primary.companion === ticket.key);
+
+// Short repairs can finish before the next heartbeat. Wait only for a
+// newly dispatched primary's reservation, never for its implementation.
+async function joinNewPrimary(github, title, since, pause) {
+  for (let i = 0; i < 8; i++) {
+    await pause(15_000);
+    const recent = await history(github, workflow, new Date(since).toISOString());
+    const primary = recent.find((run) => run.display_title === title && run.actor?.login === bot);
+    if (!primary) continue;
+    if (primary.status === "completed") break;
+    if (primary.status !== "in_progress") continue;
+    const now = Date.now();
+    const items = await portfolioQueue(github);
+    const runs = await orderHistory(github, now);
+    const partner = await activePartner(github, runs, items, now);
+    if (!partner) continue;
+    if (partner.runId !== primary.id) break;
+    const ready = await availableTickets(github, await withContracts(github, items), runs, now);
+    const ticket = ready.find((entry) => disjoint(entry, partner));
+    if (!ticket) break;
+    const hold = await dispatchWork(github, now, { ticket, partner });
+    return hold ?? `Requested scoped Portfolio ticket #${ticket.number} alongside ${primary.id}.`;
+  }
+  return "No confirmed peer yet; the next heartbeat rechecks.";
+}
+
+export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep) {
   const free = await automaticSlot(github, null, now);
   const reclaim = !free && autoMerge && await automaticSlot(github, null, now, true);
   if (!free && !reclaim && !(autoMerge && parallel)) return "No missed Portfolio slot.";
@@ -181,26 +244,23 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   if (!free && !reclaim && !partner) return "No missed Portfolio slot.";
   const pending = autoMerge && !partner && await findRepair(github, items, { now });
   const repair = pending && !pending.attempt ? pending.key : null;
-  let ticket;
-  if (!repair && tickets) {
-    const available = await availableTickets(github, await withContracts(github, items), runs, now);
-    ticket = available.find((entry) => !partner || (entry.scope !== partner.scope && entry.number !== partner.number));
-  }
+  const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now) : [];
+  const ticket = !repair && available.find((entry) => !partner || disjoint(entry, partner));
   if (!repair && !ticket) {
     const blockers = discoveryBlockers(items);
     if (blockers.length) return `Discovery paused: finish or explicitly park Portfolio work ${blockers.join(", ")}.`;
     if (!free || partner) return "No eligible Portfolio ticket.";
   }
-  if (!await publishedBudgetReady(github, now, partner?.runId)) {
-    return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
+  const hold = await dispatchWork(github, now, { ticket, repair, partner });
+  if (hold) return hold;
+  const result = ticket ? `Requested scoped Portfolio ticket #${ticket.number}.`
+    : repair ? `Returned ${repair} for correction.` : "Requested one missed Portfolio investigation.";
+  if (parallel && !partner && (ticket || (repair && pending.reason !== "finding")) &&
+      available.some((entry) => disjoint(entry, ticket || { scope: pending.ticket?.scope, number: pending.number }))) {
+    const title = repair ? `Portfolio repair ${repair}` : `Portfolio order ${ticket.key}`;
+    return `${result} ${await joinNewPrimary(github, title, now, pause)}`;
   }
-  // The actual workflow rechecks this slot, the queue and all paid admission evidence.
-  await github.rest.actions.createWorkflowDispatch({
-    ...repo, workflow_id: workflow, ref: "main", inputs: { mode: "investigate", publish: "true", ...(repair && { repair }),
-      ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
-  });
-  if (ticket) return `Requested scoped Portfolio ticket #${ticket.number}.`;
-  return repair ? `Returned ${repair} for one correction.` : "Requested one missed Portfolio investigation.";
+  return result;
 }
 
 export function factoryDraft(pr) {

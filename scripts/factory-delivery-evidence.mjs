@@ -6,7 +6,7 @@ import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { compactLimits, inspectFactoryPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, inspectFactoryPatch, inspectReporterPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -122,7 +122,7 @@ export async function verifySpecialists(events, digest, prefix, requireExplorer 
 }
 
 function frozenFiles(checkout, patch) {
-  return patch.changedFiles.filter((file) => file.startsWith("tests/e2e/")).map((file) => ({
+  return patch.changedFiles.filter((file) => file.startsWith("tests/e2e/") || file.startsWith("scripts/test/")).map((file) => ({
     file, blob: gitText(checkout, "rev-parse", `${patch.tree}:${file}`)
   }));
 }
@@ -141,14 +141,35 @@ async function saveCheckpoint(destination, file, receipt) {
   await writeFile(path.join(destination, "receipt.json"), JSON.stringify(receipt), { flag: "wx" });
 }
 
-// Trusted post-step: no additional model turn, terminal report or full suite is
-// needed to retain an independently approved candidate for read-only CI.
-export async function checkpointApproved({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+async function finalReview(root) {
   let last;
   for await (const result of specialistResults(await session(root))) {
     if (["factory-test-author", "factory-builder"].includes(result.role)) last = undefined;
     if (result.role === "factory-reviewer") last = result;
   }
+  return last;
+}
+
+// A separately scoped proposal, never an automatic validation or safe-output PR.
+export async function stageReporter({ root, workRoot, base, source, destination, order, bounds, checkout = process.cwd() }) {
+  if (!/^[1-9]\d*-factory-[a-f0-9]{64}$/.test(order) || bounds?.scope !== "factory") throw new Error("Missing reporter order.");
+  if (!["noop", "report_incomplete", "unfinished"].includes(await terminalOutcome(root))) throw new Error("Reporter proposals cannot publish.");
+  const review = await finalReview(root);
+  if (review?.verdict !== "APPROVE") return null;
+  const { digest } = review;
+  const file = path.join(workRoot, `review-${digest}.patch`);
+  const patch = inspectReporterPatch({ repository: checkout, base, file, digest });
+  verifyContract(patch.changedFiles, bounds);
+  await attestReview(root, patch, false, true);
+  await saveCheckpoint(destination, file, { version: 1, source, base, digest, order, tree: patch.tree,
+    verdict: "APPROVE", frozen: frozenFiles(checkout, patch), pending: false, supervised: true });
+  return `factory-supervised-${digest}`;
+}
+
+// Trusted post-step: no additional model turn, terminal report or full suite is
+// needed to retain an independently approved candidate for read-only CI.
+export async function checkpointApproved({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+  const last = await finalReview(root);
   const outcome = await terminalOutcome(root);
   if (last?.verdict !== "APPROVE") {
     if (outcome === "create_pull_request") throw new Error("No independently approved proposal.");
@@ -247,7 +268,23 @@ export async function rejectedReview(root, digest, pinned = false) {
 }
 
 // Retain only a canonical, in-scope diff. Never upload the workspace or a transcript.
-export async function checkpointReturn({ root, workRoot, base, destination, repository = process.cwd() }) {
+export async function checkpointReturn({ root, workRoot, base, destination, repair, bounds, repository = process.cwd() }) {
+  if (repair) {
+    const review = await finalReview(root);
+    if (review?.verdict !== "REVISE" || !["unfinished", "report_incomplete"].includes(await terminalOutcome(root))) return null;
+    const { digest } = review;
+    if (!await rejectedReview(root, digest)) return null;
+    const file = path.join(workRoot, `review-${digest}.patch`);
+    const next = inspectReturnPatch({ repository, base, file, digest });
+    verifyContract(next.changedFiles, bounds);
+    if (repair.base !== base) throw new Error("The repair base changed.");
+    if (repair.reason !== "finding") {
+      const prior = inspectReturnPatch({ repository, base, file: path.join(workRoot, "candidate.patch"), digest: repair.digest });
+      verifyReplacement(repository, prior.tree, next.tree);
+    }
+    await writeFile(destination, await readFile(file), { flag: "wx" });
+    return `factory-return-revise-${digest}`;
+  }
   const output = JSON.parse(await readFile(path.join(root, "agent_output.json"), "utf8"));
   const issues = output.items.filter((item) => item.type === "create_issue");
   const interrupted = output.collectorFailureCause === "missing_terminal_safe_output";
@@ -307,6 +344,10 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
     }
   } else {
     download(source, reason === "checkpoint" ? `factory-pending-${revision}` : `factory-return-${reason}-${revision}`, workRoot);
+    if (repair.retainedBase) {
+      git("fetch", "--no-tags", "--depth=1", "origin", repair.retainedBase);
+      inspectReturnPatch({ repository: checkout, base: repair.retainedBase, file, digest: revision });
+    }
     patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
   }
   if (brief) {
@@ -323,6 +364,7 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
       }
       await writeFile(path.join(workRoot, "repair.json"), JSON.stringify({
         reason, number, base, source, evaluation, revision, digest: patch.patchDigest, regressions: patch.regressionFiles, feedback,
+        finding: repair.finding, supersedes: repair.branches?.map((prior) => prior.number),
         ...(repair.ticket && { ticket: repair.ticket.number })
       }), { flag: "wx" });
     } finally {

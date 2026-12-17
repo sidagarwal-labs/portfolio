@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
-import { admissionMetadata, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+import { admissionMetadata, portfolioAllocation, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -102,6 +102,17 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
   assert.throws(() => selectPilot({ catalog, projectId: "portfolio", issue: "23", items: [item] }), /not allowlisted/);
 });
 
+test("the primary can still work when only one reservation fits; a peer never gets that discount", () => {
+  const status = { policy: { ...policy, jobLimit: 1000 }, budget: { knownCredits: 7800 } };
+  assert.deepEqual(portfolioAllocation(status, true), { paired: true, reserved: 2200 });
+  assert.throws(() => portfolioAllocation(status, true, 1101), /Insufficient/);
+  status.budget.knownCredits++;
+  assert.deepEqual(portfolioAllocation(status, true), { paired: false, reserved: 1100 });
+  assert.throws(() => portfolioAllocation(status, false, 0), /Insufficient/);
+  status.budget.knownCredits = 9284;
+  assert.throws(() => portfolioAllocation(status, false), /Insufficient/);
+});
+
 test("only the funded, still-running first ticket can be covered by a paired reservation", () => {
   const base = "b".repeat(40);
   const peer = { id: 501, run_attempt: 1, status: "in_progress", head_sha: base, head_branch: "main",
@@ -121,6 +132,15 @@ test("only the funded, still-running first ticket can be covered by a paired res
   jobs[0].steps[0].conclusion = "skipped";
   assert.throws(read, /partner/);
   jobs[0].steps[0].conclusion = "success";
+  peer.display_title = `Portfolio repair ${partner.key}`;
+  partner.companion = "209-factory-approved";
+  runs[1].display_title = `Portfolio order ${partner.companion} peer ${peer.id}`;
+  assert.throws(read, /partner/);
+  jobs[0].steps.push({ name: `Pair with ${partner.companion}`, conclusion: "success" });
+  assert.deepEqual(read().workflow_runs.map((run) => run.id), [503]);
+  runs[1].display_title = "Portfolio order different peer 501";
+  assert.throws(read, /partner/);
+  runs[1].display_title = `Portfolio order ${partner.companion} peer ${peer.id}`;
   peer.run_attempt++;
   assert.throws(read, /partner/);
 });

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, calculateBudget, collectRunMetadata, portfolioReservation, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
@@ -118,7 +118,10 @@ export function admissionMetadata(metadata, { currentRunId, currentJob, requireC
     if (!current || !run || run === current || run.run_attempt !== 1 || run.status !== "in_progress" ||
         run.actor !== "github-actions[bot]" || run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
         run.head_sha !== partner.base || current.head_sha !== partner.base ||
-        run.display_title !== `Portfolio order ${partner.key}` || !(partner.expiresAt > now) ||
+        run.display_title !== `Portfolio ${partner.companion ? "repair" : "order"} ${partner.key}` || !(partner.expiresAt > now) ||
+        (partner.companion && (current.display_title !== `Portfolio order ${partner.companion} peer ${partner.runId}` ||
+          !jobs?.some((job) => job.name === "queue" && job.head_sha === partner.base && job.conclusion === "success" &&
+            job.steps?.some((step) => step.name === `Pair with ${partner.companion}` && step.conclusion === "success")))) ||
         !jobs?.some((job) => job.name === "agent" && job.head_sha === partner.base && job.status === "in_progress") ||
         !jobs.some((job) => job.name === "queue" && job.conclusion === "success" && job.head_sha === partner.base &&
           job.steps.some((step) => step.name === "Confirm paired reservation" && step.conclusion === "success"))) {
@@ -201,6 +204,15 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   };
 }
 
+export function portfolioAllocation(snapshot, requestPair, partnerCredits = null) {
+  const capacity = portfolioReservation(snapshot.policy);
+  const available = snapshot.policy.dailyLimit - snapshot.budget.knownCredits;
+  const paired = partnerCredits === null && requestPair && available >= 2 * capacity;
+  const reserved = capacity + (partnerCredits !== null ? Math.max(capacity, partnerCredits) : paired ? capacity : 0);
+  if (reserved > available) throw new Error(`Insufficient shared capacity for ${reserved} reserved Portfolio credits.`);
+  return { paired, reserved };
+}
+
 export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null, partner } = {}) {
   const catalog = await projectCatalog();
   const selected = catalog.projects.find((project) => project.id === admissionProject);
@@ -266,11 +278,8 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
   const snapshot = sharedSnapshot({ catalog, snapshots, items });
   if (admissionProject === "portfolio") {
-    const capacity = portfolioReservation(snapshot.policy);
-    const reserved = capacity + (partner ? Math.max(capacity, observedPartner) : process.env.FACTORY_RESERVE_PAIR === "true" ? capacity : 0);
-    if (snapshot.budget.knownCredits + reserved > catalog.dailyLimit) {
-      throw new Error(`Insufficient shared capacity for ${reserved} reserved Portfolio credits.`);
-    }
+    const { reserved, paired } = portfolioAllocation(snapshot, process.env.FACTORY_RESERVE_PAIR === "true", partner ? observedPartner : null);
+    if (paired) await appendFile(process.env.GITHUB_OUTPUT, "paired=true\n");
     console.log(`Reserved ${reserved} combined credits for Portfolio admission.`);
   }
   const pilot = snapshot.projects.find((project) => project.id === "mcp-typescript-sdk");
