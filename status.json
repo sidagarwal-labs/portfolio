@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T22:38:46.507Z",
+  "generatedAt": "2026-12-17T22:40:11.588Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,7 +62,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T21:53:18Z",
-      "updatedAt": "2026-12-17T22:37:26Z",
+      "updatedAt": "2026-12-17T22:39:25Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -97,10 +97,24 @@
         {
           "id": 154731595109,
           "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154732616959,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154732844262,
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute threat detection with AWF"
+            "Generate usage activity summary and unified session"
           ]
         }
       ]
@@ -3436,7 +3450,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T21:53:18Z",
-          "updatedAt": "2026-12-17T22:37:26Z",
+          "updatedAt": "2026-12-17T22:39:25Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3471,10 +3485,24 @@
             {
               "id": 154731595109,
               "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154732616959,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154732844262,
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute threat detection with AWF"
+                "Generate usage activity summary and unified session"
               ]
             }
           ]
@@ -6907,7 +6935,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T22:39:04.055Z",
+        "checkedAt": "2026-12-17T22:40:26.904Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
