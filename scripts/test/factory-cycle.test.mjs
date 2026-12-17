@@ -74,6 +74,64 @@ test("a supervisor can stage one correction of a pinned owned draft but cannot g
   await assert.rejects(check(), /exhausted/);
 });
 
+test("returning an integrated owner draft requires its latest staged proposal and an unresolved exact-head review", async () => {
+  const base = "a".repeat(40), input = "b".repeat(40), head = "c".repeat(40), digest = "d".repeat(64);
+  const repo = { full_name: repository };
+  const pr = { number: 218, title: "[factory] Phone", user: owner, author_association: "OWNER", locked: false,
+    state: "open", draft: true, commits: 3, pull_request: {}, labels: [{ name: "software-factory" }],
+    head: { ref: "agents/example", sha: head, repo }, base: { ref: "main", sha: base, repo },
+    body: "## Supervisor verdict: REVISE\nBack only navigates the frame." };
+  const key = (sha) => `${pr.number}-${sha}-${createHash("sha256").update(pr.body).digest("hex")}`;
+  const run = { id: 92, actor: owner, event: "workflow_dispatch", head_sha: base, head_branch: "main", run_attempt: 1,
+    status: "in_progress", display_title: `Portfolio supervised ${key(head)}`, repository: repo, head_repository: repo,
+    path: ".github/workflows/portfolio-factory.lock.yml" };
+  const prior = { ...run, id: 91, status: "completed", conclusion: "success", display_title: `Portfolio supervised ${key(input)}` };
+  const { github } = client({ runs: [run, prior] });
+  const app = { login: "chatgpt-codex-connector[bot]", type: "Bot" };
+  const review = { commit_sha: head, status: "completed", has_any_findings: true, has_unresolved_findings: true };
+  const lines = [{ user: app, commit_id: head, body: "Try Back in the frame." }];
+  const { issues, pulls, actions, repos } = github.rest;
+  issues.listComments = () => [{ user: app, performed_via_github_app: { slug: "chatgpt-codex-connector" },
+    body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: review })} -->` }];
+  issues.listForRepo = () => [pr];
+  pulls.get = () => ({ data: pr });
+  pulls.listReviewComments = () => lines;
+  pulls.listReviews = () => [];
+  github.paginate = (method) => method();
+  github.rest.git = { getCommit: () => ({ data: { sha: head, parents: [{ sha: "e".repeat(40) }] } }) };
+  repos.compareCommits = ({ base }) => ({ data: { status: "ahead", merge_base_commit: { sha: base } } });
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, head_sha: base, status: "completed", conclusion: "success", run_attempt: 1,
+    steps: [{ name: "Preserve proposal for supervised review", conclusion: "success" }]
+  }));
+  const artifact = { name: `factory-supervised-${digest}`, expired: false };
+  actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  actions.listWorkflowRunArtifacts = ({ run_id }) => {
+    assert.equal(run_id, prior.id);
+    return { data: { total_count: 1, artifacts: [artifact] } };
+  };
+  const check = () => admitPortfolio(github, { actor: owner.login, eventName: "workflow_dispatch", runId: run.id,
+    ref: "refs/heads/main", sha: base }, { mode: "supervised", repair: key(head), publish: false }, now);
+  const { repair } = await check();
+  assert.equal(repair.originalBase, base);
+  assert.equal(repair.stagedDigest, digest);
+  for (const [item, property, value] of [
+    [review, "commit_sha", input], [review, "has_unresolved_findings", false], [lines[0], "commit_id", input],
+    [prior, "conclusion", "failure"], [prior, "run_attempt", 2], [artifact, "expired", true],
+    [jobs[1].steps[0], "conclusion", "skipped"]
+  ]) {
+    const old = item[property];
+    item[property] = value;
+    await assert.rejects(check(), /draft|proposal/);
+    item[property] = old;
+  }
+  lines.push({ user: owner, body: "Hold for review." });
+  await assert.rejects(check(), /draft/);
+  lines.pop();
+  repos.compareCommits = () => ({ data: { status: "diverged", merge_base_commit: { sha: base } } });
+  await assert.rejects(check(), /history/);
+});
+
 test("only the first attempt in a UTC slot is admitted, including late cron and heartbeat races", async () => {
   const start = Date.parse("2026-12-14T12:21:00Z");
   assert.equal(slotStart(start), start);

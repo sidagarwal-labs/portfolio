@@ -449,12 +449,17 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
   let patch;
   if (repair.branch) {
     const originalBase = repair.originalBase ?? base;
+    const staged = reason === "supervised" && repair.stagedDigest;
     git("fetch", "--no-tags", "--depth=2", "origin", `refs/pull/${number}/head`);
-    if (git("rev-parse", "FETCH_HEAD", "FETCH_HEAD^").toString().trim() !== `${revision}\n${originalBase}`) {
+    if (git("rev-parse", "FETCH_HEAD").toString().trim() !== revision ||
+        (!staged && git("rev-parse", "FETCH_HEAD^").toString().trim() !== originalBase)) {
       throw new Error("The rejected proposal changed.");
     }
+    // The last commit alone omits carried tests and source from the earlier draft.
+    if (staged && originalBase !== base) git("fetch", "--no-tags", "--depth=1", "origin", originalBase);
     patch = inspectFactoryPatch({ repository: checkout, base: originalBase, head: revision });
     requireAutomaticScope(patch);
+    if (staged && patch.patchDigest !== staged) throw new Error("The complete PR differs from the supervised proposal.");
     if (brief || base !== originalBase) {
       await writeFile(file, git("diff", "--binary", "--full-index", "--no-renames", originalBase, revision, "--"), { flag: "wx" });
       if (base !== originalBase) patch = inspectReturnPatch({ repository: checkout, base, file, digest: patch.patchDigest });

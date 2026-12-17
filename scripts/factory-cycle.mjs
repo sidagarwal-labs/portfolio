@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, validationTitle } from "./factory-repair.mjs";
+import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { supersededBy } from "./factory-flow.mjs";
@@ -53,6 +53,42 @@ export async function automaticSlot(github, currentId, now = Date.now(), repair 
 const orderHistory = (github, now) => history(github, workflow, new Date(now - 7 * 24 * hour).toISOString());
 const hasOrders = (items) => items.some((item) => portfolioRoute(item).state === "ready");
 
+// A supervisor can integrate a staged proposal without rewriting the original
+// draft. Only that exact, subsequently challenged proposal can be returned.
+async function reviewedDraft(github, pr, prior, base) {
+  const [, number, input] = /^Portfolio supervised ([1-9]\d*)-([a-f0-9]{40})-[a-f0-9]{64}$/.exec(prior?.display_title) ?? [];
+  if (!prior || Number(number) !== pr.number || prior.actor?.login !== repo.owner || prior.event !== "workflow_dispatch" ||
+      prior.run_attempt !== 1 || prior.status !== "completed" || prior.conclusion !== "success" ||
+      prior.path !== `.github/workflows/${workflow}` || prior.head_branch !== "main" || !/^[a-f0-9]{40}$/.test(prior.head_sha) ||
+      prior.repository?.full_name !== repository || prior.head_repository?.full_name !== repository ||
+      pr.requested_reviewers?.length || pr.requested_teams?.length || !await unresolvedAppReview(github, pr.number, pr.head.sha)) {
+    throw new Error("No verified app rejection of a prior supervised draft.");
+  }
+  const [, agent] = await completedJobs(github, prior.id, ["queue", "agent", "detection", "safe_outputs", "conclusion"], prior.head_sha);
+  const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: prior.id, per_page: 100 });
+  const stages = data.artifacts.filter((artifact) => artifact.name.startsWith("factory-supervised-"));
+  const digest = /^factory-supervised-([a-f0-9]{64})$/.exec(stages[0]?.name)?.[1];
+  if (!agent.steps.some((step) => step.name === "Preserve proposal for supervised review" && step.conclusion === "success") ||
+      data.total_count !== data.artifacts.length || stages.length !== 1 || !digest || stages[0].expired !== false) {
+    throw new Error("Missing or ambiguous supervised proposal.");
+  }
+  const compare = async (from, to) => (await github.rest.repos.compareCommits({
+    ...repo, base: from, head: to, per_page: 1
+  })).data;
+  const previous = await compare(input, pr.head.sha);
+  const current = await compare(base, pr.head.sha);
+  const originalBase = current.merge_base_commit?.sha;
+  if (previous.status !== "ahead" || previous.merge_base_commit?.sha !== input ||
+      !["ahead", "diverged"].includes(current.status) || !/^[a-f0-9]{40}$/.test(originalBase)) {
+    throw new Error("Unrelated supervised proposal history.");
+  }
+  if (prior.head_sha !== originalBase) {
+    const ancestry = await compare(prior.head_sha, originalBase);
+    if (ancestry.status !== "ahead" || ancestry.merge_base_commit?.sha !== prior.head_sha) throw new Error("Unrelated staging base.");
+  }
+  return { originalBase, stagedDigest: digest };
+}
+
 // A supervisor can return an unpublished product draft after reviewing
 // recovered work. This route never grants automatic publication authority.
 async function supervisedDraft(github, context, key, now) {
@@ -65,7 +101,7 @@ async function supervisedDraft(github, context, key, now) {
   if (!items.some((item) => item.number === number && item.pull_request) || pr.number !== number ||
       pr.state !== "open" || pr.locked !== false || !pr.draft || pr.user.login !== repo.owner || pr.author_association !== "OWNER" ||
       pr.head.repo?.full_name !== repository || pr.base.repo.full_name !== repository || pr.base.ref !== "main" ||
-      pr.head.sha !== revision || pr.commits !== 1 ||
+      pr.head.sha !== revision || !positive(pr.commits) ||
       pr.labels.length !== 1 || pr.labels[0].name !== "software-factory" || !pr.title.startsWith("[factory] ") ||
       !/^## Supervisor verdict: REVISE$/m.test(pr.body) || createHash("sha256").update(pr.body).digest("hex") !== digest) {
     throw new Error("The supervised draft, review or hold changed.");
@@ -73,15 +109,17 @@ async function supervisedDraft(github, context, key, now) {
   const runs = await orderHistory(github, now);
   const title = `Portfolio supervised ${key}`;
   const current = runs.find((run) => run.id === context.runId);
+  const prior = runs.filter((run) => run.id < context.runId && run.actor?.login === repo.owner &&
+    run.display_title?.startsWith(`Portfolio supervised ${number}-`)).sort((a, b) => b.id - a.id);
   if (current?.display_title !== title || current.head_sha !== context.sha || current.run_attempt !== 1 ||
       current.actor?.login !== repo.owner || current.event !== "workflow_dispatch" ||
-      current.status !== "in_progress" || runs.some((run) => run.id < current.id &&
-        run.display_title?.startsWith(`Portfolio supervised ${number}-${revision}-`) && run.actor?.login === repo.owner)) {
+      current.status !== "in_progress" || prior.some((run) => run.display_title.startsWith(`Portfolio supervised ${number}-${revision}-`))) {
     throw new Error("Missing or exhausted supervised draft assignment.");
   }
   const { data: head } = await github.rest.git.getCommit({ ...repo, commit_sha: revision });
   if (head.sha !== revision || head.parents.length !== 1) throw new Error("Expected a single product change.");
-  const originalBase = head.parents[0].sha;
+  const origin = pr.commits === 1 ? { originalBase: head.parents[0].sha } : await reviewedDraft(github, pr, prior[0], context.sha);
+  const { originalBase } = origin;
   if (![originalBase, context.sha].includes(pr.base.sha)) throw new Error("Unexpected supervised draft base.");
   if (originalBase !== context.sha) {
     const { data } = await github.rest.repos.compareCommits({ ...repo, base: originalBase, head: context.sha, per_page: 1 });
@@ -89,7 +127,7 @@ async function supervisedDraft(github, context, key, now) {
   }
   const others = await withContracts(github, items.filter((item) => item.number !== number));
   return { allow: true, mode: "supervised", bounds: portfolioConflicts(others),
-    repair: { reason: "supervised", number, base: context.sha, originalBase, branch: pr.head.ref, revision, feedback: pr.body.slice(0, 4000) } };
+    repair: { reason: "supervised", number, base: context.sha, ...origin, branch: pr.head.ref, revision, feedback: pr.body.slice(0, 4000) } };
 }
 
 async function activePartner(github, runs, items, now, currentId) {
