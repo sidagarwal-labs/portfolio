@@ -12,6 +12,7 @@ import { apps, type AppId } from "./apps";
 import { isOsMessage, openInNewTab, type OsMessage } from "./embed";
 import { isLinkApp, pageApp, routeLink } from "./linkRoutes";
 import OsWindow, { clamp } from "./OsWindow";
+import { usePhoneAppHistory } from "./usePhoneAppHistory";
 import type { DeskSize, OsActions, OsStyle, OsWin, Rect } from "./types";
 import { clearSavedSettings, clockFormat, currentWallpaper, defaultSettings, OsSettingsContext, readSettings, styleKey, writeSettings, type OsSettings, type OsSettingsApi } from "./settings/osSettings";
 import { SignalStatus, SignalsProvider } from "./Signals";
@@ -133,7 +134,7 @@ function isPlainClick(event: ReactMouseEvent) {
 function DesktopShell() {
   const folderState = useFolderOrganization();
   const deviceReducedMotion = usePrefersReducedMotion();
-  const { setView } = useSiteView();
+  const { setView: setSiteView } = useSiteView();
   const location = useLocation();
   const navigate = useNavigate();
   /* Read synchronously so the first paint already shows the saved wallpaper. */
@@ -367,6 +368,10 @@ function DesktopShell() {
     (opener?.isConnected ? opener : startRef.current)?.focus();
   }, []);
 
+  /* Phone Back from a full-screen app: see usePhoneAppHistory. */
+  const covered = phone && windows.some((win) => !win.minimized);
+  const setView = usePhoneAppHistory({ covered, home, setSiteView });
+
   const actions = useMemo<OsActions>(
     () => ({ open, openEntry, focus, close, minimize, toggleMax, place, home, traverse, reload, registerFrame, setView, feedback: openFeedback }),
     [open, openEntry, focus, close, minimize, toggleMax, place, home, traverse, reload, registerFrame, setView, openFeedback]
@@ -446,7 +451,6 @@ function DesktopShell() {
     };
   }, [menuOpen, calendarOpen]);
 
-  const covered = phone && windows.some((win) => !win.minimized);
   useEffect(() => {
     if (homeRef.current) homeRef.current.inert = covered;
   }, [covered]);
@@ -463,9 +467,15 @@ function DesktopShell() {
     if (params.has("style")) {
       params.delete("style");
       const search = params.toString();
-      navigate({ search: search ? `?${search}` : "", hash: location.hash }, { replace: true });
+      navigate({ search: search ? `?${search}` : "", hash: location.hash }, { replace: true, state: location.state });
     }
-  }, [location.search, location.hash, navigate]);
+  }, [location.search, location.hash, location.state, navigate]);
+
+  /* A ?style left on an entry below the app marker (e.g. after Home) must not contradict the chosen style. */
+  useEffect(() => {
+    const param = new URLSearchParams(location.search).get("style");
+    if ((param === "modern" || param === "retro") && param !== style) dropStyleParam();
+  }, [location.search, style, dropStyleParam]);
 
   const changeStyle = useCallback((next: OsStyle) => {
     setStyle(next);
