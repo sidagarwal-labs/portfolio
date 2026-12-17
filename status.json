@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T23:04:49.420Z",
+  "generatedAt": "2026-12-17T23:19:49.044Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -7051,7 +7051,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T23:05:08.510Z",
+        "checkedAt": "2026-12-17T23:20:06.014Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
