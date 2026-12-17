@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T15:13:13.175Z",
+  "generatedAt": "2026-12-17T15:24:16.651Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,17 +39,12 @@
     ]
   },
   "budget": {
-    "knownCredits": 3205.59483,
+    "knownCredits": 2852.16,
     "complete": true,
     "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
-    {
-      "number": 210,
-      "title": "[factory] Show what the LLM research worker last reported when its status expires",
-      "kind": "issues"
-    },
     {
       "number": 209,
       "title": "[factory] Report verified LLM research waiting periods without implying training",
@@ -2855,17 +2850,12 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 3205.59483,
+        "knownCredits": 2852.16,
         "complete": true,
         "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
-        {
-          "number": 210,
-          "title": "[factory] Show what the LLM research worker last reported when its status expires",
-          "kind": "issues"
-        },
         {
           "number": 209,
           "title": "[factory] Report verified LLM research waiting periods without implying training",
@@ -5626,6 +5616,10 @@
         "intent": "repair",
         "outcomes": [
           {
+            "number": 210,
+            "outcome": "resolved"
+          },
+          {
             "number": 211,
             "outcome": "merged"
           },
@@ -5668,22 +5662,11 @@
           {
             "number": 203,
             "outcome": "merged"
-          },
-          {
-            "number": 196,
-            "outcome": "resolved",
-            "replacement": 197
           }
         ]
       },
       "flow": {
         "tickets": [
-          {
-            "number": 210,
-            "stage": "inspect",
-            "runId": 49974724738,
-            "claimMinutes": 12
-          },
           {
             "number": 209,
             "stage": "supervised"
@@ -5802,7 +5785,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T15:13:28.454Z",
+        "checkedAt": "2026-12-17T15:24:27.305Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
