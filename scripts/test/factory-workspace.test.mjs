@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
@@ -440,6 +441,32 @@ test("an approval followed by report_incomplete is independently recoverable wit
   receipt.frozen.pop();
   f.write(destination, "receipt.json", JSON.stringify(receipt));
   await assert.rejects(check(), /frozen/);
+});
+
+test("the reporter host enforces the six-file and 64 KiB limits even for a patch prepared outside the workspace", (t) => {
+  const f = fixture(t, "reporter");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const script = "scripts/factory-research.mjs";
+  const specs = Array.from({ length: 5 }, (_, i) => `tests/e2e/factory-research-case${i}.spec.ts`);
+  const tests = ["scripts/test/factory-research-wait.test.mjs", ...specs];
+  f.prepare("builder", "builder", [script]);
+  assert.throws(() => f.prepare("author", "test-author", tests), /6-file/);
+  const file = path.join(f.workRoot, "supplied.patch");
+  const makePatch = (size) => {
+    f.write(f.repository, script, `export const message = '${"x".repeat(size)}';\n`);
+    f.git("add", "--all");
+    const data = f.git("diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--");
+    writeFileSync(file, data);
+    return { repository: f.repository, base, file, digest: createHash("sha256").update(data).digest("hex") };
+  };
+  for (const name of tests.slice(0, -1)) f.write(f.repository, name, "// test\n");
+  const padding = 64 * 1024 - inspectReporterPatch(makePatch(0)).patchBytes;
+  const exact = inspectReporterPatch(makePatch(padding));
+  assert.equal(exact.changedFiles.length, 6);
+  assert.equal(exact.patchBytes, 65536);
+  assert.throws(() => inspectReporterPatch(makePatch(padding + 1)), /Invalid repair patch|maximum is 65536/);
+  f.write(f.repository, specs.at(-1), "// additional test\n");
+  assert.throws(() => inspectReporterPatch(makePatch(0)), /maximum is 6\./);
 });
 
 test("a reporter team can stage its exact reviewed proposal, never publish it or modify other automation", async (t) => {

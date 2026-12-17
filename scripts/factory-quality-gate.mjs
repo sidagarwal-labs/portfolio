@@ -126,6 +126,7 @@ export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
 }
 
 function inspectRange(repository, before, after, reporter = false) {
+  const limits = reporter ? compactLimits : portfolioLimits;
   const changes = fields(git(repository, "diff", "--name-status", "-z", "--no-renames", before, after, "--"));
   const changedFiles = [];
   const regressionFiles = [];
@@ -155,12 +156,12 @@ function inspectRange(repository, before, after, reporter = false) {
   if (reporter && (!changedFiles.includes("scripts/factory-research.mjs") || !changedFiles.some((file) => file.endsWith(".test.mjs")))) {
     throw new Error("A staged reporter change requires the reporter and an independent script regression.");
   }
-  if (changedFiles.length > portfolioLimits.files) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is ${portfolioLimits.files}.`);
+  if (changedFiles.length > limits.files) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is ${limits.files}.`);
   const numstat = git(repository, "diff", "--numstat", "--no-renames", before, after, "--").toString("utf8");
   if (numstat.split("\n").some((line) => line.startsWith("-\t-\t"))) throw new Error("Binary changes are outside the factory scope.");
   const patch = git(repository, "diff", "--binary", "--full-index", "--no-renames", before, after, "--");
   const patchBytes = patch.length;
-  if (patchBytes > portfolioLimits.bytes) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is ${portfolioLimits.bytes}.`);
+  if (patchBytes > limits.bytes) throw new Error(`Factory patch is ${patchBytes} bytes; maximum is ${limits.bytes}.`);
   return { changedFiles, regressionFiles, patchBytes, patchDigest: createHash("sha256").update(patch).digest("hex") };
 }
 
@@ -183,7 +184,8 @@ export function inspectReporterPatch({ repository, base, file, digest }) {
 
 function inspectSavedPatch({ repository, base, file, digest }, reporter) {
   const stat = lstatSync(file);
-  if (!stat.isFile() || stat.size > portfolioLimits.bytes || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
+  const limits = reporter ? compactLimits : portfolioLimits;
+  if (!stat.isFile() || stat.size > limits.bytes || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
   const raw = readFileSync(file);
   const actual = createHash("sha256").update(raw).digest("hex");
   if (digest !== actual) throw new Error("Repair patch digest mismatch.");
