@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T18:46:07.728Z",
+  "generatedAt": "2026-12-17T18:55:25.235Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 216,
+      "title": "[factory] Keep phone Back inside Lab OS and preserve view navigation",
+      "kind": "pull"
+    },
     {
       "number": 208,
       "title": "[factory] Phone Back from a full-screen Lab OS app leaves the portfolio (candidate needs revision)",
@@ -3148,6 +3153,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 216,
+          "title": "[factory] Keep phone Back inside Lab OS and preserve view navigation",
+          "kind": "pull"
+        },
         {
           "number": 208,
           "title": "[factory] Phone Back from a full-screen Lab OS app leaves the portfolio (candidate needs revision)",
@@ -6259,6 +6269,11 @@
       "flow": {
         "tickets": [
           {
+            "number": 216,
+            "stage": "awaiting-ci",
+            "runId": 50131576792
+          },
+          {
             "number": 208,
             "stage": "inspect",
             "runId": 50117408873
@@ -6364,7 +6379,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T18:46:24.093Z",
+        "checkedAt": "2026-12-17T18:55:42.112Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
