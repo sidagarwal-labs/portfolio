@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T04:08:20.583Z",
+  "generatedAt": "2026-12-17T04:09:30.650Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 210,
+      "title": "[factory] Show what the LLM research worker last reported when its status expires",
+      "kind": "issues"
+    },
     {
       "number": 209,
       "title": "[factory] Report verified LLM research waiting periods without implying training",
@@ -2760,6 +2765,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 210,
+          "title": "[factory] Show what the LLM research worker last reported when its status expires",
+          "kind": "issues"
+        },
         {
           "number": 209,
           "title": "[factory] Report verified LLM research waiting periods without implying training",
@@ -5603,7 +5613,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T04:08:31.558Z",
+        "checkedAt": "2026-12-17T04:09:40.937Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
