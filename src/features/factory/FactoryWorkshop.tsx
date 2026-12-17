@@ -274,14 +274,24 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
 
   const observation = report && report !== "invalid" ? report : null;
   const expires = observation ? Date.parse(observation.reportedAt) + 8 * 60000 : null;
+  const [, tick] = useState(0);
   useEffect(() => {
-    if (!expires) return;
-    const timer = setTimeout(() => setReport(null), Math.max(0, expires - Date.now()));
+    if (!expires || expires <= Date.now()) return;
+    const timer = setTimeout(() => tick((value) => value + 1), expires - Date.now());
     return () => clearTimeout(timer);
   }, [expires]);
+  const verified = !unverified && order.enabled && report !== "invalid";
+  const fresh = Boolean(observation && expires && expires > Date.now());
+  const history = verified && observation && !fresh ? observation : null;
   const activity = unverified ? "unverified" : !order.enabled ? "paused" : report === "invalid" ? "unverified"
-    : observation && observation.phase !== "unreported" && expires && expires > Date.now() ? observation.phase : "idle";
-  const [label, caption] = researchStates[activity];
+    : observation && fresh && observation.phase !== "unreported" ? observation.phase : "idle";
+  const [label, idleCaption] = researchStates[activity];
+  const reportedDate = history ? new Date(history.reportedAt) : null;
+  const sameDay = reportedDate?.toDateString() === new Date().toDateString();
+  const caption = history && reportedDate ? <>Last report: {history.phase} · <time dateTime={history.reportedAt}>{sameDay
+    ? reportedDate.toLocaleTimeString([], { timeStyle: "short" })
+    : reportedDate.toLocaleString([], { dateStyle: "short", timeStyle: "short" })}</time>. Current state unknown.</>
+    : activity === "idle" ? "No report from the local worker." : idleCaption;
   return (
     <RoomShell name="LLM research" roomNumber={roomNumber} mode="local-research" activity={activity}
       state={<span className="factory-workshop__state">{label}</span>} scene={<ResearchStation />} caption={caption}
@@ -292,7 +302,8 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
         <h3>Research cycle</h3>
         <p>How much accuracy can a looped model gain per GPU-hour? Compare models, evaluate them on fresh seeds and use the result to choose the next test.</p>
         <div className="factory-decision">
-          {observation && order.enabled && !unverified && activity !== "idle" && <p>Worker report: {new Date(observation.reportedAt).toLocaleString()}</p>}
+          {observation && verified && fresh && <p>Worker report: {new Date(observation.reportedAt).toLocaleString()}</p>}
+          {history && <p>Last worker report: {history.phase}, <time dateTime={history.reportedAt}>{new Date(history.reportedAt).toLocaleString()}</time>. It expired after eight minutes, so the current state is unknown.</p>}
           <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Work order #{order.ticket}</a>
             {" · "}<a href={`${repo}/blob/main/docs/log.md`}>Research log</a>
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
