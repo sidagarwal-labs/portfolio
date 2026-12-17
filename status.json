@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T21:08:35.623Z",
+  "generatedAt": "2026-12-17T21:10:15.891Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,7 +62,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T20:24:01Z",
-      "updatedAt": "2026-12-17T21:07:19Z",
+      "updatedAt": "2026-12-17T21:09:05Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -97,11 +97,23 @@
         {
           "id": 154672356695,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154673312700,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154673561016,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -120,7 +132,17 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": []
+      "jobs": [
+        {
+          "id": 154673945338,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Set up job"
+          ]
+        }
+      ]
     },
     {
       "id": 50136541052,
@@ -3314,7 +3336,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T20:24:01Z",
-          "updatedAt": "2026-12-17T21:07:19Z",
+          "updatedAt": "2026-12-17T21:09:05Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3349,11 +3371,23 @@
             {
               "id": 154672356695,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154673312700,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154673561016,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -3372,7 +3406,17 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": []
+          "jobs": [
+            {
+              "id": 154673945338,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Set up job"
+              ]
+            }
+          ]
         },
         {
           "id": 50136541052,
@@ -6663,7 +6707,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T21:08:53.423Z",
+        "checkedAt": "2026-12-17T21:10:34.272Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
