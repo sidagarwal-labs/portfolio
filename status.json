@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T15:58:42.688Z",
+  "generatedAt": "2026-12-17T16:04:21.037Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 2852.16,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,6 +57,88 @@
     }
   ],
   "runs": [
+    {
+      "id": 50095396915,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-17T16:00:22Z",
+      "updatedAt": "2026-12-17T16:02:20Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154452643645,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154452854183,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154453315833,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Compare view baseline outside the agent sandbox"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 50095075585,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-17T15:57:59Z",
+      "updatedAt": "2026-12-17T15:59:58Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154451373820,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154451820566,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154452365318,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Start MCP Gateway"
+          ]
+        }
+      ]
+    },
     {
       "id": 50093863158,
       "attempt": 1,
@@ -2911,8 +2993,8 @@
       },
       "budget": {
         "knownCredits": 2852.16,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -2928,6 +3010,88 @@
         }
       ],
       "runs": [
+        {
+          "id": 50095396915,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-17T16:00:22Z",
+          "updatedAt": "2026-12-17T16:02:20Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154452643645,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154452854183,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154453315833,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Compare view baseline outside the agent sandbox"
+              ]
+            }
+          ]
+        },
+        {
+          "id": 50095075585,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-17T15:57:59Z",
+          "updatedAt": "2026-12-17T15:59:58Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154451373820,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154451820566,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154452365318,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Start MCP Gateway"
+              ]
+            }
+          ]
+        },
         {
           "id": 50093863158,
           "attempt": 1,
@@ -5796,7 +5960,9 @@
         "tickets": [
           {
             "number": 209,
-            "stage": "ready"
+            "stage": "claimed",
+            "runId": 50095396915,
+            "claimMinutes": 713
           },
           {
             "number": 208,
@@ -5859,8 +6025,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 49974724738,
-          "stage": "deployed"
+          "runId": 50095396915,
+          "stage": "working"
         }
       }
     },
@@ -5912,7 +6078,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T15:58:55.162Z",
+        "checkedAt": "2026-12-17T16:04:35.270Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
