@@ -1,7 +1,7 @@
 export const factoryRepository = "https://github.com/sidagarwal-labs/portfolio";
 export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json";
 export const researchSignalUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/research.json";
-export type ResearchSignal = { phase: "training" | "experimenting" | "stopped" | "unreported"; reportedAt: string };
+export type ResearchSignal = { phase: "training" | "experimenting" | "waiting" | "completed" | "stopped" | "unreported"; reportedAt: string };
 
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
 type FactoryPolicy = {
@@ -155,7 +155,7 @@ const repositoryName = (value: unknown): value is string => typeof value === "st
 
 export function isResearchSignal(value: unknown): value is ResearchSignal {
   return record(value) && Object.keys(value).length === 2 &&
-    (value.phase === "training" || value.phase === "experimenting" || value.phase === "stopped" || value.phase === "unreported") &&
+    (value.phase === "training" || value.phase === "experimenting" || value.phase === "waiting" || value.phase === "completed" || value.phase === "stopped" || value.phase === "unreported") &&
     typeof value.reportedAt === "string" && date(value.reportedAt) && new Date(value.reportedAt).toISOString() === value.reportedAt;
 }
 

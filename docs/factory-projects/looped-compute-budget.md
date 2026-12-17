@@ -44,7 +44,21 @@ Only `phase` and `reportedAt` are sent to `factory-status:research.json`.
 An unfinished validation step in a registered pipeline is `training`; a fresh
 running phase without a matching training checkpoint is `experimenting`.
 Use the observation time, not the poll time. On a phase change publish
-immediately; otherwise coalesce updates for two minutes. A completed or
-waiting worker reports `stopped`. Network errors or silence cannot renew a
-report: after eight minutes without evidence the room goes neutral. A held
-order or unverified snapshot overrides any signal. Allow for GitHub caching.
+immediately; otherwise `training`, `experimenting`, `waiting` and `completed`
+refresh at most every two minutes, and only for a newer observation.
+`waiting` needs a current campaign summary that says waiting, plus an idle
+`campaign` pipeline that is waiting while every other registered pipeline is
+done or ended. `completed` needs the same with a done summary and pipeline.
+Their `reportedAt` is the monitor's observation time, even if the pipeline was
+last updated hours ago. A held, paused or stopped summary with idle pipelines
+(none active) reports `stopped` at once. Unknown statuses and contradictions
+report nothing; a running pipeline still reports training/experimenting from
+its own checkpoint. A summary without a status (or a non-object) uses the
+legacy fallback: a waiting pipeline reports a one-shot `stopped` that is not
+refreshed. Deploy the updated page before updating the local reporter, because
+an older page shows a `waiting` or `completed` report as Unverified.
+`waiting` and `completed` describe what was observed; they are never commands
+and promise no start time. Network errors, silence or cached data cannot renew
+a report: after eight minutes the room shows the last report as history with
+the current state unknown. A held order or unverified snapshot overrides any
+signal. Allow for GitHub caching.

@@ -199,6 +199,8 @@ const researchStates = {
   paused: ["On hold", "No new work admitted. An existing experiment may still be finishing."],
   idle: ["Activity not reported", "No fresh report from the local worker."],
   stopped: ["Stopped", "The local worker reported that the experiment stopped."],
+  waiting: ["Waiting locally", "The local monitor confirmed the campaign is waiting. Nothing is training."],
+  completed: ["Completed locally", "The local monitor confirmed the campaign finished. Nothing is running."],
   training: ["Training locally", "Experimenting with a new model on a local GPU"],
   experimenting: ["Experimenting locally", "Running a local experiment outside the training phase."]
 };
@@ -302,13 +304,16 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
         <h3>Research cycle</h3>
         <p>How much accuracy can a looped model gain per GPU-hour? Compare models, evaluate them on fresh seeds and use the result to choose the next test.</p>
         <div className="factory-decision">
-          {observation && verified && fresh && <p>Worker report: {new Date(observation.reportedAt).toLocaleString()}</p>}
+          {observation && verified && fresh && observation.phase !== "waiting" && observation.phase !== "completed" && <p>Worker report: {new Date(observation.reportedAt).toLocaleString()}</p>}
+          {observation && verified && fresh && (observation.phase === "waiting" || observation.phase === "completed") && <p>
+            The local monitor confirmed a {observation.phase === "waiting" ? "waiting" : "completed"} campaign at <time dateTime={observation.reportedAt}>{new Date(observation.reportedAt).toLocaleString()}</time>.
+            {observation.phase === "waiting" ? " Nothing is training; no start time is promised." : " Nothing is running."}</p>}
           {history && <p>Last worker report: {history.phase}, <time dateTime={history.reportedAt}>{new Date(history.reportedAt).toLocaleString()}</time>. It expired after eight minutes, so the current state is unknown.</p>}
           <p><a href={`${factoryRepository}/issues/${order.ticket}`}>Work order #{order.ticket}</a>
             {" · "}<a href={`${repo}/blob/main/docs/log.md`}>Research log</a>
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
         </div>
-        <p className="factory-muted">One local worker reports only its phase and time. Active reports expire after eight minutes. GitHub does not run training.</p>
+        <p className="factory-muted">One local worker reports only its phase and time. Reports expire after eight minutes. GitHub does not run training.</p>
     </RoomShell>
   );
 }
