@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T05:05:28.383Z",
+  "generatedAt": "2026-12-17T05:20:34.839Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,11 +45,6 @@
     "nextEligibleAt": null
   },
   "backlog": [
-    {
-      "number": 211,
-      "title": "[factory] Show the LLM research worker's last report after it expires",
-      "kind": "pull"
-    },
     {
       "number": 210,
       "title": "[factory] Show what the LLM research worker last reported when its status expires",
@@ -2604,56 +2599,13 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 148919414939,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 148919415163,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 148919416229,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 148919416438,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 148919416555,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 148919417293,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 48364316073,
@@ -2849,11 +2801,6 @@
         "nextEligibleAt": null
       },
       "backlog": [
-        {
-          "number": 211,
-          "title": "[factory] Show the LLM research worker's last report after it expires",
-          "kind": "pull"
-        },
         {
           "number": 210,
           "title": "[factory] Show what the LLM research worker last reported when its status expires",
@@ -5408,56 +5355,13 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 148919414939,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 148919415163,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 148919416229,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 148919416438,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 148919416555,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 148919417293,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 48364316073,
@@ -5596,27 +5500,15 @@
           "jobs": []
         }
       ],
-      "repair": {
-        "reason": "revise",
-        "evaluation": 49903144629,
-        "state": "stopped",
-        "attempt": 49915295671
-      },
-      "delivery": {
-        "number": 211,
-        "state": "validating",
-        "runId": 49980683398,
-        "check": {
-          "id": 49980683398,
-          "status": "in_progress",
-          "createdAt": "2026-12-17T05:04:38Z"
-        }
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "desktop layout",
         "intent": "improve",
         "outcomes": [
+          {
+            "number": 211,
+            "outcome": "merged"
+          },
           {
             "number": 206,
             "outcome": "merged"
@@ -5661,20 +5553,11 @@
             "number": 196,
             "outcome": "resolved",
             "replacement": 197
-          },
-          {
-            "number": 197,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
         "tickets": [
-          {
-            "number": 211,
-            "runId": 49978699777,
-            "stage": "review"
-          },
           {
             "number": 210,
             "stage": "inspect",
@@ -5692,6 +5575,16 @@
           }
         ],
         "changes": [
+          {
+            "number": 211,
+            "stage": "deployed",
+            "deployment": 49982525171,
+            "claimMinutes": 12,
+            "deliveryMinutes": 71,
+            "credits": 405.59,
+            "source": 49974724738,
+            "ticket": 210
+          },
           {
             "number": 206,
             "stage": "deployed",
@@ -5731,22 +5624,13 @@
             "claimMinutes": null,
             "deliveryMinutes": 13,
             "credits": null
-          },
-          {
-            "number": 197,
-            "stage": "deployed",
-            "deployment": 49794678790,
-            "claimMinutes": null,
-            "deliveryMinutes": 74,
-            "credits": 715.08,
-            "source": 49781696875
           }
         ],
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
           "runId": 49974724738,
-          "stage": "idle"
+          "stage": "deployed"
         }
       }
     },
@@ -5798,7 +5682,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T05:05:42.593Z",
+        "checkedAt": "2026-12-17T05:20:45.978Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
