@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T22:55:13.043Z",
+  "generatedAt": "2026-12-17T22:56:44.911Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,7 +62,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T22:54:10Z",
-      "updatedAt": "2026-12-17T22:54:16Z",
+      "updatedAt": "2026-12-17T22:54:50Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -83,9 +83,18 @@
         {
           "id": 154742191979,
           "name": "queue",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "currentSteps": []
+        },
+        {
+          "id": 154742893007,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Install locked dependencies"
+          ]
         }
       ]
     },
@@ -3499,7 +3508,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T22:54:10Z",
-          "updatedAt": "2026-12-17T22:54:16Z",
+          "updatedAt": "2026-12-17T22:54:50Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3520,9 +3529,18 @@
             {
               "id": 154742191979,
               "name": "queue",
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "currentSteps": []
+            },
+            {
+              "id": 154742893007,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Install locked dependencies"
+              ]
             }
           ]
         },
@@ -7033,7 +7051,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T22:55:29.092Z",
+        "checkedAt": "2026-12-17T22:57:01.917Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
