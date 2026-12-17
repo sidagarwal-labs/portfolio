@@ -172,6 +172,21 @@ export function verifiedHandoff(jobs, base) {
   return Boolean(promoted && finishedJob(jobs, "attest", base) && test && requiredSteps.every((name) => step(test, name)));
 }
 
+async function reviewsPermitRepair(github, ref, head, requireFinding) {
+  const reviews = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
+  const lines = await github.paginate(github.rest.pulls.listReviewComments, { ...ref, per_page: 100 });
+  if (reviews.some((review) => human(review) || review.state === "CHANGES_REQUESTED") || lines.some(human)) return false;
+  return !requireFinding || lines.some((line) => reviewerFinding(line, head));
+}
+
+export async function unresolvedAppReview(github, number, head) {
+  const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
+  const reviews = appReviews(comments, head);
+  return !comments.some(humanHold) && reviews.length === 1 && reviews[0].status === "completed" &&
+    reviews[0].has_any_findings === true && reviews[0].has_unresolved_findings === true &&
+    await reviewsPermitRepair(github, { ...repo, pull_number: number }, head, true);
+}
+
 async function failedEvaluation(github, item, base, comments, sourceBase) {
   const number = item.number;
   const ref = { ...repo, pull_number: number };
@@ -205,10 +220,7 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
     if (!verifiedHandoff(jobs, base) || reviews.length !== 1 ||
         reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
   }
-  const reviews = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
-  const lines = await github.paginate(github.rest.pulls.listReviewComments, { ...ref, per_page: 100 });
-  if (reviews.some((review) => human(review) || review.state === "CHANGES_REQUESTED") || lines.some(human)) return null;
-  if (!red && !lines.some((line) => reviewerFinding(line, head))) return null;
+  if (!await reviewsPermitRepair(github, ref, head, !red)) return null;
   const { data: commit } = await github.rest.git.getCommit({ ...repo, commit_sha: head });
   if (commit.sha !== head || commit.parents.length !== 1 || commit.parents[0].sha !== originalBase) return null;
   return { reason: red ? "ci" : "review", evaluation: check.id, revision: head, branch: pr.head.ref, originalBase };
