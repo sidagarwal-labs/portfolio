@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
 import { projectItems } from "./factory-projects.mjs";
@@ -52,6 +53,45 @@ export async function automaticSlot(github, currentId, now = Date.now(), repair 
 const orderHistory = (github, now) => history(github, workflow, new Date(now - 7 * 24 * hour).toISOString());
 const hasOrders = (items) => items.some((item) => portfolioRoute(item).state === "ready");
 
+// A supervisor can return an unpublished product draft after reviewing
+// recovered work. This route never grants automatic publication authority.
+async function supervisedDraft(github, context, key, now) {
+  const [, input, revision, digest] = /^([1-9]\d*)-([a-f0-9]{40})-([a-f0-9]{64})$/.exec(key) ?? [];
+  const number = Number(input);
+  if (!positive(number) || context.actor !== repo.owner || context.eventName !== "workflow_dispatch" ||
+      context.ref !== "refs/heads/main" || !positive(context.runId)) throw new Error("Expected an owner-pinned draft.");
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  const items = await portfolioQueue(github);
+  if (!items.some((item) => item.number === number && item.pull_request) || pr.number !== number ||
+      pr.state !== "open" || pr.locked !== false || !pr.draft || pr.user.login !== repo.owner || pr.author_association !== "OWNER" ||
+      pr.head.repo?.full_name !== repository || pr.base.repo.full_name !== repository || pr.base.ref !== "main" ||
+      pr.head.sha !== revision || pr.commits !== 1 ||
+      pr.labels.length !== 1 || pr.labels[0].name !== "software-factory" || !pr.title.startsWith("[factory] ") ||
+      !/^## Supervisor verdict: REVISE$/m.test(pr.body) || createHash("sha256").update(pr.body).digest("hex") !== digest) {
+    throw new Error("The supervised draft, review or hold changed.");
+  }
+  const runs = await orderHistory(github, now);
+  const title = `Portfolio supervised ${key}`;
+  const current = runs.find((run) => run.id === context.runId);
+  if (current?.display_title !== title || current.head_sha !== context.sha || current.run_attempt !== 1 ||
+      current.actor?.login !== repo.owner || current.event !== "workflow_dispatch" ||
+      current.status !== "in_progress" || runs.some((run) => run.id < current.id &&
+        run.display_title?.startsWith(`Portfolio supervised ${number}-${revision}-`) && run.actor?.login === repo.owner)) {
+    throw new Error("Missing or exhausted supervised draft assignment.");
+  }
+  const { data: head } = await github.rest.git.getCommit({ ...repo, commit_sha: revision });
+  if (head.sha !== revision || head.parents.length !== 1) throw new Error("Expected a single product change.");
+  const originalBase = head.parents[0].sha;
+  if (![originalBase, context.sha].includes(pr.base.sha)) throw new Error("Unexpected supervised draft base.");
+  if (originalBase !== context.sha) {
+    const { data } = await github.rest.repos.compareCommits({ ...repo, base: originalBase, head: context.sha, per_page: 1 });
+    if (data.status !== "ahead" || data.merge_base_commit?.sha !== originalBase) throw new Error("Unrelated draft base.");
+  }
+  const others = await withContracts(github, items.filter((item) => item.number !== number));
+  return { allow: true, mode: "supervised", bounds: portfolioConflicts(others),
+    repair: { reason: "supervised", number, base: context.sha, originalBase, branch: pr.head.ref, revision, feedback: pr.body.slice(0, 4000) } };
+}
+
 async function activePartner(github, runs, items, now, currentId) {
   const active = runs.filter((run) => run.status !== "completed" && run.id !== currentId);
   if (active.length !== 1) return null;
@@ -79,6 +119,10 @@ async function activePartner(github, runs, items, now, currentId) {
 }
 
 export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel }, now = Date.now()) {
+  if (mode === "supervised") {
+    if (publish !== false || issue || order || peer) throw new Error("Supervised draft work is staged and cannot claim an order.");
+    return supervisedDraft(github, context, repair, now);
+  }
   const automatic = context.eventName === "schedule" || context.actor === bot;
   const reporter = mode === "reporter";
   if ((order || peer || reporter) && !(autoMerge && context.eventName === "workflow_dispatch" && context.actor === bot &&

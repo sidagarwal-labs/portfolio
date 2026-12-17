@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { test } from "node:test";
 import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconcilePortfolio, reconcileSource, requestMissedSlot, slotStart } from "../factory-cycle.mjs";
 import { repository } from "../factory-dashboard.mjs";
@@ -31,6 +32,47 @@ function client({ runs = [], total = runs.length, status = snapshot, items = [] 
   };
   return { github, calls };
 }
+
+test("a supervisor can stage one correction of a pinned owned draft but cannot grant publication", async () => {
+  const base = "a".repeat(40);
+  const head = "b".repeat(40);
+  const pr = { number: 216, title: "[factory] Phone", user: owner, author_association: "OWNER", locked: false,
+    state: "open", draft: true, commits: 1, pull_request: {}, labels: [{ name: "software-factory" }],
+    head: { ref: "agents/example", sha: head, repo: { full_name: repository } },
+    base: { ref: "main", sha: base, repo: { full_name: repository } }, body: "## Supervisor verdict: REVISE\nCheck a legacy phone." };
+  const repair = `${pr.number}-${head}-${createHash("sha256").update(pr.body).digest("hex")}`;
+  const context = { actor: owner.login, eventName: "workflow_dispatch", runId: 91, ref: "refs/heads/main", sha: base };
+  const opts = { repair, publish: false, mode: "supervised" };
+  const run = { actor: owner, event: "workflow_dispatch", head_sha: base, display_title: `Portfolio supervised ${repair}`,
+    id: 91, status: "in_progress", run_attempt: 1 };
+  const runs = [run];
+  const { github } = client({ items: [pr] });
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: runs.length, workflow_runs: runs } });
+  github.rest.git = { getCommit: () => ({ data: { sha: head, parents: [{ sha: base }] } }) };
+  const check = (options, ctx) => admitPortfolio(github, { ...context, ...ctx }, { ...opts, ...options }, now);
+  const result = await check();
+  assert.equal(result.repair.revision, head);
+  assert.equal(result.repair.feedback, pr.body);
+  assert.equal(result.repair.reason, "supervised");
+  assert.equal(result.allow, true);
+  for (const options of [{ publish: true }, { peer: "42" }, { order: "test" }, { issue: "1" }, { repair: "not-pinned" }]) {
+    await assert.rejects(check(options));
+  }
+  for (const ctx of [{ actor: bot.login }, { actor: "another" }, { eventName: "schedule" }, { ref: "refs/heads/topic" }]) {
+    await assert.rejects(check({}, ctx), /owner-pinned/);
+  }
+  for (const change of [{ draft: false }, { commits: 2 }, { locked: true }, { user: bot }, { body: `${pr.body}\nEdited` },
+    { head: { ...pr.head, sha: base } }, { head: { ...pr.head, repo: { full_name: "other/portfolio" } } },
+    { labels: [...pr.labels, { name: "factory-hold" }] }]) {
+    const old = { ...pr };
+    Object.assign(pr, change);
+    await assert.rejects(check(), /draft/);
+    Object.assign(pr, old);
+  }
+  runs.push({ ...run, id: 90, status: "completed", display_title: `Portfolio supervised 216-${head}-${"c".repeat(64)}` });
+  await assert.rejects(check(), /exhausted/);
+});
 
 test("only the first attempt in a UTC slot is admitted, including late cron and heartbeat races", async () => {
   const start = Date.parse("2026-12-14T12:21:00Z");

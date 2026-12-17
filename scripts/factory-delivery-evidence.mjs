@@ -141,27 +141,37 @@ async function saveCheckpoint(destination, file, receipt) {
   await writeFile(path.join(destination, "receipt.json"), JSON.stringify(receipt), { flag: "wx" });
 }
 
-async function finalReview(root) {
+async function finalReview(root, pinned = false) {
   let last;
   for await (const result of specialistResults(await session(root))) {
-    if (["factory-test-author", "factory-builder"].includes(result.role)) last = undefined;
+    if (!pinned && ["factory-test-author", "factory-builder"].includes(result.role)) last = undefined;
     if (result.role === "factory-reviewer") last = result;
   }
   return last;
 }
 
 // A separately scoped proposal, never an automatic validation or safe-output PR.
-export async function stageReporter({ root, workRoot, base, source, destination, order, bounds, checkout = process.cwd() }) {
-  if (!/^[1-9]\d*-factory-[a-f0-9]{64}$/.test(order) || bounds?.scope !== "factory") throw new Error("Missing reporter order.");
-  if (!["noop", "report_incomplete", "unfinished"].includes(await terminalOutcome(root))) throw new Error("Reporter proposals cannot publish.");
+export async function stageProposal({ root, workRoot, base, source, destination, order, repair, bounds, checkout = process.cwd() }) {
+  if (repair) {
+    if (order || repair.reason !== "supervised" || repair.base !== base || !/^[a-f0-9]{40}$/.test(repair.revision)) {
+      throw new Error("Missing supervised draft identity.");
+    }
+  } else if (!/^[1-9]\d*-factory-[a-f0-9]{64}$/.test(order) || bounds?.scope !== "factory") throw new Error("Missing reporter order.");
+  if (!["noop", "report_incomplete", "unfinished"].includes(await terminalOutcome(root))) throw new Error("Staged proposals cannot publish.");
   const review = await finalReview(root);
   if (review?.verdict !== "APPROVE") return null;
   const { digest } = review;
   const file = path.join(workRoot, `review-${digest}.patch`);
-  const patch = inspectReporterPatch({ repository: checkout, base, file, digest });
+  const inspect = repair ? inspectReturnPatch : inspectReporterPatch;
+  const patch = inspect({ repository: checkout, base, file, digest });
+  if (repair) {
+    const prior = inspectReturnPatch({ repository: checkout, base, file: path.join(workRoot, "candidate.patch"), digest: repair.digest });
+    verifyReplacement(checkout, prior.tree, patch.tree);
+  }
   verifyContract(patch.changedFiles, bounds);
   await attestReview(root, patch, false, true);
   await saveCheckpoint(destination, file, { version: 1, source, base, digest, order, tree: patch.tree,
+    ...(repair && { draft: repair.number, head: repair.revision, input: repair.digest }),
     verdict: "APPROVE", frozen: frozenFiles(checkout, patch), pending: false, supervised: true });
   return `factory-supervised-${digest}`;
 }
@@ -270,10 +280,12 @@ export async function rejectedReview(root, digest, pinned = false) {
 // Retain only a canonical, in-scope diff. Never upload the workspace or a transcript.
 export async function checkpointReturn({ root, workRoot, base, destination, repair, bounds, repository = process.cwd() }) {
   if (repair) {
-    const review = await finalReview(root);
+    // A later writer can run out of time before integration. Keep the last
+    // independently rejected digest, never the unreviewed workspace.
+    const review = await finalReview(root, true);
     if (review?.verdict !== "REVISE" || !["unfinished", "report_incomplete"].includes(await terminalOutcome(root))) return null;
     const { digest } = review;
-    if (!await rejectedReview(root, digest)) return null;
+    if (!await rejectedReview(root, digest, true)) return null;
     const file = path.join(workRoot, `review-${digest}.patch`);
     const next = inspectReturnPatch({ repository, base, file, digest });
     verifyContract(next.changedFiles, bounds);
@@ -456,7 +468,7 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
     patch = inspectReturnPatch({ repository: checkout, base, file, digest: revision });
   }
   const approval = process.env.FACTORY_PROVISIONAL_TEST && JSON.parse(process.env.FACTORY_PROVISIONAL_TEST);
-  if (approval?.source === source && approval.revision === revision) {
+  if (approval && approval.source === source && approval.revision === revision) {
     if (reason !== "revise" || !repair.priorRevision) throw new Error("Only a rejected follow-up has a provisional test.");
     const root = await mkdtemp(path.join(os.tmpdir(), "factory-author-"));
     try {
@@ -471,7 +483,7 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
   if (brief) {
     const temp = await mkdtemp(path.join(os.tmpdir(), "portfolio-feedback-"));
     try {
-      let feedback = findings;
+      let feedback = reason === "supervised" ? repair.feedback : findings;
       if (reason === "ci" || reason === "checkpoint") {
         download(evaluation, "factory-assertions", temp);
         feedback = await assertionFeedback(path.join(temp, "results.json"), patch.regressionFiles);
