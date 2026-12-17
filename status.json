@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T19:19:27.258Z",
+  "generatedAt": "2026-12-17T19:21:02.554Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 3390.50799,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,6 +57,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 50136541052,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-17T19:18:49Z",
+      "updatedAt": "2026-12-17T19:20:16Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154597510086,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154597807718,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154598490625,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Install the test suite's Chromium"
+          ]
+        }
+      ]
+    },
     {
       "id": 50117408873,
       "attempt": 1,
@@ -3148,8 +3189,8 @@
       },
       "budget": {
         "knownCredits": 3390.50799,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -3165,6 +3206,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 50136541052,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-17T19:18:49Z",
+          "updatedAt": "2026-12-17T19:20:16Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154597510086,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154597807718,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154598490625,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Install the test suite's Chromium"
+              ]
+            }
+          ]
+        },
         {
           "id": 50117408873,
           "attempt": 1,
@@ -6326,8 +6408,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50117408873,
-          "stage": "incomplete"
+          "runId": 50136541052,
+          "stage": "working"
         }
       }
     },
@@ -6379,7 +6461,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T19:19:44.371Z",
+        "checkedAt": "2026-12-17T19:21:19.040Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
