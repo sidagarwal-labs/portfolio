@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T23:19:49.044Z",
+  "generatedAt": "2026-12-17T23:35:01.766Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -7051,7 +7051,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T23:20:06.014Z",
+        "checkedAt": "2026-12-17T23:35:19.020Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7112,31 +7112,12 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 92.34356,
-          "detectionCredits": 31.30944,
-          "knownCredits": 123.653,
-          "credits": 123.653,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 23,
-              "credits": 73.82141999999999
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 31.309440000000002
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 12,
-              "credits": 18.52214
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": []
         },
         {
