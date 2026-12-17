@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T04:19:54.738Z",
+  "generatedAt": "2026-12-17T04:34:57.099Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 7336.79127,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -62,6 +62,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 49974724738,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-17T04:19:13Z",
+      "updatedAt": "2026-12-17T04:20:40Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154041254250,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154041492387,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154041866535,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Execute GitHub Copilot CLI"
+          ]
+        }
+      ]
+    },
     {
       "id": 49953938018,
       "attempt": 1,
@@ -2760,8 +2801,8 @@
       },
       "budget": {
         "knownCredits": 7336.79127,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -2782,6 +2823,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 49974724738,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-17T04:19:13Z",
+          "updatedAt": "2026-12-17T04:20:40Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154041254250,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154041492387,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154041866535,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Execute GitHub Copilot CLI"
+              ]
+            }
+          ]
+        },
         {
           "id": 49953938018,
           "attempt": 1,
@@ -5436,8 +5518,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "navigation",
-        "intent": "repair",
+        "focus": "desktop layout",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 206,
@@ -5562,8 +5644,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 49903144629,
-          "stage": "idle"
+          "runId": 49974724738,
+          "stage": "working"
         }
       }
     },
@@ -5615,7 +5697,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T04:20:05.723Z",
+        "checkedAt": "2026-12-17T04:35:07.680Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
