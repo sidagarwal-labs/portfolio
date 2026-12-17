@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T20:38:16.654Z",
+  "generatedAt": "2026-12-17T20:39:42.626Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -57,6 +57,23 @@
     }
   ],
   "runs": [
+    {
+      "id": 50152096368,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-17T20:37:30Z",
+      "updatedAt": "2026-12-17T20:37:31Z",
+      "status": "pending",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": []
+    },
     {
       "id": 50149480956,
       "attempt": 1,
@@ -3285,6 +3302,23 @@
         }
       ],
       "runs": [
+        {
+          "id": 50152096368,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-17T20:37:30Z",
+          "updatedAt": "2026-12-17T20:37:31Z",
+          "status": "pending",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": []
+        },
         {
           "id": 50149480956,
           "attempt": 1,
@@ -6562,7 +6596,7 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50149480956,
+          "runId": 50152096368,
           "stage": "working"
         }
       }
@@ -6615,7 +6649,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T20:38:33.854Z",
+        "checkedAt": "2026-12-17T20:39:58.558Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
