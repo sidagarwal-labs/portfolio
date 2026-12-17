@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T04:34:57.099Z",
+  "generatedAt": "2026-12-17T04:53:25.012Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,12 +39,17 @@
     ]
   },
   "budget": {
-    "knownCredits": 7336.79127,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 7742.38467,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 211,
+      "title": "[factory] Show the LLM research worker's last report after it expires",
+      "kind": "pull"
+    },
     {
       "number": 210,
       "title": "[factory] Show what the LLM research worker last reported when its status expires",
@@ -67,16 +72,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T04:19:13Z",
-      "updatedAt": "2026-12-17T04:20:40Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-17T04:41:05Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 346.40814,
+      "detectionCredits": 59.18526,
+      "knownCredits": 405.5934,
+      "credits": 405.5934,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 57,
+          "credits": 330.4662799999999
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 59.18526
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 11,
+          "credits": 15.941859999999998
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 154041254250,
@@ -95,11 +119,30 @@
         {
           "id": 154041866535,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154049837829,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154050336341,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154050549295,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -2800,12 +2843,17 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 7336.79127,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 7742.38467,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 211,
+          "title": "[factory] Show the LLM research worker's last report after it expires",
+          "kind": "pull"
+        },
         {
           "number": 210,
           "title": "[factory] Show what the LLM research worker last reported when its status expires",
@@ -2828,16 +2876,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T04:19:13Z",
-          "updatedAt": "2026-12-17T04:20:40Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-17T04:41:05Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 346.40814,
+          "detectionCredits": 59.18526,
+          "knownCredits": 405.5934,
+          "credits": 405.5934,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 57,
+              "credits": 330.4662799999999
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 59.18526
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 11,
+              "credits": 15.941859999999998
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 154041254250,
@@ -2856,11 +2923,30 @@
             {
               "id": 154041866535,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154049837829,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154050336341,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154050549295,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -5575,8 +5661,13 @@
       "flow": {
         "tickets": [
           {
+            "number": 211,
+            "runId": 49978699777,
+            "stage": "awaiting-ci"
+          },
+          {
             "number": 210,
-            "stage": "claimed",
+            "stage": "inspect",
             "runId": 49974724738,
             "claimMinutes": 12
           },
@@ -5645,7 +5736,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 49974724738,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -5697,7 +5788,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T04:35:07.680Z",
+        "checkedAt": "2026-12-17T04:53:38.471Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
