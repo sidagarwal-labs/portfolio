@@ -325,33 +325,61 @@ export async function assertionFeedback(file, regressionFiles, after = 0) {
 // A supervisor may pin an independent author's already-recorded correction
 // to an unpublished spec that timed out before it could establish a baseline.
 // No test text comes from the approval, issue, coordinator or a builder.
-async function provisionalEdits(root, name) {
+function baselineInvocation(command, specs) {
+  const match = /^npm run(?: --silent)? factory:workspace -- check baseline ((?:tests\/e2e\/[\w./-]+\.spec\.ts)(?: tests\/e2e\/[\w./-]+\.spec\.ts)*)$/.exec(command);
+  if (!match) return false;
+  const files = match[1].split(" ");
+  return files.length === specs.length && specs.every((file) => files.includes(file));
+}
+
+function timeoutExit(data, name) {
+  const id = data.result?.structuredContent?.shellId;
+  const lines = data.result?.content?.trimEnd().split(/\r?\n/) ?? [];
+  return data.success === true && /^\d+$/.test(id) && lines.at(-1) === `<shellId: ${id} completed with exit code 1>` &&
+    lines.includes(`Error: Test did not pass cleanly: ${name} (timedOut, unexpected)`) &&
+    lines.some((line) => /^\s+at verifyRegressionResults \(file:\/\/.*\/factory-quality-gate\.mjs:\d+:\d+\)$/.test(line));
+}
+
+async function provisionalEdits(root, name, specs) {
   const authors = new Set();
   const pending = new Map();
-  let baseline, path, author, timedOut = false;
+  let baseline, report, writerPath, author, rejected = false, timedOut = false;
   const edits = [];
   for await (const { type, data, agentId } of await session(root)) {
     if (type === "subagent.started" && data.agentName === "factory-test-author" && agentId) authors.add(agentId);
     if (type === "tool.execution_start") {
-      if (!agentId && data.toolName === "bash" && /^npm run(?: --silent)? factory:workspace -- check baseline /.test(data.arguments?.command)) {
-        baseline = data.toolCallId;
-        timedOut = false;
-      }
       const args = data.arguments;
+      if (!agentId && data.toolName === "bash" && args?.command?.includes("factory:workspace -- check ")) {
+        baseline = baselineInvocation(args.command, specs) ? data.toolCallId : undefined;
+        report = undefined;
+        rejected = timedOut = false;
+      }
+      if (!agentId && rejected && data.toolName === "grep" && args?.output_mode === "content" &&
+          args.paths === `${writerPath.split("/worktrees/")[0]}/results.json`) {
+        report = data.toolCallId;
+      }
       if (!authors.has(agentId) || !args?.path?.endsWith(`/${name}`)) continue;
-      if (data.toolName === "create" && !timedOut) {
+      if (data.toolName === "create" && /^\/tmp\/gh-aw\/factory-workspaces\.[\w-]+\/worktrees\/[\w-]+\//.test(args.path)) {
         if (author) throw new Error("Ambiguous provisional author.");
         author = agentId;
-        path = args.path;
+        writerPath = args.path;
       }
-      if (data.toolName === "edit" && timedOut && agentId === author && args.path === path) {
+      if (data.toolName === "edit" && timedOut && agentId === author && args.path === writerPath) {
         pending.set(data.toolCallId, args);
       }
     }
     if (type !== "tool.execution_complete") continue;
     if (!agentId && baseline && data.toolCallId === baseline) {
-      timedOut = data.result?.content?.includes(`Test did not pass cleanly: ${name} (timedOut, unexpected)`);
+      rejected = !!author && timeoutExit(data, name);
       baseline = undefined;
+    }
+    // Legacy runs persisted the Playwright report's matched JSON lines in a
+    // separate read tool result. A shell diagnostic alone is not a timeout.
+    if (!agentId && report && data.toolCallId === report) {
+      timedOut = data.success === true && data.result?.content?.split(/\r?\n/).some((line) =>
+        /^results\.json:\s+"message": "Error: .*Test timeout of \d+ms exceeded\./.test(line) &&
+        line.includes(`/baseline/${name} `));
+      report = undefined;
     }
     if (agentId === author && pending.has(data.toolCallId)) {
       if (data.success !== true) throw new Error("Unconfirmed provisional edit.");
@@ -359,7 +387,7 @@ async function provisionalEdits(root, name) {
       pending.delete(data.toolCallId);
     }
   }
-  if (!timedOut || pending.size || !edits.length) throw new Error("Missing timed-out baseline or independent correction.");
+  if (pending.size || !edits.length) throw new Error("Missing timed-out baseline or independent correction.");
   return edits;
 }
 
@@ -376,7 +404,7 @@ export async function recoverProvisionalTest({ root, file, checkout, base, patch
     const env = { ...process.env, GIT_INDEX_FILE: path.join(temporary, "index") };
     const git = (args, input) => execFileSync("git", args, { cwd: checkout, env, input });
     let text = git(["show", `${patch.tree}:${name}`]).toString("utf8");
-    for (const { old_str: before, new_str: after } of await provisionalEdits(root, name)) {
+    for (const { old_str: before, new_str: after } of await provisionalEdits(root, name, patch.regressionFiles)) {
       if (!before || typeof after !== "string" || text.split(before).length !== 2) throw new Error("Provisional edit no longer matches.");
       text = text.replace(before, () => after);
       if (Buffer.byteLength(text) > portfolioLimits.bytes) throw new Error("Provisional test exceeds the patch allowance.");

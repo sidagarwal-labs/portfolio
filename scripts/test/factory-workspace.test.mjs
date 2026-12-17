@@ -651,8 +651,9 @@ test("only the supervisor-pinned, same-author correction of a new timed-out test
   const approval = { file: name, revision: patch.patchDigest, digest: corrected.patchDigest };
   const data = { agentName: "factory-test-author", toolCallId: "author" };
   const file = review.patchPath;
-  const pathInWriter = `/tmp/gh-aw/worktrees/author/${name}`;
-  const record = (writer = "author", error = "timedOut", verdict = "REVISE") => {
+  const work = "/tmp/gh-aw/factory-workspaces.abc123";
+  const pathInWriter = `${work}/worktrees/author/${name}`;
+  const record = ({ writer = "author", error = "timedOut", verdict = "REVISE", suffix = "", exit = 1, resultFile = name } = {}) => {
     const builder = { agentName: "factory-builder", toolCallId: "build" };
     const reviewer = { agentName: "factory-reviewer", toolCallId: "review" };
     const entries = [
@@ -660,8 +661,19 @@ test("only the supervisor-pinned, same-author correction of a new timed-out test
       { type: "tool.execution_start", agentId: "author", data: { toolName: "create", toolCallId: "create", arguments: { path: pathInWriter } } },
       { type: "tool.execution_complete", agentId: "author", data: { toolCallId: "create", success: true } },
       { type: "subagent.completed", agentId: "author", data },
-      { type: "tool.execution_start", data: { toolName: "bash", toolCallId: "base", arguments: { command: `npm run factory:workspace -- check baseline ${name}` } } },
-      { type: "tool.execution_complete", data: { toolCallId: "base", result: { content: `Error: Test did not pass cleanly: ${name} (${error}, unexpected)` } } },
+      { type: "tool.execution_start", data: { toolName: "bash", toolCallId: "base", arguments: {
+        command: `npm run factory:workspace -- check baseline ${spec} ${name}${suffix}`
+      } } },
+      { type: "tool.execution_complete", data: { toolCallId: "base", success: true, result: {
+        structuredContent: { shellId: "14" },
+        content: `Error: Test did not pass cleanly: ${name} (${error}, unexpected)\n    at verifyRegressionResults (file:///scripts/factory-quality-gate.mjs:287:3)\n<shellId: 14 completed with exit code ${exit}>`
+      } } },
+      { type: "tool.execution_start", data: { toolName: "grep", toolCallId: "report", arguments: {
+        paths: `${work}/results.json`, output_mode: "content"
+      } } },
+      { type: "tool.execution_complete", data: { toolCallId: "report", success: true, result: {
+        content: `results.json: "message": "Error: page.goBack: Test timeout of 30000ms exceeded. at /tmp/portfolio-regression-test/baseline/${resultFile} (2 match(es)):`
+      } } },
       { type: "subagent.started", agentId: "builder", data: builder },
       { type: "tool.execution_start", agentId: writer, data: { toolCallId: "edit", toolName: "edit", arguments: {
         path: pathInWriter, old_str: "waitForNavigation()", new_str: "back()"
@@ -676,11 +688,13 @@ test("only the supervisor-pinned, same-author correction of a new timed-out test
   };
   const recover = (change) => recoverProvisionalTest({ base, approval: { ...approval, ...change }, file,
     root: f.workRoot, checkout: f.repository, patch, prior });
-  record("builder");
+  record({ writer: "builder" });
   await assert.rejects(recover(), /independent correction/);
-  record("author", "failed");
-  await assert.rejects(recover(), /timed-out/);
-  record("author", "timedOut", "BLOCKED");
+  for (const change of [{ error: "failed" }, { suffix: "; printf example" }, { exit: 0 }, { resultFile: spec }]) {
+    record(change);
+    await assert.rejects(recover(), /timed-out/);
+  }
+  record({ verdict: "BLOCKED" });
   await assert.rejects(recover(), /independent rejection/);
   record();
   await assert.rejects(recover({ file: spec }), /new provisional/);
