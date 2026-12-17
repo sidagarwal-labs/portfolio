@@ -18,6 +18,20 @@ export function researchSignal(state, now = Date.now()) {
   if (!known.length) return null;
   const running = known.filter((p) => p.status === "running");
   if (!running.length) {
+    if (state.campaign?.status !== undefined) {
+      // A current campaign summary must agree with exactly one idle campaign pipeline and finished others.
+      if (["held", "paused", "stopped"].includes(state.campaign.status)) {
+        // An explicit hold with every pipeline idle is a stop, observed now.
+        return known.every((p) => ["done", "ended", "waiting"].includes(p.status) && (p.active ?? []).length === 0)
+          ? { phase: "stopped", reportedAt: new Date(state.now).toISOString() } : null;
+      }
+      const phase = { waiting: "waiting", done: "completed" }[state.campaign.status];
+      const mine = known.filter((p) => p.name === "campaign");
+      const agrees = phase && mine.length === 1 && mine[0].status === state.campaign.status &&
+        Array.isArray(mine[0].active) && !mine[0].active.length &&
+        known.every((p) => p === mine[0] || ["done", "ended"].includes(p.status));
+      return agrees ? { phase, reportedAt: new Date(state.now).toISOString() } : null;
+    }
     return known.every((p) => ["done", "ended", "waiting"].includes(p.status))
       ? { phase: "stopped", reportedAt: new Date(now).toISOString() } : null;
   }
@@ -30,6 +44,12 @@ export function researchSignal(state, now = Date.now()) {
       point.step < run.steps && Date.parse(point.time) === Date.parse(current.updated);
   });
   return { phase: training ? "training" : "experimenting", reportedAt: new Date(current.updated).toISOString() };
+}
+
+// Publish phase changes; refresh repeated phases only on a newer observation (legacy "stopped" is one-shot).
+export function shouldPublish(previous, signal) {
+  if (!previous || previous.phase !== signal.phase) return true;
+  return signal.phase !== "stopped" && Date.parse(signal.reportedAt) - Date.parse(previous.reportedAt) >= 2 * minute;
 }
 
 const api = (route, body) => JSON.parse(execFileSync("gh", ["api", route, ...(body ? ["-X", "PUT", "--input", "-"] : [])], {
@@ -79,10 +99,7 @@ async function main(mode) {
     try {
       const signal = await observe();
       if (!signal) console.warn("No fresh local observation. Previous signals will expire.");
-      else if (signal.phase !== previous?.phase || (signal.phase !== "stopped" &&
-          Date.parse(signal.reportedAt) - Date.parse(previous.reportedAt) >= 2 * minute)) {
-        if (publish(signal)) previous = signal;
-      }
+      else if (shouldPublish(previous, signal) && publish(signal)) previous = signal;
     } catch (error) {
       if (mode !== "--watch") throw error;
       console.error(`Research report failed: ${error.message}. Retrying in one minute.`);
