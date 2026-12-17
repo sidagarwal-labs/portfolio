@@ -42,7 +42,8 @@ jobs:
       contents: read
       issues: read
       pull-requests: read
-    timeout-minutes: 15
+    # Factory validation builds the unfixed baseline before running the full candidate suite.
+    timeout-minutes: 20
     outputs:
       failed_report: ${{ steps.failed-report.outcome == 'success' }}
       tested_tree: ${{ steps.integration.outputs.tree || steps.checkpoint.outputs.tree }}
