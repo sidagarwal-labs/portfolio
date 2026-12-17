@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T21:03:03.305Z",
+  "generatedAt": "2026-12-17T21:08:35.623Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -58,28 +58,11 @@
   ],
   "runs": [
     {
-      "id": 50152096368,
-      "attempt": 1,
-      "event": "schedule",
-      "createdAt": "2026-12-17T20:37:30Z",
-      "updatedAt": "2026-12-17T20:37:31Z",
-      "status": "pending",
-      "conclusion": null,
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
-    },
-    {
       "id": 50149480956,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-17T20:24:01Z",
-      "updatedAt": "2026-12-17T20:25:29Z",
+      "updatedAt": "2026-12-17T21:07:19Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -107,13 +90,37 @@
         {
           "id": 154643907602,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154672356695,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
+    },
+    {
+      "id": 50152096368,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-17T20:37:30Z",
+      "updatedAt": "2026-12-17T20:37:31Z",
+      "status": "pending",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 50136541052,
@@ -3303,28 +3310,11 @@
       ],
       "runs": [
         {
-          "id": 50152096368,
-          "attempt": 1,
-          "event": "schedule",
-          "createdAt": "2026-12-17T20:37:30Z",
-          "updatedAt": "2026-12-17T20:37:31Z",
-          "status": "pending",
-          "conclusion": null,
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
-        },
-        {
           "id": 50149480956,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-17T20:24:01Z",
-          "updatedAt": "2026-12-17T20:25:29Z",
+          "updatedAt": "2026-12-17T21:07:19Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3352,13 +3342,37 @@
             {
               "id": 154643907602,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154672356695,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
+        },
+        {
+          "id": 50152096368,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-17T20:37:30Z",
+          "updatedAt": "2026-12-17T20:37:31Z",
+          "status": "pending",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 50136541052,
@@ -6596,7 +6610,7 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50152096368,
+          "runId": 50149480956,
           "stage": "working"
         }
       }
@@ -6649,7 +6663,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T21:03:19.963Z",
+        "checkedAt": "2026-12-17T21:08:53.423Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
