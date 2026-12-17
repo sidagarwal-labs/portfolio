@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T19:22:38.924Z",
+  "generatedAt": "2026-12-17T19:31:44.684Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 3390.50799,
+    "knownCredits": 3133.18721,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
@@ -93,7 +93,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Compare view baseline outside the agent sandbox"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -3188,7 +3188,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 3390.50799,
+        "knownCredits": 3133.18721,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
@@ -3242,7 +3242,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Compare view baseline outside the agent sandbox"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -6461,7 +6461,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T19:22:56.141Z",
+        "checkedAt": "2026-12-17T19:32:00.978Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
