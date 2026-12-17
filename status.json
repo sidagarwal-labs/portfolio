@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T19:21:02.554Z",
+  "generatedAt": "2026-12-17T19:22:38.924Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -93,7 +93,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Install the test suite's Chromium"
+            "Compare view baseline outside the agent sandbox"
           ]
         }
       ]
@@ -3242,7 +3242,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Install the test suite's Chromium"
+                "Compare view baseline outside the agent sandbox"
               ]
             }
           ]
@@ -6461,7 +6461,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T19:21:19.040Z",
+        "checkedAt": "2026-12-17T19:22:56.141Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
