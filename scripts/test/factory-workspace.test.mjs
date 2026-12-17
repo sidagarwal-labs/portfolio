@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageReporter, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -545,10 +545,10 @@ test("a reporter team can stage its exact reviewed proposal, never publish it or
   };
   record("test-author");
   record("builder");
-  assert.equal(await stageReporter(options), null);
+  assert.equal(await stageProposal(options), null);
   record("reviewer");
-  await assert.rejects(stageReporter({ ...options, order: "" }), /order/);
-  assert.equal(await stageReporter(options), `factory-supervised-${digest}`);
+  await assert.rejects(stageProposal({ ...options, order: "" }), /order/);
+  assert.equal(await stageProposal(options), `factory-supervised-${digest}`);
   const receipt = JSON.parse(readFileSync(path.join(dest, "receipt.json")));
   assert.equal(receipt.supervised, true);
   assert.equal(receipt.pending, false);
@@ -629,9 +629,28 @@ test("a watchdog after REVISE preserves the rejected candidate, not a stale verd
   const retain = () => checkpointReturn({ root: first.workRoot, workRoot: next.workRoot, base: nextBase,
     destination: further, repository: next.repository, repair: { base: nextBase, digest, reason: "revise" } });
   events(amended);
+  const reviewLog = readFileSync(path.join(first.workRoot, stream), "utf8");
+  first.write(first.workRoot, stream, [
+    reviewLog.split("\n").slice(0, -2).join("\n"),
+    JSON.stringify({ type: "subagent.started", agentId: "extra", data: child }),
+    JSON.stringify({ type: "subagent.completed", agentId: "extra", data: child }),
+    JSON.stringify({ type: "session.shutdown" })
+  ].join("\n"));
   assert.equal(await retain(), `factory-return-revise-${amended}`);
   assert.equal(inspectReturnPatch({ repository: next.repository, base: nextBase, file: further, digest: amended }).tree,
     next.git("write-tree").trim());
+  const staged = path.join(next.workRoot, "supervised");
+  const options = { root: first.workRoot, workRoot: next.workRoot, base: nextBase, source: 990, checkout: next.repository,
+    destination: staged, repair: { base: nextBase, number: 216, revision: "a".repeat(40), reason: "supervised", digest } };
+  assert.equal(await stageProposal(options), null, "a rejection is not an approval");
+  first.write(first.workRoot, stream, reviewLog.replace("REVISE", "APPROVE"));
+  await assert.rejects(stageProposal({ ...options, repair: { ...options.repair, digest: amended } }), /digest mismatch/);
+  assert.equal(await stageProposal(options), `factory-supervised-${amended}`);
+  const receipt = JSON.parse(readFileSync(path.join(staged, "receipt.json")));
+  assert.equal(receipt.input, digest);
+  assert.equal(receipt.head, options.repair.revision);
+  assert.equal(receipt.pending, false);
+  assert.equal(receipt.supervised, true);
   events(digest);
   next.write(next.workRoot, `review-${digest}.patch`, readFileSync(file));
   await assert.rejects(retain(), /changed source/);

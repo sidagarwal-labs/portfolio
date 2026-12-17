@@ -198,6 +198,26 @@ synthetic data and submits a separate ordinary PR for full CI and independent
 review. Deploy the reader before updating an existing local reporter. No
 Actions job connects to the machine or starts or stops research.
 
+### Returning a supervised product draft to a hosted team
+
+If an interrupted run left a supervisor with a reconstructed product draft
+and a new counterexample, keep the draft unmerged. On an open, unlocked,
+single-commit owner draft with the sole `software-factory` label and
+`[factory] ` title prefix, put `## Supervisor verdict: REVISE` and the
+specific counterexample in the PR body. After the manual budget check,
+only the owner may dispatch `mode=supervised` on `main` with `publish=false`
+and `repair=<PR number>-<head SHA>-<SHA-256 of exact PR body>`. Leave issue,
+order and peer empty. One attempt per head in the seven-day history; a body
+edit does not authorize a duplicate. No parallel or auto-publication lane.
+
+The host checks the draft identity, ancestry, scope and other contracts
+before shared paid admission. The worker receives the canonical proposal and
+bounded feedback, freezes the tests on resume and returns a changed patch
+for independent review. A `factory-supervised-<sha256>` artifact must match
+the signed-off digest, input and frozen files. The supervisor must recheck
+the original brief, draft and head before integrating and running fresh CI.
+The staged result itself never grants publication, delivery or issue closure.
+
 ### Durable reviewed candidates
 
 Before integrating a new browser spec, run
@@ -344,7 +364,9 @@ passed the backlog check, failed solely at budget admission and verifiably
 skipped **both** inference jobs is deferred rather than spent. The original
 dispatch still occupies its hourly slot. Missing evidence never grants a retry.
 
-After a paid attempt the controller follows the verified family, not just
+If another writer starts but never reaches review, the host can still
+retain the exact last independently rejected digest, not the unreviewed
+checkout. After a paid attempt the controller follows the verified family, not just
 the latest run title. A changed patch with a fresh independent `REVISE`
 or a replacement draft with a newly attested failing assertion or exact-head
 review finding can start the next round. Every round requires fresh capacity
