@@ -16,7 +16,9 @@ import type { SiteView } from "../siteViews";
    marker is never adopted mid-consume: once it is gone, settle pushes a fresh one if an app is showing.
 
    A direct Back can also only rewind a frame entry above the marker. While an app shows, listenForFrameBack detects that
-   (a back traversal in a shown same-origin frame) and goes home, which consumes the marker as above. */
+   (a back traversal in a shown same-origin frame) and goes home, which consumes the marker as above. Each time a marker
+   is pushed, loaded same-origin frames get their current entry re-written so it is newer than the marker; otherwise a
+   reopened app's frame would never see that Back. Listener removal on a frame's discarded Window is allowed to fail. */
 
 /* Safety only: clears stuck state if no signal ever arrives (e.g. a cross-origin frame). It never navigates. */
 const STUCK_MS = 5000;
@@ -63,6 +65,16 @@ function listenForFrameStep(onSignal: () => void): () => void {
   return detach;
 }
 
+/* Removing a listener from a frame's old inner Window: once the frame navigated (e.g. to another origin) that Window is
+   discarded or unreachable, and its listener went with it, so a failed removal is expected, not an error. */
+const quietly = (remove: () => void) => {
+  try {
+    remove();
+  } catch {
+    /* old inner Window is gone or cross-origin: nothing left to remove */
+  }
+};
+
 interface FrameNavigation extends EventTarget { currentEntry: NavEntry | null }
 interface EntryChange extends Event { navigationType?: string | null; from?: NavEntry }
 
@@ -86,13 +98,13 @@ function listenForFrameBack(onBack: () => void): () => void {
           if (navigationType === "traverse" && from && to && from.index > to.index && shown(frame)) onBack();
         };
         nav.addEventListener("currententrychange", onChange);
-        return () => nav.removeEventListener("currententrychange", onChange);
+        return () => quietly(() => nav.removeEventListener("currententrychange", onChange));
       }
       const onPop = () => {
         if (shown(frame)) onBack();
       };
       win.addEventListener("popstate", onPop);
-      return () => win.removeEventListener("popstate", onPop);
+      return () => quietly(() => win.removeEventListener("popstate", onPop));
     } catch {
       return () => undefined; // cross-origin or detached: not observed
     }
@@ -158,10 +170,10 @@ export function usePhoneAppHistory({ covered, home, setSiteView }: Options) {
   const push = useCallback(() => {
     const { pathname, search, hash } = locationRef.current;
     navigateRef.current({ pathname, search, hash }, { state: { labosApp: `${Date.now()}-${++markerCount}` } });
-    /* Fallback only. The router's pushState has committed synchronously. Chromium does not deliver a later step back to a
-       frame whose current history item predates the marker (the step commits silently, so it is unobservable). Re-writing
-       each existing frame's current item, same state and URL, makes it newer than the marker. No entry is added. */
-    if (getNavigation()) return;
+    /* With or without the Navigation API. The router's pushState has committed synchronously. Chromium does not deliver a
+       later step back to a frame whose current history item predates the marker (the step commits silently, so it is
+       unobservable); this happens when a minimized app is reopened. Re-writing each loaded frame's current item, same state
+       and URL, makes it newer than the marker. No entry is added, and a replace is not a traverse, so it signals nothing. */
     document.querySelectorAll("iframe").forEach((frame) => {
       try {
         const win = frame.contentWindow;
