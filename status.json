@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T20:17:27.362Z",
+  "generatedAt": "2026-12-17T20:22:58.866Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,6 +45,11 @@
     "nextEligibleAt": null
   },
   "backlog": [
+    {
+      "number": 218,
+      "title": "[factory] Preserve phone Back across app and embedded history changes",
+      "kind": "pull"
+    },
     {
       "number": 216,
       "title": "[factory] Keep phone Back inside Lab OS and preserve view navigation",
@@ -3233,6 +3238,11 @@
       },
       "backlog": [
         {
+          "number": 218,
+          "title": "[factory] Preserve phone Back across app and embedded history changes",
+          "kind": "pull"
+        },
+        {
           "number": 216,
           "title": "[factory] Keep phone Back inside Lab OS and preserve view navigation",
           "kind": "pull"
@@ -6371,9 +6381,13 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "desktop layout",
-        "intent": "repair",
+        "focus": "storage and reload",
+        "intent": "improve",
         "outcomes": [
+          {
+            "number": 216,
+            "outcome": "declined"
+          },
           {
             "number": 209,
             "outcome": "resolved"
@@ -6417,19 +6431,15 @@
           {
             "number": 199,
             "outcome": "resolved"
-          },
-          {
-            "number": 192,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
         "tickets": [
           {
-            "number": 216,
-            "stage": "sign-off",
-            "runId": 50131576792
+            "number": 218,
+            "stage": "awaiting-ci",
+            "runId": 50149041505
           },
           {
             "number": 208,
@@ -6475,10 +6485,6 @@
             "claimMinutes": null,
             "deliveryMinutes": 26,
             "credits": null
-          },
-          {
-            "number": 192,
-            "stage": "unconfirmed"
           }
         ],
         "checkpoints": [],
@@ -6537,7 +6543,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T20:17:44.061Z",
+        "checkedAt": "2026-12-17T20:23:15.296Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
