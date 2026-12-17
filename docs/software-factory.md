@@ -690,6 +690,10 @@ not the proposed patch, and:
    Skips/fixmes, expected failures, retries/flakes, and empty reports cannot
    turn into green evidence. CI also forbids focused-only tests.
 
+The non-AI `test` job has 20 minutes for setup, baseline reproduction when
+required, the full candidate suite and artifact uploads. A job timeout is
+incomplete validation, not a failed assertion or permission to retry a builder.
+
 The existing Playwright suite contains pure TypeScript unit tests as well as
 browser tests; no new test framework is installed. Node worker/script tests
 continue to run independently. Fixed inputs, existing network fixtures, and
