@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-17T20:26:45.664Z",
+  "generatedAt": "2026-12-17T20:28:26.226Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -93,7 +93,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Install the test suite's Chromium"
+            "Install AWF binary"
           ]
         }
       ]
@@ -3321,7 +3321,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Install the test suite's Chromium"
+                "Install AWF binary"
               ]
             }
           ]
@@ -6615,7 +6615,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-17T20:27:03.725Z",
+        "checkedAt": "2026-12-17T20:28:44.860Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
