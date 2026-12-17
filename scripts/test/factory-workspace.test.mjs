@@ -59,14 +59,21 @@ function check(f, phase, ...files) {
 test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {
   const f = fixture(t);
   const spec = "tests/e2e/frame.spec.ts";
+  const existing = f.prepare("original", "test-author", ["tests/e2e/carried.spec.ts"]);
+  f.write(existing.directory, "tests/e2e/carried.spec.ts", "// carried regression\n");
+  f.integrate("original");
   const author = f.prepare("frame", "test-author", [spec]);
   f.write(f.repository, "node_modules/fixture", "locked");
   f.write(f.workRoot, "probe.cjs", `
     const fs = require("node:fs");
     const rootDir = require("node:path").resolve("tests/e2e");
-    const timedOut = fs.readFileSync("${spec}", "utf8").includes("goBack");
-    const result = { status: timedOut ? "timedOut" : "failed", error: { message: "AssertionError: still open" } };
-    const specs = [{ title: "Back", file: "frame.spec.ts", tests: [{ expectedStatus: "passed", status: "unexpected", results: [result] }] }];
+    const text = fs.readFileSync("${spec}", "utf8");
+    const failed = { status: "failed", error: { message: "AssertionError: still open" } };
+    const result = text.includes("goBack") ? { status: "timedOut" } : text.includes("passes") ? { status: "passed" } : failed;
+    const specs = [
+      { title: "Carried", file: "carried.spec.ts", tests: [{ expectedStatus: "passed", status: "unexpected", results: [failed] }] },
+      { title: "Back", file: "frame.spec.ts", tests: [{ expectedStatus: "passed", status: result.status === "passed" ? "expected" : "unexpected", results: [result] }] }
+    ];
     fs.writeFileSync(process.env.PLAYWRIGHT_JSON_OUTPUT_NAME, JSON.stringify({ config: { rootDir }, suites: [{ specs }], errors: [] }));
     process.exitCode = 1;
   `);
@@ -76,12 +83,15 @@ test("a timed-out author preview can be corrected in isolation; only the exact r
   assert.match(check(f, "author", "frame").stderr, /timedOut/);
   assert.throws(integrate, /check author/);
   assert.equal(f.git("write-tree"), initial);
+  f.write(author.directory, spec, "// passes on unfixed source\n");
+  assert.match(check(f, "author", "frame").stderr, /No failing assertion.*frame\.spec\.ts/);
+  assert.throws(integrate, /check author/);
   const fixed = "await page.evaluate(() => history.back());\n";
   f.write(author.directory, spec, fixed);
   const red = check(f, "author", "frame");
   assert.equal(red.status, 1);
   assert.ok(red.stdout, red.stderr);
-  assert.equal(JSON.parse(red.stdout).failingAssertions, 1);
+  assert.equal(JSON.parse(red.stdout).failingAssertions, 2);
   f.write(author.directory, spec, "// edited after preview\n");
   assert.throws(integrate, /check author/);
   f.write(author.directory, spec, fixed);

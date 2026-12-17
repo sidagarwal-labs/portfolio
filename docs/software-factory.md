@@ -203,8 +203,10 @@ Actions job connects to the machine or starts or stops research.
 Before integrating a new browser spec, run
 `npm run factory:workspace -- check author <workspace-id>`. This checks
 the writer's provisional files together with the accepted specs and helpers
-against clean, unfixed source. Require a real assertion failure (exit 1 and
-the structured report). A navigation timeout, missing report or invalid
+against clean, unfixed source. Require a real assertion failure in each
+proposed spec file (exit 1 and the structured report). A previously accepted
+regression cannot supply that evidence for a new file. Passing controls can
+accompany its failing case. A navigation timeout, missing report or invalid
 baseline leaves the writer active. Return that evidence to the same author
 and repeat the preview; the builder may not edit tests. The CLI requires
 the exact previewed bytes before integration freezes the files.

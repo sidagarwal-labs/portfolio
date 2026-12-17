@@ -788,7 +788,8 @@ themselves may run concurrently:
 - BEFORE integrating any test author with a new browser spec run
   `npm run factory:workspace -- check author <id>`. This tests their provisional
   files plus all accepted specs on the unfixed source. Require exit 1 with
-  a structured failing assertion summary. A timeout, setup error, or no
+  a structured failing assertion in EACH new spec file; put its passing
+  controls alongside the red case. A timeout, setup error, or no
   structured report does NOT freeze the files. Return the specific problem
   to that same isolated author, never a builder. Recheck before integrating.
   The successful red preview is the combined baseline; do not pay for a duplicate.
