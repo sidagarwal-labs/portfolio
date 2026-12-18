@@ -426,6 +426,10 @@ jobs:
             const { pathToFileURL } = require('node:url');
             const { resolve } = require('node:path');
             const { admitPortfolio, readLearningBrief } = await import(pathToFileURL(resolve('scripts/factory-cycle.mjs')).href);
+            if (process.env.UPKEEP === 'true') {
+              const { retryTransientRead } = await import(pathToFileURL(resolve('scripts/factory-maintenance.mjs')).href);
+              github.hook.wrap('request', retryTransientRead);
+            }
             const result = await admitPortfolio(github, context, {
               mode: process.env.FACTORY_MODE,
               issue: process.env.FACTORY_ISSUE.trim(),

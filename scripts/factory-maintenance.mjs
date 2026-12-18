@@ -54,6 +54,16 @@ async function observation(github, run) {
   };
 }
 
+async function unusedPreflight(github, run) {
+  if (run.conclusion !== "failure" || !firstAttempt(run, workflow, run.head_sha) || !/^[a-f0-9]{40}$/.test(run.head_sha)) return false;
+  const jobs = await runJobs(github, run.id);
+  const queue = finishedJob(jobs, "queue", run.head_sha, "failure");
+  return queue?.steps.some((s) => s.name === "Check the factory backlog" && s.conclusion === "failure") &&
+    queue.steps.every((s) => s.conclusion !== "failure" || s.name === "Check the factory backlog") &&
+    queue.steps.some((s) => s.name === "Enforce shared paid admission" && s.conclusion === "skipped") &&
+    ["agent", "detection"].every((name) => finishedJob(jobs, name, run.head_sha, "skipped"));
+}
+
 // Rebuild the same decision at dispatch and inside the serialized queue. A
 // maintenance run replaces discovery; it cannot become evidence for itself.
 export async function maintenancePlan(github, now, context, currentId = context?.runId) {
@@ -77,8 +87,7 @@ export async function maintenancePlan(github, now, context, currentId = context?
   }
   const coolUntil = streak.length >= 3 ? Date.parse(last.finished) + 2 * hour : 0;
   const cooldown = coolUntil > now ? new Date(coolUntil).toISOString() : null;
-  const available = !attempts.some((run) => Date.parse(run.created_at) > now - day) &&
-    !runs.some((run) => run.status !== "completed" && (!currentId || run.id < currentId));
+  const available = !runs.some((run) => run.status !== "completed" && (!currentId || run.id < currentId));
   const interrupted = evidence.filter((e) => e.handoff);
   const problems = [
     ["handoff", interrupted, 1],
@@ -86,12 +95,17 @@ export async function maintenancePlan(github, now, context, currentId = context?
     ["slow", evidence.filter((e) => e.minutes >= 35), 2],
     ["no-change", streak, 3]
   ];
-  const match = available && problems.find(([kind, rows, threshold]) => rows.length >= threshold &&
-    !attempts.some((run) => run.display_title.startsWith(`${prefix}${kind}-`)));
   const lessons = { noChanges: streak.length, interruptedReviews: interrupted.length };
+  const match = available && problems.find(([kind, rows, threshold]) => rows.length >= threshold &&
+    !attempts.some((run) => run.display_title.startsWith(`${prefix}${kind}-`) && Date.parse(run.created_at) <= now - day));
   if (!match) return { cooldown, lessons };
   const [kind, rows] = match;
   const key = `${kind}-${rows[0].id}`;
+  // A failed metadata request can precede admission. Keep its hourly slot,
+  // permit one new preflight for the same case, and never retry a paid run.
+  const today = attempts.filter((run) => Date.parse(run.created_at) > now - day);
+  if (today.length && !(today.length === 1 && today[0].display_title === prefix + key &&
+      await unusedPreflight(github, today[0]))) return { cooldown, lessons };
   if (context) {
     const current = runs.find((r) => r.id === context.runId);
     if (current?.display_title !== prefix + key || current.actor?.login !== bot || current.event !== "workflow_dispatch" ||
@@ -200,9 +214,13 @@ export function roomReport(snapshot, previous, signal, enabled, now = Date.now()
   for (const room of rooms) {
     const old = previous?.rooms?.find((entry) => entry.id === room.id);
     const continuing = old && old.state === room.state && old.runId === room.runId;
-    room.since = continuing && validTime(old.since, now) ? old.since : time;
+    // A pending cron can temporarily hide a fault, then skip both workers.
+    // The same failed run is still one episode, not a new diagnostic request.
+    const prior = continuing ? old : positive(room.runId) && previous?.lessons?.find((event) =>
+      event.id === room.id && event.state === room.state && event.runId === room.runId && validTime(event.since, now));
+    room.since = prior && validTime(prior.since, now) ? prior.since : time;
     if (enabled && stalls.includes(room.state) && positive(probeId)) {
-      room.probe = continuing && positive(old.probe) ? old.probe : probeId;
+      room.probe = prior && positive(prior.probe) ? prior.probe : probeId;
     }
     if (old && !continuing && stalls.includes(old.state) && validTime(old.since, now)) {
       lessons.push({ id: room.id, state: old.state, since: old.since, until: time, next: room.state,
@@ -210,6 +228,8 @@ export function roomReport(snapshot, previous, signal, enabled, now = Date.now()
     }
   }
   for (const event of previous?.lessons ?? []) {
+    if (positive(event.runId) && rooms.some((room) =>
+      room.id === event.id && room.state === event.state && room.runId === event.runId)) continue;
     if (rooms.some((room) => room.id === event.id) && stalls.includes(event.state) && states.includes(event.next) &&
         validTime(event.since, now) && validTime(event.until, now) && Date.parse(event.since) <= Date.parse(event.until)) {
       lessons.push({ id: event.id, state: event.state, since: event.since, until: event.until, next: event.next,
@@ -248,6 +268,10 @@ export async function maintenanceReport(github, snapshot, previous, enabled, pro
     const item = { runId: run.id, kind, source, state: "running" };
     if (run.status === "completed") {
       item.state = run.conclusion !== "success" ? "stopped" : run.staged ? "staged" : "no-proposal";
+      if (["agent", "detection"].every((name) => run.jobs.some((j) => j.name === name && j.conclusion === "skipped"))) {
+        item.notStarted = true;
+        item.state = "stopped";
+      }
         const matches = checks.filter((c) => c.actor?.login === bot && c.event === "workflow_dispatch" &&
           c.display_title?.startsWith(`Check maintenance ${run.id} at `));
       if (run.staged && matches.length === 1) {

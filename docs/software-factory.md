@@ -141,13 +141,14 @@ new token or runner is required. The dashboard never dispatches AI.
 - **Diagnose.** A new unexpected episode (missing usage, failed setup,
   unreviewed work, failed checks, a long gap, an unverified adapter or
   a missing local report) runs the trusted factory script tests with synthetic
-  inputs in a read-only job. Repeated observations link to the same check.
+  inputs in a read-only job. Repeated observations link to the same check,
+  including when a queued cron temporarily obscures the same failed run.
   Use the room's existing controller for the next authorized step; a
   failed fork build, stale signal or human decision is not an invitation to
   retry a fork push, restart a GPU, or edit an external repository.
 - **Recover safely.** Retry an npm install once only on `ECONNRESET`,
   `ETIMEDOUT` or `EAI_AGAIN`, before inference. The Portfolio controller
-  can retry a 502/503/504 metadata GET once, never a write. No test reruns
+  and receiving queue can retry a 502/503/504 metadata GET once, never a write. No test reruns
   or blanket workflow retries. After three consecutive paid no-change
   discoveries, defer discovery for two hours from the last completion;
   verified repairs and approved orders still take priority.
@@ -158,8 +159,11 @@ new token or runner is required. The dashboard never dispatches AI.
   two failed installs, two runs with at least 35 Copilot minutes each, or
   three consecutive no-change results, in that order. Pass cause, run IDs
   and timing, not transcripts or the unreviewed product patch. The serialized
-  queue verifies this evidence again. One assignment per 24 hours, at most
-  once per cause in seven days; maintenance cannot trigger itself. Use the
+  queue verifies this evidence again. One paid assignment per 24 hours, at
+  most once per cause in seven days; maintenance cannot trigger itself.
+  One failed backlog preflight may defer the exact case to a later slot
+  only when paid admission and both inference jobs verifiably skipped.
+  A second failure stops it. No budget or eligibility gate is bypassed. Use the
   usual hourly slot, primary team, full reservation, shared ledger and
   limits. No separate spending pool. Subsequent discovery briefs include
   the empty-run streak and interrupted review count to help reserve time.

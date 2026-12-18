@@ -61,7 +61,7 @@ export default function FactoryMaintenance({ report, projects, unverified }: {
           {report.unreviewed.map((id) => <span key={id}> {run(id, `Run ${id}`)}</span>)}
         </p>}
         {report.attempts.map((item) => <p key={item.runId}>
-          {run(item.source, causes[item.kind])} · {run(item.runId, evaluations[item.state])}
+          {run(item.source, causes[item.kind])} · {run(item.runId, item.notStarted ? "Not started; no inference" : evaluations[item.state])}
           {item.check && <> · {run(item.check, "Test results")}</>}
         </p>)}
         {report.lessons.length > 0 && <>

@@ -77,6 +77,25 @@ test("review gaps outlive newer no-ops; compute time and cost only from observed
   assert.deepEqual(report.noChange, { count: 1, minutes: 20, credits: null });
 });
 
+test("a queued cron that skips the builder does not buy a second probe of the same failed install", () => {
+  const state = structuredClone(snapshot);
+  const runs = state.projects[0].runs;
+  runs.push({ id: 51, branch: "main", status: "completed", conclusion: "failure", updatedAt: time(40),
+    setupOnly: true, jobs: [{ name: "agent", conclusion: "failure" }] });
+  const first = roomReport(state, null, null, true, now, 101);
+  runs.unshift({ id: 52, status: "in_progress", branch: "main", jobs: [] });
+  const during = roomReport(state, first, null, true, now + 60_000, 102);
+  assert.equal(during.rooms[0].state, "active");
+  Object.assign(runs[0], { status: "completed", updatedAt: time(-1), jobs: [{ name: "agent", conclusion: "skipped" }] });
+  const after = roomReport(state, during, null, true, now + 120_000, 103);
+  assert.deepEqual(after.rooms[0], first.rooms[0]);
+  assert.deepEqual(after.lessons, []);
+  runs.unshift({ ...runs[1], id: 53 });
+  const different = roomReport(state, after, null, true, now + 180_000, 104);
+  assert.equal(different.rooms[0].probe, 104);
+  assert.equal(different.lessons[0].probe, 101);
+});
+
 function fixture() {
   const calls = [], items = [], runs = [], checks = [];
   const jobs = new Map();
@@ -171,6 +190,38 @@ test("unproductive discovery backs off, but never for an isolated no-op or a hum
   cron.display_title = "Portfolio maintenance no-change-3";
   assert.equal((await maintenancePlan(github, now + 75 * 60_000)).cooldown, null);
   assert.equal((await maintenancePlan(github, now + 75 * 60_000)).key, undefined);
+});
+
+test("a failed queue read defers one exact maintenance case only when both inference jobs provably skipped", async () => {
+  const { github, add, jobs } = fixture();
+  add(100, 180, "handoff");
+  const queueFailure = (id) => {
+    const attempt = add(id, 50, "setup");
+    attempt.display_title = "Portfolio maintenance handoff-100";
+    for (const job of jobs.get(id)) {
+      job.conclusion = job.name === "queue" ? "failure" : "skipped";
+      job.steps = job.name === "queue" ? [
+        { name: "Check the factory backlog", conclusion: "failure" },
+        { name: "Enforce shared paid admission", conclusion: "skipped" }
+      ] : [];
+    }
+    return attempt;
+  };
+  const first = queueFailure(101);
+  const plan = async () => (await maintenancePlan(github, now)).key;
+  assert.equal(await plan(), "handoff-100");
+  for (const [item, field, value] of [
+    [first, "run_attempt", 2], [first, "display_title", "Portfolio maintenance handoff-99"],
+    [jobs.get(101)[0], "conclusion", "failure"], [jobs.get(101)[3], "conclusion", "success"],
+    [jobs.get(101)[1].steps[1], "conclusion", "failure"]
+  ]) {
+    const original = item[field];
+    item[field] = value;
+    assert.equal(await plan(), undefined);
+    item[field] = original;
+  }
+  queueFailure(102);
+  assert.equal(await plan(), undefined, "a persistent preflight failure cannot cause a dispatch loop");
 });
 
 test("one retained, approved automation proposal requests only read-only evaluation and then stops for review", async () => {
