@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T06:40:30.494Z",
+  "generatedAt": "2026-12-18T06:45:27.199Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,12 +40,46 @@
   },
   "budget": {
     "knownCredits": 6806.10112,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50242328173,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-18T06:43:55Z",
+      "updatedAt": "2026-12-18T06:43:58Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 154957621855,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154957899610,
+          "name": "queue",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Enforce shared paid admission"
+          ]
+        }
+      ]
+    },
     {
       "id": 50235686149,
       "attempt": 1,
@@ -4072,12 +4106,46 @@
       },
       "budget": {
         "knownCredits": 6806.10112,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50242328173,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-18T06:43:55Z",
+          "updatedAt": "2026-12-18T06:43:58Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 154957621855,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154957899610,
+              "name": "queue",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Enforce shared paid admission"
+              ]
+            }
+          ]
+        },
         {
           "id": 50235686149,
           "attempt": 1,
@@ -8152,8 +8220,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50235686149,
-          "stage": "no-op"
+          "runId": 50242328173,
+          "stage": "working"
         }
       }
     },
@@ -8205,7 +8273,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T06:40:45.214Z",
+        "checkedAt": "2026-12-18T06:45:42.445Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
