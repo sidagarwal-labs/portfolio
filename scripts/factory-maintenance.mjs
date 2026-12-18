@@ -1,0 +1,266 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import { portfolioReservation, repository } from "./factory-dashboard.mjs";
+import { finishedJob, firstAttempt, history, runJobs } from "./factory-repair.mjs";
+
+const [owner, repo] = repository.split("/");
+const bot = "github-actions[bot]";
+const workflow = "portfolio-factory.lock.yml";
+const hour = 3_600_000;
+const day = 24 * hour;
+const positive = (n) => Number.isSafeInteger(n) && n > 0;
+const minutes = (start, end) => Math.round((Date.parse(end) - Date.parse(start)) / 60_000);
+const prefix = "Portfolio maintenance ";
+const kinds = ["handoff", "setup", "slow", "no-change"];
+
+export function maintenanceKey(value) {
+  const [, kind, source] = /^([a-z-]+)-([1-9]\d*)$/.exec(value) ?? [];
+  return kinds.includes(kind) && positive(Number(source)) ? { kind, source: Number(source) } : null;
+}
+
+export async function retryTransientRead(request, options, pause = sleep) {
+  try {
+    return await request(options);
+  } catch (error) {
+    if (options.method !== "GET" || ![502, 503, 504].includes(error.status)) throw error;
+    console.warn(`Factory metadata read returned ${error.status}. Retrying once.`);
+    await pause(2000);
+    return request(options);
+  }
+}
+
+// Only ordinary, automatic main investigations can supply a maintenance case.
+// Never pass an issue body, a log, or an unreviewed product patch to this lane.
+async function observation(github, run) {
+  const jobs = await runJobs(github, run.id);
+  const agent = finishedJob(jobs, "agent", run.head_sha, "success") ?? finishedJob(jobs, "agent", run.head_sha, "failure");
+  const passed = (job, name) => job?.steps.some((s) => s.name === name && s.conclusion === "success");
+  if (!agent || !finishedJob(jobs, "queue", run.head_sha) || !finishedJob(jobs, "detection", run.head_sha) ||
+      !finishedJob(jobs, "safe_outputs", run.head_sha)) return null;
+  const cli = agent.steps.filter((s) => s.name === "Execute GitHub Copilot CLI");
+  if (cli.length !== 1) return null;
+  if (cli[0].conclusion === "skipped" && agent.conclusion === "failure" && run.conclusion === "failure" &&
+      agent.steps.some((s) => s.name === "Install locked dependencies" && s.conclusion === "failure")) {
+    return { id: run.id, setup: true };
+  }
+  if (agent.conclusion !== "success" || cli[0].conclusion !== "success") return null;
+  const duration = minutes(cli[0].started_at, cli[0].completed_at);
+  if (!Number.isFinite(duration) || duration < 0) return null;
+  const incomplete = finishedJob(jobs, "conclusion", run.head_sha, "failure");
+  return {
+    id: run.id, minutes: duration, finished: run.updated_at,
+    noChange: run.conclusion === "success" && passed(agent, "Record explicit no-op"),
+    handoff: run.conclusion === "failure" && duration >= 30 && passed(incomplete, "Record incomplete") &&
+      passed(agent, "Preserve unreviewed candidate")
+  };
+}
+
+// Rebuild the same decision at dispatch and inside the serialized queue. A
+// maintenance run replaces discovery; it cannot become evidence for itself.
+export async function maintenancePlan(github, now, context, currentId = context?.runId) {
+  const runs = await history(github, workflow, new Date(now - 7 * day).toISOString());
+  const attempts = runs.filter((r) => r.actor?.login === bot && r.event === "workflow_dispatch" &&
+    r.display_title?.startsWith(prefix) && (!currentId || r.id < currentId));
+  const recent = runs.filter((r) => (!currentId || r.id < currentId) && r.display_title === "Portfolio software factory" &&
+    firstAttempt(r, workflow, r.head_sha) && /^[a-f0-9]{40}$/.test(r.head_sha) &&
+    Date.parse(r.created_at) > now - day && Date.parse(r.updated_at) <= now)
+    .sort((a, b) => b.id - a.id).slice(0, 12);
+  const evidence = [];
+  for (const run of recent) {
+    const record = await observation(github, run);
+    if (record) evidence.push(record);
+  }
+  const last = evidence[0];
+  const streak = [];
+  for (const result of evidence) {
+    if (!result.noChange) break;
+    streak.push(result);
+  }
+  const coolUntil = streak.length >= 3 ? Date.parse(last.finished) + 2 * hour : 0;
+  const cooldown = coolUntil > now ? new Date(coolUntil).toISOString() : null;
+  const available = !attempts.some((run) => Date.parse(run.created_at) > now - day) &&
+    !runs.some((run) => run.status !== "completed" && (!currentId || run.id < currentId));
+  const interrupted = evidence.filter((e) => e.handoff);
+  const problems = [
+    ["handoff", interrupted, 1],
+    ["setup", evidence.filter((e) => e.setup), 2],
+    ["slow", evidence.filter((e) => e.minutes >= 35), 2],
+    ["no-change", streak, 3]
+  ];
+  const match = available && problems.find(([kind, rows, threshold]) => rows.length >= threshold &&
+    !attempts.some((run) => run.display_title.startsWith(`${prefix}${kind}-`)));
+  const lessons = { noChanges: streak.length, interruptedReviews: interrupted.length };
+  if (!match) return { cooldown, lessons };
+  const [kind, rows] = match;
+  const key = `${kind}-${rows[0].id}`;
+  if (context) {
+    const current = runs.find((r) => r.id === context.runId);
+    if (current?.display_title !== prefix + key || current.actor?.login !== bot || current.event !== "workflow_dispatch" ||
+        current.run_attempt !== 1 || current.status !== "in_progress" || current.head_sha !== context.sha ||
+        current.path !== `.github/workflows/${workflow}` || current.head_branch !== "main" ||
+        current.repository?.full_name !== repository || current.head_repository?.full_name !== repository) {
+      throw new Error("Missing or changed maintenance assignment.");
+    }
+  }
+  return { key, cooldown, lessons, brief: { kind, evidence: rows.slice(0, 5).map(({ id, minutes }) => ({ id, minutes })) } };
+}
+
+export const checkWorkflow = "factory-maintenance-checks.yml";
+export const checkTitle = (id, digest) => `Check maintenance ${id} at ${digest}`;
+
+export async function maintenanceArtifact(github, run) {
+  if (!firstAttempt(run, workflow, run.head_sha) || run.event !== "workflow_dispatch" || run.conclusion !== "success" ||
+      !positive(run.id) || !run.display_title?.startsWith(prefix) || !maintenanceKey(run.display_title.slice(prefix.length))) return null;
+  const jobs = await runJobs(github, run.id);
+  const agent = finishedJob(jobs, "agent", run.head_sha);
+  if (!agent?.steps.some((s) => s.name === "Preserve maintenance proposal" && s.conclusion === "success")) return null;
+  if (!["queue", "detection", "safe_outputs", "conclusion"].every((name) => finishedJob(jobs, name, run.head_sha))) {
+    throw new Error("Missing maintenance completion evidence.");
+  }
+  const { data } = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id: run.id, per_page: 100 });
+  const proposals = data.artifacts.filter((entry) => entry.name.startsWith("factory-maintenance-"));
+  const digest = /^factory-maintenance-([a-f0-9]{64})$/.exec(proposals[0]?.name)?.[1];
+  if (data.total_count !== data.artifacts.length || proposals.length !== 1 || !digest || proposals[0].expired !== false) {
+    throw new Error("Missing or ambiguous maintenance artifact.");
+  }
+  return digest;
+}
+
+export async function checkMaintenance(github, run) {
+  const digest = await maintenanceArtifact(github, run);
+  if (!digest) return "Maintenance finished without a staged change.";
+  const checks = await history(github, checkWorkflow, run.created_at);
+  if (checks.some((check) => check.display_title === checkTitle(run.id, digest) && check.actor?.login === bot)) {
+    return "Maintenance evaluation already requested.";
+  }
+  const { data } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
+  if (data.commit.sha !== run.head_sha) return "Maintenance base changed. Inspect the proposal before testing.";
+  await github.rest.actions.createWorkflowDispatch({ owner, repo, workflow_id: checkWorkflow, ref: "main",
+    inputs: { source: String(run.id), digest } });
+  return `Requested isolated evaluation of maintenance run ${run.id}.`;
+}
+
+function diagnose(project, snapshot, now) {
+  const order = project.workOrder;
+  const active = project.runs.find((r) => r.status !== "completed") ?? project.delivery?.check ?? order?.check;
+  if (active) return { state: "active", runId: active.id };
+  if (!project.policy.recurring || project.policy.paused || order?.state === "paused") return { state: "paused" };
+  if (project.id === "reticle") {
+    if (!order || order.state === "incomplete") return { state: "unverified" };
+    if (order.state === "unassigned") return { state: "assignment" };
+    if (order.state.endsWith("-failed")) return { state: "check-failed", runId: order.publicationRun ?? order.validationRun ?? order.runId ?? order.baselineRun };
+    if (["review", "held", "feedback-changed", "fork-changed", "rules-changed"].includes(order.state)) return { state: "held" };
+    if (order.state !== "assigned") return { state: "watching" };
+  }
+  if (project.id === "mcp-typescript-sdk") {
+    if (!project.scout || project.scout.state === "unavailable") return { state: "unverified" };
+    return { state: ["watching", "validating"].includes(project.scout.state) ? "watching" : "held" };
+  }
+  if (project.delivery || project.flow?.tickets.some((item) => ["held", "supervised", "sign-off", "review", "awaiting-ci"].includes(item.stage))) {
+    return { state: "held" };
+  }
+  if (snapshot.projects.some((p) => p.runs.some((run) => run.status !== "completed"))) return { state: "busy" };
+  if (!snapshot.budget.complete) {
+    const gap = snapshot.projects.flatMap((p) => p.runs).find((r) => Date.parse(r.updatedAt) > now - day &&
+      (r.credits === null || r.attempt !== 1));
+    return { state: "usage", runId: gap?.id };
+  }
+  if (snapshot.budget.state !== "below-limit" ||
+      (project.id === "portfolio" && snapshot.budget.knownCredits + portfolioReservation(project.policy) > snapshot.policy.dailyLimit)) {
+    return { state: "budget" };
+  }
+  if (project.id !== "portfolio") return { state: "watching" };
+  if (project.repair?.state === "stopped") return { state: "check-failed", runId: project.repair.attempt };
+  if (project.repair || project.flow?.tickets.some((item) => item.stage === "ready")) return { state: "scheduled" };
+  if (project.backlog.length) return { state: "held" };
+  const last = project.runs.find((run) => run.branch === "main" && run.jobs.some((job) => job.name === "agent" && job.conclusion !== "skipped"));
+  if (last?.setupOnly) return { state: "setup", runId: last.id };
+  if (last?.unreviewed) return { state: "unreviewed", runId: last.id };
+  if (last?.conclusion === "failure") return { state: "check-failed", runId: last.id };
+  if (!last || Date.parse(last.updatedAt) < now - 2 * hour) return { state: "overdue", runId: last?.id };
+  return { state: "watching" };
+}
+
+const stalls = ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"];
+const states = [...stalls, "active", "paused", "assignment", "watching", "held", "busy", "budget", "scheduled", "local"];
+const validTime = (time, now) => typeof time === "string" && Date.parse(time) <= now && Date.parse(time) >= now - 7 * day &&
+  new Date(time).toISOString() === time;
+
+// History is presentation only. Copy allowlisted fields, never replay an old
+// snapshot as authority for a dispatch or proof that an incident was fixed.
+export function roomReport(snapshot, previous, signal, enabled, now = Date.now(), probeId) {
+  const rooms = snapshot.projects.map((project) => ({ id: project.id, ...diagnose(project, snapshot, now) }));
+  if (snapshot.localResearch) {
+    const age = now - Date.parse(signal?.reportedAt);
+    const reported = signal && Object.keys(signal).length === 2 && age >= 0 && age < 8 * 60_000 &&
+      ["waiting", "completed", "stopped", "training", "experimenting"].includes(signal.phase);
+    rooms.push({ id: snapshot.localResearch.id, state: !snapshot.localResearch.enabled ? "paused" : reported ? "local" : "signal" });
+  }
+  const lessons = [];
+  const time = new Date(now).toISOString();
+  for (const room of rooms) {
+    const old = previous?.rooms?.find((entry) => entry.id === room.id);
+    const continuing = old && old.state === room.state && old.runId === room.runId;
+    room.since = continuing && validTime(old.since, now) ? old.since : time;
+    if (enabled && stalls.includes(room.state) && positive(probeId)) {
+      room.probe = continuing && positive(old.probe) ? old.probe : probeId;
+    }
+    if (old && !continuing && stalls.includes(old.state) && validTime(old.since, now)) {
+      lessons.push({ id: room.id, state: old.state, since: old.since, until: time, next: room.state,
+        ...(positive(old.runId) && { runId: old.runId }), ...(positive(old.probe) && { probe: old.probe }) });
+    }
+  }
+  for (const event of previous?.lessons ?? []) {
+    if (rooms.some((room) => room.id === event.id) && stalls.includes(event.state) && states.includes(event.next) &&
+        validTime(event.since, now) && validTime(event.until, now) && Date.parse(event.since) <= Date.parse(event.until)) {
+      lessons.push({ id: event.id, state: event.state, since: event.since, until: event.until, next: event.next,
+        ...(positive(event.runId) && { runId: event.runId }), ...(positive(event.probe) && { probe: event.probe }) });
+    }
+  }
+  const portfolio = snapshot.projects.find((p) => p.id === "portfolio");
+  const recent = portfolio.runs.filter((r) => r.branch === "main" && r.status === "completed" && Date.parse(r.updatedAt) > now - 7 * day);
+  const noChange = recent.filter((r) => r.noChange && r.conclusion === "success");
+  const unreviewed = recent.filter((r) => r.unreviewed).slice(0, 5).map((r) => r.id);
+  const slowest = recent.filter((r) => r.jobs.some((j) => j.name === "agent" && j.conclusion === "success"))
+    .map((r) => ({ runId: r.id, minutes: minutes(r.createdAt, r.updatedAt) })).sort((a, b) => b.minutes - a.minutes)[0];
+  return { enabled, rooms, lessons: lessons.slice(0, 12), unreviewed, attempts: [], ...(slowest && { slowest }),
+    noChange: { count: noChange.length, minutes: noChange.reduce((sum, r) => sum + minutes(r.createdAt, r.updatedAt), 0),
+      credits: noChange.every((r) => Number.isFinite(r.credits)) ? Math.round(noChange.reduce((sum, r) => sum + r.credits, 0)) : null } };
+}
+
+export async function maintenanceReport(github, snapshot, previous, enabled, probeId, now = Date.now()) {
+  let signal;
+  if (snapshot.localResearch?.enabled) {
+    try {
+      const { data } = await github.rest.repos.getContent({ owner, repo, path: "research.json", ref: "factory-status" });
+      signal = JSON.parse(Buffer.from(data.content, "base64"));
+    } catch (error) {
+      if (error.status !== 404 && !(error instanceof SyntaxError)) throw error;
+      console.warn("No valid local reporter observation. Do not infer worker activity.");
+    }
+  }
+  const report = roomReport(snapshot, previous, signal, enabled, now, probeId);
+  const recent = snapshot.projects.find((p) => p.id === "portfolio").runs.filter((run) =>
+    maintenanceKey(run.maintenance) && Date.parse(run.createdAt) >= now - 7 * day).slice(0, 7);
+  if (!recent.length) return report;
+  const checks = await history(github, checkWorkflow, new Date(now - 7 * day).toISOString());
+  for (const run of recent) {
+    const { kind, source } = maintenanceKey(run.maintenance);
+    const item = { runId: run.id, kind, source, state: "running" };
+    if (run.status === "completed") {
+      item.state = run.conclusion !== "success" ? "stopped" : run.staged ? "staged" : "no-proposal";
+        const matches = checks.filter((c) => c.actor?.login === bot && c.event === "workflow_dispatch" &&
+          c.display_title?.startsWith(`Check maintenance ${run.id} at `));
+      if (run.staged && matches.length === 1) {
+        const [check] = matches;
+        item.check = check.id;
+        item.state = "checking";
+        if (check.status === "completed") {
+          const job = check.conclusion === "success" && finishedJob(await runJobs(github, check.id), "evaluate", check.head_sha);
+          item.state = job?.steps?.some((s) => s.name === "Run all script tests" && s.conclusion === "success") ? "sign-off" : "stopped";
+        }
+      }
+    }
+    report.attempts.push(item);
+  }
+  return report;
+}

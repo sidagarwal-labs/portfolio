@@ -86,6 +86,38 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+test("maintenance explains an idle room, preserves the review boundary and withdraws stale claims", async ({ page }) => {
+  const maintenance = {
+    enabled: true,
+    rooms: [{ id: portfolio.id, state: "setup", since: now.toISOString(), runId: 31, probe: 32 },
+      { id: pilot.id, state: "paused", since: now.toISOString() }],
+    lessons: [{ id: portfolio.id, state: "usage", next: "setup", since: new Date(+now - 15 * 60000).toISOString(), until: now.toISOString() }],
+    attempts: [{ runId: 33, kind: "handoff", source: 21, state: "sign-off", check: 34 }],
+    noChange: { count: 4, minutes: 50, credits: null }, unreviewed: [21], slowest: { runId: 21, minutes: 39 }
+  };
+  const checked = { ...snapshot, projects: [portfolio, { ...pilot, policy: { ...policy, recurring: false, paused: true } }], maintenance };
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: checked }));
+  await page.goto("./factory");
+  const panel = page.locator(".factory-maintenance");
+  await panel.locator("summary").click();
+  await expect(panel).toContainText("1 to check");
+  await expect(panel).toContainText("Install failed");
+  await expect(panel).toContainText("Intentional pause");
+  await expect(panel).toContainText("4 no-change runs · 50 min · cost unknown");
+  await expect(panel).toContainText("15 min observed");
+  await expect(panel.getByRole("link", { name: "Diagnostic checks" })).toHaveAttribute("href", /\/runs\/32$/);
+  await expect(panel.getByRole("link", { name: /supervisor review required/ })).toHaveAttribute("href", /\/runs\/33$/);
+  await expect(panel.getByRole("link", { name: "Test results" })).toHaveAttribute("href", /\/runs\/34$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: {
+    ...checked, maintenance: { ...maintenance, attempts: [{ ...maintenance.attempts[0], check: undefined }] }
+  } }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel).toContainText("Unverified");
+  await expect(panel.getByRole("link")).toHaveCount(0);
+});
+
 test("closed rooms distinguish current work and scheduling from past outcomes", async ({ page }) => {
   const empty = { ...portfolio, backlog: [], runs: [{ ...idleRun, conclusion: "skipped" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [empty, pilot] } }));

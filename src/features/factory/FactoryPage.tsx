@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
+import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryWorkshop, { ResearchWorkshop } from "./FactoryWorkshop";
 import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
@@ -10,13 +11,13 @@ const credits = (value: number | null) => value === null ? "Unreported" : value.
 const time = (value: string) => new Date(value).toLocaleString();
 const actionsUrl = `${factoryRepository}/actions/workflows/portfolio-factory.lock.yml`;
 
-type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event">;
+type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance">;
 
 function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; run: WorkRun; check?: string }) {
   const url = `${factoryRepository}/actions/runs/${run.id}`;
   const jobs = run.jobs.filter((job) => job.status !== "completed" &&
     (run.status === "in_progress" || job.status !== "in_progress"));
-  const purpose = check ?? (project.mode === "staged-review" ? "Read-only pilot"
+  const purpose = check ?? (run.maintenance ? "Factory maintenance" : project.mode === "staged-review" ? "Read-only pilot"
     : project.mode === "staged-repair" ? "Staged repair"
     : run.event === "schedule" ? "Hourly exploration"
     : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run");
@@ -199,6 +200,8 @@ function FactoryPage() {
         </div>}
       </section>
 
+      {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots} unverified={unverified} />}
+
       {snapshot && <details className="factory-details">
           <summary>
             <span>Run history, usage &amp; guardrails</span>
@@ -219,7 +222,7 @@ function FactoryPage() {
             <meter min={0} max={snapshot.policy.dailyLimit} value={Math.min(snapshot.budget.knownCredits, snapshot.policy.dailyLimit)} aria-label="Known usage relative to the admission threshold" aria-valuetext={`${credits(snapshot.budget.knownCredits)} estimated credits; threshold ${snapshot.policy.dailyLimit}`} />
             {!snapshot.budget.complete && <p>Coverage is incomplete: active runs, missing artifacts, unverified rerun totals, or a truncated window can hide additional usage. Missing does not mean zero.</p>}
             {snapshot.budget.nextEligibleAt && <p>Earliest projected budget opening: <strong>{time(snapshot.budget.nextEligibleAt)}</strong>, only if no additional usage occurs. This does not schedule a run.</p>}
-            <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. Unlike the CLI's agent-only headline, this indicator includes observed detection charges. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
+            <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. The ledger counts agent and detection charges separately, including verified detection-only runs. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
           </section>
 
           <section className="live-card factory-review" aria-labelledby="factory-queue-title">

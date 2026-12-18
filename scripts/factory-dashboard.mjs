@@ -6,7 +6,7 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 export const repository = "sidagarwal-labs/portfolio";
-export const runMetadataQuery = "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch, head_sha, event, display_title, actor: .actor.login}]}";
+export const runMetadataQuery = "{total_count, workflow_runs: [.workflow_runs[] | {id, run_attempt, created_at, updated_at, status, conclusion, head_branch, head_sha, event, path, display_title, actor: .actor.login}]}";
 const workflow = "portfolio-factory.lock.yml";
 const day = 86_400_000;
 const finite = (value) => typeof value === "number" && Number.isFinite(value) && value >= 0;
@@ -88,6 +88,36 @@ export function calculateBudget(runs, { now, limit, windowComplete }) {
   };
 }
 
+// With no agent telemetry, gh-aw can report the detection total as the headline.
+// Only reattribute it if both the job timeline and the independent charges agree.
+function detectionOnly(run, jobs, usage, observed) {
+  if (run.path !== `.github/workflows/${workflow}` || run.head_branch !== "main" ||
+      !(run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor === "github-actions[bot]")) ||
+      run.run_attempt !== 1 || run.status !== "completed" || run.conclusion !== "failure" ||
+      !/^[a-f0-9]{40}$/.test(run.head_sha) || usage?.head_sha !== run.head_sha || usage.workflow_path !== run.path ||
+      usage.branch !== "main" || usage.aic_coverage !== "available" || !finite(usage.aic) || usage.aic === 0 ||
+      observed.missing?.length !== 1 || observed.missing[0] !== "agent" || observed.complete ||
+      !observed.models.every((m) => m.phase === "detection" && positiveId(m.requests) && finite(m.credits)) ||
+      rounded(observed.models.reduce((sum, m) => sum + m.credits, 0)) !== usage.aic) return false;
+
+  const job = (name, conclusion) => {
+    const matches = jobs.filter((entry) => entry.name === name);
+    const [entry] = matches;
+    return matches.length === 1 && entry.run_id === run.id && entry.head_sha === run.head_sha &&
+      entry.run_attempt === 1 && entry.status === "completed" && entry.conclusion === conclusion ? entry : null;
+  };
+  const step = (entry, name, conclusion) => {
+    const matches = entry?.steps?.filter((s) => s.name === name) ?? [];
+    const [s] = matches;
+    return matches.length === 1 && s.status === "completed" && s.conclusion === conclusion && positiveId(s.number) ? s.number : null;
+  };
+  const agent = job("agent", "failure");
+  const install = step(agent, "Install locked dependencies", "failure");
+  const execute = step(agent, "Execute GitHub Copilot CLI", "skipped");
+  return Boolean(job("queue", "success") && install && execute && install < execute &&
+    step(job("detection", "success"), "Execute threat detection with AWF", "success"));
+}
+
 export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsByRun = new Map(), items, policy, now = Date.now(), runLimit = 100 }) {
   if (!Array.isArray(metadata?.workflow_runs) || !Array.isArray(report?.runs) || !Array.isArray(items) ||
       !Number.isFinite(now) || ![policy?.dailyLimit, policy?.jobLimit, policy?.detectionLimit].every(finite) ||
@@ -118,15 +148,21 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     if (skipped && ((matched && usage.aic > 0) || observed.models.some((model) => model.credits > 0))) {
       throw new Error("Skipped jobs contradict recorded inference charges.");
     }
-    const agentCredits = skipped ? 0 : matched && usage.aic_coverage === "available" && finite(usage.aic) ? usage.aic : null;
+    const setupOnly = matched && detectionOnly(run, jobs, usage, observed);
+    const agentCredits = skipped || setupOnly ? 0 : matched && usage.aic_coverage === "available" && finite(usage.aic) ? usage.aic : null;
     const detection = observed.models.filter((model) => model.phase === "detection");
-    const detectionCredits = skipped ? 0 : observed.complete && detection.every((model) => finite(model.credits))
+    const detectionCredits = skipped ? 0 : (setupOnly || observed.complete) && detection.every((model) => finite(model.credits))
       ? rounded(detection.reduce((sum, model) => sum + model.credits, 0)) : null;
     const knownCredits = rounded((agentCredits ?? 0) + (detectionCredits ?? 0));
     const credits = agentCredits === null || detectionCredits === null ? null : knownCredits;
+    const maintenance = run.actor === "github-actions[bot]" && run.event === "workflow_dispatch" && run.head_branch === "main" &&
+      /^Portfolio maintenance ((?:handoff|setup|slow|no-change)-[1-9]\d*)$/.exec(run.display_title)?.[1];
     return {
       id: run.id,
       attempt: run.run_attempt,
+      ...(setupOnly && { setupOnly: true }),
+      ...(maintenance && { maintenance, staged: reported("Preserve maintenance proposal") }),
+      ...(reported("Preserve unreviewed candidate") && { unreviewed: true }),
       ...(reported("Record explicit no-op") && { noChange: true }),
       ...(reported("Record pending validation") && reported("Preserve approved candidate") && { saved: true }),
       ...(run.event === "schedule" || run.event === "workflow_dispatch" ? { event: run.event } : {}),
@@ -140,7 +176,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       knownCredits,
       credits,
       models: observed.models,
-      modelsComplete: skipped || observed.complete,
+      modelsComplete: skipped || setupOnly || observed.complete,
       jobs: jobs.map((job) => ({
         ...(positiveId(job.id) ? { id: job.id } : {}),
         name: text(job.name),
@@ -198,7 +234,7 @@ const gh = (...args) => json(execFileSync("gh", ["api", ...args], { encoding: "u
 
 export async function readModels(directory) {
   const records = [];
-  let complete = true;
+  const missing = [];
   for (const phase of ["agent", "detection"]) {
     const file = path.join(directory, "usage", phase, "token_usage.jsonl");
     try {
@@ -206,11 +242,11 @@ export async function readModels(directory) {
       for await (const line of lines) if (line.trim()) records.push({ phase, entry: json(line) });
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      complete = false;
+      missing.push(phase);
       console.warn(`factory dashboard: ${phase} model telemetry unavailable for ${path.basename(directory)}`);
     }
   }
-  return { models: summarizeModels(records), complete };
+  return { models: summarizeModels(records), complete: !missing.length, missing };
 }
 
 export async function readPolicy(workflowSource = ".github/workflows/portfolio-factory.md", roleNames = ["coordinator", "explorer", "thinker", "builder", "test-author", "reviewer", "scout"]) {

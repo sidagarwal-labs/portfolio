@@ -6,6 +6,7 @@ import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflict
 import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
+import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-maintenance.mjs";
 import { supersededBy } from "./factory-flow.mjs";
 import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
 
@@ -156,7 +157,13 @@ async function activePartner(github, runs, items, now, currentId) {
   return { key, runId: run.id, base: run.head_sha, expiresAt, companion, scope: repair.ticket?.scope, number: repair.number };
 }
 
-export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel }, now = Date.now()) {
+export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep }, now = Date.now()) {
+  const maintaining = mode === "maintenance";
+  if ((maintaining || maintenance) && !(maintaining && upkeep && autoMerge && maintenanceKey(maintenance) &&
+      context.eventName === "workflow_dispatch" && context.actor === bot && context.ref === "refs/heads/main" &&
+      positive(context.runId) && publish === false && !issue && !order && !repair && !peer)) {
+    throw new Error("Only the enabled controller can stage a maintenance investigation.");
+  }
   if (mode === "supervised") {
     if (publish !== false || issue || order || peer) throw new Error("Supervised draft work is staged and cannot claim an order.");
     return supervisedDraft(github, context, repair, now);
@@ -172,7 +179,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
       context.ref === "refs/heads/main" && mode === "investigate" && publish && !issue)) {
     throw new Error("Only the automatic Portfolio controller can request a repair.");
   }
-  if (automatic && !peer && !await automaticSlot(github, context.runId, now, Boolean(repair || order))) {
+  if (automatic && !peer && !await automaticSlot(github, context.runId, now, Boolean(repair || order || maintaining))) {
     return { allow: false, reason: "This Portfolio slot already has an attempt." };
   }
   const items = await portfolioQueue(github);
@@ -194,6 +201,19 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
         ...(companion && { pair: true, companion: companion.key }) };
     }
     if (pending && !pending.attempt) return { allow: false, reason: "Reserved for the interrupted repair." };
+  }
+  let lessons;
+  if (automatic && upkeep && autoMerge && !issue && !order && (maintaining || mode === "investigate")) {
+    if (maintaining && items.length) return { allow: false, reason: "Portfolio work arrived before maintenance." };
+    if (!items.length) {
+      const plan = await maintenancePlan(github, now, maintaining ? context : undefined, context.runId);
+      if (maintaining) {
+        if (plan.key !== maintenance) throw new Error("No current matching idle-room evidence.");
+        return { allow: true, mode, maintenance: plan.brief };
+      }
+      if (plan.key || plan.cooldown) return { allow: false, reason: "Discovery deferred for factory maintenance or cooldown." };
+      lessons = plan.lessons;
+    }
   }
   if (mode !== "investigate" && !reporter) return decideFactoryAdmission({ mode, issue, publish, items });
   const queue = issue ? await withContracts(github, items) : items;
@@ -220,7 +240,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
     if (!ticket || ticket.reporter || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
     return { ...decision, bounds: { scope: ticket.scope } };
   }
-  return { ...decision, bounds: portfolioConflicts(await withContracts(github, items)) };
+  return { ...decision, bounds: portfolioConflicts(await withContracts(github, items)), ...(lessons && { lessons }) };
 }
 
 const visitorGoal = "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?";
@@ -273,14 +293,15 @@ export async function readLearningBrief(github, now = Date.now()) {
   return { goal: visitorGoal, intent, focus, outcomes };
 }
 
-async function dispatchWork(github, now, { ticket, repair, partner }) {
+async function dispatchWork(github, now, { ticket, repair, partner, maintenance }) {
   if (!await publishedBudgetReady(github, now, { portfolio: true, peerId: partner?.runId })) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: workflow, ref: "main", inputs: {
-      mode: ticket?.reporter ? "reporter" : "investigate", publish: String(!ticket?.reporter), ...(repair && { repair }),
+      mode: maintenance ? "maintenance" : ticket?.reporter ? "reporter" : "investigate",
+      publish: String(!maintenance && !ticket?.reporter), ...(maintenance && { maintenance }), ...(repair && { repair }),
       ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
   });
   return null;
@@ -314,7 +335,7 @@ async function joinNewPrimary(github, title, since, pause) {
   return "No confirmed peer yet; the next heartbeat rechecks.";
 }
 
-export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep) {
+export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false) {
   const free = await automaticSlot(github, null, now);
   const reclaim = !free && autoMerge && await automaticSlot(github, null, now, true);
   if (!free && !reclaim && !(autoMerge && parallel)) return "No missed Portfolio slot.";
@@ -331,6 +352,14 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   if (!repair && !ticket) {
     const blockers = discoveryBlockers(items);
     if (blockers.length) return `Discovery paused: finish or explicitly park Portfolio work ${blockers.join(", ")}.`;
+    if (upkeep && autoMerge && !partner && !items.length) {
+      const plan = await maintenancePlan(github, now);
+      if (plan.key) {
+        const hold = await dispatchWork(github, now, { maintenance: plan.key });
+        return hold ?? `Requested staged maintenance ${plan.key} instead of discovery.`;
+      }
+      if (plan.cooldown) return `Repeated no-change investigations. Discovery cooling until ${plan.cooldown}.`;
+    }
     if (!free || partner) return "No eligible Portfolio ticket.";
   }
   const hold = await dispatchWork(github, now, { ticket, repair, partner });
@@ -354,7 +383,10 @@ async function openDrafts(github) {
   return prs.filter(factoryDraft);
 }
 
-export async function reconcileSource(github, run, autoMerge, drafts) {
+export async function reconcileSource(github, run, autoMerge, drafts, upkeep = false) {
+  if (run.display_title?.startsWith("Portfolio maintenance ")) {
+    return upkeep && autoMerge ? checkMaintenance(github, run) : "Automatic maintenance disabled.";
+  }
   const draft = await checkNewDraft(github, run, drafts);
   if (!autoMerge || !["success", "failure"].includes(run.conclusion)) return draft;
   try {
@@ -367,7 +399,7 @@ export async function reconcileSource(github, run, autoMerge, drafts) {
   }
 }
 
-export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false) {
+export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false, upkeep = false) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, branch: "main",
@@ -376,17 +408,17 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
   if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete factory completion history.");
   if (data.workflow_runs.length) {
     const drafts = await openDrafts(github);
-    for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts);
+    for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts, upkeep);
   }
   if (autoMerge) {
     const delivery = await deliveryPlan(github, await portfolioQueue(github));
     if (delivery && !["findings", "held"].includes(delivery.status.state)) {
       if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
-      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel);
+      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
       return { status: delivery.status, handoff: delivery.handoff, scheduling };
     }
   }
-  return requestMissedSlot(github, now, autoMerge, parallel);
+  return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
 }
 
 export async function checkNewDraft(github, run, proposals) {

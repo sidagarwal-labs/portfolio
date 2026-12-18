@@ -7,8 +7,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
-import { inspectFactoryPatch, inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
@@ -26,6 +26,10 @@ function fixture(t, project) {
   writeFileSync(path.join(repository, "src", "one.ts"), "export const one = 1;\n");
   writeFileSync(path.join(repository, "src", "two.ts"), "export const two = 2;\n");
   writeFileSync(path.join(repository, "tests", "e2e", "existing.spec.ts"), "// existing test contract\n");
+  if (project === "maintenance") {
+    mkdirSync(path.join(repository, "scripts", "test"), { recursive: true });
+    writeFileSync(path.join(repository, "scripts", "factory-flow.mjs"), "export const state = 'unknown';\n");
+  }
   if (project === "reporter") {
     mkdirSync(path.join(repository, "scripts", "test"), { recursive: true });
     writeFileSync(path.join(repository, "scripts", "factory-research.mjs"), "export const phase = 'unknown';\n");
@@ -510,6 +514,59 @@ test("the reporter host enforces the six-file and 64 KiB limits even for a patch
   assert.throws(() => inspectReporterPatch(makePatch(padding + 1)), /Invalid repair patch|maximum is 65536/);
   f.write(f.repository, specs.at(-1), "// additional test\n");
   assert.throws(() => inspectReporterPatch(makePatch(0)), /maximum is 6\./);
+});
+
+test("maintenance is isolated from products and permissions; only a reviewed patch can pass real red/green evaluation", async (t) => {
+  const f = fixture(t, "maintenance");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const spec = "scripts/test/factory-maintenance-missed.test.mjs";
+  const file = "scripts/factory-flow.mjs";
+  for (const path of ["src/one.ts", ".github/workflows/factory-cycle.yml", "scripts/factory-delivery.mjs", spec]) {
+    assert.throws(() => f.prepare("bad", "builder", [path]), /scope/);
+  }
+  assert.throws(() => f.prepare("bad", "test-author", ["tests/e2e/extra.spec.ts"]), /scope/);
+  const testFile = f.prepare("proof", "test-author", [spec]);
+  f.write(testFile.directory, spec, `import { test } from "node:test";
+    import assert from "node:assert/strict";
+    import { state } from "../factory-flow.mjs";
+    test("classify", () => assert.equal(state, "held"));`);
+  f.integrate("proof");
+  const source = f.prepare("fix", "builder", [file]);
+  f.write(source.directory, file, "export const state = 'held';\n");
+  f.integrate("fix");
+  const { patchDigest: digest, patchPath } = createReviewPatch(f.repository, f.workRoot);
+  const args = { repository: f.repository, base, file: patchPath, digest };
+  assert.throws(() => inspectReturnPatch(args), /cannot modify/);
+  assert.throws(() => inspectReporterPatch(args), /scope/);
+  const patch = inspectMaintenancePatch(args);
+  const records = [];
+  const event = (role) => {
+    const data = { agentName: `factory-${role}`, toolCallId: role };
+    records.push({ type: "subagent.started", agentId: role, data });
+    if (role === "reviewer") records.push({ type: "assistant.message", agentId: role, data: { content: `FACTORY_REVIEW APPROVE ${digest}` } });
+    records.push({ type: "subagent.completed", agentId: role, data });
+    const noop = { toolName: "safeoutputs-noop", toolCallId: "end", success: true };
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl", [...records,
+      { type: "tool.execution_start", data: noop }, { type: "tool.execution_complete", data: noop },
+      { type: "session.shutdown" }].map((entry) => JSON.stringify(entry)).join("\n"));
+  };
+  const options = { root: f.workRoot, workRoot: f.workRoot, source: 99, base, checkout: f.repository,
+    destination: path.join(f.workRoot, "staged"), key: "slow-1" };
+  event("test-author");
+  event("builder");
+  await assert.rejects(stageMaintenance(options), /approval/);
+  event("reviewer");
+  assert.equal(await stageMaintenance(options), `factory-maintenance-${digest}`);
+  f.git("restore", "--source=HEAD", "--worktree", "--staged", "--", ...patch.changedFiles);
+  f.write(f.workRoot, "maintenance-check.json", JSON.stringify(patch));
+  const env = { ...process.env, RUNNER_TEMP: f.workRoot };
+  delete env.NODE_TEST_CONTEXT;
+  const check = () => spawnSync(process.execPath, [fileURLToPath(new URL("../factory-maintenance-check.mjs", import.meta.url))],
+    { cwd: f.repository, encoding: "utf8", env });
+  const result = check();
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(f.git("write-tree").trim(), patch.tree);
+  assert.notEqual(check().status, 0, "already green source is not a valid baseline");
 });
 
 test("a reporter team can stage its exact reviewed proposal, never publish it or modify other automation", async (t) => {

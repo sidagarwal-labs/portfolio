@@ -72,6 +72,45 @@ test("missing usage, mismatched attempts, active work and truncated windows neve
   }).budget.complete, false);
 });
 
+test("a proven failed install before Copilot counts the detection-only headline exactly once", () => {
+  const sha = "a".repeat(40);
+  const workflow = ".github/workflows/portfolio-factory.lock.yml";
+  const source = run({ path: workflow, event: "workflow_dispatch", actor: "github-actions[bot]", head_sha: sha });
+  const headline = usage({ workflow_path: workflow, head_sha: sha, branch: "main", aic: 56.39504 });
+  const observed = { complete: false, missing: ["agent"], models: [
+    { phase: "detection", model: "example", requests: 2, credits: 56.39504 }
+  ] };
+  const step = (number, name, conclusion) => ({ number, name, conclusion, status: "completed" });
+  const job = (name, conclusion, steps) => ({ name, conclusion, steps, run_id: 1, run_attempt: 1, head_sha: sha, status: "completed" });
+  const agent = job("agent", "failure", [
+    step(12, "Install locked dependencies", "failure"), step(41, "Execute GitHub Copilot CLI", "skipped")
+  ]);
+  const detection = job("detection", "success", [step(20, "Execute threat detection with AWF", "success")]);
+  const jobs = [job("queue", "success", []), agent, detection];
+  const check = () => snapshot({ metadata: { total_count: 1, workflow_runs: [source] }, report: { runs: [headline] },
+    jobsByRun: new Map([[1, jobs]]), modelsByRun: new Map([[1, observed]]) });
+  const result = check();
+  assert.equal(result.runs[0].agentCredits, 0);
+  assert.equal(result.runs[0].detectionCredits, 56.39504);
+  assert.equal(result.budget.knownCredits, 56.39504);
+  assert.equal(result.budget.complete, true);
+  assert.equal(result.runs[0].conclusion, "failure");
+  for (const [item, field, value] of [
+    [source, "run_attempt", 2], [source, "head_branch", "topic"], [source, "status", "in_progress"],
+    [agent.steps[1], "conclusion", "cancelled"], [agent.steps[0], "number", 42], [agent, "steps", []],
+    [detection, "head_sha", "b".repeat(40)], [detection, "run_id", 2], [detection, "conclusion", "failure"],
+    [headline, "aic", 56.5], [headline, "workflow_path", "other"], [observed, "missing", ["detection"]],
+    [observed, "models", []], [observed, "models", [...observed.models, { phase: "agent", requests: 1, credits: 1 }]]
+  ]) {
+    const original = item[field];
+    item[field] = value;
+    assert.equal(check().budget.complete, false, field);
+    item[field] = original;
+  }
+  jobs.push(agent);
+  assert.equal(check().budget.complete, false, "ambiguous agent job");
+});
+
 test("rolling admission uses a strict threshold, excludes exactly expired runs and predicts eligibility conditionally", () => {
   const rows = [
     { updatedAt: "2026-12-08T15:00:00Z", credits: 999, status: "completed", attempt: 1 },

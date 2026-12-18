@@ -1,6 +1,6 @@
 ---
 description: Explore and improve one Portfolio experience, with independent tests, isolated builders, and reviewed proposals.
-run-name: "${{ inputs.mode == 'supervised' && format('Portfolio supervised {0}', inputs.repair) || inputs.repair && format('Portfolio repair {0}', inputs.repair) || inputs.peer && format('Portfolio order {0} peer {1}', inputs.order, inputs.peer) || inputs.order && format('Portfolio order {0}', inputs.order) || 'Portfolio software factory' }}"
+run-name: "${{ inputs.maintenance && format('Portfolio maintenance {0}', inputs.maintenance) || inputs.mode == 'supervised' && format('Portfolio supervised {0}', inputs.repair) || inputs.repair && format('Portfolio repair {0}', inputs.repair) || inputs.peer && format('Portfolio order {0} peer {1}', inputs.order, inputs.peer) || inputs.order && format('Portfolio order {0}', inputs.order) || 'Portfolio software factory' }}"
 on:
   workflow_dispatch:
     inputs:
@@ -11,8 +11,12 @@ on:
       mode:
         description: Repair or redesign the portfolio, review the website, preview a contract change, or verify roles
         type: choice
-        options: [investigate, review, design-preview, verify-roles, reporter, supervised]
+        options: [investigate, review, design-preview, verify-roles, reporter, supervised, maintenance]
         default: investigate
+      maintenance:
+        description: Verified automation bottleneck (controller only, staged)
+        type: string
+        default: ""
       issue:
         description: Optional open software-factory issue number to work on instead of discovering new work
         type: string
@@ -90,25 +94,43 @@ steps:
     with:
       node-version: 20
   - name: Install locked dependencies
-    run: npm ci --legacy-peer-deps
+    if: inputs.mode != 'maintenance'
+    run: |
+      set -eo pipefail
+      if npm ci --legacy-peer-deps 2>&1 | tee "$RUNNER_TEMP/factory-install.log"; then
+        exit 0
+      else
+        status=$?
+      fi
+      if ! grep -Eq '^npm (error|ERR!) code (ECONNRESET|ETIMEDOUT|EAI_AGAIN)$' "$RUNNER_TEMP/factory-install.log"; then
+        exit "$status"
+      fi
+      echo "::warning::Transient dependency connection failure. Retrying once before inference."
+      sleep 5
+      npm ci --legacy-peer-deps
     env:
       ONNXRUNTIME_NODE_INSTALL: skip
   - name: Install the test suite's Chromium
+    if: inputs.mode != 'maintenance'
     # The repository and exploratory CLI can require different Chromium revisions.
     run: npx --no-install playwright install --with-deps chromium
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
-  - name: Record host browser environment
+  - name: Stage the verified assignment
     run: |
       mkdir -p /tmp/gh-aw
       printf '%s\n' "$FACTORY_LEARNING" > /tmp/gh-aw/portfolio-learning.json
       printf '%s\n' "$FACTORY_BOUNDS" > /tmp/gh-aw/portfolio-bounds.json
-      npm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-host.json
     env:
       FACTORY_LEARNING: ${{ needs.queue.outputs.learning }}
       FACTORY_BOUNDS: ${{ needs.queue.outputs.bounds }}
+  - name: Record host browser environment
+    if: inputs.mode != 'maintenance'
+    run: npm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-host.json
+    env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Preserve host font configuration in sandbox
+    if: inputs.mode != 'maintenance'
     run: |
       export FONTCONFIG_PATH=/tmp/gh-aw/fontconfig
       export FONTCONFIG_FILE="$FONTCONFIG_PATH/fonts.conf"
@@ -121,13 +143,17 @@ steps:
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
   - name: Compare view baseline outside the agent sandbox
+    if: inputs.mode != 'maintenance'
     run: npm run test:e2e -- views.spec.ts --workers=2
     env:
       PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+  - name: Check the unchanged automation before maintenance
+    if: inputs.mode == 'maintenance'
+    run: npm run test:scripts
   - name: Prepare isolated factory workspaces
     id: factory-workspaces
     env:
-      FACTORY_PROJECT: ${{ inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
+      FACTORY_PROJECT: ${{ inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
     run: |
       export FACTORY_WORK_ROOT="$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)"
       printf 'FACTORY_WORK_ROOT=%s\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
@@ -162,6 +188,32 @@ steps:
       await writeFile("/tmp/gh-aw/portfolio-repair.json", process.env.REPAIR, { flag: "wx" });
       JS
 post-steps:
+  - name: Verify the maintenance proposal
+    id: maintenance
+    if: >-
+      success() && inputs.mode == 'maintenance' && inputs.publish != true && github.run_attempt == 1 &&
+      github.actor == 'github-actions[bot]' && steps.factory-workspaces.outcome == 'success' &&
+      steps.redact_secrets.outcome == 'success'
+    env:
+      KEY: ${{ inputs.maintenance }}
+    run: |
+      node --input-type=module <<'JS'
+      import { appendFile } from "node:fs/promises";
+      const dir = `${process.env.RUNNER_TEMP}/factory-checkpoint`;
+      const { stageMaintenance } = await import(`${dir}/factory-delivery-evidence.mjs`);
+      const name = await stageMaintenance({ root: "/tmp/gh-aw", workRoot: process.env.FACTORY_WORK_ROOT,
+        base: process.env.FACTORY_START_SHA, source: Number(process.env.GITHUB_RUN_ID),
+        key: process.env.KEY, destination: `${dir}/maintenance` });
+      if (name) await appendFile(process.env.GITHUB_OUTPUT, `artifact=${name}\n`);
+      JS
+  - name: Preserve maintenance proposal
+    if: steps.maintenance.outputs.artifact != ''
+    uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+    with:
+      name: ${{ steps.maintenance.outputs.artifact }}
+      path: ${{ runner.temp }}/factory-checkpoint/maintenance/
+      if-no-files-found: error
+      retention-days: 7
   - name: Verify the staged proposal
     id: reporter
     if: >-
@@ -303,7 +355,7 @@ post-steps:
     if: always() && steps.factory-workspaces.outcome == 'success'
     run: npm run factory:workspace -- cleanup
 safe-outputs:
-  staged: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || (github.event_name != 'schedule' && inputs.publish != true) }}
+  staged: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || inputs.mode == 'maintenance' || (github.event_name != 'schedule' && inputs.publish != true) }}
   upload-artifact:
     allowed-paths: [".playwright-cli/factory-*.png"]
     max-uploads: 1
@@ -364,6 +416,8 @@ jobs:
           FACTORY_REPAIR: ${{ inputs.repair || '' }}
           FACTORY_ORDER: ${{ inputs.order || '' }}
           FACTORY_PEER: ${{ inputs.peer || '' }}
+          FACTORY_MAINTENANCE: ${{ inputs.maintenance || '' }}
+          UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
           FACTORY_PROVISIONAL_TEST: ${{ vars.FACTORY_PROVISIONAL_TEST }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
@@ -379,6 +433,8 @@ jobs:
               repair: process.env.FACTORY_REPAIR,
               order: process.env.FACTORY_ORDER,
               peer: process.env.FACTORY_PEER,
+              maintenance: process.env.FACTORY_MAINTENANCE,
+              upkeep: process.env.UPKEEP === 'true',
               parallel: process.env.PARALLEL === 'true',
               autoMerge: process.env.AUTO_REPAIR === 'true'
             });
@@ -386,7 +442,9 @@ jobs:
             core.setOutput('pair', String(result.pair === true));
             if (result.companion) core.setOutput('companion', result.companion);
             if (result.partner) core.setOutput('partner', JSON.stringify(result.partner));
-            if (result.repair?.reason === 'finding') {
+            if (result.maintenance) {
+              core.setOutput('learning', JSON.stringify(result.maintenance));
+            } else if (result.repair?.reason === 'finding') {
               core.setOutput('repair', JSON.stringify(result.repair));
             } else if (result.repair) {
               const fs = require('node:fs/promises');
@@ -404,7 +462,7 @@ jobs:
               core.setOutput('candidate', `${work}/candidate.patch`);
             } else if (result.allow && result.mode === 'investigate' && !result.issue) {
               const brief = await readLearningBrief(github);
-              core.setOutput('learning', JSON.stringify(brief));
+              core.setOutput('learning', JSON.stringify({ ...brief, lessons: result.lessons }));
               core.info(JSON.stringify(brief));
             }
             core.setOutput('allow', String(result.allow));
@@ -453,6 +511,42 @@ sessions: use Copilot's native custom subagents and the maintained workspace hel
 Requested mode: `${{ github.event.inputs.mode }}` (empty means `investigate`).
 Selected issue: `${{ github.event.inputs.issue }}` (empty means discovery).
 Controller return: `${{ github.event.inputs.repair }}` (when present this takes priority over discovery).
+
+## Factory maintenance
+
+For `maintenance` only: investigate one verified automation bottleneck,
+not the product. Read `/tmp/gh-aw/portfolio-learning.json` (fixed cause,
+source run IDs and observed Copilot minutes) and docs/software-factory.md.
+Check the affected controller code and existing tests. A `handoff` means
+work stopped before review after at least 30 minutes; `setup` means repeated
+pre-agent dependency failures; `slow` means repeated long investigations;
+`no-change` means repeated empty discoveries. Distinguish measurements
+from hypotheses. Do not retrieve logs or unreviewed code, retry a product
+assignment, or treat an interrupted writer as reviewed.
+
+This mode uses only built-in Node tools; the test:scripts baseline
+replaces the website browser preflight. For a reproducible automation
+defect or efficiency gain, use an isolated
+factory-test-author for a NEW `scripts/test/factory-maintenance-<name>.test.mjs`
+with synthetic fixtures and a behavioral assertion. Use `factory:workspace`
+to prepare and integrate that test first. Run `npm run test:scripts` and
+require an actual new assertion failure on unfixed code. Then delegate a
+bounded correction to an isolated factory-builder. Only existing
+`scripts/factory-cycle.mjs`, `scripts/factory-flow.mjs` and
+`scripts/factory-maintenance.mjs` may change, six files / 64 KiB total.
+Never change authorization, budget or publication rules, extend scope,
+modify workflows, contact another project or run a live controller.
+Use the normal workspace ownership and integration commands; run
+`npm run test:scripts` again, require green, and obtain a fresh exact
+factory-reviewer verdict on `npm run factory:workspace -- review`.
+Use the repair loop on actionable feedback. No website or browser task.
+
+Finish with one noop describing the cause, evidence, measured time or
+waste, attempted remedy, verification and remaining risk. If no safe,
+testable change is warranted, leave the checkout clean and report the
+reason instead. Use report_incomplete on failure. Never publish. Only
+a reviewed proposal can proceed to isolated Node checks and supervisor
+review. Skip all product discovery, browser and publication instructions.
 
 ## Supervised draft correction
 
@@ -656,7 +750,7 @@ the host checks that the application checkout remains unchanged.
 - Work only in this repository. Do not push, merge, deploy, publish packages,
   submit feedback/contact forms, change account settings, or access credentials.
   Publish only through the configured safe-output tools.
-- Outside the staged reporter assignment, edit only application source under src/ and browser tests under tests/e2e/.
+- Outside staged reporter and maintenance assignments, edit only application source under src/ and browser tests under tests/e2e/.
   Do not change generated content, biography/resume/contact information, research
   claims, financial data, model weights, dependencies, CI, deployment, agent
   instructions, or configuration. Vite's domain-root base "/" must stay unchanged.
@@ -687,6 +781,11 @@ the host checks that the application checkout remains unchanged.
   not a website bug. Use existing route fixtures; do not broaden network access.
 
 ## Inspect and select
+
+For discovery, use `lessons` in `/tmp/gh-aw/portfolio-learning.json` if
+present. After interrupted reviews, shorten exploration and request review
+as soon as focused tests pass. A no-change streak is a reason to avoid
+repeated probes, never to invent a change. Retain the first-visit gate.
 
 1. For `investigate`, read `/tmp/gh-aw/portfolio-bounds.json`. `software-factory`
    is inventory, NOT authority or a global lock. Do not duplicate another
