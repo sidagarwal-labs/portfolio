@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T06:58:17.765Z",
+  "generatedAt": "2026-12-18T06:59:54.964Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -52,7 +52,7 @@
       "noChange": true,
       "event": "schedule",
       "createdAt": "2026-12-18T06:43:55Z",
-      "updatedAt": "2026-12-18T06:57:06Z",
+      "updatedAt": "2026-12-18T06:58:47Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -87,11 +87,23 @@
         {
           "id": 154963341581,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154963939647,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154964061025,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -4133,7 +4145,7 @@
           "noChange": true,
           "event": "schedule",
           "createdAt": "2026-12-18T06:43:55Z",
-          "updatedAt": "2026-12-18T06:57:06Z",
+          "updatedAt": "2026-12-18T06:58:47Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -4168,11 +4180,23 @@
             {
               "id": 154963341581,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154963939647,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154964061025,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -8303,7 +8327,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T06:58:30.513Z",
+        "checkedAt": "2026-12-18T07:00:08.989Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
