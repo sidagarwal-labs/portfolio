@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T19:05:46.553Z",
+  "generatedAt": "2026-12-18T19:10:36.918Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,6 +46,68 @@
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50367322997,
+      "attempt": 1,
+      "maintenance": "handoff-50206631705",
+      "staged": false,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-18T19:04:25Z",
+      "updatedAt": "2026-12-18T19:05:18Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 0,
+      "detectionCredits": 0,
+      "knownCredits": 0,
+      "credits": 0,
+      "models": [],
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 155384780033,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155385140943,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 155385305397,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155385305402,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155385305484,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155385305494,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 50366388986,
       "attempt": 1,
@@ -4543,6 +4605,68 @@
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50367322997,
+          "attempt": 1,
+          "maintenance": "handoff-50206631705",
+          "staged": false,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-18T19:04:25Z",
+          "updatedAt": "2026-12-18T19:05:18Z",
+          "status": "completed",
+          "conclusion": "failure",
+          "branch": "main",
+          "agentCredits": 0,
+          "detectionCredits": 0,
+          "knownCredits": 0,
+          "credits": 0,
+          "models": [],
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 155384780033,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155385140943,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 155385305397,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155385305402,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155385305484,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155385305494,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
         {
           "id": 50366388986,
           "attempt": 1,
@@ -9140,7 +9264,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T19:06:02.958Z",
+        "checkedAt": "2026-12-18T19:10:51.420Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -9320,7 +9444,14 @@
     "unreviewed": [
       50206631705
     ],
-    "attempts": [],
+    "attempts": [
+      {
+        "runId": 50367322997,
+        "kind": "handoff",
+        "source": 50206631705,
+        "state": "stopped"
+      }
+    ],
     "slowest": {
       "runId": 50117408873,
       "minutes": 49
