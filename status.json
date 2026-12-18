@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T00:20:37.161Z",
+  "generatedAt": "2026-12-18T00:35:45.813Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 4666.01062,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 4974.11378,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [],
@@ -52,16 +52,35 @@
       "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T00:04:38Z",
-      "updatedAt": "2026-12-18T00:19:03Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-18T00:21:21Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 251.20414,
+      "detectionCredits": 56.89902,
+      "knownCredits": 308.10316,
+      "credits": 308.10316,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 53,
+          "credits": 239.95408
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 56.89902
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 7,
+          "credits": 11.250060000000001
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 154781000790,
@@ -87,11 +106,23 @@
         {
           "id": 154788583088,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154789446467,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154789584621,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -3561,9 +3592,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4666.01062,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 4974.11378,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -3574,16 +3605,35 @@
           "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T00:04:38Z",
-          "updatedAt": "2026-12-18T00:19:03Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-18T00:21:21Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 251.20414,
+          "detectionCredits": 56.89902,
+          "knownCredits": 308.10316,
+          "credits": 308.10316,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 53,
+              "credits": 239.95408
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 56.89902
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 7,
+              "credits": 11.250060000000001
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 154781000790,
@@ -3609,11 +3659,23 @@
             {
               "id": 154788583088,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154789446467,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154789584621,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -7034,8 +7096,8 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "loading and error states",
-        "intent": "repair",
+        "focus": "desktop layout",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 218,
@@ -7133,7 +7195,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 50188953015,
-          "stage": "working"
+          "stage": "no-op"
         }
       }
     },
@@ -7185,7 +7247,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T00:20:50.924Z",
+        "checkedAt": "2026-12-18T00:35:58.731Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
