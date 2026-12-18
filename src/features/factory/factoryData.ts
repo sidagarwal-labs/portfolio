@@ -96,6 +96,7 @@ export type FactoryRun = {
   id: number;
   attempt: number;
   event?: "schedule" | "workflow_dispatch";
+  maintenance?: string;
   createdAt: string;
   updatedAt: string;
   status: string;
@@ -133,6 +134,34 @@ export type ResearchOrder = {
   ticket: 177;
   enabled: boolean;
 };
+const healthStates = [
+  "usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal", "active", "paused",
+  "assignment", "watching", "held", "busy", "budget", "scheduled", "local"
+] as const;
+const maintenanceKinds = ["handoff", "setup", "slow", "no-change"] as const;
+const evaluationStates = ["running", "staged", "no-proposal", "checking", "sign-off", "stopped"] as const;
+export type RoomHealth = {
+  id: string;
+  state: typeof healthStates[number];
+  since: string;
+  runId?: number;
+  probe?: number;
+};
+export type MaintenanceReport = {
+  enabled: boolean;
+  rooms: RoomHealth[];
+  lessons: (RoomHealth & { until: string; next: RoomHealth["state"] })[];
+  unreviewed: number[];
+  noChange: { count: number; minutes: number; credits: number | null };
+  slowest?: { runId: number; minutes: number };
+  attempts: {
+    runId: number;
+    source: number;
+    kind: typeof maintenanceKinds[number];
+    state: typeof evaluationStates[number];
+    check?: number;
+  }[];
+};
 export type FactorySnapshot = {
   version: 1;
   repository: "sidagarwal-labs/portfolio";
@@ -143,6 +172,7 @@ export type FactorySnapshot = {
   runs: FactoryRun[];
   projects?: FactoryProjectSnapshot[];
   localResearch?: ResearchOrder;
+  maintenance?: MaintenanceReport;
 };
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
@@ -182,6 +212,8 @@ function isBacklogItem(value: unknown): value is FactoryBacklogItem {
 function isRun(value: unknown): value is FactoryRun {
   return record(value) && id(value.id) && id(value.attempt) && date(value.createdAt) && date(value.updatedAt) &&
     (value.event === undefined || value.event === "schedule" || value.event === "workflow_dispatch") &&
+    (value.maintenance === undefined || (typeof value.maintenance === "string" &&
+      /^(handoff|setup|slow|no-change)-[1-9]\d*$/.test(value.maintenance))) &&
     typeof value.status === "string" && nullableText(value.conclusion) && typeof value.branch === "string" &&
     charge(value.credits) && charge(value.agentCredits) && charge(value.detectionCredits) && numeric(value.knownCredits) &&
     typeof value.modelsComplete === "boolean" && Array.isArray(value.models) &&
@@ -299,6 +331,26 @@ function isProjectList(value: unknown): value is FactoryProjectSnapshot[] {
     new Set(value.map((project) => project.id)).size === value.length;
 }
 
+function isMaintenance(value: unknown, projects: FactoryProjectSnapshot[], local: boolean): value is MaintenanceReport {
+  const ids = new Set(projects.map((project) => project.id));
+  if (local) ids.add("looped-compute-budget");
+  const count = (n: unknown) => numeric(n) && Number.isSafeInteger(n);
+  const room = (entry: unknown): entry is RoomHealth => record(entry) && typeof entry.id === "string" && ids.has(entry.id) &&
+    healthStates.some((state) => state === entry.state) && date(entry.since) &&
+    (entry.runId === undefined || id(entry.runId)) && (entry.probe === undefined || id(entry.probe));
+  return record(value) && typeof value.enabled === "boolean" && Array.isArray(value.rooms) &&
+    value.rooms.length === ids.size && value.rooms.every(room) && new Set(value.rooms.map((r) => r.id)).size === ids.size &&
+    Array.isArray(value.lessons) && value.lessons.length <= 12 && value.lessons.every((entry: unknown) =>
+      record(entry) && date(entry.until) && healthStates.some((state) => state === entry.next) && room(entry)) &&
+    Array.isArray(value.unreviewed) && value.unreviewed.length <= 5 && value.unreviewed.every(id) &&
+    record(value.noChange) && count(value.noChange.count) && count(value.noChange.minutes) && charge(value.noChange.credits) &&
+    (value.slowest === undefined || (record(value.slowest) && id(value.slowest.runId) && count(value.slowest.minutes))) &&
+    Array.isArray(value.attempts) && value.attempts.length <= 7 && value.attempts.every((entry: unknown) =>
+      record(entry) && id(entry.runId) && id(entry.source) && maintenanceKinds.some((kind) => kind === entry.kind) &&
+      evaluationStates.some((state) => state === entry.state) && (entry.check === undefined
+        ? entry.state !== "checking" && entry.state !== "sign-off" : id(entry.check)));
+}
+
 export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (!record(value) || value.version !== 1 || value.repository !== "sidagarwal-labs/portfolio" ||
       !date(value.generatedAt) || !isPolicy(value.policy) || !isBudget(value.budget) ||
@@ -308,7 +360,9 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (local !== undefined && (!record(local) || local.id !== "looped-compute-budget" ||
       local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
       typeof local.enabled !== "boolean" || (local.enabled && !value.policy.recurring))) return false;
-  return value.projects === undefined || isProjectList(value.projects);
+  if (value.projects === undefined) return value.maintenance === undefined;
+  return isProjectList(value.projects) &&
+    (value.maintenance === undefined || isMaintenance(value.maintenance, value.projects, local !== undefined));
 }
 
 export function observedModels(runs: FactoryRun[]): ModelUsage[] {

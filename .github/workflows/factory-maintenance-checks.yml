@@ -1,0 +1,54 @@
+name: Check factory maintenance
+run-name: Check maintenance ${{ inputs.source }} at ${{ inputs.digest }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Successful staged maintenance run
+        type: string
+        required: true
+      digest:
+        description: Exact reviewed proposal SHA-256
+        type: string
+        required: true
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  group: factory-maintenance-checks-${{ inputs.source }}
+  cancel-in-progress: false
+
+jobs:
+  evaluate:
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.actor == 'github-actions[bot]' && github.run_attempt == 1 &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' &&
+      vars.SOFTWARE_FACTORY_MAINTENANCE == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Verify the proposal as data on trusted main
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          script: |
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { prepareEvaluation } = await import(`${root}/scripts/factory-maintenance-check.mjs`);
+            await prepareEvaluation(github, context);
+      # No write credentials, publication step or privileged consumer of this job.
+      - name: Reproduce each new assertion and check the exact candidate
+        run: node scripts/factory-maintenance-check.mjs
+      - name: Run all script tests
+        run: npm run test:scripts

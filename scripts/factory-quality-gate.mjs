@@ -55,6 +55,11 @@ export function reporterRole(file) {
   return null;
 }
 
+export function maintenanceRole(file) {
+  if (["scripts/factory-cycle.mjs", "scripts/factory-flow.mjs", "scripts/factory-maintenance.mjs"].includes(file)) return "builder";
+  return /^scripts\/test\/factory-maintenance-[\w-]+\.test\.mjs$/.test(file) ? "test-author" : null;
+}
+
 export class OrderHold extends Error {}
 
 export function verifyContract(files, { scope, exclude = [], occupied = [] } = {}) {
@@ -125,8 +130,8 @@ export function inspectFactoryPatch({ repository, base, head = "HEAD" }) {
   return inspectRange(repository, before, after);
 }
 
-function inspectRange(repository, before, after, reporter = false) {
-  const limits = reporter ? compactLimits : portfolioLimits;
+function inspectRange(repository, before, after, roleFor) {
+  const limits = roleFor ? compactLimits : portfolioLimits;
   const changes = fields(git(repository, "diff", "--name-status", "-z", "--no-renames", before, after, "--"));
   const changedFiles = [];
   const regressionFiles = [];
@@ -134,10 +139,11 @@ function inspectRange(repository, before, after, reporter = false) {
     const [status, file] = changes.slice(i, i + 2);
     if (!["A", "M", "D", "T"].includes(status) || !file) throw new Error("Unrecognized Git change record.");
     if (file.startsWith("src/content/generated/")) throw new Error(`Generated content is protected: ${file}`);
-    if (reporter) {
-      const role = reporterRole(file);
-      if (!role || status !== (role === "builder" ? "M" : "A")) throw new Error(`Outside staged research reporter scope: ${file}`);
-      if (file.endsWith(".spec.ts")) regressionFiles.push(file);
+    if (roleFor) {
+      const role = roleFor(file);
+      const scope = roleFor === reporterRole ? "research reporter" : "maintenance";
+      if (!role || status !== (role === "builder" ? "M" : "A")) throw new Error(`Outside staged ${scope} scope: ${file}`);
+      if (file.endsWith(".spec.ts") || (roleFor === maintenanceRole && role === "test-author")) regressionFiles.push(file);
     } else if (file.startsWith("tests/e2e/")) {
       if (status !== "A") throw new Error(`Existing tests and helpers are immutable for factory PRs: ${file}`);
       if (file.endsWith(".spec.ts")) regressionFiles.push(file);
@@ -152,8 +158,11 @@ function inspectRange(repository, before, after, reporter = false) {
     }
     changedFiles.push(file);
   }
+  if (roleFor === maintenanceRole && (!regressionFiles.length || !changedFiles.some((file) => maintenanceRole(file) === "builder"))) {
+    throw new Error("A maintenance proposal requires both an automation fix and a new Node regression.");
+  }
   if (!regressionFiles.length) throw new Error("A factory fix requires at least one new regression .spec.ts file.");
-  if (reporter && (!changedFiles.includes("scripts/factory-research.mjs") || !changedFiles.some((file) => file.endsWith(".test.mjs")))) {
+  if (roleFor === reporterRole && (!changedFiles.includes("scripts/factory-research.mjs") || !changedFiles.some((file) => file.endsWith(".test.mjs")))) {
     throw new Error("A staged reporter change requires the reporter and an independent script regression.");
   }
   if (changedFiles.length > limits.files) throw new Error(`Factory patch changes ${changedFiles.length} files; maximum is ${limits.files}.`);
@@ -175,16 +184,20 @@ export function requireAutomaticScope(patch) {
 // Reconstruct a rejected candidate as Git data only. No checkout of the patch,
 // alternate worktree code, or artifact-supplied script runs on the trusted host.
 export function inspectReturnPatch({ repository, base, file, digest }) {
-  return inspectSavedPatch({ repository, base, file, digest }, false);
+  return inspectSavedPatch({ repository, base, file, digest });
 }
 
 export function inspectReporterPatch({ repository, base, file, digest }) {
-  return inspectSavedPatch({ repository, base, file, digest }, true);
+  return inspectSavedPatch({ repository, base, file, digest }, reporterRole);
 }
 
-function inspectSavedPatch({ repository, base, file, digest }, reporter) {
+export function inspectMaintenancePatch({ repository, base, file, digest }) {
+  return inspectSavedPatch({ repository, base, file, digest }, maintenanceRole);
+}
+
+function inspectSavedPatch({ repository, base, file, digest }, roleFor) {
   const stat = lstatSync(file);
-  const limits = reporter ? compactLimits : portfolioLimits;
+  const limits = roleFor ? compactLimits : portfolioLimits;
   if (!stat.isFile() || stat.size > limits.bytes || !/^[a-f0-9]{40}$/.test(base)) throw new Error("Invalid repair patch or base.");
   const raw = readFileSync(file);
   const actual = createHash("sha256").update(raw).digest("hex");
@@ -195,8 +208,8 @@ function inspectSavedPatch({ repository, base, file, digest }, reporter) {
     execFileSync("git", ["read-tree", base], options);
     execFileSync("git", ["apply", "--cached", "--whitespace=nowarn"], { ...options, input: raw });
     const tree = execFileSync("git", ["write-tree"], options).toString("utf8").trim();
-    const patch = inspectRange(repository, base, tree, reporter);
-    if (!reporter) requireAutomaticScope(patch);
+    const patch = inspectRange(repository, base, tree, roleFor);
+    if (!roleFor) requireAutomaticScope(patch);
     if (patch.patchDigest !== actual) throw new Error("Repair is not the canonical patch on the selected base.");
     return { ...patch, tree };
   } finally {

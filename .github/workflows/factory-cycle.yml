@@ -106,13 +106,19 @@ jobs:
         env:
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
+          MAINTENANCE: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
         with:
           script: |
             const root = require('node:url').pathToFileURL(process.cwd());
             const { reconcilePortfolio, reconcileSource } = await import(`${root}/scripts/factory-cycle.mjs`);
             const run = context.payload.workflow_run;
-            const result = run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true')
-              : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true');
+            const upkeep = process.env.MAINTENANCE === 'true';
+            if (upkeep) {
+              const { retryTransientRead } = await import(`${root}/scripts/factory-maintenance.mjs`);
+              github.hook.wrap('request', retryTransientRead);
+            }
+            const result = run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true', undefined, upkeep)
+              : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true', upkeep);
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);
       - name: Request missing checks and independent review on the verified PR

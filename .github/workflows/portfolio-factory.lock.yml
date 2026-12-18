@@ -1,4 +1,4 @@
-# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"aab9cdf92b092b25ca2f762c59fb8c414a92d09514367a5db54b4f990bc1edb2","body_hash":"8760a47833dd15db6d748961e4b158b20d5396d8d227f41c88ff7798d618b352","compiler_version":"v1.4.8","strict":true,"agent_id":"copilot","agent_model":"claude-opus-5.5","engine_versions":{"copilot":"1.0.115"},"agent_image_runner":"ubuntu-24.04"}
+# gh-aw-metadata: {"schema_version":"v4","frontmatter_hash":"2997fa4a42613cc0b5b885279c20a6ec1d1d0293c6071de84c6377cfa209d652","body_hash":"0e16b4590f36dc86e825149071df79b31cff932e267f4156ab98ffa420365a51","compiler_version":"v1.4.8","strict":true,"agent_id":"copilot","agent_model":"claude-opus-5.5","engine_versions":{"copilot":"1.0.115"},"agent_image_runner":"ubuntu-24.04"}
 # gh-aw-manifest: {"version":1,"secrets":["COPILOT_GITHUB_TOKEN","GH_AW_DEFAULT_OTLP_ENDPOINT","GH_AW_DEFAULT_OTLP_HEADERS","GH_AW_GITHUB_MCP_SERVER_TOKEN","GH_AW_GITHUB_TOKEN","GITHUB_TOKEN"],"actions":[{"repo":"actions/checkout","sha":"11d5960a326750d5838078e36cf38b85af677262","version":"v4"},{"repo":"actions/checkout","sha":"3d3c42e5aac5ba805825da76410c181273ba90b1","version":"v7.0.1"},{"repo":"actions/download-artifact","sha":"9000827ccba6bdab643e8b6fd33ac0654aef8333","version":"v8.0.2"},{"repo":"actions/github-script","sha":"3a2844b7e9c422d3c10d287c895573f7108da1b3","version":"v9.0.0"},{"repo":"actions/github-script","sha":"f28e40c7f34bde8b3046d885e986cb6290c5673b","version":"v7"},{"repo":"actions/setup-node","sha":"49933ea5288caeca8642d1e84afbd3f7d6820020","version":"v4"},{"repo":"actions/setup-node","sha":"8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce","version":"v7.2.0"},{"repo":"actions/upload-artifact","sha":"cf430e030ddbb5b0abf93d22962f4752f3646cd9","version":"v7.0.2"},{"repo":"github/gh-aw-actions/setup","sha":"77d9990c6365a3aec005be071518ac236abafce5","version":"v1.4.8"}],"containers":[{"image":"ghcr.io/github/gh-aw-firewall/agent:0.29.23","digest":"sha256:eadd6294db82f613ec5be5a5c281c7ca9860aed389b4ce9cd61a7e635d156709","pinned_image":"ghcr.io/github/gh-aw-firewall/agent:0.29.23@sha256:eadd6294db82f613ec5be5a5c281c7ca9860aed389b4ce9cd61a7e635d156709"},{"image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.23","digest":"sha256:d108c634a496c11cc62f579b0e05ef47295e91ae97cfeec9ae6b9798dfdc0347","pinned_image":"ghcr.io/github/gh-aw-firewall/api-proxy:0.29.23@sha256:d108c634a496c11cc62f579b0e05ef47295e91ae97cfeec9ae6b9798dfdc0347"},{"image":"ghcr.io/github/gh-aw-firewall/squid:0.29.23","digest":"sha256:b19f240211cbdeee913165252b91078a5dd1118c25292365ef5dea343adcc6f2","pinned_image":"ghcr.io/github/gh-aw-firewall/squid:0.29.23@sha256:b19f240211cbdeee913165252b91078a5dd1118c25292365ef5dea343adcc6f2"},{"image":"ghcr.io/github/gh-aw-mcpg:v0.5.17","digest":"sha256:729e3f7660f5111f89141e4f1797b3a96020cbcd581978482fb072e78e69a343","pinned_image":"ghcr.io/github/gh-aw-mcpg:v0.5.17@sha256:729e3f7660f5111f89141e4f1797b3a96020cbcd581978482fb072e78e69a343"},{"image":"ghcr.io/github/gh-aw-node","digest":"sha256:1ee08ba84b321ff231ca905b73e6e7da8f5fd177bcc6433a56631fce2b5a0f2f","pinned_image":"ghcr.io/github/gh-aw-node@sha256:1ee08ba84b321ff231ca905b73e6e7da8f5fd177bcc6433a56631fce2b5a0f2f"},{"image":"ghcr.io/github/github-mcp-server:v2.3.0","digest":"sha256:f8ee4dedc7d5c8cb32854ab91cc92a31c55a8a5510708cf8742e9f9427588ca6","pinned_image":"ghcr.io/github/github-mcp-server:v2.3.0@sha256:f8ee4dedc7d5c8cb32854ab91cc92a31c55a8a5510708cf8742e9f9427588ca6"}],"mcp_servers":[{"name":"github","tools":["get_commit","get_file_contents","get_latest_release","get_pull_request","get_pull_request_comments","get_pull_request_diff","get_pull_request_files","get_pull_request_review_comments","get_pull_request_reviews","get_pull_request_status","get_release_by_tag","get_tag","issue_read","list_branches","list_commits","list_issue_types","list_issues","list_pull_requests","list_releases","list_starred_repositories","list_tags","pull_request_read","search_code","search_issues","search_pull_requests","search_repositories"]},{"name":"safeoutputs","tools":["create_issue","create_pull_request","noop","report_incomplete","report_missing_data","report_missing_tool","upload_artifact"]}],"threat_detection":{"mode":"enabled"},"admission":false,"agent_metadata":{"0155663a52577562bb20":{"tools":["read","search"]},"06b982897239654246cd":{"model":"claude-sonnet-5.5","tools":["read","search","edit"]},"3118a5fb738655aa5a97":{"model":"claude-sonnet-5.5","tools":["read","search","edit"]},"62b183e9e59eb00827e1":{"tools":["read","search"]},"81d9413111c8351beec3":{"model":"claude-sonnet-5.5","tools":["read","search","execute","github/get_file_contents","github/issue_read","github/pull_request_read","github/search_issues","github/search_pull_requests"]},"81da0d8eb1a0fbc870cf":{"model":"claude-sonnet-5.5","tools":["read","search","edit"]},"8c2ee8fd4cf310d6ae8c":{"tools":["read","search","execute","agent","skill","sql","github/*","safeoutputs/*"]},"ac4424c6470c6b1f6ebc":{"tools":["read","search","execute","agent","github/get_file_contents","github/issue_read","github/pull_request_read","github/search_issues","github/search_pull_requests","safeoutputs/noop","safeoutputs/report_incomplete","safeoutputs/report_missing_tool"]},"b6d9e55c9c3b94194975":{"tools":["read","search","execute","agent","safeoutputs/noop","safeoutputs/report_incomplete"]},"bbd04991b6b24e184198":{"model":"claude-sonnet-5.5","tools":["read","search"]},"c08fae3679dd329bac17":{"model":"claude-sonnet-5.5","tools":["read","search","edit"]},"f396897f0d526f2bdeb4":{"tools":["read","search"]},"fca34bfc9bc4435cd68e":{"model":"claude-haiku-5.5","tools":["read","search","github/get_file_contents","github/search_issues","github/search_pull_requests"]}},"metadata_refs":{"artifact:0155663a52577562bb20":{"/model":"/metadata/agent_model"},"artifact:62b183e9e59eb00827e1":{"/model":"/metadata/agent_model"},"artifact:8c2ee8fd4cf310d6ae8c":{"/model":"/metadata/agent_model"},"artifact:ac4424c6470c6b1f6ebc":{"/model":"/metadata/agent_model"},"artifact:b6d9e55c9c3b94194975":{"/model":"/metadata/agent_model"},"artifact:f396897f0d526f2bdeb4":{"/model":"/metadata/agent_model"}}}
 # This file was automatically generated by gh-aw (v1.4.8). DO NOT EDIT. To debug this workflow, load the skill at https://github.com/github/gh-aw/blob/main/debug.md
 #
@@ -67,6 +67,10 @@ on:
         default: ""
         description: Optional open software-factory issue number to work on instead of discovering new work
         type: string
+      maintenance:
+        default: ""
+        description: Verified automation bottleneck (controller only, staged)
+        type: string
       mode:
         default: investigate
         description: Repair or redesign the portfolio, review the website, preview a contract change, or verify roles
@@ -77,6 +81,7 @@ on:
           - verify-roles
           - reporter
           - supervised
+          - maintenance
         type: choice
       order:
         default: ""
@@ -102,7 +107,7 @@ concurrency:
   cancel-in-progress: false
   group: ${{ inputs.peer && github.actor == 'github-actions[bot]' && 'software-factory-peer' || 'software-factory' }}
 
-run-name: ${{ inputs.mode == 'supervised' && format('Portfolio supervised {0}', inputs.repair) || inputs.repair && format('Portfolio repair {0}', inputs.repair) || inputs.peer && format('Portfolio order {0} peer {1}', inputs.order, inputs.peer) || inputs.order && format('Portfolio order {0}', inputs.order) || 'Portfolio software factory' }}
+run-name: ${{ inputs.maintenance && format('Portfolio maintenance {0}', inputs.maintenance) || inputs.mode == 'supervised' && format('Portfolio supervised {0}', inputs.repair) || inputs.repair && format('Portfolio repair {0}', inputs.repair) || inputs.peer && format('Portfolio order {0} peer {1}', inputs.order, inputs.peer) || inputs.order && format('Portfolio order {0}', inputs.order) || 'Portfolio software factory' }}
 
 env:
   OTEL_EXPORTER_OTLP_ENDPOINT: ${{ secrets.GH_AW_DEFAULT_OTLP_ENDPOINT || vars.GH_AW_DEFAULT_OTLP_ENDPOINT }}
@@ -184,7 +189,7 @@ jobs:
           GH_AW_INFO_WORKFLOW_SHA: ${{ job.workflow_sha }}
           GH_AW_INFO_EXPERIMENTAL: "false"
           GH_AW_INFO_SUPPORTS_TOOLS_ALLOWLIST: "true"
-          GH_AW_INFO_STAGED: "${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || (github.event_name != 'schedule' && inputs.publish != true) }}"
+          GH_AW_INFO_STAGED: "${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || inputs.mode == 'maintenance' || (github.event_name != 'schedule' && inputs.publish != true) }}"
           GH_AW_INFO_ALLOWED_DOMAINS: '["defaults","agarwal-labs.com"]'
           GH_AW_INFO_FIREWALL_ENABLED: "true"
           GH_AW_INFO_AWF_VERSION: "v0.29.23"
@@ -662,28 +667,51 @@ jobs:
           node-version: 20
       - env:
           ONNXRUNTIME_NODE_INSTALL: skip
+        if: inputs.mode != 'maintenance'
         name: Install locked dependencies
-        run: npm ci --legacy-peer-deps
+        run: |
+          set -eo pipefail
+          if npm ci --legacy-peer-deps 2>&1 | tee "$RUNNER_TEMP/factory-install.log"; then
+            exit 0
+          else
+            status=$?
+          fi
+          if ! grep -Eq '^npm (error|ERR!) code (ECONNRESET|ETIMEDOUT|EAI_AGAIN)$' "$RUNNER_TEMP/factory-install.log"; then
+            exit "$status"
+          fi
+          echo "::warning::Transient dependency connection failure. Retrying once before inference."
+          sleep 5
+          npm ci --legacy-peer-deps
       - env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+        if: inputs.mode != 'maintenance'
         name: Install the test suite's Chromium
         run: npx --no-install playwright install --with-deps chromium
       - env:
           FACTORY_BOUNDS: ${{ needs.queue.outputs.bounds }}
           FACTORY_LEARNING: ${{ needs.queue.outputs.learning }}
-          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
-        name: Record host browser environment
-        run: "mkdir -p /tmp/gh-aw\nprintf '%s\\n' \"$FACTORY_LEARNING\" > /tmp/gh-aw/portfolio-learning.json\nprintf '%s\\n' \"$FACTORY_BOUNDS\" > /tmp/gh-aw/portfolio-bounds.json\nnpm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-host.json\n"
+        name: Stage the verified assignment
+        run: "mkdir -p /tmp/gh-aw\nprintf '%s\\n' \"$FACTORY_LEARNING\" > /tmp/gh-aw/portfolio-learning.json\nprintf '%s\\n' \"$FACTORY_BOUNDS\" > /tmp/gh-aw/portfolio-bounds.json\n"
       - env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+        if: inputs.mode != 'maintenance'
+        name: Record host browser environment
+        run: npm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-host.json
+      - env:
+          PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+        if: inputs.mode != 'maintenance'
         name: Preserve host font configuration in sandbox
         run: "export FONTCONFIG_PATH=/tmp/gh-aw/fontconfig\nexport FONTCONFIG_FILE=\"$FONTCONFIG_PATH/fonts.conf\"\nmkdir -p \"$FONTCONFIG_PATH\"\n# Dereference conf.d symlinks so the copied configuration is self-contained.\ncp -RL /etc/fonts/. \"$FONTCONFIG_PATH/\"\nnpm run --silent factory:browser-env > /tmp/gh-aw/portfolio-browser-staged.json\ncmp /tmp/gh-aw/portfolio-browser-host.json /tmp/gh-aw/portfolio-browser-staged.json\nprintf 'FONTCONFIG_PATH=%s\\nFONTCONFIG_FILE=%s\\n' \"$FONTCONFIG_PATH\" \"$FONTCONFIG_FILE\" >> \"$GITHUB_ENV\"\n"
       - env:
           PLAYWRIGHT_BROWSERS_PATH: ${{ runner.temp }}/gh-aw/playwright-browsers
+        if: inputs.mode != 'maintenance'
         name: Compare view baseline outside the agent sandbox
         run: "npm run test:e2e -- views.spec.ts --workers=2"
+      - if: inputs.mode == 'maintenance'
+        name: Check the unchanged automation before maintenance
+        run: npm run test:scripts
       - env:
-          FACTORY_PROJECT: ${{ inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
+          FACTORY_PROJECT: ${{ inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
         id: factory-workspaces
         name: Prepare isolated factory workspaces
         run: "export FACTORY_WORK_ROOT=\"$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)\"\nprintf 'FACTORY_WORK_ROOT=%s\\n' \"$FACTORY_WORK_ROOT\" >> \"$GITHUB_ENV\"\nprintf 'PLAYWRIGHT_JSON_OUTPUT_NAME=%s/results.json\\n' \"$FACTORY_WORK_ROOT\" >> \"$GITHUB_ENV\"\nprintf 'FACTORY_START_SHA=%s\\n' \"$(git rev-parse HEAD)\" >> \"$GITHUB_ENV\"\nmkdir \"$RUNNER_TEMP/factory-checkpoint\"\ncp scripts/factory-{dashboard,delivery-evidence,quality-gate}.mjs \"$RUNNER_TEMP/factory-checkpoint/\"\nnpm run --silent factory:workspace -- init\n"
@@ -1323,7 +1351,7 @@ jobs:
           GH_AW_PHASE: agent
           GH_AW_PROMPT: /tmp/gh-aw/aw-prompts/prompt.txt
           GH_AW_SAFE_OUTPUTS: ${{ steps.set-runtime-paths.outputs.GH_AW_SAFE_OUTPUTS }}
-          GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || (github.event_name != 'schedule' && inputs.publish != true) }}
+          GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || inputs.mode == 'maintenance' || (github.event_name != 'schedule' && inputs.publish != true) }}
           GH_AW_TIMEOUT_MINUTES: 45
           GH_AW_VERSION: v1.4.8
           GITHUB_API_URL: ${{ github.api_url }}
@@ -1539,6 +1567,20 @@ jobs:
           path: ${{ runner.temp }}/gh-aw/safeoutputs/upload-artifacts/
           retention-days: ${{ vars.GH_AW_DEFAULT_ARTIFACT_RETENTION_DAYS || '1' }}
           if-no-files-found: ignore
+      - env:
+          KEY: ${{ inputs.maintenance }}
+        id: maintenance
+        if: success() && inputs.mode == 'maintenance' && inputs.publish != true && github.run_attempt == 1 && github.actor == 'github-actions[bot]' && steps.factory-workspaces.outcome == 'success' && steps.redact_secrets.outcome == 'success'
+        name: Verify the maintenance proposal
+        run: "node --input-type=module <<'JS'\nimport { appendFile } from \"node:fs/promises\";\nconst dir = `${process.env.RUNNER_TEMP}/factory-checkpoint`;\nconst { stageMaintenance } = await import(`${dir}/factory-delivery-evidence.mjs`);\nconst name = await stageMaintenance({ root: \"/tmp/gh-aw\", workRoot: process.env.FACTORY_WORK_ROOT,\n  base: process.env.FACTORY_START_SHA, source: Number(process.env.GITHUB_RUN_ID),\n  key: process.env.KEY, destination: `${dir}/maintenance` });\nif (name) await appendFile(process.env.GITHUB_OUTPUT, `artifact=${name}\\n`);\nJS\n"
+      - if: steps.maintenance.outputs.artifact != ''
+        name: Preserve maintenance proposal
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          if-no-files-found: error
+          name: ${{ steps.maintenance.outputs.artifact }}
+          path: ${{ runner.temp }}/factory-checkpoint/maintenance/
+          retention-days: ${{ vars.GH_AW_DEFAULT_ARTIFACT_RETENTION_DAYS || '7' }}
       - env:
           FACTORY_BOUNDS: ${{ needs.queue.outputs.bounds }}
           FACTORY_ORDER: ${{ inputs.order }}
@@ -2487,6 +2529,7 @@ jobs:
         env:
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
           FACTORY_ISSUE: ${{ inputs.issue || '' }}
+          FACTORY_MAINTENANCE: ${{ inputs.maintenance || '' }}
           FACTORY_MODE: ${{ inputs.mode || 'investigate' }}
           FACTORY_ORDER: ${{ inputs.order || '' }}
           FACTORY_PEER: ${{ inputs.peer || '' }}
@@ -2495,6 +2538,7 @@ jobs:
           FACTORY_REPAIR: ${{ inputs.repair || '' }}
           GH_TOKEN: ${{ github.token }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
+          UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
         with:
           script: |
             const { pathToFileURL } = require('node:url');
@@ -2507,6 +2551,8 @@ jobs:
               repair: process.env.FACTORY_REPAIR,
               order: process.env.FACTORY_ORDER,
               peer: process.env.FACTORY_PEER,
+              maintenance: process.env.FACTORY_MAINTENANCE,
+              upkeep: process.env.UPKEEP === 'true',
               parallel: process.env.PARALLEL === 'true',
               autoMerge: process.env.AUTO_REPAIR === 'true'
             });
@@ -2514,7 +2560,9 @@ jobs:
             core.setOutput('pair', String(result.pair === true));
             if (result.companion) core.setOutput('companion', result.companion);
             if (result.partner) core.setOutput('partner', JSON.stringify(result.partner));
-            if (result.repair?.reason === 'finding') {
+            if (result.maintenance) {
+              core.setOutput('learning', JSON.stringify(result.maintenance));
+            } else if (result.repair?.reason === 'finding') {
               core.setOutput('repair', JSON.stringify(result.repair));
             } else if (result.repair) {
               const fs = require('node:fs/promises');
@@ -2532,7 +2580,7 @@ jobs:
               core.setOutput('candidate', `${work}/candidate.patch`);
             } else if (result.allow && result.mode === 'investigate' && !result.issue) {
               const brief = await readLearningBrief(github);
-              core.setOutput('learning', JSON.stringify(brief));
+              core.setOutput('learning', JSON.stringify({ ...brief, lessons: result.lessons }));
               core.info(JSON.stringify(brief));
             }
             core.setOutput('allow', String(result.allow));
@@ -2595,7 +2643,7 @@ jobs:
       GH_AW_OBJECT_PACK_TIMEOUT_MS: ${{ vars.GH_AW_OBJECT_PACK_TIMEOUT_MS }}
       GH_AW_RUNTIME_FEATURES: ${{ vars.GH_AW_RUNTIME_FEATURES }}
       GH_AW_RUN_DETECTION: ${{ needs.detection.outputs.run_detection }}
-      GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || (github.event_name != 'schedule' && inputs.publish != true) }}
+      GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || inputs.mode == 'maintenance' || (github.event_name != 'schedule' && inputs.publish != true) }}
       GH_AW_THREAT_DETECTION_AIC: ${{ needs.detection.outputs.aic }}
       GH_AW_WORKFLOW_ID: "portfolio-factory"
       GH_AW_WORKFLOW_NAME: "Portfolio software factory"
@@ -2704,7 +2752,7 @@ jobs:
           GITHUB_SERVER_URL: ${{ github.server_url }}
           GITHUB_API_URL: ${{ github.api_url }}
           GH_AW_SAFE_OUTPUTS_HANDLER_CONFIG: "{\"create_issue\":{\"deduplicate_by_title\":true,\"labels\":[\"software-factory\"],\"max\":1,\"max_issue_artifact_size\":1048576,\"max_issue_artifacts\":10,\"title_prefix\":\"[factory] \"},\"create_pull_request\":{\"allowed_files\":[\"src/**\",\"tests/e2e/**\"],\"base_branch\":\"main\",\"draft\":true,\"fallback_as_issue\":false,\"labels\":[\"software-factory\"],\"max\":1,\"max_patch_files\":24,\"max_patch_size\":256,\"protect_top_level_dot_folders\":true,\"protected_files\":[\"package.json\",\"bun.lockb\",\"bunfig.toml\",\"deno.json\",\"deno.jsonc\",\"deno.lock\",\"global.json\",\"NuGet.Config\",\"Directory.Packages.props\",\"mix.exs\",\"mix.lock\",\"go.mod\",\"go.sum\",\"stack.yaml\",\"stack.yaml.lock\",\"pom.xml\",\"build.gradle\",\"build.gradle.kts\",\"settings.gradle\",\"settings.gradle.kts\",\"gradle.properties\",\"package-lock.json\",\"yarn.lock\",\"pnpm-lock.yaml\",\"npm-shrinkwrap.json\",\"requirements.txt\",\"Pipfile\",\"Pipfile.lock\",\"pyproject.toml\",\"setup.py\",\"setup.cfg\",\"Gemfile\",\"Gemfile.lock\",\"uv.lock\",\"CODEOWNERS\",\"DESIGN.md\",\"README.md\",\"CONTRIBUTING.md\",\"SECURITY.md\",\"CODE_OF_CONDUCT.md\",\"AGENTS.md\"],\"protected_files_policy\":\"request-review\",\"stacked\":false,\"title_prefix\":\"[factory] \"},\"create_report_incomplete_issue\":{},\"noop\":{\"max\":2,\"report-as-issue\":\"false\"},\"report_incomplete\":{},\"report_missing_data\":{},\"report_missing_tool\":{},\"upload_artifact\":{\"allowed-paths\":[\".playwright-cli/factory-*.png\"],\"max-size-bytes\":104857600,\"max-uploads\":1,\"retention-days\":\"${{ vars.GH_AW_DEFAULT_ARTIFACT_RETENTION_DAYS || '7' }}\"}}"
-          GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || (github.event_name != 'schedule' && inputs.publish != true) }}
+          GH_AW_SAFE_OUTPUTS_STAGED: ${{ inputs.mode == 'verify-roles' || inputs.mode == 'review' || inputs.mode == 'design-preview' || inputs.mode == 'reporter' || inputs.mode == 'supervised' || inputs.mode == 'maintenance' || (github.event_name != 'schedule' && inputs.publish != true) }}
           GH_AW_GITHUB_TOKEN_SOURCE: ${{ secrets.GH_AW_GITHUB_TOKEN != '' && 'pat' || 'github_actions' }}
         with:
           github-token: ${{ secrets.GH_AW_GITHUB_TOKEN || secrets.GITHUB_TOKEN }}

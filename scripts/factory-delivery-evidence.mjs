@@ -6,7 +6,7 @@ import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { compactLimits, inspectFactoryPatch, inspectReporterPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -148,6 +148,21 @@ async function finalReview(root, pinned = false) {
     if (result.role === "factory-reviewer") last = result;
   }
   return last;
+}
+
+// A maintenance suggestion is never a product checkpoint or a publication grant.
+export async function stageMaintenance({ root, workRoot, base, source, destination, key, checkout = process.cwd() }) {
+  const review = await finalReview(root);
+  if (await terminalOutcome(root) !== "noop") throw new Error("Incomplete maintenance investigation.");
+  if (!review && !gitText(checkout, "status", "--porcelain")) return null;
+  if (review?.verdict !== "APPROVE") throw new Error("No independent maintenance approval.");
+  const { digest } = review;
+  const file = path.join(workRoot, `review-${digest}.patch`);
+  const patch = inspectMaintenancePatch({ repository: checkout, base, file, digest });
+  await attestReview(root, patch, false, false);
+  await saveCheckpoint(destination, file, { version: 1, source, base, digest, key, tree: patch.tree,
+    verdict: "APPROVE", frozen: frozenFiles(checkout, patch), pending: false, supervised: true });
+  return `factory-maintenance-${digest}`;
 }
 
 // A separately scoped proposal, never an automatic validation or safe-output PR.

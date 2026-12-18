@@ -3,7 +3,7 @@ name: Refresh factory dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio", "Deploy Portfolio"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio", "Deploy Portfolio", "Check factory maintenance"]
     types: [requested, in_progress, completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
@@ -31,10 +31,13 @@ jobs:
        github.event.label.name == 'software-factory')
     runs-on: ubuntu-24.04
     timeout-minutes: 10
+    outputs:
+      probe: ${{ steps.publish.outputs.probe }}
     env:
       GH_TOKEN: ${{ github.token }}
       FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
       FACTORY_AUTO_MERGE: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && 'true' || 'false' }}
+      UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' && 'true' || 'false' }}
     steps:
       # Never execute a workflow_run's head revision or any downloaded agent code.
       - uses: actions/checkout@v4
@@ -50,6 +53,7 @@ jobs:
         run: |
           node scripts/factory-projects.mjs collect "$RUNNER_TEMP/factory-usage"
       - name: Publish only sanitized metrics on the data branch
+        id: publish
         uses: actions/github-script@v7
         with:
           script: |
@@ -78,13 +82,11 @@ jobs:
                 ({ number, outcome: replacement ? 'resolved' : outcome, replacement }))
             };
             portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes);
-            portfolio.runs = portfolio.runs.slice(0, 100);
             const reticle = snapshot.projects.find(project => project.id === 'reticle');
             if (reticle.policy.recurring) {
               const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);
               reticle.workOrder = await reticleSnapshot(github);
             }
-            const content = `${JSON.stringify(snapshot, null, 2)}\n`;
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;
@@ -92,6 +94,15 @@ jobs:
               existing = (await github.rest.repos.getContent({ ...context.repo, path: 'status.json', ref: branch })).data;
             } catch (error) {
               if (error.status !== 404) throw error;
+            }
+            const previous = existing && JSON.parse(Buffer.from(existing.content, 'base64')).maintenance;
+            const { maintenanceReport } = await import(`${root}/scripts/factory-maintenance.mjs`);
+            snapshot.maintenance = await maintenanceReport(github, snapshot, previous,
+              process.env.UPKEEP === 'true' && portfolio.policy.autoMerge, context.runId);
+            if (snapshot.maintenance.rooms.some(room => room.probe === context.runId)) core.setOutput('probe', 'true');
+            portfolio.runs = portfolio.runs.slice(0, 100);
+            const content = `${JSON.stringify(snapshot, null, 2)}\n`;
+            if (!existing) {
               let branchExists = true;
               try {
                 await github.rest.git.getRef({ ...context.repo, ref: `heads/${branch}` });
@@ -122,3 +133,21 @@ jobs:
               core.info('Data branch advanced without changing the snapshot. Retrying the same conditional write once.');
               await publish();
             }
+
+  diagnose:
+    needs: snapshot
+    if: needs.snapshot.outputs.probe == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Probe factory controllers and adapters with synthetic inputs
+        run: node --test scripts/test/factory-*.test.mjs

@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compactLimits, focusedCheck, inspectReturnPatch, portfolioLimits, reporterRole, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, focusedCheck, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
 const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
@@ -59,7 +59,7 @@ function withState(repository, workRoot, operation) {
 }
 
 export function initializeWorkspaces(repository, workRoot, project = "portfolio") {
-  if (!["portfolio", "reticle", "reporter"].includes(project)) throw new Error("Unsupported workspace project.");
+  if (!["portfolio", "reticle", "reporter", "maintenance"].includes(project)) throw new Error("Unsupported workspace project.");
   const root = realpathSync(repository);
   const workspaceRoot = realpathSync(workRoot);
   const relative = path.relative(root, workspaceRoot);
@@ -117,6 +117,8 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
         if (reticleRole(file) !== role) throw new Error(`Outside Reticle ${role} scope: ${file}`);
       } else if (state.project === "reporter") {
         if (reporterRole(file) !== role) throw new Error(`Outside reporter ${role} scope: ${file}`);
+      } else if (state.project === "maintenance") {
+        if (maintenanceRole(file) !== role) throw new Error(`Outside maintenance ${role} scope: ${file}`);
       } else if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
         throw new Error(`Builders may own only non-generated source files: ${file}`);
       }

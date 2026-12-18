@@ -116,6 +116,70 @@ context duplication and integration also cost time and credits.
 The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
 not an unreviewed private agent diary.
 
+### Factory maintenance
+
+Open **Factory maintenance** below the rooms on the [dashboard](https://agarwal-labs.com/factory).
+The [monitor](../scripts/factory-maintenance.mjs) runs on the existing
+snapshot refresh, including every heartbeat, without a model call. It
+reports the last observation, when the state was first seen, the evidence
+run, time spent on no-change investigations, and work saved before review.
+It keeps up to 12 recent stop transitions within seven days on `factory-status`.
+Elapsed times are observations, not exact incident start times. A new job
+is not proof of a fix. Older snapshots still work. A stale snapshot cannot
+authorize a dispatch or show a verified health assessment.
+
+Set `SOFTWARE_FACTORY_MAINTENANCE=true` alongside recurring AI and automatic
+delivery to enable intervention. Turn it off to leave monitoring in place
+without new diagnostic jobs, discovery cooldowns or paid maintenance. No
+new token or runner is required. The dashboard never dispatches AI.
+
+- **Observe.** Running and queued work, checks, reviews, holds, budget waits,
+  the paused SDK pilot and missing Reticle assignment are not idle failures.
+  The research check uses only the separate two-field report with its eight-minute
+  expiry. It never contacts the local machine or changes the enrollment.
+  Unverified, missing or expired evidence cannot authorize work on another project.
+- **Diagnose.** A new unexpected episode (missing usage, failed setup,
+  unreviewed work, failed checks, a long gap, an unverified adapter or
+  a missing local report) runs the trusted factory script tests with synthetic
+  inputs in a read-only job. Repeated observations link to the same check.
+  Use the room's existing controller for the next authorized step; a
+  failed fork build, stale signal or human decision is not an invitation to
+  retry a fork push, restart a GPU, or edit an external repository.
+- **Recover safely.** Retry an npm install once only on `ECONNRESET`,
+  `ETIMEDOUT` or `EAI_AGAIN`, before inference. The Portfolio controller
+  can retry a 502/503/504 metadata GET once, never a write. No test reruns
+  or blanket workflow retries. After three consecutive paid no-change
+  discoveries, defer discovery for two hours from the last completion;
+  verified repairs and approved orders still take priority.
+- **Investigate and build.** With an empty Portfolio queue, the heartbeat
+  can replace one discovery with a staged GitHub Copilot CLI investigation.
+  Recheck up to 12 ordinary automatic main runs from the last 24 hours.
+  Prioritize a verified interruption before review after 30 Copilot minutes,
+  two failed installs, two runs with at least 35 Copilot minutes each, or
+  three consecutive no-change results, in that order. Pass cause, run IDs
+  and timing, not transcripts or the unreviewed product patch. The serialized
+  queue verifies this evidence again. One assignment per 24 hours, at most
+  once per cause in seven days; maintenance cannot trigger itself. Use the
+  usual hourly slot, primary team, full reservation, shared ledger and
+  limits. No separate spending pool. Subsequent discovery briefs include
+  the empty-run streak and interrupted review count to help reserve time.
+- **Evaluate, then supervise.** `mode=maintenance` is bot-only and cannot
+  publish. It runs Node checks instead of installing or testing the website.
+  An isolated builder may propose changes only to `factory-cycle.mjs`,
+  `factory-flow.mjs` or `factory-maintenance.mjs` in `scripts/`. A separate
+  author supplies new `scripts/test/factory-maintenance-*.test.mjs` files.
+  The trusted post-step verifies the roles and independent review of the
+  exact patch (six files / 64 KiB). A no-op is legitimate. An approved
+  `factory-maintenance-<sha256>` proposal is retained for seven days.
+  [Independent checks](../.github/workflows/factory-maintenance-checks.yml)
+  recheck the source, frozen blobs, digest and current base. An isolated
+  runner must observe real assertion failures per file on unfixed code,
+  then green on the candidate and the full script suite. Missing evidence,
+  a changed base or a failed check requires inspection. Even a passing
+  proposal needs a separate maintainer PR and normal review and CI.
+  Verify the next affected run after deployment. No automated rewrite of
+  the controller, its permission boundaries, budgets or workflows.
+
 ### Portfolio work orders
 
 Finish first. Each heartbeat reconciles CI, review and delivery regardless of
@@ -569,11 +633,14 @@ Zero usage without an artifact requires trusted job metadata proving that every
 job in the first attempt was skipped; cancellation or missing data alone is not
 proof of zero cost.
 
-The pinned CLI's headline `aic` total covers the agent, not detection. This was
-verified against both phases' per-response records. The dashboard's combined
-estimate is therefore deliberately more conservative than that headline; do
-not add model totals to it again. The native daily guard should not be mistaken
-for this combined, last-activity-based manual-admission check.
+The pinned CLI's headline `aic` normally covers the agent, not detection.
+If dependency installation failed **before** Copilot started, it can instead
+report the detection total. Count that amount once, as detection only, when
+first-attempt automatic main metadata, matching job IDs and revisions,
+successful queue, failed install, skipped CLI step, successful detection and
+the detection-only records agree exactly with the headline. All other missing
+or conflicting coverage stays unknown. Do not add model totals to the combined
+estimate again. The native daily guard is not the manual-admission check.
 
 Observed model costs use per-response proxy records, not cumulative counters,
 configured profiles, guessed token prices, or agent self-reports. They are

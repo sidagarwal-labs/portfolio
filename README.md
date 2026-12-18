@@ -21,6 +21,8 @@ Isolated builders, independent test authors and reviewers must show the measurab
 
 The controller also revisits Ready PRs every 15 minutes. It requests missing review, surfaces [GitHub workflow approval](docs/software-factory.md#github-approval-and-review-requests) and resumes automatically once both gates pass. If `main` moved, it retests the current merge and requires a byte-identical reviewed patch.
 
+[Factory maintenance](docs/software-factory.md#factory-maintenance) checks each room on the existing heartbeat. It distinguishes deliberate waits from stalls, tracks lost time and no-change spend, and can use an otherwise idle discovery slot to investigate the automation, build a bounded fix and test it independently. It cannot merge its own changes, restart local research or claim upstream work.
+
 [Reticle](docs/factory-projects/reticle.md) is the active open-source project. The factory checks for maintainer assignment about every 15 minutes, then uses the ticket and comments to guide one bounded repair. After independent checks and [personal DCO sign-off](docs/factory-projects/reticle.md#personal-sign-off-and-fork-publication), a separate publisher can commit and push to a **new branch on the owned fork only**. No upstream comments, PRs or merges. The [MCP TypeScript SDK pilot](docs/factory-projects/mcp-typescript-sdk.md) is paused; its history stays on the [dashboard](https://agarwal-labs.com/factory).
 
 [LLM research](docs/factory-projects/looped-compute-budget.md) is a separate local GPU work order. Eligibility is not activity: only a fresh worker phase and timestamp light up the workstation. No hosted inference, GPU runner or Portfolio repair is dispatched by this order.
