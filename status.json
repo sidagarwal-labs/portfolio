@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T14:02:49.349Z",
+  "generatedAt": "2026-12-18T14:04:36.847Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -51,16 +51,16 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-18T13:59:40Z",
-      "updatedAt": "2026-12-18T14:00:27Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-18T14:01:45Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155186869101,
@@ -4486,16 +4486,16 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-18T13:59:40Z",
-          "updatedAt": "2026-12-18T14:00:27Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-18T14:01:45Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155186869101,
@@ -8963,8 +8963,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50310380507,
-          "stage": "working"
+          "runId": 50283416783,
+          "stage": "investigate"
         }
       }
     },
@@ -9016,7 +9016,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T14:03:04.573Z",
+        "checkedAt": "2026-12-18T14:04:50.895Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
