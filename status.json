@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T00:51:07.437Z",
+  "generatedAt": "2026-12-18T00:58:08.919Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -49,9 +49,10 @@
     {
       "id": 50195131659,
       "attempt": 1,
+      "noChange": true,
       "event": "schedule",
       "createdAt": "2026-12-18T00:44:58Z",
-      "updatedAt": "2026-12-18T00:46:47Z",
+      "updatedAt": "2026-12-18T00:56:44Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -79,10 +80,17 @@
         {
           "id": 154803015263,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 154807990737,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -3643,9 +3651,10 @@
         {
           "id": 50195131659,
           "attempt": 1,
+          "noChange": true,
           "event": "schedule",
           "createdAt": "2026-12-18T00:44:58Z",
-          "updatedAt": "2026-12-18T00:46:47Z",
+          "updatedAt": "2026-12-18T00:56:44Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3673,10 +3682,17 @@
             {
               "id": 154803015263,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 154807990737,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
@@ -7329,7 +7345,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T00:51:21.974Z",
+        "checkedAt": "2026-12-18T00:58:23.991Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
