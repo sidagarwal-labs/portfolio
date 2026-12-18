@@ -173,7 +173,12 @@ new token or runner is required. The dashboard never dispatches AI.
   `factory-flow.mjs` or `factory-maintenance.mjs` in `scripts/`. A separate
   author supplies new `scripts/test/factory-maintenance-*.test.mjs` files.
   The trusted post-step verifies the roles and independent review of the
-  exact patch (six files / 64 KiB). A no-op is legitimate. An approved
+  exact patch (six files / 64 KiB). For maintenance only, a `REVISE`
+  requesting more coverage can be addressed by a fresh independent author
+  followed by a new reviewer. Both review inputs must be retained, the only
+  difference must be added tests, and every original source and test blob
+  must match. Source changes still need a builder; product approvals are
+  unchanged. A no-op is legitimate. An approved
   `factory-maintenance-<sha256>` proposal is retained for seven days.
   [Independent checks](../.github/workflows/factory-maintenance-checks.yml)
   recheck the source, frozen blobs, digest and current base. An isolated

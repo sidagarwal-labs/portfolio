@@ -45,7 +45,7 @@ async function observation(github, run) {
   // The CLI may itself fail (timeout or non-zero exit) while post-steps still preserve the candidate.
   const failedCli = agent.conclusion === "failure" && cli[0].conclusion === "failure";
   if (!failedCli && (agent.conclusion !== "success" || cli[0].conclusion !== "success")) return null;
-  const duration = minutes(cli[0].started_at, cli[0].completed_at);
+  const duration = Math.floor((Date.parse(cli[0].completed_at) - Date.parse(cli[0].started_at)) / 60_000);
   if (!Number.isFinite(duration) || duration < 0) return null;
   const incomplete = finishedJob(jobs, "conclusion", run.head_sha, "failure");
   const handoff = run.conclusion === "failure" && duration >= 30 && passed(incomplete, "Record incomplete") &&

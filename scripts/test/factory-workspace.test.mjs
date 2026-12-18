@@ -569,6 +569,59 @@ test("maintenance is isolated from products and permissions; only a reviewed pat
   assert.notEqual(check().status, 0, "already green source is not a valid baseline");
 });
 
+test("a maintenance reviewer may accept additional independent coverage, never changed source or rewritten tests without a builder", async (t) => {
+  const f = fixture(t, "maintenance");
+  const base = f.git("rev-parse", "HEAD").trim();
+  const script = "scripts/factory-flow.mjs";
+  const spec = "scripts/test/factory-maintenance-a.test.mjs";
+  const extra = "scripts/test/factory-maintenance-b.test.mjs";
+  const write = (id, role, file, text) => {
+    const writer = f.prepare(id, role, [file]);
+    f.write(writer.directory, file, text);
+    f.integrate(id);
+  };
+  write("author", "test-author", spec, "// regression\n");
+  write("worker", "builder", script, "export const state = 'held';\n");
+  const initial = createReviewPatch(f.repository, f.workRoot).patchDigest;
+  write("boundary", "test-author", extra, "// regression boundary\n");
+  const amended = createReviewPatch(f.repository, f.workRoot).patchDigest;
+  const stage = (digest, withAuthor = true) => {
+    const events = [];
+    const result = (role, content) => {
+      const agentId = `worker-${events.length}`;
+      const data = { agentName: `factory-${role}`, toolCallId: agentId };
+      events.push({ type: "subagent.started", data, agentId });
+      if (content) events.push({ type: "assistant.message", agentId, data: { content } });
+      events.push({ type: "subagent.completed", data, agentId });
+    };
+    result("test-author");
+    result("builder");
+    result("reviewer", `FACTORY_REVIEW REVISE ${initial}`);
+    if (withAuthor) result("test-author");
+    result("reviewer", `FACTORY_REVIEW APPROVE ${digest}`);
+    const data = { toolName: "safeoutputs-noop", toolCallId: "end", success: true };
+    events.push({ type: "tool.execution_start", data }, { type: "tool.execution_complete", data }, { type: "session.shutdown" });
+    f.write(f.workRoot, "sandbox/agent/logs/copilot-session-state/run/events.jsonl", events.map((e) => JSON.stringify(e)).join("\n"));
+    return stageMaintenance({ root: f.workRoot, workRoot: f.workRoot, source: 101, base,
+      checkout: f.repository, key: "handoff-99", destination: path.join(f.workRoot, digest) });
+  };
+  await assert.rejects(stage(initial), /blocked/);
+  await assert.rejects(stage(amended, false), /Incomplete/);
+  assert.equal(await stage(amended), `factory-maintenance-${amended}`);
+  const tamper = (file) => {
+    f.write(f.repository, file, "// changed\n");
+    f.git("add", file);
+    const patch = f.git("diff", "--binary", "--full-index", "--no-renames", base, "--");
+    const digest = createHash("sha256").update(patch).digest("hex");
+    f.write(f.workRoot, `review-${digest}.patch`, patch);
+    return stage(digest);
+  };
+  await assert.rejects(tamper(spec), /Incomplete/);
+  f.write(f.repository, spec, "// regression\n");
+  f.git("add", spec);
+  await assert.rejects(tamper(script), /Incomplete/);
+});
+
 test("a reporter team can stage its exact reviewed proposal, never publish it or modify other automation", async (t) => {
   const f = fixture(t, "reporter");
   const base = f.git("rev-parse", "HEAD").trim();
