@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T23:54:00.779Z",
+  "generatedAt": "2026-12-18T23:57:55.168Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,12 +40,53 @@
   },
   "budget": {
     "knownCredits": 4967.7675,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50413766695,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-18T23:52:58Z",
+      "updatedAt": "2026-12-18T23:54:52Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 155546467910,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155546714658,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155547259781,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Install Playwright browsers"
+          ]
+        }
+      ]
+    },
     {
       "id": 50405345087,
       "attempt": 1,
@@ -4960,12 +5001,53 @@
       },
       "budget": {
         "knownCredits": 4967.7675,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50413766695,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-18T23:52:58Z",
+          "updatedAt": "2026-12-18T23:54:52Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 155546467910,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155546714658,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155547259781,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Install Playwright browsers"
+              ]
+            }
+          ]
+        },
         {
           "id": 50405345087,
           "attempt": 1,
@@ -9933,8 +10015,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50395865162,
-          "stage": "no-op"
+          "runId": 50413766695,
+          "stage": "working"
         }
       }
     },
@@ -9986,7 +10068,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T23:54:15.334Z",
+        "checkedAt": "2026-12-18T23:58:10.132Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10131,8 +10213,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "watching",
-        "since": "2026-12-18T22:57:12.154Z"
+        "state": "active",
+        "runId": 50413766695,
+        "since": "2026-12-18T23:58:14.530Z"
       },
       {
         "id": "reticle",
