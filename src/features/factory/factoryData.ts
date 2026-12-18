@@ -159,6 +159,7 @@ export type MaintenanceReport = {
     source: number;
     kind: typeof maintenanceKinds[number];
     state: typeof evaluationStates[number];
+    notStarted?: boolean;
     check?: number;
   }[];
 };
@@ -347,6 +348,7 @@ function isMaintenance(value: unknown, projects: FactoryProjectSnapshot[], local
     (value.slowest === undefined || (record(value.slowest) && id(value.slowest.runId) && count(value.slowest.minutes))) &&
     Array.isArray(value.attempts) && value.attempts.length <= 7 && value.attempts.every((entry: unknown) =>
       record(entry) && id(entry.runId) && id(entry.source) && maintenanceKinds.some((kind) => kind === entry.kind) &&
+      (entry.notStarted === undefined || (entry.notStarted === true && entry.state === "stopped" && entry.check === undefined)) &&
       evaluationStates.some((state) => state === entry.state) && (entry.check === undefined
         ? entry.state !== "checking" && entry.state !== "sign-off" : id(entry.check)));
 }
