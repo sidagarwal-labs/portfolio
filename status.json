@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T00:03:27.205Z",
+  "generatedAt": "2026-12-18T00:05:29.823Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6956,18 +6956,19 @@
           "jobs": []
         }
       ],
-      "repair": {
-        "reason": "revise",
-        "evaluation": 50095075585,
-        "round": 2,
-        "state": "stopped",
-        "attempt": 50117408873
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 218,
+            "outcome": "merged"
+          },
+          {
+            "number": 208,
+            "outcome": "resolved"
+          },
           {
             "number": 216,
             "outcome": "declined"
@@ -7007,31 +7008,20 @@
           {
             "number": 200,
             "outcome": "merged"
-          },
-          {
-            "number": 204,
-            "outcome": "merged"
-          },
-          {
-            "number": 199,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 218,
-            "stage": "sign-off",
-            "runId": 50186426341
+            "stage": "deployed",
+            "deployment": 50188932695,
+            "claimMinutes": null,
+            "deliveryMinutes": 224,
+            "credits": null
           },
-          {
-            "number": 208,
-            "stage": "inspect",
-            "runId": 50117408873
-          }
-        ],
-        "changes": [
           {
             "number": 211,
             "stage": "deployed",
@@ -7061,14 +7051,6 @@
           {
             "number": 200,
             "stage": "unconfirmed"
-          },
-          {
-            "number": 204,
-            "stage": "deployed",
-            "deployment": 49855863450,
-            "claimMinutes": null,
-            "deliveryMinutes": 26,
-            "credits": null
           }
         ],
         "checkpoints": [],
@@ -7127,7 +7109,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T00:03:47.250Z",
+        "checkedAt": "2026-12-18T00:05:45.464Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
