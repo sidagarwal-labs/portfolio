@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T11:08:40.420Z",
+  "generatedAt": "2026-12-18T11:14:00.320Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,13 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 222,
-      "title": "[factory] Report blocked storage on the welcome note before the first edit",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 50271110418,
@@ -4358,13 +4352,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 222,
-          "title": "[factory] Report blocked storage on the welcome note before the first edit",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 50271110418,
@@ -8616,21 +8604,15 @@
           "jobs": []
         }
       ],
-      "delivery": {
-        "number": 222,
-        "state": "validating",
-        "runId": 50280945247,
-        "check": {
-          "id": 50280945247,
-          "status": "in_progress",
-          "createdAt": "2026-12-18T10:57:51Z"
-        }
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 222,
+            "outcome": "merged"
+          },
           {
             "number": 218,
             "outcome": "merged"
@@ -8674,22 +8656,21 @@
           {
             "number": 194,
             "outcome": "resolved"
-          },
-          {
-            "number": 200,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 222,
-            "runId": 50276082826,
-            "stage": "review"
-          }
-        ],
-        "changes": [
+            "stage": "deployed",
+            "deployment": 50283235682,
+            "claimMinutes": null,
+            "deliveryMinutes": 76,
+            "credits": 399.24,
+            "source": 50271110418
+          },
           {
             "number": 218,
             "stage": "deployed",
@@ -8723,17 +8704,13 @@
             "claimMinutes": null,
             "deliveryMinutes": 14,
             "credits": null
-          },
-          {
-            "number": 200,
-            "stage": "unconfirmed"
           }
         ],
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
           "runId": 50271110418,
-          "stage": "idle"
+          "stage": "deployed"
         }
       }
     },
@@ -8785,7 +8762,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T11:08:59.220Z",
+        "checkedAt": "2026-12-18T11:14:13.648Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
