@@ -42,15 +42,20 @@ async function observation(github, run) {
       agent.steps.some((s) => s.name === "Install locked dependencies" && s.conclusion === "failure")) {
     return { id: run.id, setup: true };
   }
-  if (agent.conclusion !== "success" || cli[0].conclusion !== "success") return null;
+  // The CLI may itself fail (timeout or non-zero exit) while post-steps still preserve the candidate.
+  const failedCli = agent.conclusion === "failure" && cli[0].conclusion === "failure";
+  if (!failedCli && (agent.conclusion !== "success" || cli[0].conclusion !== "success")) return null;
   const duration = minutes(cli[0].started_at, cli[0].completed_at);
   if (!Number.isFinite(duration) || duration < 0) return null;
   const incomplete = finishedJob(jobs, "conclusion", run.head_sha, "failure");
+  const handoff = run.conclusion === "failure" && duration >= 30 && passed(incomplete, "Record incomplete") &&
+    passed(agent, "Preserve unreviewed candidate");
+  // A failed CLI run is evidence only as a handoff; otherwise it stays out of slow and no-change streaks.
+  if (failedCli && !handoff) return null;
   return {
     id: run.id, minutes: duration, finished: run.updated_at,
     noChange: run.conclusion === "success" && passed(agent, "Record explicit no-op"),
-    handoff: run.conclusion === "failure" && duration >= 30 && passed(incomplete, "Record incomplete") &&
-      passed(agent, "Preserve unreviewed candidate")
+    handoff
   };
 }
 
