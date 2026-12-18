@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T21:06:51.336Z",
+  "generatedAt": "2026-12-18T21:22:05.905Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,13 +39,76 @@
     ]
   },
   "budget": {
-    "knownCredits": 6327.52296,
-    "complete": true,
-    "state": "below-limit",
+    "knownCredits": 5628.19162,
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50388322827,
+      "attempt": 1,
+      "noChange": true,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-18T21:05:57Z",
+      "updatedAt": "2026-12-18T21:20:45Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 155459230528,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155459513504,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155460273593,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155466771196,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155467741780,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155467940933,
+          "name": "conclusion",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Generate usage activity summary and unified session"
+          ]
+        }
+      ]
+    },
     {
       "id": 50372814035,
       "attempt": 1,
@@ -4679,13 +4742,76 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 6327.52296,
-        "complete": true,
-        "state": "below-limit",
+        "knownCredits": 5628.19162,
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50388322827,
+          "attempt": 1,
+          "noChange": true,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-18T21:05:57Z",
+          "updatedAt": "2026-12-18T21:20:45Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 155459230528,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155459513504,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155460273593,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155466771196,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155467741780,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155467940933,
+              "name": "conclusion",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Generate usage activity summary and unified session"
+              ]
+            }
+          ]
+        },
         {
           "id": 50372814035,
           "attempt": 1,
@@ -9270,7 +9396,7 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "loading and error states",
+        "focus": "storage and reload",
         "intent": "improve",
         "outcomes": [
           {
@@ -9373,8 +9499,8 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50372814035,
-          "stage": "investigate"
+          "runId": 50388322827,
+          "stage": "working"
         }
       }
     },
@@ -9426,7 +9552,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T21:07:05.093Z",
+        "checkedAt": "2026-12-18T21:22:19.089Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -9571,10 +9697,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "check-failed",
-        "runId": 50372814035,
-        "since": "2026-12-18T20:06:08.848Z",
-        "probe": 50377929689
+        "state": "active",
+        "runId": 50388322827,
+        "since": "2026-12-18T21:22:24.072Z"
       },
       {
         "id": "reticle",
@@ -9593,6 +9718,15 @@
       }
     ],
     "lessons": [
+      {
+        "id": "portfolio",
+        "state": "check-failed",
+        "since": "2026-12-18T20:06:08.848Z",
+        "until": "2026-12-18T21:22:24.072Z",
+        "next": "active",
+        "runId": 50372814035,
+        "probe": 50377929689
+      },
       {
         "id": "portfolio",
         "state": "setup",
