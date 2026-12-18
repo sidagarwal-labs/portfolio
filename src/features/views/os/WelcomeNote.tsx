@@ -55,10 +55,10 @@ function writeNoteSize(size: NoteSize) {
 
 function readNote() {
   try {
-    return localStorage.getItem(noteKey)?.slice(0, maxLength) ?? defaultNote;
+    return { text: localStorage.getItem(noteKey)?.slice(0, maxLength) ?? defaultNote, saved: true };
   } catch (error) {
     console.warn("The welcome note could not be read.", error);
-    return defaultNote;
+    return { text: defaultNote, saved: false };
   }
 }
 
@@ -75,15 +75,13 @@ function writeNote(text: string) {
 }
 
 export function useWelcomeNote(desk: DeskSize) {
-  const [text, setText] = useState(readNote);
-  const [saved, setSaved] = useState(true);
+  const [{ text, saved }, setNote] = useState(readNote);
   const [preferred, setPreferred] = useState(readNoteSize);
   const [preview, previewSize] = useState<NoteSize | null>(null);
   /* A smaller viewport only clamps the display, never the visitor's preferred size. */
   const size = useMemo(() => clampNoteSize(preview ?? preferred.size, desk), [preview, preferred.size, desk]);
   const change = useCallback((next: string) => {
-    setText(next);
-    setSaved(writeNote(next));
+    setNote({ text: next, saved: writeNote(next) });
   }, []);
   const resize = useCallback((next: NoteSize) => {
     setPreferred({ size: next, saved: writeNoteSize(next) });
@@ -91,8 +89,7 @@ export function useWelcomeNote(desk: DeskSize) {
   }, []);
   /* Reset all has already cleared the stored copy along with the other Lab OS keys. */
   const restore = useCallback((cleared: boolean) => {
-    setText(defaultNote);
-    setSaved(cleared);
+    setNote({ text: defaultNote, saved: cleared });
     setPreferred({ size: defaultSize, saved: cleared });
     previewSize(null);
   }, []);
