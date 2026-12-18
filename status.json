@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T18:56:05.218Z",
+  "generatedAt": "2026-12-18T18:58:56.267Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 6483.17283,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [],
@@ -109,16 +109,17 @@
     {
       "id": 50283416783,
       "attempt": 1,
+      "setupOnly": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T11:13:02Z",
       "updatedAt": "2026-12-18T11:17:03Z",
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 56.39504,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 56.39504,
       "knownCredits": 56.39504,
-      "credits": null,
+      "credits": 56.39504,
       "models": [
         {
           "model": "claude-opus-5.5",
@@ -127,7 +128,7 @@
           "credits": 56.39504
         }
       ],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155095164634,
@@ -815,6 +816,7 @@
     {
       "id": 50206631705,
       "attempt": 1,
+      "unreviewed": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T02:06:13Z",
       "updatedAt": "2026-12-18T02:50:18Z",
@@ -4475,8 +4477,8 @@
       },
       "budget": {
         "knownCredits": 6483.17283,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -4544,16 +4546,17 @@
         {
           "id": 50283416783,
           "attempt": 1,
+          "setupOnly": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T11:13:02Z",
           "updatedAt": "2026-12-18T11:17:03Z",
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 56.39504,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 56.39504,
           "knownCredits": 56.39504,
-          "credits": null,
+          "credits": 56.39504,
           "models": [
             {
               "model": "claude-opus-5.5",
@@ -4562,7 +4565,7 @@
               "credits": 56.39504
             }
           ],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155095164634,
@@ -5250,6 +5253,7 @@
         {
           "id": 50206631705,
           "attempt": 1,
+          "unreviewed": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T02:06:13Z",
           "updatedAt": "2026-12-18T02:50:18Z",
@@ -9016,7 +9020,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T18:56:21.078Z",
+        "checkedAt": "2026-12-18T18:59:11.744Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -9155,5 +9159,46 @@
         }
       ]
     }
-  ]
+  ],
+  "maintenance": {
+    "enabled": true,
+    "rooms": [
+      {
+        "id": "portfolio",
+        "state": "setup",
+        "runId": 50283416783,
+        "since": "2026-12-18T18:59:16.694Z",
+        "probe": 50366053591
+      },
+      {
+        "id": "reticle",
+        "state": "assignment",
+        "since": "2026-12-18T18:59:16.694Z"
+      },
+      {
+        "id": "mcp-typescript-sdk",
+        "state": "paused",
+        "since": "2026-12-18T18:59:16.694Z"
+      },
+      {
+        "id": "looped-compute-budget",
+        "state": "local",
+        "since": "2026-12-18T18:59:16.694Z"
+      }
+    ],
+    "lessons": [],
+    "unreviewed": [
+      50206631705
+    ],
+    "attempts": [],
+    "slowest": {
+      "runId": 50117408873,
+      "minutes": 49
+    },
+    "noChange": {
+      "count": 15,
+      "minutes": 233,
+      "credits": 4077
+    }
+  }
 }
