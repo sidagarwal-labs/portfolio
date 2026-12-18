@@ -61,6 +61,7 @@ export async function terminalOutcome(root) {
 async function* specialistResults(events, prefix = "factory-") {
   const agents = new Map();
   let shutdown = false;
+  let sequence = 0;
   for await (const { type, data, agentId } of events) {
     if (type === "abort" || type === "subagent.failed") yield { interrupted: true, terminal: type === "abort" };
     if (type === "session.shutdown") shutdown = true;
@@ -68,7 +69,7 @@ async function* specialistResults(events, prefix = "factory-") {
       if (!agentId || agents.has(agentId) || !data.toolCallId) throw new Error("Ambiguous specialist identity.");
       const name = data.agentName;
       const role = name.startsWith(prefix) ? `factory-${name.slice(prefix.length)}` : null;
-      agents.set(agentId, { role, name, call: data.toolCallId });
+      agents.set(agentId, { role, name, call: data.toolCallId, start: ++sequence });
     }
     const agent = agents.get(agentId);
     if (!agent) continue;
@@ -76,15 +77,16 @@ async function* specialistResults(events, prefix = "factory-") {
     if (type !== "subagent.completed") continue;
     if (agent.done || agent.name !== data.agentName || agent.call !== data.toolCallId) throw new Error("Mismatched specialist completion.");
     agent.done = true;
+    const timing = { start: agent.start, end: ++sequence };
     if (agent.role === "factory-reviewer") {
       const verdicts = agent.message?.trim().split(/\r?\n/).filter((line) => line.startsWith("FACTORY_REVIEW ")) ?? [];
       const verdict = /^FACTORY_REVIEW (APPROVE|REVISE|BLOCKED) ([0-9a-f]{64})$/.exec(verdicts[0]);
       if (verdicts.length !== 1 || !verdict || !agent.message.trim().endsWith(verdict[0])) {
         throw new Error("No unambiguous final reviewer verdict.");
       }
-      yield { role: agent.role, verdict: verdict[1], digest: verdict[2], message: agent.message };
+      yield { role: agent.role, verdict: verdict[1], digest: verdict[2], message: agent.message, ...timing };
     } else {
-      yield { role: agent.role, message: agent.message };
+      yield { role: agent.role, message: agent.message, ...timing };
     }
   }
   if ([...agents.values()].some((agent) => !agent.done)) yield { interrupted: true };
@@ -103,19 +105,31 @@ export async function verifyVisitorJourney(events) {
 }
 
 export async function verifySpecialists(events, digest, prefix, requireExplorer = false, recovery = false) {
+  return verifyOrder(events, digest, { prefix, requireExplorer, recovery });
+}
+
+async function verifyOrder(events, digest, { prefix, requireExplorer, recovery, addedTests }) {
   const completed = new Set();
   let approved = false;
+  let revision;
   for await (const result of specialistResults(events, prefix)) {
     if (result.terminal && recovery && approved) continue;
     if (result.interrupted) throw new Error("Interrupted specialist session.");
     completed.add(result.role);
     if (result.role === "factory-builder" || result.role === "factory-test-author") approved = false;
+    if (result.role === "factory-builder") revision = undefined;
+    if (result.role === "factory-test-author" && revision && result.start > revision.end) revision.author = result.end;
     if (result.role !== "factory-reviewer") continue;
     if (result.verdict === "BLOCKED" || (result.digest === digest && result.verdict !== "APPROVE")) {
       throw new Error("Reviewer blocked this revision.");
     }
-    if (result.verdict === "REVISE") completed.delete("factory-builder");
-    approved = result.digest === digest && completed.has("factory-builder") && completed.has("factory-test-author") &&
+    if (result.verdict === "REVISE") {
+      revision = addedTests && completed.has("factory-builder") && completed.has("factory-test-author")
+        ? { digest: result.digest, end: result.end } : undefined;
+      completed.delete("factory-builder");
+    }
+    approved = result.digest === digest && completed.has("factory-test-author") &&
+      (completed.has("factory-builder") || Boolean(revision?.author && result.start > revision.author && addedTests(revision.digest))) &&
       (!requireExplorer || completed.has("factory-explorer"));
   }
   if (!approved) throw new Error("Incomplete independent approval for this exact patch.");
@@ -159,7 +173,15 @@ export async function stageMaintenance({ root, workRoot, base, source, destinati
   const { digest } = review;
   const file = path.join(workRoot, `review-${digest}.patch`);
   const patch = inspectMaintenancePatch({ repository: checkout, base, file, digest });
-  await attestReview(root, patch, false, false);
+  // An isolated author may answer a coverage request without a new builder
+  // only in this staged lane. Compare both canonical trees, never review prose.
+  const addedTests = (prior) => {
+    const previous = inspectMaintenancePatch({ repository: checkout, base, digest: prior,
+      file: path.join(workRoot, `review-${prior}.patch`) });
+    return patch.regressionFiles.length > previous.regressionFiles.length &&
+      !gitText(checkout, "diff", "--name-only", "--no-renames", "--diff-filter=a", previous.tree, patch.tree, "--");
+  };
+  await verifyOrder(await session(root), digest, { addedTests });
   await saveCheckpoint(destination, file, { version: 1, source, base, digest, key, tree: patch.tree,
     verdict: "APPROVE", frozen: frozenFiles(checkout, patch), pending: false, supervised: true });
   return `factory-maintenance-${digest}`;

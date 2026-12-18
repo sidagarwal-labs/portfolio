@@ -169,6 +169,15 @@ test("a costly interrupted review can replace one discovery, never an order, hol
   assert.equal((await maintenancePlan(github, now)).key, undefined, "no recursive maintenance");
 });
 
+test("near-threshold durations cannot round up into a paid investigation", async () => {
+  const { add, github, jobs } = fixture();
+  add(1, 60, "handoff");
+  jobs.get(1)[0].steps[0].started_at = time(91.9);
+  assert.equal((await maintenancePlan(github, now)).key, undefined);
+  jobs.get(1)[0].steps[0].started_at = time(92);
+  assert.equal((await maintenancePlan(github, now)).key, "handoff-1");
+});
+
 test("unproductive discovery backs off, but never for an isolated no-op or a human preview", async () => {
   const { github, add } = fixture();
   add(1, 175, "empty");
