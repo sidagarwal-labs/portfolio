@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T02:18:46.319Z",
+  "generatedAt": "2026-12-19T02:26:00.698Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -10106,8 +10106,8 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "keyboard and focus",
-        "intent": "improve",
+        "focus": "desktop layout",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 222,
@@ -10262,7 +10262,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T02:18:59.961Z",
+        "checkedAt": "2026-12-19T02:26:15.890Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10423,8 +10423,9 @@
       },
       {
         "id": "looped-compute-budget",
-        "state": "local",
-        "since": "2026-12-18T18:59:16.694Z"
+        "state": "signal",
+        "since": "2026-12-19T02:26:20.878Z",
+        "probe": 50431399254
       }
     ],
     "lessons": [
