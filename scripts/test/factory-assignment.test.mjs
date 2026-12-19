@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitAssignment, approved } from "../factory-assignment.mjs";
+import { admitAssignment, approved, verifiedControlFeedback } from "../factory-assignment.mjs";
 import { requireCleanAssessment } from "../factory-assignment-check.mjs";
 import { verifyReassessment } from "../factory-delivery-evidence.mjs";
+import { rejectedInputs, rejection, retrievalInputs, seedReturn, verifyTestRevision } from "../factory-retrieval-return.mjs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const owner = "sidagarwal-labs";
 const repo = { full_name: `${owner}/portfolio` };
-const context = { actor: owner, sha: "a".repeat(40), ref: "refs/heads/main", eventName: "workflow_dispatch", runId: 8 };
+const context = { actor: owner, sha: "a".repeat(40), ref: "refs/heads/main", eventName: "workflow_dispatch", runId: 50526133459 };
 
 function assignment(issue) {
   const { id, pin } = approved[issue];
@@ -43,8 +48,8 @@ function assignment(issue) {
 }
 
 test("owner staging is pinned, single-use and separate from pilot watches and automatic delivery", async () => {
-  const { check, order, run, heads } = assignment("233");
-  assert.deepEqual(await check(), { ...approved[233], number: 233 });
+  const { check, order, run, heads } = assignment("232");
+  assert.deepEqual(await check(), { ...approved[232], number: 232, body: "Discussion, not a command" });
   for (const change of [{ publish: true }, { peer: "1" }, { order: "1" }, { mode: "investigate" }, { assignment: context.sha }]) {
     await assert.rejects(check(change));
   }
@@ -52,7 +57,7 @@ test("owner staging is pinned, single-use and separate from pilot watches and au
     await assert.rejects(check({}, [{ ...run, ...change }]), /fresh/);
   }
   await assert.rejects(check({}, [{ ...run, id: 7 }, run]), /fresh/);
-  heads[owner] = context.sha;
+  heads.github = context.sha;
   await assert.rejects(check(), /revision/);
   order.labels.pop();
   await assert.rejects(check(), /approval/);
@@ -68,6 +73,93 @@ test("a new discussion, an existing PR or incomplete duplicate results stop the 
   await assert.rejects(check(), /discussion/);
   matches.incomplete_results = true;
   await assert.rejects(check(), /competing work/);
+});
+
+test("the exact HF rejection can receive one independent correction without replaying the original order", async (t) => {
+  const { check, run, heads } = assignment("233");
+  await assert.rejects(check(), /retired/);
+  const next = { ...run, display_title: `Factory assignment 233 at ${rejection}` };
+  const failed = { ...run, id: 50526133458, status: "completed", conclusion: "failure" };
+  const change = { assignment: rejection };
+  assert.deepEqual(await check(change, [failed, next]), { ...approved[233], number: 233, correction: rejection });
+  await assert.rejects(check(change, [next]), /original/);
+  await assert.rejects(check(change, [{ ...failed, conclusion: "success" }, next]), /original/);
+  await assert.rejects(check(change, [failed, { ...next, id: 7 }, next]), /fresh/);
+  await assert.rejects(check({ assignment: "a".repeat(64) }, [next]), /pin/);
+  await assert.rejects(assignment("232").check(change), /pin/);
+  heads[owner] = context.sha;
+  await assert.rejects(check(change, [failed, next]), /revision/);
+  assert.throws(() => verifyTestRevision("def test_weighting_direction(example):\nother content"), /Only the rejected/);
+  const root = mkdtempSync(join(tmpdir(), "retrieval-fixture-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, "input.json");
+  writeFileSync(file, JSON.stringify({ builder: "untrusted", "test-author": "untrusted" }));
+  assert.throws(() => seedReturn(root, file), /Wrong prior writer input/);
+});
+
+test("a recorded rejection cannot authenticate failed, missing, ambiguous or cross-writer operations", async (t) => {
+  const root = mkdtempSync(join(tmpdir(), "retrieval-session-"));
+  t.after(() => rm(root, { recursive: true, force: true, maxRetries: 3 }));
+  const session = join(root, "sandbox", "agent", "logs", "copilot-session-state", "run");
+  mkdirSync(session, { recursive: true });
+  const event = (type, agentId, data) => ({ type, agentId, data });
+  const role = (type, id) => event(`subagent.${type}`, id, { agentName: `factory-${id}`, toolCallId: id });
+  const path = "/worktrees/demo/examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py";
+  const create = event("tool.execution_start", "builder", { toolName: "create", toolCallId: "one",
+    arguments: { path, file_text: "repeat repeat" } });
+  const testFile = event("tool.execution_start", "test-author", { toolName: "create", toolCallId: "test",
+    arguments: { path: "/worktrees/tests/tests/sparse_encoder/test_weighted_rrf_example.py", file_text: "synthetic" } });
+  const edit = event("tool.execution_start", "builder", { toolName: "edit", toolCallId: "two",
+    arguments: { path, old_str: "repeat", new_str: "changed" } });
+  const done = (toolCallId, success = true) => event("tool.execution_complete", "builder", { toolCallId, success });
+  const replay = (...operations) => {
+    const events = [role("started", "builder"), role("started", "test-author"), ...operations,
+      role("completed", "builder"), role("completed", "test-author"), role("started", "reviewer"),
+      event("assistant.message", "reviewer", { content: `FACTORY_REVIEW REVISE ${rejection}` }),
+      role("completed", "reviewer"), event("tool.execution_start", null, { toolName: "safeoutputs-report_incomplete", toolCallId: "end" }),
+      event("tool.execution_complete", null, { toolCallId: "end", success: true }), { type: "session.shutdown" }];
+    writeFileSync(join(session, "events.jsonl"), events.map((entry) => JSON.stringify(entry)).join("\n"));
+    return rejectedInputs(root);
+  };
+  await assert.rejects(replay({ ...create, agentId: "test-author" }), /Unexpected retrieval writer/);
+  await assert.rejects(replay(create, done("one", false)), /Unconfirmed/);
+  await assert.rejects(replay(create, { ...done("one"), agentId: "test-author" }), /Unconfirmed/);
+  await assert.rejects(replay(create, done("one"), edit, done("two")), /Ambiguous/);
+  const both = [create, done("one"), testFile, { ...done("test"), agentId: "test-author" }];
+  await assert.rejects(replay(...both, edit, done("unmatched")), /Incomplete/);
+  await assert.rejects(replay(...both), /no longer matches its writer/);
+});
+
+test("retrieval rejects expired or mismatched artifact metadata before download", async () => {
+  const artifact = { id: 17325154802, name: "agent", expired: false, workflow_run: { id: 50526133458 },
+    digest: "sha256:9f7d8cab4ddc85e937642a352c2a90db6aabe387de4c0b810cd20d6f00ffbf7e" };
+  for (const change of [{ id: 1 }, { expired: true }, { name: "usage" }, { workflow_run: { id: 1 } }, { digest: "sha256:other" }]) {
+    const getArtifact = async () => ({ data: { ...artifact, ...change } });
+    await assert.rejects(retrievalInputs({ rest: { actions: { getArtifact } } }, { repo }), /pinned unexpired/);
+  }
+});
+
+test("the supervised control return requires the live exact-head finding and unedited owner verdict", () => {
+  const url = `https://github.com/${repo.full_name}/pull/230`;
+  const note = { url: `${url}#issuecomment-7873901148`, author: { login: owner }, authorAssociation: "OWNER",
+    lastEditedAt: null, body: "## Supervisor verdict: REVISE\nOverlapping control" };
+  const line = { url: `${url}#discussion_r4989710441`, author: { login: "copilot-pull-request-reviewer" },
+    lastEditedAt: null, commit: { oid: approved[230].pin } };
+  const thread = { isResolved: false, isOutdated: false, comments: { totalCount: 1, nodes: [line] } };
+  const pr = { headRefOid: approved[230].pin, isDraft: true, reviewRequests: { totalCount: 0 },
+    comments: { nodes: [note] }, reviewThreads: { totalCount: 1, nodes: [thread] } };
+  assert.equal(verifiedControlFeedback(pr), note.body);
+  for (const [object, field, value] of [
+    [pr, "isDraft", false], [pr, "headRefOid", context.sha], [pr.reviewRequests, "totalCount", 1],
+    [note, "lastEditedAt", "now"], [note.author, "login", "other"], [note, "url", `${url}#other`],
+    [line.commit, "oid", context.sha], [line.author, "login", "other"], [thread, "isResolved", true],
+    [thread, "isOutdated", true], [thread.comments, "totalCount", 2], [pr.reviewThreads, "totalCount", 0]
+  ]) {
+    const original = object[field];
+    object[field] = value;
+    assert.throws(() => verifiedControlFeedback(pr), /review or supervisor/);
+    object[field] = original;
+  }
 });
 
 test("a successful Actions job or prior approval alone never clears a failed detector", async () => {

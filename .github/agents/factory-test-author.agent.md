@@ -18,6 +18,9 @@ For the owner-staged Sentence Transformers assignment only, author one NEW
 workspace instead of a browser spec. This is a new example, not a bug fix.
 Check its observable public contract with independently derived expectations,
 not an import failure. Never inspect a builder or change any existing file.
+For a `correction` of this unaccepted proposal, your own workspace already
+contains the prior test author's new file. Correct only its rejected
+test_weighting_direction body as described in the trusted assignment brief.
 Return the test path, assertions and limits. Independent CPU CI executes it.
 
 Add focused tests only in the assigned NEW files under tests/e2e/. Only in

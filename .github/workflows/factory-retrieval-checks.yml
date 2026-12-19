@@ -66,7 +66,7 @@ jobs:
         run: |
           python examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py
           python -m pytest -q tests/sparse_encoder/test_weighted_rrf_example.py tests/sparse_encoder/test_reciprocal_rank_fusion.py
-          ruff check examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
+          ruff check --no-fix examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
           ruff format --check examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
       - name: Run the full upstream default suite
         if: "!cancelled() && (steps.focused.outcome == 'success' || steps.focused.outcome == 'failure')"

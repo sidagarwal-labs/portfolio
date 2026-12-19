@@ -181,7 +181,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       /^Portfolio maintenance ((?:handoff|setup|slow|no-change)-[1-9]\d*)$/.exec(run.display_title)?.[1];
     const assignment = run.path === `.github/workflows/${workflow}` && run.actor === "sidagarwal-labs" &&
       run.event === "workflow_dispatch" && run.head_branch === "main" &&
-      /^Factory assignment (230|232|233) at [a-f0-9]{40}$/.exec(run.display_title)?.[1];
+      (/^Factory assignment (230|232|233) at [a-f0-9]{40}$/.exec(run.display_title) ??
+        /^Factory assignment (233) at [a-f0-9]{64}$/.exec(run.display_title))?.[1];
     return {
       id: run.id,
       attempt: run.run_attempt,

@@ -286,6 +286,17 @@ and `repair=<PR number>-<head SHA>-<SHA-256 of exact PR body>`. Leave issue,
 order and peer empty. One attempt per head in the seven-day history; a body
 edit does not authorize a duplicate. No parallel or auto-publication lane.
 
+For the [reassessed bot draft #230](https://github.com/sidagarwal-labs/portfolio/pull/230)
+only, the original PR body remains pinned. After the detector hold was
+resolved, an independent GitHub Copilot review found a reproducible second
+click on a restored window control. Use the SHA-256 of the separate
+[owner verdict](https://github.com/sidagarwal-labs/portfolio/pull/230#issuecomment-7873901148)
+in the supervised key. The queue requires that unedited note to be last,
+the sole exact-head review thread to remain open and unchanged, the original
+draft identity and only `software-factory`. A failed review request is not a
+finding. This grants staging only; preserve both original specs and publish
+a reviewed correction as a replacement, not a push to the bot branch.
+
 After integrating a staged correction, an unresolved GitHub app finding on
 the **new head** can go back to the hosted factory on the same PR. Reproduce the
 finding, convert the PR back to draft and pin the updated supervisor brief
@@ -1214,7 +1225,8 @@ and competing changes before authorizing a separate, pinned fork workflow.
 The watches alone cannot start a job. After the manual budget check, an
 owner may explicitly dispatch the existing Portfolio workflow on `main` with
 `mode=assignment`, `publish=false`, `issue` set to the exact Portfolio
-number and `assignment` set to the reviewed 40-character pin. Leave all
+number and `assignment` set to the reviewed pin (for #233, the rejection
+digest below, **not** the checkout SHA). Leave all
 other inputs empty. The same shared reservation and ledger apply. One
 first-attempt dispatch per ticket and pin in seven days; no automatic retries.
 Do not use the parallel lane. Each assignment is a staged preview. The
@@ -1237,6 +1249,21 @@ Do not use the parallel lane. Each assignment is a staged preview. The
   selection on Linux/Python 3.11 CPU. This is not the full multi-OS CI matrix.
   No Hub credential or local research worker is used. Report unavailable
   fixtures, network failures or gated models; never silently skip them.
+
+The [first #233 run](https://github.com/sidagarwal-labs/portfolio/actions/runs/50526133458)
+received an independent REVISE before approval. Its provisional test
+incorrectly required a strict MAP ordering where two scores are equal.
+The original pin is retired. Only the rejected SHA-256
+`5c91fc783c295e6790a5bb37cf44e2f4403646de982ce0d1b8b70296d25357ab`
+can request one correction while the failed run remains in the seven-day
+history. The queue checks the exact original agent artifact and
+review, reconstructs the two files from completed tool operations and
+checks each against its independently verified hash. Each new writer
+starts with only their own file. A new test author may correct only the
+disputed test body; all other bytes stay pinned. Staging and independent
+validation enforce the restriction. The example stays on the original
+fork commit and must receive a new independent digest approval. No
+automatic replay and no change to any existing upstream tests.
 
 Both external tickets must be open owner issues with exactly their two watch
 labels **plus** `factory-pilot-approved` for dispatch. This pauses ordinary

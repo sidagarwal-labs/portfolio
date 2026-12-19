@@ -5,6 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspectFactoryPatch, inspectRetrievalPatch, requireAutomaticScope } from "./factory-quality-gate.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
+import { rejectedRun, rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
 
 const controller = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "portfolio-factory.lock.yml";
@@ -24,12 +25,50 @@ function grant(issue, pin) {
   return approved[issue];
 }
 
-export function requireHeldDraft(pr) {
+function requireOriginalDraft(pr) {
   if (pr.number !== 230 || pr.state !== "open" || pr.locked !== false || !pr.draft || pr.commits !== 1 ||
       pr.user.login !== "github-actions[bot]" || pr.head.sha !== approved[230].pin || pr.base.ref !== "main" ||
       pr.head.repo.full_name !== "sidagarwal-labs/portfolio" || pr.base.repo.full_name !== pr.head.repo.full_name ||
-      pr.labels.length !== 2 || !["agentic-threat-detected", "software-factory"].every((l) => pr.labels.some(({ name }) => name === l)) ||
       sha(pr.body) !== "fdaf689a79e354784a17abf798638e0737afcf93816ad94ec4bd0686ae224a04") throw new Error("Held proposal changed.");
+}
+
+export function requireHeldDraft(pr) {
+  requireOriginalDraft(pr);
+  if (pr.labels.length !== 2 || !["agentic-threat-detected", "software-factory"].every((l) => pr.labels.some(({ name }) => name === l))) {
+    throw new Error("Held proposal changed.");
+  }
+}
+
+// The bot publication must stay immutable. Only its separate owner verdict,
+// not the detector interruption or a failed app request, can request rework.
+export async function controlFeedback(github, pr) {
+  requireOriginalDraft(pr);
+  const { repository: { pullRequest } } = await github.graphql(`query {
+    repository(owner:"sidagarwal-labs", name:"portfolio") {
+      pullRequest(number:230) {
+        headRefOid isDraft reviewRequests(first:1) { totalCount }
+        comments(last:1) { nodes { url author { login } authorAssociation lastEditedAt body } }
+        reviewThreads(first:1) { totalCount nodes {
+          isResolved isOutdated comments(first:1) { totalCount nodes { url author { login } commit { oid } lastEditedAt } }
+        } }
+      }
+    }
+  }`);
+  return verifiedControlFeedback(pullRequest);
+}
+
+export function verifiedControlFeedback(pr) {
+  const url = "https://github.com/sidagarwal-labs/portfolio/pull/230";
+  const [note] = pr.comments.nodes;
+  const [thread] = pr.reviewThreads.nodes;
+  const line = thread?.comments.nodes[0];
+  if (pr.headRefOid !== approved[230].pin || !pr.isDraft || pr.reviewRequests.totalCount !== 0 ||
+      note?.url !== `${url}#issuecomment-7873901148` || note.author?.login !== controller.owner ||
+      note.authorAssociation !== "OWNER" || note.lastEditedAt !== null || pr.reviewThreads.totalCount !== 1 ||
+      thread?.isResolved !== false || thread.isOutdated !== false || thread.comments.totalCount !== 1 ||
+      line?.url !== `${url}#discussion_r4989710441` || line.author?.login !== "copilot-pull-request-reviewer" ||
+      line.commit?.oid !== pr.headRefOid || line.lastEditedAt !== null) throw new Error("Control review or supervisor verdict changed.");
+  return note.body;
 }
 
 async function verifyPublicMain(github, owner, repo, pin, parent) {
@@ -41,8 +80,10 @@ async function verifyPublicMain(github, owner, repo, pin, parent) {
 }
 
 export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {
-  const { id, pin } = grant(issue, assignment);
-  const name = `Factory assignment ${issue} at ${pin}`;
+  const correction = issue === "233" && assignment === rejection;
+  const { id, pin } = grant(issue, correction ? approved[233].pin : assignment);
+  if (id === "sentence-transformers" && !correction) throw new Error("The original retrieval pin is retired.");
+  const name = `Factory assignment ${issue} at ${assignment}`;
   const current = runs.find((run) => run.id === context.runId);
   if (mode !== "assignment" || publish !== false || order || peer || repair || maintenance ||
       context.ref !== "refs/heads/main" || context.actor !== controller.owner || context.eventName !== "workflow_dispatch" ||
@@ -85,8 +126,11 @@ export async function admitAssignment(github, context, { issue, assignment, mode
     }
     return { id, pin, number, body: data.body };
   }
+  if (!runs.some((run) => run.id === rejectedRun && run.id < current.id && run.run_attempt === 1 &&
+      run.status === "completed" && run.conclusion === "failure" && run.actor?.login === controller.owner &&
+      run.display_title === `Factory assignment 233 at ${pin}`)) throw new Error("Missing original retrieval rejection in recent history.");
   await verifyPublicMain(github, controller.owner, id, pin, `${owner}/${id}`);
-  return { id, pin, number };
+  return { id, pin, number, correction: rejection };
 }
 
 export function checkoutRetrieval() {
@@ -120,7 +164,7 @@ function prepare({ number, pin }) {
   appendFileSync(".git/info/exclude", "\n/factory-target/\n");
 }
 
-export async function retainAssignment({ number, pin }, root, work, base, output) {
+export async function retainAssignment({ number, pin, correction }, root, work, base, output) {
   const { id } = grant(number, pin);
   const recheck = id === "recheck";
   const outcome = await terminalOutcome(root);
@@ -141,6 +185,8 @@ export async function retainAssignment({ number, pin }, root, work, base, output
     const digest = sha(patch);
     const checked = inspectRetrievalPatch({ repository: target, base: pin, file, digest });
     if (git(target, "write-tree") !== checked.tree || git(target, "diff", "--name-only")) throw new Error("Review input changed.");
+    if (correction !== rejection) throw new Error("Missing pinned retrieval rejection.");
+    verifyTestRevision(readFileSync(path.join(target, checked.regressionFiles[0]), "utf8"));
     await verifySpecialists(await session(root), digest);
     writeFileSync(path.join(output, "candidate.patch"), patch, { flag: "wx" });
     return `factory-retrieval-${digest}`;

@@ -14,7 +14,7 @@ on:
         options: [investigate, review, design-preview, verify-roles, reporter, supervised, maintenance, assignment]
         default: investigate
       assignment:
-        description: Owner-only staged assignment revision for the selected ticket
+        description: Owner-only staged assignment revision or pinned rejection for the selected ticket
         type: string
         default: ""
       maintenance:
@@ -161,9 +161,16 @@ steps:
     env:
       ASSIGNMENT: ${{ needs.queue.outputs.learning }}
     run: node scripts/factory-assignment.mjs prepare
+  - name: Download the verified return without passing a large patch through an environment variable
+    if: needs.queue.outputs.has_candidate == 'true'
+    uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+    with:
+      name: portfolio-return-input
+      path: ${{ runner.temp }}/portfolio-return-input
   - name: Prepare isolated factory workspaces
     id: factory-workspaces
     env:
+      HAS_INPUT: ${{ needs.queue.outputs.has_candidate }}
       FACTORY_PROJECT: ${{ inputs.mode == 'assignment' && inputs.issue == '233' && 'retrieval' || inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
     run: |
       export FACTORY_WORK_ROOT="$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)"
@@ -172,14 +179,13 @@ steps:
       printf 'PLAYWRIGHT_JSON_OUTPUT_NAME=%s/results.json\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
       printf 'FACTORY_START_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       mkdir "$RUNNER_TEMP/factory-checkpoint"
-      cp scripts/factory-{assignment,dashboard,delivery-evidence,quality-gate}.mjs "$RUNNER_TEMP/factory-checkpoint/"
+      cp scripts/factory-{assignment,dashboard,delivery-evidence,quality-gate,retrieval-return}.mjs "$RUNNER_TEMP/factory-checkpoint/"
+      if [ "$FACTORY_PROJECT" = retrieval ] && [ "$HAS_INPUT" = true ]; then
+        node --input-type=module -e '
+          import { seedReturn } from "./scripts/factory-retrieval-return.mjs";
+          seedReturn(process.env.FACTORY_WORK_ROOT, `${process.env.RUNNER_TEMP}/portfolio-return-input/retrieval.json`);'
+      fi
       npm run --silent factory:workspace -- init
-  - name: Download the verified return without passing a large patch through an environment variable
-    if: needs.queue.outputs.has_candidate == 'true'
-    uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-    with:
-      name: portfolio-return-input
-      path: ${{ runner.temp }}/portfolio-return-input
   - name: Stage the assigned finding or rejected proposal outside the application
     if: inputs.repair != ''
     env:
@@ -475,6 +481,10 @@ jobs:
             if (result.companion) core.setOutput('companion', result.companion);
             if (result.partner) core.setOutput('partner', JSON.stringify(result.partner));
             if (result.assignment) {
+              if (result.assignment.correction) {
+                const { retrievalInputs } = await import(pathToFileURL(resolve('scripts/factory-retrieval-return.mjs')).href);
+                core.setOutput('candidate', await retrievalInputs(github, context));
+              }
               core.setOutput('learning', JSON.stringify(result.assignment));
             } else if (result.maintenance) {
               core.setOutput('learning', JSON.stringify(result.maintenance));
