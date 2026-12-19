@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T21:44:39.998Z",
+  "generatedAt": "2026-12-19T21:46:32.821Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 4232.05146,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 4955.96074,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -62,16 +62,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T20:58:04Z",
-      "updatedAt": "2026-12-19T21:43:09Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-19T21:45:15Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 664.92612,
+      "detectionCredits": 58.98316,
+      "knownCredits": 723.90928,
+      "credits": 723.90928,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 71,
+          "credits": 584.1126800000001
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.98316
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 30,
+          "credits": 80.81344
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155941923594,
@@ -97,11 +116,23 @@
         {
           "id": 155956115469,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155956545377,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155956653136,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
         }
       ]
     },
@@ -5720,9 +5751,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4232.05146,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 4955.96074,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -5743,16 +5774,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T20:58:04Z",
-          "updatedAt": "2026-12-19T21:43:09Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-19T21:45:15Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 664.92612,
+          "detectionCredits": 58.98316,
+          "knownCredits": 723.90928,
+          "credits": 723.90928,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 71,
+              "credits": 584.1126800000001
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.98316
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 30,
+              "credits": 80.81344
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155941923594,
@@ -5778,11 +5828,23 @@
             {
               "id": 155956115469,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155956545377,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155956653136,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
             }
           ]
         },
@@ -11476,7 +11538,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 50538874939,
-          "stage": "working"
+          "stage": "investigate"
         }
       }
     },
@@ -11528,7 +11590,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T21:44:56.379Z",
+        "checkedAt": "2026-12-19T21:46:50.128Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11687,9 +11749,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50538874939,
-        "since": "2026-12-19T20:59:58.886Z"
+        "state": "held",
+        "since": "2026-12-19T21:46:55.555Z"
       },
       {
         "id": "reticle",
