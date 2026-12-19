@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T02:56:27.499Z",
+  "generatedAt": "2026-12-19T02:58:57.036Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 3740.17214,
+    "knownCredits": 4522.06757,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
@@ -47,11 +47,11 @@
   "backlog": [],
   "runs": [
     {
-      "id": 50429830395,
+      "id": 50430660456,
       "attempt": 1,
-      "event": "workflow_dispatch",
-      "createdAt": "2026-12-19T02:09:45Z",
-      "updatedAt": "2026-12-19T02:55:07Z",
+      "event": "schedule",
+      "createdAt": "2026-12-19T02:17:25Z",
+      "updatedAt": "2026-12-19T02:57:39Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -61,6 +61,52 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 155616361478,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Checkout base repository snapshot"
+          ]
+        }
+      ]
+    },
+    {
+      "id": 50429830395,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-19T02:09:45Z",
+      "updatedAt": "2026-12-19T02:57:36Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 723.65883,
+      "detectionCredits": 58.2366,
+      "knownCredits": 781.89543,
+      "credits": 781.89543,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 75,
+          "credits": 642.8068199999999
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.236599999999996
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 33,
+          "credits": 80.85201
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155600273221,
@@ -86,30 +132,25 @@
         {
           "id": 155615560113,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155616026437,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155616153287,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
         }
       ]
-    },
-    {
-      "id": 50430660456,
-      "attempt": 1,
-      "event": "schedule",
-      "createdAt": "2026-12-19T02:17:25Z",
-      "updatedAt": "2026-12-19T02:17:26Z",
-      "status": "pending",
-      "conclusion": null,
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
     },
     {
       "id": 50413766695,
@@ -5104,7 +5145,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 3740.17214,
+        "knownCredits": 4522.06757,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
@@ -5112,11 +5153,11 @@
       "backlog": [],
       "runs": [
         {
-          "id": 50429830395,
+          "id": 50430660456,
           "attempt": 1,
-          "event": "workflow_dispatch",
-          "createdAt": "2026-12-19T02:09:45Z",
-          "updatedAt": "2026-12-19T02:55:07Z",
+          "event": "schedule",
+          "createdAt": "2026-12-19T02:17:25Z",
+          "updatedAt": "2026-12-19T02:57:39Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -5126,6 +5167,52 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 155616361478,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Checkout base repository snapshot"
+              ]
+            }
+          ]
+        },
+        {
+          "id": 50429830395,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-19T02:09:45Z",
+          "updatedAt": "2026-12-19T02:57:36Z",
+          "status": "completed",
+          "conclusion": "failure",
+          "branch": "main",
+          "agentCredits": 723.65883,
+          "detectionCredits": 58.2366,
+          "knownCredits": 781.89543,
+          "credits": 781.89543,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 75,
+              "credits": 642.8068199999999
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.236599999999996
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 33,
+              "credits": 80.85201
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155600273221,
@@ -5151,30 +5238,25 @@
             {
               "id": 155615560113,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155616026437,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155616153287,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
             }
           ]
-        },
-        {
-          "id": 50430660456,
-          "attempt": 1,
-          "event": "schedule",
-          "createdAt": "2026-12-19T02:17:25Z",
-          "updatedAt": "2026-12-19T02:17:26Z",
-          "status": "pending",
-          "conclusion": null,
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
         },
         {
           "id": 50413766695,
@@ -10223,7 +10305,7 @@
         "checkpoints": [],
         "duplicateCI": 2,
         "last": {
-          "runId": 50429830395,
+          "runId": 50430660456,
           "stage": "working"
         }
       }
@@ -10276,7 +10358,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T02:56:42.763Z",
+        "checkedAt": "2026-12-19T02:59:10.441Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10422,8 +10504,8 @@
       {
         "id": "portfolio",
         "state": "active",
-        "runId": 50429830395,
-        "since": "2026-12-19T02:56:47.765Z"
+        "runId": 50430660456,
+        "since": "2026-12-19T02:59:14.628Z"
       },
       {
         "id": "reticle",
