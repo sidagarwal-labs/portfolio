@@ -6,7 +6,7 @@ import { rejectedReview, session, terminalOutcome } from "./factory-delivery-evi
 import { retrievalRole } from "./factory-quality-gate.mjs";
 
 export const rejection = "5c91fc783c295e6790a5bb37cf44e2f4403646de982ce0d1b8b70296d25357ab";
-const source = 50526133458;
+export const rejectedRun = 50526133458;
 const prior = {
   builder: "43ba565bf536f60e412aeabd357e1ab16b2347872d1dfbfc11b63ced3e7aeb98",
   "test-author": "85baf9c805085b25cc7848a2f36893507bc75e15565a7a09e40bcdc139301253"
@@ -52,13 +52,14 @@ export async function rejectedInputs(root) {
 }
 
 export async function retrievalInputs(github, context) {
-  const { data } = await github.rest.actions.getArtifact({ ...context.repo, artifact_id: 17325154802 });
-  if (data.name !== "agent" || data.expired !== false || data.workflow_run?.id !== source ||
+  const artifact = 17325154802;
+  const { data } = await github.rest.actions.getArtifact({ ...context.repo, artifact_id: artifact });
+  if (data.id !== artifact || data.name !== "agent" || data.expired !== false || data.workflow_run?.id !== rejectedRun ||
       data.digest !== "sha256:9f7d8cab4ddc85e937642a352c2a90db6aabe387de4c0b810cd20d6f00ffbf7e") {
     throw new Error("Expected the pinned unexpired retrieval session.");
   }
   const root = mkdtempSync(path.join(process.env.RUNNER_TEMP, "rejected-retrieval-"));
-  execFileSync("gh", ["run", "download", String(source), "--repo", "sidagarwal-labs/portfolio", "--name", "agent", "--dir", root]);
+  execFileSync("gh", ["run", "download", String(rejectedRun), "--repo", "sidagarwal-labs/portfolio", "--name", "agent", "--dir", root]);
   const result = path.join(root, "retrieval.json");
   writeFileSync(result, JSON.stringify(await rejectedInputs(root)), { flag: "wx" });
   return result;

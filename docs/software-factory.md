@@ -1225,7 +1225,8 @@ and competing changes before authorizing a separate, pinned fork workflow.
 The watches alone cannot start a job. After the manual budget check, an
 owner may explicitly dispatch the existing Portfolio workflow on `main` with
 `mode=assignment`, `publish=false`, `issue` set to the exact Portfolio
-number and `assignment` set to the reviewed 40-character pin. Leave all
+number and `assignment` set to the reviewed pin (for #233, the rejection
+digest below, **not** the checkout SHA). Leave all
 other inputs empty. The same shared reservation and ledger apply. One
 first-attempt dispatch per ticket and pin in seven days; no automatic retries.
 Do not use the parallel lane. Each assignment is a staged preview. The
@@ -1252,8 +1253,10 @@ Do not use the parallel lane. Each assignment is a staged preview. The
 The [first #233 run](https://github.com/sidagarwal-labs/portfolio/actions/runs/50526133458)
 received an independent REVISE before approval. Its provisional test
 incorrectly required a strict MAP ordering where two scores are equal.
-The owner can use **that rejected SHA-256** instead of a pin for one
-correction. The queue checks the exact original agent artifact and
+The original pin is retired. Only the rejected SHA-256
+`5c91fc783c295e6790a5bb37cf44e2f4403646de982ce0d1b8b70296d25357ab`
+can request one correction while the failed run remains in the seven-day
+history. The queue checks the exact original agent artifact and
 review, reconstructs the two files from completed tool operations and
 checks each against its independently verified hash. Each new writer
 starts with only their own file. A new test author may correct only the

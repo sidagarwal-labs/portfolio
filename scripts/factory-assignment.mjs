@@ -5,7 +5,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { inspectFactoryPatch, inspectRetrievalPatch, requireAutomaticScope } from "./factory-quality-gate.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
-import { rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
+import { rejectedRun, rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
 
 const controller = { owner: "sidagarwal-labs", repo: "portfolio" };
 const workflow = "portfolio-factory.lock.yml";
@@ -82,6 +82,7 @@ async function verifyPublicMain(github, owner, repo, pin, parent) {
 export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {
   const correction = issue === "233" && assignment === rejection;
   const { id, pin } = grant(issue, correction ? approved[233].pin : assignment);
+  if (id === "sentence-transformers" && !correction) throw new Error("The original retrieval pin is retired.");
   const name = `Factory assignment ${issue} at ${assignment}`;
   const current = runs.find((run) => run.id === context.runId);
   if (mode !== "assignment" || publish !== false || order || peer || repair || maintenance ||
@@ -125,9 +126,11 @@ export async function admitAssignment(github, context, { issue, assignment, mode
     }
     return { id, pin, number, body: data.body };
   }
+  if (!runs.some((run) => run.id === rejectedRun && run.id < current.id && run.run_attempt === 1 &&
+      run.status === "completed" && run.conclusion === "failure" && run.actor?.login === controller.owner &&
+      run.display_title === `Factory assignment 233 at ${pin}`)) throw new Error("Missing original retrieval rejection in recent history.");
   await verifyPublicMain(github, controller.owner, id, pin, `${owner}/${id}`);
-  if (correction) return { id, pin, number, correction: rejection };
-  return { id, pin, number };
+  return { id, pin, number, correction: rejection };
 }
 
 export function checkoutRetrieval() {
@@ -182,7 +185,8 @@ export async function retainAssignment({ number, pin, correction }, root, work, 
     const digest = sha(patch);
     const checked = inspectRetrievalPatch({ repository: target, base: pin, file, digest });
     if (git(target, "write-tree") !== checked.tree || git(target, "diff", "--name-only")) throw new Error("Review input changed.");
-    if (correction) verifyTestRevision(readFileSync(path.join(target, checked.regressionFiles[0]), "utf8"));
+    if (correction !== rejection) throw new Error("Missing pinned retrieval rejection.");
+    verifyTestRevision(readFileSync(path.join(target, checked.regressionFiles[0]), "utf8"));
     await verifySpecialists(await session(root), digest);
     writeFileSync(path.join(output, "candidate.patch"), patch, { flag: "wx" });
     return `factory-retrieval-${digest}`;
