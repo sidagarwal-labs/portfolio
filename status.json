@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T03:57:20.373Z",
+  "generatedAt": "2026-12-19T04:12:14.385Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 4688.44075,
+    "knownCredits": 4413.73092,
     "complete": true,
     "state": "below-limit",
     "nextEligibleAt": null
@@ -5263,7 +5263,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4688.44075,
+        "knownCredits": 4413.73092,
         "complete": true,
         "state": "below-limit",
         "nextEligibleAt": null
@@ -10438,8 +10438,13 @@
       ],
       "delivery": {
         "number": 228,
-        "state": "review",
-        "runId": 50438940402
+        "state": "validating",
+        "runId": 50441786992,
+        "check": {
+          "id": 50441786992,
+          "status": "in_progress",
+          "createdAt": "2026-12-19T04:11:02Z"
+        }
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
@@ -10605,7 +10610,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T03:57:42.555Z",
+        "checkedAt": "2026-12-19T04:12:32.513Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10750,8 +10755,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-19T03:42:19.194Z"
+        "state": "active",
+        "runId": 50441786992,
+        "since": "2026-12-19T04:12:37.140Z"
       },
       {
         "id": "reticle",
