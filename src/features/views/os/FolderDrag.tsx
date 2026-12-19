@@ -108,7 +108,9 @@ export function FolderDragProvider({ children }: { children: ReactNode }) {
     let active = false;
     let target: DropTarget | null = null;
     event.preventDefault();
-    button.focus({ preventScroll: true });
+    // Pointerdown has no click count. In a restored window, wait for a guarded click or a real drag.
+    const deferFocus = button.closest(".os-win") !== null;
+    if (!deferFocus) button.focus({ preventScroll: true });
     button.setPointerCapture(pointerId);
 
     const clearTarget = () => target?.element.removeAttribute("data-drop-state");
@@ -118,6 +120,7 @@ export function FolderDragProvider({ children }: { children: ReactNode }) {
       if (!active && Math.hypot(point.x - start.x, point.y - start.y) < 5) return;
       if (!active) {
         active = true;
+        if (deferFocus) button.focus({ preventScroll: true });
         onBegin?.();
         desktop?.classList.add("is-moving-entry");
         icons.forEach((icon) => icon.setAttribute("data-entry-dragging", "true"));

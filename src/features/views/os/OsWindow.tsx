@@ -1,4 +1,4 @@
-import { memo, useLayoutEffect, useRef, type CSSProperties, type PointerEvent as ReactPointerEvent } from "react";
+import { memo, useLayoutEffect, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { ArrowLeft, ChevronLeft, Copy, Minus, Square, X } from "lucide-react";
 import AppBody, { BrowserBar } from "./AppBody";
 import { apps } from "./apps";
@@ -41,8 +41,26 @@ function OsWindow({ win, active, phone, desk, actions }: OsWindowProps) {
   const box = placeWindow(win, desk);
   const canGoBack = win.index > 0;
 
+  /* A window opened (or restored) by a desktop icon can appear under the pointer, so the second press of the user's
+     double-click lands on it. Only a multi-click sequence whose first press was in this window may select, focus or
+     maximize. Minimizing ends any sequence, since the icon underneath can restore this same window. */
+  const sequenceStarted = useRef(false);
+  const trackSequence = (event: ReactMouseEvent) => {
+    if (event.detail === 1) sequenceStarted.current = true;
+  };
+
+  /* Canceling mousedown does not stop click handlers or link navigation. Keyboard clicks have detail 0.
+     Events inside an iframe do not reach this window. */
+  const blockStray = (event: ReactMouseEvent) => {
+    if (event.detail > 1 && !sequenceStarted.current) {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+
   useLayoutEffect(() => {
     if (ref.current) ref.current.inert = win.minimized;
+    if (win.minimized) sequenceStarted.current = false;
   }, [win.minimized]);
 
   /* Moves and resizes write straight to the element and commit once on release, so frames don't re-render mid-drag. */
@@ -118,6 +136,16 @@ function OsWindow({ win, active, phone, desk, actions }: OsWindowProps) {
       data-app={def.id}
       data-folder-id={win.folderId}
       onPointerDownCapture={() => actions.focus(win.id)}
+      onMouseDownCapture={(event) => {
+        trackSequence(event);
+        if (event.detail > 1 && !sequenceStarted.current) event.preventDefault();
+      }}
+      onClickCapture={(event) => {
+        trackSequence(event);
+        blockStray(event);
+      }}
+      onDoubleClickCapture={blockStray}
+      onPointerLeave={(event) => { if (event.pointerType === "mouse") sequenceStarted.current = false; }}
       onFocusCapture={() => actions.focus(win.id)}
     >
       {phone ? (
@@ -138,7 +166,7 @@ function OsWindow({ win, active, phone, desk, actions }: OsWindowProps) {
         </header>
       ) : (
         <header className="os-win__bar" onPointerDown={(event) => drag(event, "move")} onDoubleClick={(event) => {
-          if (!(event.target instanceof Element && event.target.closest("button"))) actions.toggleMax(win.id);
+          if (sequenceStarted.current && !(event.target instanceof Element && event.target.closest("button"))) actions.toggleMax(win.id);
         }}>
           <span className="os-win__icon" aria-hidden="true"><Icon size={15} strokeWidth={2} /></span>
           <h2 className="os-win__title">{def.title}</h2>
