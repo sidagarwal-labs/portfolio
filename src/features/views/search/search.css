@@ -51,7 +51,7 @@ html.se-booting { overflow: hidden; }
 
 .se-logo b { color: var(--link); font-weight: 700; }
 
-.se-box { position: relative; display: flex; flex: 1; align-items: center; gap: 10px; max-width: 640px; height: 46px; padding: 0 6px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(32, 33, 36, 0.08); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
+.se-box { position: relative; display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; max-width: 640px; height: 46px; padding: 0 6px 0 16px; border: 1px solid var(--line); border-radius: 999px; background: #fff; box-shadow: 0 1px 6px rgba(32, 33, 36, 0.08); transition: box-shadow 0.2s ease, border-color 0.2s ease; }
 
 .se-box:focus-within { border-color: var(--link); box-shadow: 0 0 0 3px rgba(42, 79, 191, 0.16); }
 
