@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T19:29:23.182Z",
+  "generatedAt": "2026-12-19T19:31:39.810Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 4206.02926,
+    "knownCredits": 4522.45096,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
@@ -63,16 +63,29 @@
       "assignment": 230,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T19:12:23Z",
-      "updatedAt": "2026-12-19T19:27:45Z",
+      "updatedAt": "2026-12-19T19:29:50Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 248.11204,
+      "detectionCredits": 68.30966,
+      "knownCredits": 316.4217,
+      "credits": 316.4217,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 25,
+          "credits": 248.11204
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 68.30966000000001
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155908634062,
@@ -98,11 +111,23 @@
         {
           "id": 155913506951,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute threat detection with AWF"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155914043911,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155914164128,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5686,7 +5711,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4206.02926,
+        "knownCredits": 4522.45096,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
@@ -5710,16 +5735,29 @@
           "assignment": 230,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T19:12:23Z",
-          "updatedAt": "2026-12-19T19:27:45Z",
+          "updatedAt": "2026-12-19T19:29:50Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 248.11204,
+          "detectionCredits": 68.30966,
+          "knownCredits": 316.4217,
+          "credits": 316.4217,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 25,
+              "credits": 248.11204
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 68.30966000000001
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155908634062,
@@ -5745,11 +5783,23 @@
             {
               "id": 155913506951,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute threat detection with AWF"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155914043911,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155914164128,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -11459,7 +11509,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T19:29:40.907Z",
+        "checkedAt": "2026-12-19T19:31:58.582Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
