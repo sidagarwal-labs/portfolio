@@ -6,6 +6,10 @@
     "repository": "sidagarwal-labs/looped-compute-budget",
     "ticket": 177
   },
+  "contributionWatches": [
+    { "id": "spec-kit", "repository": "github/spec-kit", "ticket": 232 },
+    { "id": "sentence-transformers", "repository": "huggingface/sentence-transformers", "ticket": 233 }
+  ],
   "projects": [
     {
       "id": "portfolio",

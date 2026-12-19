@@ -3,7 +3,7 @@ import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
-import FactoryWorkshop, { ResearchWorkshop } from "./FactoryWorkshop";
+import FactoryWorkshop, { ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
@@ -197,10 +197,13 @@ function FactoryPage() {
           ))}
           {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
             roomNumber={projectSnapshots.length + 1} unverified={unverified} now={clock} />}
+          {snapshot.contributionWatches?.map((watch, index) => <ContributionWorkshop key={watch.id} watch={watch}
+            roomNumber={projectSnapshots.length + (snapshot.localResearch ? 2 : 1) + index} unverified={unverified} />)}
         </div>}
       </section>
 
-      {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots} unverified={unverified} />}
+      {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots}
+        watches={snapshot.contributionWatches} unverified={unverified} />}
 
       {snapshot && <details className="factory-details">
           <summary>

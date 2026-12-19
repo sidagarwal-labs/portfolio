@@ -87,6 +87,8 @@ jobs:
               const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);
               reticle.workOrder = await reticleSnapshot(github);
             }
+            const { contributionWatches } = await import(`${root}/scripts/factory-projects.mjs`);
+            snapshot.contributionWatches = await contributionWatches(github, snapshot.policy.recurring);
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;

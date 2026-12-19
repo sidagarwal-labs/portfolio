@@ -51,6 +51,17 @@ export function validateProjects(catalog) {
       ids.has(local.id) || repositories.has(local.repository))) {
     throw new Error("Invalid local research order.");
   }
+  if (catalog.contributionWatches !== undefined) {
+    if (!Array.isArray(catalog.contributionWatches)) throw new Error("Invalid contribution watches.");
+    for (const watch of catalog.contributionWatches) {
+      const spec = watch?.id === "spec-kit" && watch.repository === "github/spec-kit" && watch.ticket === 232;
+      const retrieval = watch?.id === "sentence-transformers" && watch.repository === "huggingface/sentence-transformers" && watch.ticket === 233;
+      if (!(spec || retrieval) || ids.has(watch.id) || Object.keys(watch).length !== 3) {
+        throw new Error("Invalid contribution watch.");
+      }
+      ids.add(watch.id);
+    }
+  }
   return catalog;
 }
 
@@ -154,8 +165,8 @@ export function admissionMetadata(metadata, { currentRunId, currentJob, requireC
   };
 }
 
-// This is an opt-in signal for the local worker, never an Actions job or a paid admission.
-function researchOrder({ id, repository, ticket }, items, recurring) {
+// These owner tickets opt into observation, never paid admission.
+function observationOrder({ id, repository, ticket }, items, recurring) {
   const orders = items.filter((item) => item.number === ticket);
   const [order] = orders;
   const labels = order?.labels?.map((label) => label.name) ?? [];
@@ -164,6 +175,63 @@ function researchOrder({ id, repository, ticket }, items, recurring) {
     order.author_association === "OWNER" && labels.length === 2 &&
     labels.includes("software-factory") && labels.includes(`factory-project:${id}`);
   return { id, repository, ticket, enabled };
+}
+
+async function contributionState(github, watch) {
+  const { data: ticket } = await github.rest.issues.get({
+    owner: "sidagarwal-labs", repo: "portfolio", issue_number: watch.ticket
+  });
+  if (!observationOrder(watch, [ticket], true).enabled) return "paused";
+  const [owner, repo] = watch.repository.split("/");
+  const url = `https://github.com/${watch.repository}`;
+  const spec = watch.id === "spec-kit";
+  let state;
+  if (spec) {
+    const issue = { owner, repo, issue_number: 5909 };
+    const { data } = await github.rest.issues.get(issue);
+    if (data.html_url !== `${url}/issues/5909` || data.number !== 5909 || data.pull_request ||
+        !["open", "closed"].includes(data.state) || typeof data.locked !== "boolean" ||
+        !Array.isArray(data.assignees) || !Array.isArray(data.labels) || !Number.isSafeInteger(data.comments) ||
+        data.comments < 0) throw new Error("Invalid Spec Kit issue evidence.");
+    if (data.state === "closed") return "closed";
+    if (data.locked || data.assignees.length || data.labels.length || data.comments) return "review";
+    // A PR linked from the sidebar need not mention the issue in its text.
+    const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...issue, per_page: 100 });
+    if (!Array.isArray(events) || headers.link?.includes('rel="next"')) throw new Error("Incomplete Spec Kit timeline.");
+    if (events.some((event) => event.event === "connected" || event.source?.issue?.pull_request)) return "review";
+    state = "discussion";
+  } else {
+    // The evaluator already shipped. Only the worked comparison is a proposal.
+    const [feature, example, ranks] = await Promise.all([4623, 4407, 4518].map(async (number) => {
+      const { data } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+      if (data.html_url !== `${url}/pull/${number}` || data.number !== number || !["open", "closed"].includes(data.state) ||
+          typeof data.merged !== "boolean" || (data.merged && data.state !== "closed")) {
+        throw new Error("Invalid Sentence Transformers PR evidence.");
+      }
+      return data;
+    }));
+    if (!feature.merged) return "review";
+    state = example.state === "open" || ranks.state === "open" ? "overlap" : "compare";
+  }
+  const { data: matches } = await github.rest.search.issuesAndPullRequests({
+    q: `repo:${watch.repository} is:pr is:open in:title,body "${spec ? "#5909" : "dense_weight"}"`, per_page: 1
+  });
+  if (matches.incomplete_results !== false || !Number.isSafeInteger(matches.total_count) || matches.total_count < 0) {
+    throw new Error("Incomplete contribution search.");
+  }
+  return matches.total_count ? "review" : state;
+}
+
+export async function contributionWatches(github, recurring) {
+  const { contributionWatches: watches = [] } = await projectCatalog();
+  const checks = await Promise.allSettled(watches.map((watch) => recurring === true ? contributionState(github, watch) : "paused"));
+  return checks.map((check, index) => {
+    const watch = watches[index];
+    if (check.status === "fulfilled") return { ...watch, state: check.value };
+    // A public metadata outage must not suppress the other rooms or the usage ledger.
+    console.warn(`Could not verify ${watch.id} contribution watch (${check.reason?.status ?? "incomplete evidence"}).`);
+    return { ...watch, state: "unverified" };
+  });
 }
 
 export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now() }) {
@@ -181,7 +249,7 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   }
   return {
     ...portfolio,
-    ...(catalog.localResearch ? { localResearch: researchOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
+    ...(catalog.localResearch ? { localResearch: observationOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
     generatedAt: new Date(now).toISOString(),
     budget,
     runs: portfolio.runs.slice(0, 100),

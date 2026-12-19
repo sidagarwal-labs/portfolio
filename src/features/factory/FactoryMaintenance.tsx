@@ -1,5 +1,5 @@
 import { Wrench } from "lucide-react";
-import { factoryRepository, type FactoryProjectSnapshot, type MaintenanceReport, type RoomHealth } from "./factoryData";
+import { contributionNames, factoryRepository, type ContributionWatch, type FactoryProjectSnapshot, type MaintenanceReport, type RoomHealth } from "./factoryData";
 
 const states: Record<RoomHealth["state"], [string, string]> = {
   usage: ["Usage unknown", "Reconcile missing charges before starting another paid job."],
@@ -26,13 +26,14 @@ const evaluations = {
 };
 const run = (id: number, text: string) => <a href={`${factoryRepository}/actions/runs/${id}`}>{text}</a>;
 
-export default function FactoryMaintenance({ report, projects, unverified }: {
-  report: MaintenanceReport; projects: FactoryProjectSnapshot[]; unverified: boolean;
+export default function FactoryMaintenance({ report, projects, watches = [], unverified }: {
+  report: MaintenanceReport; projects: FactoryProjectSnapshot[]; watches?: ContributionWatch[]; unverified: boolean;
 }) {
   const name = (id: string) => projects.find((project) => project.id === id)?.name ?? "LLM research";
   const { noChange, slowest } = report;
   const attention = report.rooms.filter(({ state }) =>
-    ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"].includes(state)).length;
+    ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"].includes(state)).length +
+    watches.filter((watch) => watch.state === "unverified").length;
   return (
     <details className="factory-maintenance live-card">
       <summary>
@@ -50,6 +51,11 @@ export default function FactoryMaintenance({ report, projects, unverified }: {
               {room.runId && <> · {run(room.runId, "Evidence")}</>}
               {room.probe && <> · {run(room.probe, "Diagnostic checks")}</>}
             </small>
+          </li>)}
+          {watches.map((watch) => <li key={watch.id}>
+            <strong>{contributionNames[watch.id]}</strong> · {watch.state === "unverified" ? "Unverified" : watch.state === "paused" ? "Paused" : "Read-only"}
+            <p>{watch.state === "unverified" ? "Recheck on the next refresh." : "No automatic repairs or upstream writes."}</p>
+            <small><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a></small>
           </li>)}
         </ul>
         <h3>Time and outcomes · last 7 days</h3>

@@ -78,8 +78,11 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   once per head. Ready PRs are reconciled separately on every heartbeat,
   even after that day or outside an hourly discovery slot. The test job
   never gets merge credentials.
+- **GitHub Spec Kit and Hugging Face Sentence Transformers:** the
+  [contribution watches](#contribution-watches) check public metadata on
+  dashboard refresh. Neither is a paid worker or an approved fork pilot.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
-  active open-source project. Run one no-inference fork baseline per pin.
+  staged fork repair. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
   including untriaged issues. A maintainer assigning the designated issue to
   `sidagarwal-labs` automatically triggers one staged repair per issue and
@@ -1166,13 +1169,46 @@ gh aw logs portfolio-factory
 gh aw audit RUN_ID
 ```
 
+## Contribution watches
+
+The [catalog](../.github/factory-projects.json) keeps `contributionWatches`
+separate from `projects`, the owned repositories and workflows that participate
+in paid admission. On each dashboard refresh (normally about 15 minutes), the
+watch checks the matching open, unlocked Portfolio owner ticket with exactly
+`software-factory` and its `factory-project:<id>` label. Close the ticket to
+pause the watch; reopen it with those labels to resume. Disabling recurring
+work also stops the reads. No approval label, new secret or extra timer is needed.
+
+- **GitHub Spec Kit** ([Portfolio #232](https://github.com/sidagarwal-labs/portfolio/issues/232)):
+  [github/spec-kit#5909](https://github.com/github/spec-kit/issues/5909) is a feature proposal.
+  Discuss scope under the [contribution rules](https://github.com/github/spec-kit/blob/main/CONTRIBUTING.md)
+  before coding. Compare a single task list with archived completed tasks:
+  analysis should retain coverage and convergence should not recreate completed work.
+  A closed issue, a discussion, a label, an assignment or a matching open PR
+  changes the next step. None is automatic permission to start.
+- **Sentence Transformers** ([Portfolio #233](https://github.com/sidagarwal-labs/portfolio/issues/233)):
+  [huggingface/sentence-transformers#4623](https://github.com/huggingface/sentence-transformers/pull/4623)
+  already added weighted rank fusion. The proposal is a reproducible comparison
+  of equal, dense-heavy and sparse-heavy weights on the same labeled queries.
+  Check the [example change](https://github.com/huggingface/sentence-transformers/pull/4407)
+  and [duplicate-rank work](https://github.com/huggingface/sentence-transformers/pull/4518)
+  before extending the tutorial. Follow the [project's contribution rules](https://github.com/huggingface/sentence-transformers/blob/main/CONTRIBUTING.md).
+
+The focused open-PR searches use the Spec Kit issue number and `dense_weight`,
+respectively. They are leads, not an exhaustive duplicate check. Read failures
+show **Unverified** for that watch without invalidating the shared usage ledger.
+The published data includes only the registered identities, ticket numbers and
+states. No upstream text is sent to an agent. These rooms cannot run code,
+contact maintainers, claim work or publish. Recheck the upstream rules, scope
+and competing changes before authorizing a separate, pinned fork workflow.
+
 ## Growing toward open-source contributions
 
 Start with several reviewed portfolio cycles. Track reproducible findings,
 accepted vs rejected PRs, escaped regressions, review time, and credits per
 accepted fix. Improving those signals is more useful than increasing agent count.
 
-The first candidate is `modelcontextprotocol/typescript-sdk`, using the owned
+The first pilot, now paused, uses `modelcontextprotocol/typescript-sdk`, the owned
 fork `sidagarwal-labs/typescript-sdk` and a pinned public baseline. Its pilot
 workflow is intentionally read-only: it verifies contribution policy and
 baseline commands, searches for duplicate/eligible work, and stages a report.
