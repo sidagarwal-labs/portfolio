@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T04:12:14.385Z",
+  "generatedAt": "2026-12-19T04:27:27.599Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,13 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 228,
-      "title": "[factory] Keep Sid Search's search box inside its header bar on 320px phones",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 50435990068,
@@ -5268,13 +5262,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 228,
-          "title": "[factory] Keep Sid Search's search box inside its header bar on 320px phones",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 50435990068,
@@ -10436,21 +10424,15 @@
           "jobs": []
         }
       ],
-      "delivery": {
-        "number": 228,
-        "state": "validating",
-        "runId": 50441786992,
-        "check": {
-          "id": 50441786992,
-          "status": "in_progress",
-          "createdAt": "2026-12-19T04:11:02Z"
-        }
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "navigation",
-        "intent": "repair",
+        "focus": "desktop layout",
+        "intent": "improve",
         "outcomes": [
+          {
+            "number": 228,
+            "outcome": "merged"
+          },
           {
             "number": 222,
             "outcome": "merged"
@@ -10494,22 +10476,21 @@
           {
             "number": 198,
             "outcome": "resolved"
-          },
-          {
-            "number": 194,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 228,
-            "runId": 50438940402,
-            "stage": "review"
-          }
-        ],
-        "changes": [
+            "stage": "deployed",
+            "deployment": 50442942010,
+            "claimMinutes": null,
+            "deliveryMinutes": 74,
+            "credits": 424.22,
+            "source": 50435990068
+          },
           {
             "number": 222,
             "stage": "deployed",
@@ -10558,7 +10539,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 50435990068,
-          "stage": "idle"
+          "stage": "deployed"
         }
       }
     },
@@ -10610,7 +10591,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T04:12:32.513Z",
+        "checkedAt": "2026-12-19T04:27:43.113Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10755,9 +10736,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50441786992,
-        "since": "2026-12-19T04:12:37.140Z"
+        "state": "watching",
+        "since": "2026-12-19T04:27:47.694Z"
       },
       {
         "id": "reticle",
