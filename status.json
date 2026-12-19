@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T20:45:29.564Z",
+  "generatedAt": "2026-12-19T20:52:20.166Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -63,7 +63,7 @@
       "assignment": 233,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T20:40:19Z",
-      "updatedAt": "2026-12-19T20:42:06Z",
+      "updatedAt": "2026-12-19T20:50:47Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -91,10 +91,17 @@
         {
           "id": 155937028099,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155939703501,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -5457,50 +5464,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 150790862043,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 150790962509,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 150791114077,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 150793849181,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 150794222443,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 150794363961,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 49021409133,
@@ -5782,7 +5746,7 @@
           "assignment": 233,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T20:40:19Z",
-          "updatedAt": "2026-12-19T20:42:06Z",
+          "updatedAt": "2026-12-19T20:50:47Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -5810,10 +5774,17 @@
             {
               "id": 155937028099,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155939703501,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
@@ -11176,50 +11147,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 150790862043,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 150790962509,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 150791114077,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 150793849181,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 150794222443,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 150794363961,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 49021409133,
@@ -11604,7 +11532,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T20:45:46.851Z",
+        "checkedAt": "2026-12-19T20:52:36.429Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
