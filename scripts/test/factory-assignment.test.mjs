@@ -107,6 +107,8 @@ test("a recorded rejection cannot authenticate failed, missing, ambiguous or cro
   const path = "/worktrees/demo/examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py";
   const create = event("tool.execution_start", "builder", { toolName: "create", toolCallId: "one",
     arguments: { path, file_text: "repeat repeat" } });
+  const testFile = event("tool.execution_start", "test-author", { toolName: "create", toolCallId: "test",
+    arguments: { path: "/worktrees/tests/tests/sparse_encoder/test_weighted_rrf_example.py", file_text: "synthetic" } });
   const edit = event("tool.execution_start", "builder", { toolName: "edit", toolCallId: "two",
     arguments: { path, old_str: "repeat", new_str: "changed" } });
   const done = (toolCallId, success = true) => event("tool.execution_complete", "builder", { toolCallId, success });
@@ -122,8 +124,10 @@ test("a recorded rejection cannot authenticate failed, missing, ambiguous or cro
   await assert.rejects(replay({ ...create, agentId: "test-author" }), /Unexpected retrieval writer/);
   await assert.rejects(replay(create, done("one", false)), /Unconfirmed/);
   await assert.rejects(replay(create, { ...done("one"), agentId: "test-author" }), /Unconfirmed/);
-  await assert.rejects(replay(create, done("unmatched")), /Incomplete/);
   await assert.rejects(replay(create, done("one"), edit, done("two")), /Ambiguous/);
+  const both = [create, done("one"), testFile, { ...done("test"), agentId: "test-author" }];
+  await assert.rejects(replay(...both, edit, done("unmatched")), /Incomplete/);
+  await assert.rejects(replay(...both), /no longer matches its writer/);
 });
 
 test("retrieval rejects expired or mismatched artifact metadata before download", async () => {
