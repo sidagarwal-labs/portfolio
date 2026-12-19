@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T20:41:30.420Z",
+  "generatedAt": "2026-12-19T20:43:27.252Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 4291.81234,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -57,6 +57,48 @@
     }
   ],
   "runs": [
+    {
+      "id": 50537142993,
+      "attempt": 1,
+      "assignment": 233,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-19T20:40:19Z",
+      "updatedAt": "2026-12-19T20:42:06Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 155936497825,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155936633378,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155937028099,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Download container images"
+          ]
+        }
+      ]
+    },
     {
       "id": 50530508424,
       "attempt": 1,
@@ -5409,25 +5451,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 136.59758,
-      "detectionCredits": 52.12868,
-      "knownCredits": 188.72626,
-      "credits": 188.72626,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 33,
-          "credits": 136.59758
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 52.12868
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 150790862043,
@@ -5730,8 +5759,8 @@
       },
       "budget": {
         "knownCredits": 4291.81234,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -5747,6 +5776,48 @@
         }
       ],
       "runs": [
+        {
+          "id": 50537142993,
+          "attempt": 1,
+          "assignment": 233,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-19T20:40:19Z",
+          "updatedAt": "2026-12-19T20:42:06Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 155936497825,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155936633378,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155937028099,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Download container images"
+              ]
+            }
+          ]
+        },
         {
           "id": 50530508424,
           "attempt": 1,
@@ -11099,25 +11170,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 136.59758,
-          "detectionCredits": 52.12868,
-          "knownCredits": 188.72626,
-          "credits": 188.72626,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 33,
-              "credits": 136.59758
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 52.12868
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 150790862043,
@@ -11546,7 +11604,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T20:41:46.741Z",
+        "checkedAt": "2026-12-19T20:43:44.411Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11705,8 +11763,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-19T19:34:17.012Z"
+        "state": "busy",
+        "since": "2026-12-19T20:43:49.233Z"
       },
       {
         "id": "reticle",
