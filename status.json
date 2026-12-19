@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T03:26:38.895Z",
+  "generatedAt": "2026-12-19T03:41:57.503Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,28 +39,53 @@
     ]
   },
   "budget": {
-    "knownCredits": 4264.2203,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 4688.44075,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 228,
+      "title": "[factory] Keep Sid Search's search box inside its header bar on 320px phones",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 50435990068,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T03:10:31Z",
-      "updatedAt": "2026-12-19T03:12:19Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-19T03:31:14Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 361.69501,
+      "detectionCredits": 62.52544,
+      "knownCredits": 424.22045,
+      "credits": 424.22045,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 89,
+          "credits": 341.2782000000001
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 62.52544
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 15,
+          "credits": 20.41681
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155620641473,
@@ -79,11 +104,30 @@
         {
           "id": 155621219033,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155626536750,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155627002894,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155627162788,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5219,28 +5263,53 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4264.2203,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 4688.44075,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 228,
+          "title": "[factory] Keep Sid Search's search box inside its header bar on 320px phones",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 50435990068,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T03:10:31Z",
-          "updatedAt": "2026-12-19T03:12:19Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-19T03:31:14Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 361.69501,
+          "detectionCredits": 62.52544,
+          "knownCredits": 424.22045,
+          "credits": 424.22045,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 89,
+              "credits": 341.2782000000001
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 62.52544
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 15,
+              "credits": 20.41681
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155620641473,
@@ -5259,11 +5328,30 @@
             {
               "id": 155621219033,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155626536750,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155627002894,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155627162788,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -10404,7 +10492,13 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 228,
+            "runId": 50438940402,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 222,
@@ -10454,7 +10548,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 50435990068,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -10506,7 +10600,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T03:26:52.681Z",
+        "checkedAt": "2026-12-19T03:42:14.290Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10651,9 +10745,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50435990068,
-        "since": "2026-12-19T03:26:56.688Z"
+        "state": "held",
+        "since": "2026-12-19T03:42:19.194Z"
       },
       {
         "id": "reticle",
