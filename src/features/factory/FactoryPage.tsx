@@ -4,20 +4,24 @@ import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryWorkshop, { ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
-import { factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
+import { contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
 const credits = (value: number | null) => value === null ? "Unreported" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const time = (value: string) => new Date(value).toLocaleString();
 const actionsUrl = `${factoryRepository}/actions/workflows/portfolio-factory.lock.yml`;
 
-type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance">;
+type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance" | "assignment">;
+
+const runLabel = (project: FactoryProjectSnapshot, run: WorkRun) => run.assignment === 232
+  ? contributionNames["spec-kit"] : run.assignment === 233 ? contributionNames["sentence-transformers"] : project.name;
 
 function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; run: WorkRun; check?: string }) {
   const url = `${factoryRepository}/actions/runs/${run.id}`;
   const jobs = run.jobs.filter((job) => job.status !== "completed" &&
     (run.status === "in_progress" || job.status !== "in_progress"));
-  const purpose = check ?? (run.maintenance ? "Factory maintenance" : project.mode === "staged-review" ? "Read-only pilot"
+  const purpose = check ?? (run.assignment === 230 ? "Draft reassessment" : run.assignment === 232 ? "Design review"
+    : run.assignment === 233 ? "Staged example" : run.maintenance ? "Factory maintenance" : project.mode === "staged-review" ? "Read-only pilot"
     : project.mode === "staged-repair" ? "Staged repair"
     : run.event === "schedule" ? "Hourly exploration"
     : run.event === "workflow_dispatch" ? "Dispatched run" : "Factory run");
@@ -25,7 +29,7 @@ function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; r
   return (
     <li className="factory-work">
       <div>
-        <strong>{project.name}</strong> · {purpose}
+        <strong>{runLabel(project, run)}</strong> · {purpose}
         <div className="factory-muted">
           <a href={url}>Run {run.id} <ExternalLink size={12} aria-hidden="true" /></a> · {run.status.replace(/_/g, " ")} · Created {time(run.createdAt)}
         </div>
@@ -198,6 +202,7 @@ function FactoryPage() {
           {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
             roomNumber={projectSnapshots.length + 1} unverified={unverified} now={clock} />}
           {snapshot.contributionWatches?.map((watch, index) => <ContributionWorkshop key={watch.id} watch={watch}
+            run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
             roomNumber={projectSnapshots.length + (snapshot.localResearch ? 2 : 1) + index} unverified={unverified} />)}
         </div>}
       </section>
@@ -240,7 +245,7 @@ function FactoryPage() {
           <h2 className="live-section__title" id="factory-runs-title">Recent runs</h2>
           <p className="live-section__intro">Workflow outcomes are not website-quality verdicts. Failed and staged runs still consume credits. Open a run for its report, tests, and retained evidence.</p>
           <ol className="factory-runs">{recentRuns.slice(0, 20).map(({ project, run }) => <li key={`${project.id}:${run.id}`}>
-            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>{project.name} / Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
+            <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>{runLabel(project, run)} / Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
             <span className="factory-badge" data-outcome={run.conclusion}>{(run.conclusion ?? run.status).replace(/_/g, " ")}</span>
             <div className="factory-run-credits"><strong>{credits(run.credits)}</strong><small>agent {credits(run.agentCredits)} + detection {credits(run.detectionCredits)}{run.attempt > 1 ? "; rerun total unverified" : ""}</small></div>
           </li>)}</ol>

@@ -97,6 +97,7 @@ export type FactoryRun = {
   attempt: number;
   event?: "schedule" | "workflow_dispatch";
   maintenance?: string;
+  assignment?: 230 | 232 | 233;
   createdAt: string;
   updatedAt: string;
   status: string;
@@ -219,6 +220,8 @@ function isBacklogItem(value: unknown): value is FactoryBacklogItem {
 function isRun(value: unknown): value is FactoryRun {
   return record(value) && id(value.id) && id(value.attempt) && date(value.createdAt) && date(value.updatedAt) &&
     (value.event === undefined || value.event === "schedule" || value.event === "workflow_dispatch") &&
+    (value.assignment === undefined || (value.event === "workflow_dispatch" && value.branch === "main" &&
+      (value.assignment === 230 || value.assignment === 232 || value.assignment === 233))) &&
     (value.maintenance === undefined || (typeof value.maintenance === "string" &&
       /^(handoff|setup|slow|no-change)-[1-9]\d*$/.test(value.maintenance))) &&
     typeof value.status === "string" && nullableText(value.conclusion) && typeof value.branch === "string" &&

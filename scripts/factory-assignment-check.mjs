@@ -1,0 +1,86 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import path from "node:path";
+import { approved, checkoutRetrieval, requireHeldDraft, reviewed } from "./factory-assignment.mjs";
+import { repository } from "./factory-dashboard.mjs";
+import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
+import { inspectRetrievalPatch } from "./factory-quality-gate.mjs";
+import { completedJobs } from "./factory-repair.mjs";
+
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+const read = (dir, file) => JSON.parse(readFileSync(path.join(dir, "usage", file), "utf8"));
+
+export function requireCleanAssessment(info, verdict, run) {
+  if (info.run_id !== run.id || info.run_attempt !== "1" || info.repository !== repository ||
+      info.actor !== "sidagarwal-labs" || info.staged !== true || info.dry_run !== false ||
+      info.sha !== run.head_sha || info.ref !== "refs/heads/main" ||
+      info.workflow_id !== `${repository}/.github/workflows/portfolio-factory.lock.yml@refs/heads/main` ||
+      verdict.job_result !== "success" || verdict.conclusion !== "success" || verdict.reason !== "" ||
+      verdict.prompt_injection !== false || verdict.malicious_patch !== false || verdict.secret_leak !== false) {
+    throw new Error("Missing clean detector verdict for this exact staged run.");
+  }
+}
+
+async function evidence(github, context, ticket, source, extra) {
+  const id = Number(source);
+  if (context.actor !== "sidagarwal-labs" || context.ref !== "refs/heads/main" || context.eventName !== "workflow_dispatch" ||
+      context.payload.repository.full_name !== repository || git(".", "rev-parse", "HEAD") !== context.sha ||
+      !Number.isSafeInteger(id) || id < 1 || String(id) !== source) throw new Error("Owner dispatch on current main required.");
+  const { data: run } = await github.rest.actions.getWorkflowRun({ ...context.repo, run_id: id });
+  if (run.id !== id || run.head_branch !== "main" || run.head_sha !== context.sha || run.actor.login !== context.actor ||
+      run.event !== "workflow_dispatch" || run.run_attempt !== 1 || run.status !== "completed" || run.conclusion !== "success" ||
+      run.repository.full_name !== repository || run.head_repository.full_name !== repository ||
+      run.path !== ".github/workflows/portfolio-factory.lock.yml" ||
+      run.display_title !== `Factory assignment ${ticket} at ${approved[ticket].pin}`) throw new Error("Wrong assignment source.");
+  const [, agent] = await completedJobs(github, id, ["queue", "agent", "detection", "safe_outputs", "conclusion"], context.sha);
+  const passed = (name) => agent.steps.some((step) => step.name === name && step.conclusion === "success");
+  if (!passed("Verify the owner assignment") || (extra && !passed("Retain reviewed retrieval example"))) {
+    throw new Error("Missing hosted assignment proof.");
+  }
+  const dir = mkdtempSync(path.join(process.env.RUNNER_TEMP, "assignment-"));
+  execFileSync("gh", ["run", "download", source, "--repo", repository, "--name", "agent", "--name", "usage",
+    ...(extra ? ["--name", extra] : []), "--dir", dir]);
+  requireCleanAssessment(read(dir, "aw_info.json"), read(dir, "detection/detection_result.json"), run);
+  return dir;
+}
+
+export async function prepareRetrieval(github, context) {
+  const { source, digest } = context.payload.inputs;
+  if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error("Invalid retrieval digest.");
+  const artifact = `factory-retrieval-${digest}`;
+  const dir = await evidence(github, context, 233, source, artifact);
+  const agent = path.join(dir, "agent");
+  if (await terminalOutcome(agent) !== "noop") throw new Error("No completed staging report.");
+  await verifySpecialists(await session(agent), digest);
+  checkoutRetrieval();
+  const file = path.join(dir, artifact, "candidate.patch");
+  const { tree, changedFiles } = inspectRetrievalPatch({
+    repository: "factory-target", base: approved[233].pin, file, digest
+  });
+  git("factory-target", "restore", `--source=${tree}`, "--staged", "--worktree", "--", ...changedFiles);
+  if (git("factory-target", "write-tree") !== tree || git("factory-target", "diff", "--name-only")) {
+    throw new Error("Retrieval integration changed.");
+  }
+  console.log(`Verified ${digest} on ${approved[233].pin}; tested input tree ${tree}.`);
+}
+
+// Test only. An operator must independently check the original publication
+// and explicitly resolve the hold. This path cannot promote or deliver.
+export async function checkHeldDraft(github, context, pr) {
+  const { factory_recheck: source, factory_run, factory_resume, factory_merge, factory_candidate } = context.payload.inputs;
+  if (factory_run || factory_resume || factory_merge || factory_candidate) throw new Error("Conflicting test request.");
+  requireHeldDraft(pr);
+  const dir = await evidence(github, context, 230, source);
+  const agent = path.join(dir, "agent");
+  if (await terminalOutcome(agent) !== "create_pull_request") throw new Error("Missing staged PR.");
+  await verifyReassessment(await session(agent), reviewed);
+  const patches = readdirSync(agent).filter((file) => file.endsWith(".patch"));
+  if (patches.length !== 1) throw new Error("Missing exact detector patch.");
+  const env = { ...process.env, GIT_INDEX_FILE: path.join(dir, "index") };
+  execFileSync("git", ["read-tree", context.sha], { env });
+  execFileSync("git", ["apply", "--cached"], { env, input: readFileSync(path.join(agent, patches[0])) });
+  const raw = execFileSync("git", ["diff", "--cached", "--binary", "--full-index", "--no-renames", context.sha, "--"], { env });
+  if (createHash("sha256").update(raw).digest("hex") !== reviewed) throw new Error("Detector input changed.");
+  return reviewed;
+}

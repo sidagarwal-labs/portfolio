@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
 import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
-import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
@@ -59,6 +59,26 @@ function check(f, phase, ...files) {
     env: { ...process.env, FACTORY_PROJECT: "portfolio", FACTORY_WORK_ROOT: f.workRoot, npm_execpath: path.join(f.workRoot, "probe.cjs") }
   });
 }
+
+test("retrieval writers own only the separate new example and its independent test", (t) => {
+  const f = fixture(t, "retrieval");
+  const demo = "examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py";
+  const testFile = "tests/sparse_encoder/test_weighted_rrf_example.py";
+  assert.throws(() => f.prepare("wrong", "builder", [testFile]), /Outside retrieval/);
+  assert.throws(() => f.prepare("old", "builder", [demo.replace("weighted_rrf", "hybrid_search")]), /Outside retrieval/);
+  const author = f.prepare("author", "test-author", [testFile]);
+  const builder = f.prepare("builder", "builder", [demo]);
+  f.write(author.directory, testFile, "test fixture\n");
+  f.write(builder.directory, demo, "example fixture\n");
+  f.integrate("author");
+  f.integrate("builder");
+  const patch = createReviewPatch(f.repository, f.workRoot);
+  const input = { repository: f.repository, base: f.git("rev-parse", "HEAD").trim(), file: patch.patchPath, digest: patch.patchDigest };
+  assert.deepEqual(inspectRetrievalPatch(input).regressionFiles, [testFile]);
+  assert.throws(() => inspectReturnPatch(input), /cannot modify/);
+  f.write(f.repository, testFile, "replaced\n");
+  assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
+});
 
 test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {
   const f = fixture(t);

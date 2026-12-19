@@ -1,0 +1,74 @@
+name: Check retrieval example
+run-name: Check retrieval ${{ inputs.source }} at ${{ inputs.digest }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Owner-staged Sentence Transformers assignment run
+        type: string
+        required: true
+      digest:
+        description: Independent review SHA-256
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: retrieval-check-${{ inputs.source }}
+  cancel-in-progress: false
+
+jobs:
+  test:
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.actor == github.repository_owner && github.run_attempt == 1 && vars.SOFTWARE_FACTORY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TRANSFORMERS_IS_CI: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      UV_TORCH_BACKEND: cpu
+      UV_NO_CACHE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify the staged run, detector verdict, reviewer and exact fork tree
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        with:
+          script: |
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { prepareRetrieval } = await import(`${root}/scripts/factory-assignment-check.mjs`);
+            await prepareRetrieval(github, context);
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      # Same test group and Python 3.11 audio exclusion as the selected upstream revision.
+      - name: Install CPU dependencies without a model or repository token
+        working-directory: factory-target
+        run: |
+          echo pyctcdecode > "$RUNNER_TEMP/excludes.txt"
+          uv pip install '.[train,merge]' --group test --excludes "$RUNNER_TEMP/excludes.txt" --system
+          uv pip install model2vec ruff==0.15.6 --system
+      - name: Run the example and independent checks
+        id: focused
+        working-directory: factory-target
+        run: |
+          python examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py
+          python -m pytest -q tests/sparse_encoder/test_weighted_rrf_example.py tests/sparse_encoder/test_reciprocal_rank_fusion.py
+          ruff check examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
+          ruff format --check examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
+      - name: Run the full upstream default suite
+        if: "!cancelled() && (steps.focused.outcome == 'success' || steps.focused.outcome == 'failure')"
+        working-directory: factory-target
+        run: python -m pytest --durations 20 --tb=short -q tests/

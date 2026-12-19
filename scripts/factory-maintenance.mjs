@@ -160,7 +160,7 @@ export async function checkMaintenance(github, run) {
 
 function diagnose(project, snapshot, now) {
   const order = project.workOrder;
-  const active = project.runs.find((r) => r.status !== "completed") ?? project.delivery?.check ?? order?.check;
+  const active = project.runs.find((r) => (!r.assignment || r.assignment === 230) && r.status !== "completed") ?? project.delivery?.check ?? order?.check;
   if (active) return { state: "active", runId: active.id };
   if (!project.policy.recurring || project.policy.paused || order?.state === "paused") return { state: "paused" };
   if (project.id === "reticle") {
@@ -191,7 +191,7 @@ function diagnose(project, snapshot, now) {
   if (project.repair?.state === "stopped") return { state: "check-failed", runId: project.repair.attempt };
   if (project.repair || project.flow?.tickets.some((item) => item.stage === "ready")) return { state: "scheduled" };
   if (project.backlog.length) return { state: "held" };
-  const last = project.runs.find((run) => run.branch === "main" && run.jobs.some((job) => job.name === "agent" && job.conclusion !== "skipped"));
+  const last = project.runs.find((run) => !run.assignment && run.branch === "main" && run.jobs.some((job) => job.name === "agent" && job.conclusion !== "skipped"));
   if (last?.setupOnly) return { state: "setup", runId: last.id };
   if (last?.unreviewed) return { state: "unreviewed", runId: last.id };
   if (last?.conclusion === "failure") return { state: "check-failed", runId: last.id };
@@ -242,7 +242,7 @@ export function roomReport(snapshot, previous, signal, enabled, now = Date.now()
     }
   }
   const portfolio = snapshot.projects.find((p) => p.id === "portfolio");
-  const recent = portfolio.runs.filter((r) => r.branch === "main" && r.status === "completed" && Date.parse(r.updatedAt) > now - 7 * day);
+  const recent = portfolio.runs.filter((r) => !r.assignment && r.branch === "main" && r.status === "completed" && Date.parse(r.updatedAt) > now - 7 * day);
   const noChange = recent.filter((r) => r.noChange && r.conclusion === "success");
   const unreviewed = recent.filter((r) => r.unreviewed).slice(0, 5).map((r) => r.id);
   const slowest = recent.filter((r) => r.jobs.some((j) => j.name === "agent" && j.conclusion === "success"))

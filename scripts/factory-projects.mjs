@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, portfolioReservation, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, portfolioReservation, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
 
 const day = 86_400_000;
@@ -325,6 +325,13 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
           throw new Error("Incomplete workflow job coverage.");
         }
         jobsByRun.set(run.id, jobs);
+        const observed = modelsByRun.get(run.id);
+        if (observed?.detectorFailed) {
+          observed.overrun = detectorOverrun(run, jobs, (id) => execFileSync("gh", [
+            "api", `repos/${repository}/actions/jobs/${id}/logs`, "--allow-escape-sequences"
+          ], { encoding: "utf8", maxBuffer: 16 * 1024 * 1024, stdio: ["ignore", "pipe", "pipe"] }));
+          if (observed.overrun === null) console.warn(`Missing detector charge for ${run.id}; coverage is incomplete.`);
+        }
       }
     }
     if (partner && project.id === "portfolio") {

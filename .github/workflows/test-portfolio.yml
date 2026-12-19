@@ -16,6 +16,9 @@ on:
       factory_run:
         description: Originating automatic Portfolio run (controller only)
         type: string
+      factory_recheck:
+        description: Owner-only staged reassessment run for the held draft (test only)
+        type: string
       factory_resume:
         description: Passing original draft checks and attestation (controller only)
         type: string
@@ -75,12 +78,21 @@ jobs:
         env:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
+          GH_TOKEN: ${{ github.token }}
         with:
           script: |
             if (context.ref !== 'refs/heads/main' || !/^[1-9]\d*$/.test(process.env.PR)) throw new Error('Invalid factory draft request.');
             const root = require('node:url').pathToFileURL(process.cwd());
             const { factoryDraft } = await import(`${root}/scripts/factory-cycle.mjs`);
             const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: Number(process.env.PR) });
+            if (context.payload.inputs.factory_recheck) {
+              if (process.env.PR !== '230' || process.env.HEAD_SHA !== pr.head.sha || !factoryDraft(pr) ||
+                  process.env.GITHUB_RUN_ATTEMPT !== '1') throw new Error('Unexpected reassessment.');
+              const { checkHeldDraft } = await import(`${root}/scripts/factory-assignment-check.mjs`);
+              const digest = await checkHeldDraft(github, context, pr);
+              core.exportVariable('FACTORY_RECHECK_DIGEST', digest);
+              return;
+            }
             if (context.payload.inputs.factory_run) {
               const { deliveryTarget, verifyOrigin } = await import(`${root}/scripts/factory-delivery.mjs`);
               await verifyOrigin(github, deliveryTarget(context));
@@ -105,7 +117,7 @@ jobs:
           AUTOMATIC_RUN: ${{ inputs.factory_run }}
           MERGE_SHA: ${{ inputs.factory_merge }}
         run: |
-          if [ -n "$AUTOMATIC_RUN" ]; then
+          if [ -n "$AUTOMATIC_RUN" ] || [ -n "${FACTORY_RECHECK_DIGEST:-}" ]; then
             git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$FACTORY_BASE_SHA"
             export MERGE_SHA="${MERGE_SHA:-$(git rev-parse FETCH_HEAD)}"
             merge=$(node --input-type=module -e '
@@ -118,6 +130,10 @@ jobs:
           fi
           test "$(git rev-parse "$merge^1")" = "$FACTORY_BASE_SHA"
           test "$(git rev-parse "$merge^2")" = "$HEAD_SHA"
+          if [ -n "${FACTORY_RECHECK_DIGEST:-}" ]; then
+            test "$(git diff --binary --full-index --no-renames "$FACTORY_BASE_SHA" "$merge" -- | sha256sum | cut -d' ' -f1)" = "$FACTORY_RECHECK_DIGEST"
+            echo "Verified reassessment $FACTORY_RECHECK_DIGEST on $(git rev-parse "$merge^{tree}")"
+          fi
           git switch --detach "$merge"
           echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
 

@@ -11,6 +11,12 @@ const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
 export const compactLimits = { files: 6, bytes: 64 * 1024 };
 export const portfolioLimits = { files: 24, bytes: 256 * 1024 };
 
+export function retrievalRole(file) {
+  if (file === "examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py") return "builder";
+  if (file === "tests/sparse_encoder/test_weighted_rrf_example.py") return "test-author";
+  return null;
+}
+
 // A ticket grants a single existing feature boundary, never a user-supplied glob.
 export const ticketScopes = ["factory", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
@@ -141,9 +147,9 @@ function inspectRange(repository, before, after, roleFor) {
     if (file.startsWith("src/content/generated/")) throw new Error(`Generated content is protected: ${file}`);
     if (roleFor) {
       const role = roleFor(file);
-      const scope = roleFor === reporterRole ? "research reporter" : "maintenance";
-      if (!role || status !== (role === "builder" ? "M" : "A")) throw new Error(`Outside staged ${scope} scope: ${file}`);
-      if (file.endsWith(".spec.ts") || (roleFor === maintenanceRole && role === "test-author")) regressionFiles.push(file);
+      const scope = roleFor === reporterRole ? "research reporter" : roleFor === retrievalRole ? "retrieval" : "maintenance";
+      if (!role || status !== (role === "builder" && roleFor !== retrievalRole ? "M" : "A")) throw new Error(`Outside staged ${scope} scope: ${file}`);
+      if (file.endsWith(".spec.ts") || (roleFor !== reporterRole && role === "test-author")) regressionFiles.push(file);
     } else if (file.startsWith("tests/e2e/")) {
       if (status !== "A") throw new Error(`Existing tests and helpers are immutable for factory PRs: ${file}`);
       if (file.endsWith(".spec.ts")) regressionFiles.push(file);
@@ -161,6 +167,7 @@ function inspectRange(repository, before, after, roleFor) {
   if (roleFor === maintenanceRole && (!regressionFiles.length || !changedFiles.some((file) => maintenanceRole(file) === "builder"))) {
     throw new Error("A maintenance proposal requires both an automation fix and a new Node regression.");
   }
+  if (roleFor === retrievalRole && changedFiles.length !== 2) throw new Error("Require the example and its new independent test.");
   if (!regressionFiles.length) throw new Error("A factory fix requires at least one new regression .spec.ts file.");
   if (roleFor === reporterRole && (!changedFiles.includes("scripts/factory-research.mjs") || !changedFiles.some((file) => file.endsWith(".test.mjs")))) {
     throw new Error("A staged reporter change requires the reporter and an independent script regression.");
@@ -193,6 +200,10 @@ export function inspectReporterPatch({ repository, base, file, digest }) {
 
 export function inspectMaintenancePatch({ repository, base, file, digest }) {
   return inspectSavedPatch({ repository, base, file, digest }, maintenanceRole);
+}
+
+export function inspectRetrievalPatch({ repository, base, file, digest }) {
+  return inspectSavedPatch({ repository, base, file, digest }, retrievalRole);
 }
 
 function inspectSavedPatch({ repository, base, file, digest }, roleFor) {

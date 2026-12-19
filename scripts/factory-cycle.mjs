@@ -7,6 +7,7 @@ import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJo
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-maintenance.mjs";
+import { admitAssignment } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
 import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
 
@@ -157,7 +158,12 @@ async function activePartner(github, runs, items, now, currentId) {
   return { key, runId: run.id, base: run.head_sha, expiresAt, companion, scope: repair.ticket?.scope, number: repair.number };
 }
 
-export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep }, now = Date.now()) {
+export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep, assignment }, now = Date.now()) {
+  if (mode === "assignment" || assignment) {
+    const input = { mode, issue, publish, repair, order, peer, maintenance, assignment };
+    const brief = await admitAssignment(github, context, input, await orderHistory(github, now));
+    return { allow: true, mode, assignment: brief };
+  }
   const maintaining = mode === "maintenance";
   if ((maintaining || maintenance) && !(maintaining && upkeep && autoMerge && maintenanceKey(maintenance) &&
       context.eventName === "workflow_dispatch" && context.actor === bot && context.ref === "refs/heads/main" &&
