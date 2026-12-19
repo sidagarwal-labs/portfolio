@@ -65,3 +65,39 @@ for (const target of ["background", "item"] as const) {
     await expect(item).toHaveAttribute("aria-pressed", "false");
   });
 }
+
+test("releasing a canceled drag on the folder background preserves the selected group and focus", async ({ page, baseURL }) => {
+  const site = new URL(baseURL!).origin;
+  await page.route((url) => /^https?:$/.test(url.protocol) && url.origin !== site, (route) => route.abort());
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./?view=os&style=modern");
+  await expect(page.locator('.os-win[data-app="search"]')).toBeVisible();
+  await page.getByRole("button", { name: "Show desktop", exact: true }).click();
+  await page.locator('.os-icons [data-entry-id="games"]').click();
+
+  const folder = page.locator('.os-win[data-folder-id="games"] .os-folder-window');
+  const first = folder.locator('[data-entry-id="snake"]');
+  const selected = folder.locator('.os-icon[aria-pressed="true"]');
+  await first.click({ modifiers: ["Control"] });
+  await folder.locator('[data-entry-id="mines"]').click({ modifiers: ["Control"] });
+  await expect(selected).toHaveCount(2);
+  const start = await box(first);
+  const area = await box(folder);
+  const x = area.x + area.width / 2;
+  const y = area.y + area.height - 24;
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(x, y, { steps: 10 });
+  await expect(page.locator(".os-entry-drag")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.locator(".os-entry-drag")).toHaveCount(0);
+  await expect(first).toBeFocused();
+  await page.mouse.up();
+  await expect(selected).toHaveCount(2);
+  await expect(first).toBeFocused();
+
+  await page.mouse.click(x, y);
+  await expect(selected).toHaveCount(0);
+  await expect(folder).toBeFocused();
+});

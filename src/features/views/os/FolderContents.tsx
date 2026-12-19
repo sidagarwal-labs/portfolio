@@ -39,6 +39,7 @@ export default function FolderContents({ folderId, actions, phone = false }: { f
       }
     }} onClick={(event) => {
       if (event.target === event.currentTarget || (event.target instanceof Element && event.target.classList.contains("os-folder"))) {
+        if (consumeClick(event)) return;
         setSelected([]);
         event.currentTarget.focus({ preventScroll: true });
       }
