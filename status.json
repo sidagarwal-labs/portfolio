@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T23:00:53.832Z",
+  "generatedAt": "2026-12-19T23:02:48.922Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,13 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 230,
-      "title": "[factory] Keep desktop icon double-clicks out of windows that open under the pointer (touch-safe correction)",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 50546720033,
@@ -5768,13 +5762,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 230,
-          "title": "[factory] Keep desktop icon double-clicks out of windows that open under the pointer (touch-safe correction)",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 50546720033,
@@ -11442,6 +11430,10 @@
         "intent": "repair",
         "outcomes": [
           {
+            "number": 230,
+            "outcome": "declined"
+          },
+          {
             "number": 237,
             "outcome": "merged"
           },
@@ -11484,21 +11476,11 @@
           {
             "number": 206,
             "outcome": "merged"
-          },
-          {
-            "number": 201,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
-        "tickets": [
-          {
-            "number": 230,
-            "runId": 50455807022,
-            "stage": "investigate"
-          }
-        ],
+        "tickets": [],
         "changes": [
           {
             "number": 237,
@@ -11609,7 +11591,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T23:01:09.733Z",
+        "checkedAt": "2026-12-19T23:03:04.713Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11768,8 +11750,10 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-19T22:20:23.359Z"
+        "state": "check-failed",
+        "runId": 50538874939,
+        "since": "2026-12-19T23:03:10.424Z",
+        "probe": 50551027906
       },
       {
         "id": "reticle",
