@@ -1,12 +1,12 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T18:48:03.506Z",
+  "generatedAt": "2026-12-19T18:50:48.490Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
     "jobLimit": 1000,
-    "detectionLimit": 30,
+    "detectionLimit": 100,
     "roles": [
       {
         "role": "coordinator",
@@ -39,7 +39,7 @@
     ]
   },
   "budget": {
-    "knownCredits": 3804.08597,
+    "knownCredits": 3841.73177,
     "complete": true,
     "state": "below-limit",
     "nextEligibleAt": null
@@ -247,9 +247,9 @@
       "conclusion": "success",
       "branch": "main",
       "agentCredits": 382.10715,
-      "detectionCredits": 0,
-      "knownCredits": 382.10715,
-      "credits": 382.10715,
+      "detectionCredits": 37.6458,
+      "knownCredits": 419.75295,
+      "credits": 419.75295,
       "models": [
         {
           "model": "claude-opus-5.5",
@@ -264,7 +264,7 @@
           "credits": 41.19996999999999
         }
       ],
-      "modelsComplete": true,
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 155670703515,
@@ -5523,7 +5523,7 @@
         "recurring": true,
         "dailyLimit": 10000,
         "jobLimit": 1000,
-        "detectionLimit": 30,
+        "detectionLimit": 100,
         "roles": [
           {
             "role": "coordinator",
@@ -5557,7 +5557,7 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 3804.08597,
+        "knownCredits": 3841.73177,
         "complete": true,
         "state": "below-limit",
         "nextEligibleAt": null
@@ -5765,9 +5765,9 @@
           "conclusion": "success",
           "branch": "main",
           "agentCredits": 382.10715,
-          "detectionCredits": 0,
-          "knownCredits": 382.10715,
-          "credits": 382.10715,
+          "detectionCredits": 37.6458,
+          "knownCredits": 419.75295,
+          "credits": 419.75295,
           "models": [
             {
               "model": "claude-opus-5.5",
@@ -5782,7 +5782,7 @@
               "credits": 41.19996999999999
             }
           ],
-          "modelsComplete": true,
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 155670703515,
@@ -11201,7 +11201,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T18:48:19.740Z",
+        "checkedAt": "2026-12-19T18:51:06.329Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11352,7 +11352,7 @@
       "id": "sentence-transformers",
       "repository": "huggingface/sentence-transformers",
       "ticket": 233,
-      "state": "overlap"
+      "state": "paused"
     }
   ],
   "maintenance": {
