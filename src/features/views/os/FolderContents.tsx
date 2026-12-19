@@ -37,7 +37,7 @@ export default function FolderContents({ folderId, actions, phone = false }: { f
         event.preventDefault();
         selected.forEach((id) => actions.openEntry(id));
       }
-    }} onPointerDown={(event) => {
+    }} onClick={(event) => {
       if (event.target === event.currentTarget || (event.target instanceof Element && event.target.classList.contains("os-folder"))) {
         setSelected([]);
         event.currentTarget.focus({ preventScroll: true });
@@ -84,6 +84,7 @@ export default function FolderContents({ folderId, actions, phone = false }: { f
                 startDrag(event, group, () => setSelected(group));
               }} onClick={(event) => {
                 if (consumeClick(event)) return;
+                event.currentTarget.focus({ preventScroll: true });
                 if (selecting || event.ctrlKey || event.metaKey || event.shiftKey) {
                   setSelected(isSelected ? selected.filter((item) => item !== id) : [...selected, id]);
                 } else {
