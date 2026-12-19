@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T19:46:32.035Z",
+  "generatedAt": "2026-12-19T19:48:44.890Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 4522.45096,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 4818.10944,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -63,16 +63,29 @@
       "assignment": 232,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T19:34:39Z",
-      "updatedAt": "2026-12-19T19:44:26Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-19T19:46:23Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 230.18254,
+      "detectionCredits": 65.47594,
+      "knownCredits": 295.65848,
+      "credits": 295.65848,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 50,
+          "credits": 230.18253999999996
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 65.47594
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155915724366,
@@ -105,11 +118,16 @@
         {
           "id": 155919140096,
           "name": "safe_outputs",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Download agent output artifact"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155919234170,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5767,9 +5785,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4522.45096,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 4818.10944,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -5791,16 +5809,29 @@
           "assignment": 232,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T19:34:39Z",
-          "updatedAt": "2026-12-19T19:44:26Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-19T19:46:23Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 230.18254,
+          "detectionCredits": 65.47594,
+          "knownCredits": 295.65848,
+          "credits": 295.65848,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 50,
+              "credits": 230.18253999999996
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 65.47594
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155915724366,
@@ -5833,11 +5864,16 @@
             {
               "id": 155919140096,
               "name": "safe_outputs",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Download agent output artifact"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155919234170,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -11621,7 +11657,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T19:46:51.621Z",
+        "checkedAt": "2026-12-19T19:49:01.645Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11766,7 +11802,7 @@
       "id": "spec-kit",
       "repository": "github/spec-kit",
       "ticket": 232,
-      "state": "paused"
+      "state": "discussion"
     },
     {
       "id": "sentence-transformers",
