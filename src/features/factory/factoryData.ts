@@ -134,6 +134,11 @@ export type ResearchOrder = {
   ticket: 177;
   enabled: boolean;
 };
+export const contributionNames = { "spec-kit": "GitHub Spec Kit", "sentence-transformers": "Sentence Transformers" };
+type WatchState = "paused" | "unverified" | "review";
+export type ContributionWatch =
+  | { id: "spec-kit"; repository: "github/spec-kit"; ticket: 232; state: WatchState | "discussion" | "closed" }
+  | { id: "sentence-transformers"; repository: "huggingface/sentence-transformers"; ticket: 233; state: WatchState | "overlap" | "compare" };
 const healthStates = [
   "usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal", "active", "paused",
   "assignment", "watching", "held", "busy", "budget", "scheduled", "local"
@@ -173,6 +178,7 @@ export type FactorySnapshot = {
   runs: FactoryRun[];
   projects?: FactoryProjectSnapshot[];
   localResearch?: ResearchOrder;
+  contributionWatches?: ContributionWatch[];
   maintenance?: MaintenanceReport;
 };
 
@@ -332,6 +338,15 @@ function isProjectList(value: unknown): value is FactoryProjectSnapshot[] {
     new Set(value.map((project) => project.id)).size === value.length;
 }
 
+function isContributionWatch(value: unknown): value is ContributionWatch {
+  if (!record(value) || Object.keys(value).length !== 4) return false;
+  const common = value.state === "paused" || value.state === "unverified" || value.state === "review";
+  return (value.id === "spec-kit" && value.repository === "github/spec-kit" && value.ticket === 232 &&
+    (common || value.state === "discussion" || value.state === "closed")) ||
+    (value.id === "sentence-transformers" && value.repository === "huggingface/sentence-transformers" && value.ticket === 233 &&
+      (common || value.state === "overlap" || value.state === "compare"));
+}
+
 function isMaintenance(value: unknown, projects: FactoryProjectSnapshot[], local: boolean): value is MaintenanceReport {
   const ids = new Set(projects.map((project) => project.id));
   if (local) ids.add("looped-compute-budget");
@@ -362,9 +377,15 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (local !== undefined && (!record(local) || local.id !== "looped-compute-budget" ||
       local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
       typeof local.enabled !== "boolean" || (local.enabled && !value.policy.recurring))) return false;
-  if (value.projects === undefined) return value.maintenance === undefined;
-  return isProjectList(value.projects) &&
-    (value.maintenance === undefined || isMaintenance(value.maintenance, value.projects, local !== undefined));
+  const watches = value.contributionWatches;
+  if (value.projects === undefined) return value.maintenance === undefined && watches === undefined;
+  if (!isProjectList(value.projects)) return false;
+  const projects = value.projects;
+  if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||
+      new Set(watches.map((w) => w.id)).size !== watches.length ||
+      watches.some((w) => projects.some((p) => p.id === w.id)) ||
+      (!value.policy.recurring && watches.some((w) => w.state !== "paused")))) return false;
+  return value.maintenance === undefined || isMaintenance(value.maintenance, projects, local !== undefined);
 }
 
 export function observedModels(runs: FactoryRun[]): ModelUsage[] {

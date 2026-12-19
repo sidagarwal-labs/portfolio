@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { factoryRepository, isResearchSignal, researchSignalUrl, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
+import { contributionNames, factoryRepository, isResearchSignal, researchSignalUrl, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
 import FactoryRoom, { ResearchStation } from "./FactoryRoom";
 import { useRoomReader } from "./useRoomReader";
 
@@ -314,6 +314,49 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
         </div>
         <p className="factory-muted">One local worker reports only its phase and time. Reports expire after eight minutes. GitHub does not run training.</p>
+    </RoomShell>
+  );
+}
+
+const watchStates: Record<ContributionWatch["state"], [string, string]> = {
+  discussion: ["Discuss scope", "Agree on how archived tasks count before writing code."],
+  closed: ["Closed", "The upstream proposal closed. Reassess the idea."],
+  overlap: ["Check overlap", "Related retrieval changes are open. Coordinate before editing the example."],
+  compare: ["Compare", "Test equal and weighted rankings on the same queries."],
+  review: ["Review", "Recheck the upstream discussion and related pull requests."],
+  paused: ["Paused", "The contribution watch is off."],
+  unverified: ["Unverified", "Wait for a fresh upstream check."]
+};
+
+export function ContributionWorkshop({ watch, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { watch: ContributionWatch }) {
+  const state = unverified ? "unverified" : watch.state;
+  const [label, caption] = watchStates[state];
+  const spec = watch.id === "spec-kit";
+  const url = `https://github.com/${watch.repository}`;
+  const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
+  return (
+    <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
+      activity={state === "paused" || state === "unverified" ? state : "idle"}
+      state={<span className="factory-workshop__state">{label}</span>} scene={<FactoryRoom night={spec} />} caption={caption}
+      plates={<>
+        <span><Radar size={14} aria-hidden="true" />Read-only</span>
+        <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
+      </>}>
+      <h3>{spec ? "Archived tasks" : "Weighted hybrid retrieval"}</h3>
+      {spec ? <p>
+        <a href={`${url}/issues/5909`}>github/spec-kit#5909</a> proposes moving completed tasks out of the active list
+        without losing requirement coverage or the files already changed. Maintainer agreement comes first.
+      </p> : <p>
+        Hugging Face added weighting in {pull(4623)}. Our idea is a worked example, not a new evaluator:
+        compare equal weights with an emphasis on dense or sparse retrieval using NDCG@10 and MRR@10.
+        Check document IDs in {pull(4407)} and duplicate ranks in {pull(4518)}.
+      </p>}
+      <div className="factory-decision">
+        <p><strong>{label}.</strong> {caption}</p>
+        <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
+          {" · "}<a href={url}>Upstream</a>{" · "}<a href={`${url}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
+      </div>
+      <p className="factory-muted">This watch only reads public metadata. It never starts an agent, claims work or posts upstream.</p>
     </RoomShell>
   );
 }

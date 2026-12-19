@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
-import { admissionMetadata, portfolioAllocation, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+import { admissionMetadata, contributionWatches, portfolioAllocation, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -87,6 +87,84 @@ test("unlabelled legacy issues stay in the portfolio queue and project labels ne
   ];
   assert.deepEqual(projectItems(items, "portfolio").map((item) => item.number), [10]);
   assert.deepEqual(projectItems(items, "mcp-typescript-sdk").map((item) => item.number), [11]);
+});
+
+function watchClient() {
+  const orders = catalog.contributionWatches.map(({ id, ticket }) => ({
+    number: ticket, state: "open", locked: false, author_association: "OWNER", user: { login: "sidagarwal-labs" },
+    labels: [{ name: "software-factory" }, { name: `factory-project:${id}` }]
+  }));
+  const proposal = {
+    number: 5909, html_url: "https://github.com/github/spec-kit/issues/5909", state: "open", locked: false,
+    comments: 0, labels: [], assignees: [], body: "Do not publish or act on this text."
+  };
+  const pulls = [4623, 4407, 4518].map((number) => ({
+    number, html_url: `https://github.com/huggingface/sentence-transformers/pull/${number}`,
+    state: number === 4623 ? "closed" : "open", merged: number === 4623
+  }));
+  const matches = { incomplete_results: false, total_count: 0 };
+  const events = [];
+  const github = { rest: {
+    issues: {
+      get: async ({ owner, repo, issue_number }) => {
+        if (`${owner}/${repo}` === "sidagarwal-labs/portfolio") return { data: orders.find((o) => o.number === issue_number) };
+        if (`${owner}/${repo}` === "github/spec-kit" && issue_number === proposal.number) return { data: proposal };
+        throw new Error("Unexpected issue request");
+      },
+      listEventsForTimeline: async () => ({ data: events, headers: {} })
+    },
+    pulls: { get: async ({ owner, repo, pull_number }) => ({
+      data: `${owner}/${repo}` === "huggingface/sentence-transformers" && pulls.find((p) => p.number === pull_number)
+    }) },
+    search: { issuesAndPullRequests: async () => ({ data: matches }) }
+  } };
+  return { github, orders, proposal, pulls, matches, events };
+}
+
+test("contribution watches are outside both the paid pilot allowlist and the Portfolio queue", async () => {
+  const { github, orders } = watchClient();
+  assert.deepEqual(projectItems(orders, "portfolio"), []);
+  for (const { id, ticket } of catalog.contributionWatches) {
+    assert.throws(() => selectPilot({ catalog, projectId: id, issue: String(ticket), items: orders }), /not allowlisted/);
+  }
+  const [spec, hf] = catalog.contributionWatches;
+  for (const replacement of [spec, { ...hf, repository: "elsewhere/repo" }, { ...hf, ticket: spec.ticket }]) {
+    assert.throws(() => validateProjects({ ...catalog, contributionWatches: [spec, replacement] }), /contribution watch/);
+  }
+  assert.deepEqual((await contributionWatches({}, false)).map((w) => w.state), ["paused", "paused"]);
+  orders[0].labels.push({ name: "factory-pilot-approved" });
+  orders[1].state = "closed";
+  assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["paused", "paused"]);
+});
+
+test("Spec Kit requires discussion, and merged weighted fusion is a reference, not a new assignment", async () => {
+  const { github, proposal, pulls, matches, events } = watchClient();
+  const read = () => contributionWatches(github, true);
+  assert.deepEqual(await read(), catalog.contributionWatches.map((watch, i) => ({
+    ...watch, state: i === 0 ? "discussion" : "overlap"
+  })));
+  proposal.comments++;
+  pulls[1].state = "closed";
+  assert.deepEqual((await read()).map((w) => w.state), ["review", "overlap"]);
+  proposal.comments = 0;
+  pulls[2].state = "closed";
+  assert.deepEqual((await read()).map((w) => w.state), ["discussion", "compare"]);
+  events.push({ event: "connected" });
+  assert.equal((await read())[0].state, "review");
+  events.pop();
+  matches.total_count = 1;
+  assert.deepEqual((await read()).map((w) => w.state), ["review", "review"]);
+  proposal.state = "closed";
+  assert.equal((await read())[0].state, "closed");
+});
+
+test("incomplete or redirected evidence affects only its watch and never implies permission", async () => {
+  const { github, matches, pulls } = watchClient();
+  github.rest.pulls.get = async () => { throw Object.assign(new Error("unavailable"), { status: 503 }); };
+  assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["discussion", "unverified"]);
+  github.rest.pulls.get = async () => ({ data: pulls[0] });
+  matches.incomplete_results = true;
+  assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["unverified", "unverified"]);
 });
 
 test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {

@@ -86,6 +86,66 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
+test("contribution rooms show separate next steps without turning upstream leads into active work", async ({ page }) => {
+  const watched = {
+    ...snapshot,
+    projects: [portfolio, { ...pilot, id: "reticle", name: "Reticle", repository: "sidagarwal-labs/reticle",
+      upstream: "reticlehq/reticle", mode: "staged-repair", runs: [], backlog: [] }, pilot],
+    localResearch: { id: "looped-compute-budget", repository: "sidagarwal-labs/looped-compute-budget", ticket: 177, enabled: false },
+    maintenance: {
+      enabled: true, lessons: [], attempts: [], unreviewed: [], noChange: { count: 0, minutes: 0, credits: 0 },
+      rooms: ["portfolio", "reticle", "mcp-typescript-sdk", "looped-compute-budget"].map((id) =>
+        ({ id, state: "watching", since: now.toISOString() }))
+    },
+    contributionWatches: [
+      { id: "spec-kit", repository: "github/spec-kit", ticket: 232, state: "discussion" },
+      { id: "sentence-transformers", repository: "huggingface/sentence-transformers", ticket: 233, state: "overlap" }
+    ]
+  };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: watched }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const rooms = page.locator(".factory-project__summary");
+  await expect(rooms).toHaveCount(6);
+  await expect(rooms.nth(3)).toContainText("LLM research");
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs");
+  const spec = rooms.nth(4);
+  const hf = rooms.nth(5);
+  await expect(spec).toContainText("GitHub Spec Kit");
+  await expect(spec).toContainText("Discuss scope");
+  await expect(hf).toContainText("Sentence Transformers");
+  await expect(hf).toContainText("Check overlap");
+  await spec.click();
+  const proposal = page.getByRole("region", { name: "GitHub Spec Kit details" });
+  await expect(proposal.getByRole("link", { name: "github/spec-kit#5909" })).toHaveAttribute("href", "https://github.com/github/spec-kit/issues/5909");
+  await expect(proposal.getByRole("link", { name: "Portfolio #232" })).toBeVisible();
+  await proposal.getByRole("button", { name: "Next room" }).click();
+  const idea = page.getByRole("region", { name: "Sentence Transformers details" });
+  await expect(idea.getByRole("link", { name: "huggingface/sentence-transformers#4623" })).toHaveAttribute("href", "https://github.com/huggingface/sentence-transformers/pull/4623");
+  await expect(idea.getByRole("link", { name: "Portfolio #233" })).toBeVisible();
+  await expect(idea).toContainText("NDCG@10");
+  expect(await idea.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.keyboard.press("Escape");
+  await expect(hf).toBeFocused();
+
+  const maintenance = page.locator(".factory-maintenance");
+  await maintenance.locator("summary").click();
+  await expect(maintenance.locator(".factory-maintenance__rooms > li")).toHaveCount(6);
+  watched.contributionWatches[1].state = "unverified";
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(maintenance).toContainText("1 to check");
+  await expect(hf).toContainText("Unverified");
+  await expect(spec).toContainText("Discuss scope");
+  watched.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(spec).toContainText("Unverified");
+  await expect(hf).not.toContainText("Check overlap");
+  watched.contributionWatches[0].repository = "another/target";
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("alert")).toContainText("unsupported or incomplete");
+});
+
 test("maintenance explains an idle room, preserves the review boundary and withdraws stale claims", async ({ page }) => {
   const maintenance = {
     enabled: true,

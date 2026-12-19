@@ -32,6 +32,9 @@
 .factory-project.live-card { --room-accent: #ffc38d; padding: 0; background: var(--cp-surface); box-shadow: 0 3px 0 var(--line); scroll-margin-top: 72px; }
 .factory-project[data-mode="staged-review"] { --room-accent: #88e3d5; --room-offset: -3s; }
 .factory-project[data-mode="staged-repair"] { --room-accent: #a3defc; --room-offset: -1.5s; }
+.factory-project[data-mode="contribution-watch"] { --room-accent: #b6df96; --room-offset: -2s; }
+.factory-project[data-mode="contribution-watch"] .factory-project__heading { flex-wrap: wrap; gap: 6px; padding-inline: 10px; }
+.factory-project[data-mode="contribution-watch"] .factory-project__heading strong { font-size: 16px; }
 .factory-project[data-mode="local-research"] { --room-accent: #e1b8ff; }
 .factory-project[data-mode="local-research"] .factory-project__heading { flex-wrap: wrap; }
 .factory-project[data-mode="local-research"] .factory-workshop__state { white-space: normal; }
