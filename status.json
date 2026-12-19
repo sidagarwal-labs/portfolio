@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T19:31:39.810Z",
+  "generatedAt": "2026-12-19T19:33:52.998Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -40,8 +40,8 @@
   },
   "budget": {
     "knownCredits": 4522.45096,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -63,9 +63,9 @@
       "assignment": 230,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T19:12:23Z",
-      "updatedAt": "2026-12-19T19:29:50Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-19T19:30:08Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
       "agentCredits": 248.11204,
       "detectionCredits": 68.30966,
@@ -5712,8 +5712,8 @@
       },
       "budget": {
         "knownCredits": 4522.45096,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -5735,9 +5735,9 @@
           "assignment": 230,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T19:12:23Z",
-          "updatedAt": "2026-12-19T19:29:50Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-19T19:30:08Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
           "agentCredits": 248.11204,
           "detectionCredits": 68.30966,
@@ -11509,7 +11509,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T19:31:58.582Z",
+        "checkedAt": "2026-12-19T19:34:11.751Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11668,9 +11668,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50528237240,
-        "since": "2026-12-19T19:14:21.664Z"
+        "state": "held",
+        "since": "2026-12-19T19:34:17.012Z"
       },
       {
         "id": "reticle",
