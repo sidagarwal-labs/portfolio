@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T14:19:16.551Z",
+  "generatedAt": "2026-12-19T14:21:18.679Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -57,6 +57,66 @@
     }
   ],
   "runs": [
+    {
+      "id": 50497934297,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-19T14:18:04Z",
+      "updatedAt": "2026-12-19T14:18:40Z",
+      "status": "completed",
+      "conclusion": "success",
+      "branch": "main",
+      "agentCredits": 0,
+      "detectionCredits": 0,
+      "knownCredits": 0,
+      "credits": 0,
+      "models": [],
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 155814616760,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155814735362,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155814793178,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155814793948,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155814794286,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 155814795913,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 50463314431,
       "attempt": 1,
@@ -5456,6 +5516,66 @@
       ],
       "runs": [
         {
+          "id": 50497934297,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-19T14:18:04Z",
+          "updatedAt": "2026-12-19T14:18:40Z",
+          "status": "completed",
+          "conclusion": "success",
+          "branch": "main",
+          "agentCredits": 0,
+          "detectionCredits": 0,
+          "knownCredits": 0,
+          "credits": 0,
+          "models": [],
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 155814616760,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155814735362,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155814793178,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155814793948,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155814794286,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 155814795913,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
+        {
           "id": 50463314431,
           "attempt": 1,
           "event": "schedule",
@@ -10786,8 +10906,8 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "keyboard and focus",
-        "intent": "improve",
+        "focus": "desktop layout",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 228,
@@ -10961,7 +11081,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T14:19:33.796Z",
+        "checkedAt": "2026-12-19T14:21:35.836Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
