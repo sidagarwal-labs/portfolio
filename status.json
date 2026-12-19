@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T21:39:07.556Z",
+  "generatedAt": "2026-12-19T21:44:39.998Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,7 +62,7 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T20:58:04Z",
-      "updatedAt": "2026-12-19T20:59:50Z",
+      "updatedAt": "2026-12-19T21:43:09Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -90,10 +90,17 @@
         {
           "id": 155942429140,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 155956115469,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -5372,31 +5379,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 267.48481,
-      "detectionCredits": 50.7419,
-      "knownCredits": 318.22671,
-      "credits": 318.22671,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 56,
-          "credits": 248.49119999999996
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 50.7419
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 12,
-          "credits": 18.99361
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 150811284086,
@@ -5755,7 +5743,7 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T20:58:04Z",
-          "updatedAt": "2026-12-19T20:59:50Z",
+          "updatedAt": "2026-12-19T21:43:09Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -5783,10 +5771,17 @@
             {
               "id": 155942429140,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 155956115469,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
@@ -11065,31 +11060,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 267.48481,
-          "detectionCredits": 50.7419,
-          "knownCredits": 318.22671,
-          "credits": 318.22671,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 56,
-              "credits": 248.49119999999996
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 50.7419
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 12,
-              "credits": 18.99361
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 150811284086,
@@ -11552,7 +11528,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T21:39:24.682Z",
+        "checkedAt": "2026-12-19T21:44:56.379Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
