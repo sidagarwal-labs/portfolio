@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T07:48:18.954Z",
+  "generatedAt": "2026-12-19T07:50:33.141Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -10841,7 +10841,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T07:48:35.194Z",
+        "checkedAt": "2026-12-19T07:50:50.872Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10979,6 +10979,20 @@
           "jobs": []
         }
       ]
+    }
+  ],
+  "contributionWatches": [
+    {
+      "id": "spec-kit",
+      "repository": "github/spec-kit",
+      "ticket": 232,
+      "state": "discussion"
+    },
+    {
+      "id": "sentence-transformers",
+      "repository": "huggingface/sentence-transformers",
+      "ticket": 233,
+      "state": "overlap"
     }
   ],
   "maintenance": {
