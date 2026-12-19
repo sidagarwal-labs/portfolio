@@ -1,8 +1,12 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitAssignment, approved } from "../factory-assignment.mjs";
+import { admitAssignment, approved, verifiedControlFeedback } from "../factory-assignment.mjs";
 import { requireCleanAssessment } from "../factory-assignment-check.mjs";
 import { verifyReassessment } from "../factory-delivery-evidence.mjs";
+import { rejection, seedReturn, verifyTestRevision } from "../factory-retrieval-return.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 
 const owner = "sidagarwal-labs";
 const repo = { full_name: `${owner}/portfolio` };
@@ -68,6 +72,45 @@ test("a new discussion, an existing PR or incomplete duplicate results stop the 
   await assert.rejects(check(), /discussion/);
   matches.incomplete_results = true;
   await assert.rejects(check(), /competing work/);
+});
+
+test("the exact HF rejection can receive one independent correction without replaying the original order", async (t) => {
+  const { check, run } = assignment("233");
+  const next = { ...run, display_title: `Factory assignment 233 at ${rejection}` };
+  const change = { assignment: rejection };
+  assert.deepEqual(await check(change, [{ ...run, id: 7 }, next]), { ...approved[233], number: 233, correction: rejection });
+  await assert.rejects(check(change, [{ ...next, id: 7 }, next]), /fresh/);
+  await assert.rejects(check({ assignment: "a".repeat(64) }, [next]), /pin/);
+  await assert.rejects(assignment("232").check(change), /pin/);
+  assert.throws(() => verifyTestRevision("def test_weighting_direction(example):\nother content"), /Only the rejected/);
+  const root = mkdtempSync(join(tmpdir(), "retrieval-fixture-"));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const file = join(root, "input.json");
+  writeFileSync(file, JSON.stringify({ builder: "untrusted", "test-author": "untrusted" }));
+  assert.throws(() => seedReturn(root, file), /Wrong prior writer input/);
+});
+
+test("the supervised control return requires the live exact-head finding and unedited owner verdict", () => {
+  const url = `https://github.com/${repo.full_name}/pull/230`;
+  const note = { url: `${url}#issuecomment-7873901148`, author: { login: owner }, authorAssociation: "OWNER",
+    lastEditedAt: null, body: "## Supervisor verdict: REVISE\nOverlapping control" };
+  const line = { url: `${url}#discussion_r4989710441`, author: { login: "copilot-pull-request-reviewer" },
+    lastEditedAt: null, commit: { oid: approved[230].pin } };
+  const thread = { isResolved: false, isOutdated: false, comments: { totalCount: 1, nodes: [line] } };
+  const pr = { headRefOid: approved[230].pin, isDraft: true, reviewRequests: { totalCount: 0 },
+    comments: { nodes: [note] }, reviewThreads: { totalCount: 1, nodes: [thread] } };
+  assert.equal(verifiedControlFeedback(pr), note.body);
+  for (const [object, field, value] of [
+    [pr, "isDraft", false], [pr, "headRefOid", context.sha], [pr.reviewRequests, "totalCount", 1],
+    [note, "lastEditedAt", "now"], [note.author, "login", "other"], [note, "url", `${url}#other`],
+    [line.commit, "oid", context.sha], [line.author, "login", "other"], [thread, "isResolved", true],
+    [thread, "isOutdated", true], [thread.comments, "totalCount", 2], [pr.reviewThreads, "totalCount", 0]
+  ]) {
+    const original = object[field];
+    object[field] = value;
+    assert.throws(() => verifiedControlFeedback(pr), /review or supervisor/);
+    object[field] = original;
+  }
 });
 
 test("a successful Actions job or prior approval alone never clears a failed detector", async () => {

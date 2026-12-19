@@ -7,6 +7,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
 import { inspectRetrievalPatch } from "./factory-quality-gate.mjs";
 import { completedJobs } from "./factory-repair.mjs";
+import { rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
 
 const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const read = (dir, file) => JSON.parse(readFileSync(path.join(dir, "usage", file), "utf8"));
@@ -32,7 +33,7 @@ async function evidence(github, context, ticket, source, extra) {
       run.event !== "workflow_dispatch" || run.run_attempt !== 1 || run.status !== "completed" || run.conclusion !== "success" ||
       run.repository.full_name !== repository || run.head_repository.full_name !== repository ||
       run.path !== ".github/workflows/portfolio-factory.lock.yml" ||
-      run.display_title !== `Factory assignment ${ticket} at ${approved[ticket].pin}`) throw new Error("Wrong assignment source.");
+      run.display_title !== `Factory assignment ${ticket} at ${ticket === 233 ? rejection : approved[ticket].pin}`) throw new Error("Wrong assignment source.");
   const [, agent] = await completedJobs(github, id, ["queue", "agent", "detection", "safe_outputs", "conclusion"], context.sha);
   const passed = (name) => agent.steps.some((step) => step.name === name && step.conclusion === "success");
   if (!passed("Verify the owner assignment") || (extra && !passed("Retain reviewed retrieval example"))) {
@@ -55,10 +56,11 @@ export async function prepareRetrieval(github, context) {
   await verifySpecialists(await session(agent), digest);
   checkoutRetrieval();
   const file = path.join(dir, artifact, "candidate.patch");
-  const { tree, changedFiles } = inspectRetrievalPatch({
+  const { tree, changedFiles, regressionFiles } = inspectRetrievalPatch({
     repository: "factory-target", base: approved[233].pin, file, digest
   });
   git("factory-target", "restore", `--source=${tree}`, "--staged", "--worktree", "--", ...changedFiles);
+  verifyTestRevision(readFileSync(path.join("factory-target", regressionFiles[0]), "utf8"));
   if (git("factory-target", "write-tree") !== tree || git("factory-target", "diff", "--name-only")) {
     throw new Error("Retrieval integration changed.");
   }

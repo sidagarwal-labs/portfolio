@@ -41,6 +41,23 @@ its tests and retrieval examples. Weighted fusion already shipped upstream
 in PR 4623. PRs 4407 and 4518 address document IDs and duplicates. Do not
 edit their files or change any library, existing example, helper or test.
 
+**If the input contains `correction`**: the first unaccepted pair received
+REVISE on digest `5c91fc783c295e6790a5bb37cf44e2f4403646de982ce0d1b8b70296d25357ab`.
+Follow all steps below with fresh specialists. The host seeds each new file
+in its respective writer's workspace. Keep the existing contract of
+`WEIGHTINGS`, `build_samples()`, `compare_weightings(query_ids=None)` and
+`main()`. The independent author must correct only `test_weighting_direction`
+in their provisional file. The strict ordering is correct for MRR and NDCG,
+but average precision gives the tie and the losing weighting **the same**
+0.5 in both mirrored cases. Verify against the upstream tie test. Require
+the winning MAP to be strictly higher and both other values to be equal;
+do not remove MAP coverage. Leave all other tests and bytes untouched.
+The fresh builder should address the reviewer's repeated computation in
+`main()` by computing each column once, preserving the contract and
+numerical behavior. Keep formatting compatible with upstream Ruff.
+No author sees the other input. Neither writer may run shell commands.
+Give the independent reviewer the new digest and the prior objection.
+
 1. Use `factory-thinker` to check the public API, useful demonstration,
    deterministic expected outcomes and avoidance of those overlapping
    changes. No model downloads, network, GPU, credentials or external data.

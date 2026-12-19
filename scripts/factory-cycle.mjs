@@ -7,7 +7,7 @@ import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJo
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-maintenance.mjs";
-import { admitAssignment } from "./factory-assignment.mjs";
+import { admitAssignment, controlFeedback } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
 import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
 
@@ -101,11 +101,15 @@ async function supervisedDraft(github, context, key, now) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   const items = await portfolioQueue(github);
   if (!items.some((item) => item.number === number && item.pull_request) || pr.number !== number ||
-      pr.state !== "open" || pr.locked !== false || !pr.draft || pr.user.login !== repo.owner || pr.author_association !== "OWNER" ||
+      pr.state !== "open" || pr.locked !== false || !pr.draft ||
+      (number !== 230 && (pr.user.login !== repo.owner || pr.author_association !== "OWNER")) ||
       pr.head.repo?.full_name !== repository || pr.base.repo.full_name !== repository || pr.base.ref !== "main" ||
       pr.head.sha !== revision || !positive(pr.commits) ||
-      pr.labels.length !== 1 || pr.labels[0].name !== "software-factory" || !pr.title.startsWith("[factory] ") ||
-      !/^## Supervisor verdict: REVISE$/m.test(pr.body) || createHash("sha256").update(pr.body).digest("hex") !== digest) {
+      pr.labels.length !== 1 || pr.labels[0].name !== "software-factory" || !pr.title.startsWith("[factory] ")) {
+    throw new Error("The supervised draft, review or hold changed.");
+  }
+  const feedback = number === 230 ? await controlFeedback(github, pr) : pr.body;
+  if (!/^## Supervisor verdict: REVISE$/m.test(feedback) || createHash("sha256").update(feedback).digest("hex") !== digest) {
     throw new Error("The supervised draft, review or hold changed.");
   }
   const runs = await orderHistory(github, now);
@@ -129,7 +133,7 @@ async function supervisedDraft(github, context, key, now) {
   }
   const others = await withContracts(github, items.filter((item) => item.number !== number));
   return { allow: true, mode: "supervised", bounds: portfolioConflicts(others),
-    repair: { reason: "supervised", number, base: context.sha, ...origin, branch: pr.head.ref, revision, feedback: pr.body.slice(0, 4000) } };
+    repair: { reason: "supervised", number, base: context.sha, ...origin, branch: pr.head.ref, revision, feedback: feedback.slice(0, 4000) } };
 }
 
 async function activePartner(github, runs, items, now, currentId) {

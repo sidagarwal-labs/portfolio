@@ -34,6 +34,21 @@ test("publishes only selected metadata, including failed-run charges, not logs o
   assert.equal(JSON.stringify(result).includes("DO_NOT_PUBLISH"), false);
 });
 
+test("a rejection-keyed assignment routes only to retrieval without publishing its key", () => {
+  const digest = "b".repeat(64);
+  const assignment = (number, actor = "sidagarwal-labs") => snapshot({
+    metadata: { total_count: 1, workflow_runs: [run({
+      actor, event: "workflow_dispatch", path: ".github/workflows/portfolio-factory.lock.yml",
+      display_title: `Factory assignment ${number} at ${digest}`
+    })] }
+  }).runs[0];
+  const result = assignment(233);
+  assert.equal(result.assignment, 233);
+  assert.equal(JSON.stringify(result).includes(digest), false);
+  assert.equal(assignment(232).assignment, undefined);
+  assert.equal(assignment(233, "another").assignment, undefined);
+});
+
 test("active work carries a known trigger and numeric job link, never a raw title, URL, or past step", () => {
   const job = {
     id: 42, name: "agent", status: "in_progress", conclusion: null, html_url: "DO_NOT_PUBLISH",

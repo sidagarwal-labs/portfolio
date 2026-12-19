@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
+import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { compactLimits, focusedCheck, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
@@ -144,6 +144,10 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
       if (candidate) execFileSync("git", ["apply", "--index"], { cwd: directory, input: candidate, encoding: "utf8" });
     }
     item.snapshot = git(directory, "write-tree").trim();
+    if (state.project === "retrieval" && files.length === 1 && original[files[0]] === null) {
+      const prior = path.join(workRoot, `prior-${role}`);
+      if (existsSync(prior)) copyFileSync(prior, ownedPath(directory, files[0]), constants.COPYFILE_EXCL);
+    }
     return { id, role, directory, files, snapshot: item.snapshot };
   });
 }

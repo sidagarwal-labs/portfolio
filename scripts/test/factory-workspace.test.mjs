@@ -35,6 +35,12 @@ function fixture(t, project) {
     writeFileSync(path.join(repository, "scripts", "factory-research.mjs"), "export const phase = 'unknown';\n");
     writeFileSync(path.join(repository, "scripts", "test", "factory-research-old.test.mjs"), "// accepted\n");
   }
+  if (project === "retrieval") {
+    for (const folder of ["examples/sparse_encoder/applications/retrieve_rerank", "tests/sparse_encoder"]) {
+      mkdirSync(path.join(repository, folder), { recursive: true });
+      writeFileSync(path.join(repository, folder, "existing.py"), "# upstream\n");
+    }
+  }
   git("add", ".");
   git("commit", "-qm", "Seed fixture\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
   initializeWorkspaces(repository, workRoot, project);
@@ -59,6 +65,25 @@ function check(f, phase, ...files) {
     env: { ...process.env, FACTORY_PROJECT: "portfolio", FACTORY_WORK_ROOT: f.workRoot, npm_execpath: path.join(f.workRoot, "probe.cjs") }
   });
 }
+
+test("a retrieval correction starts each writer with only their own prior addition", (t) => {
+  const f = fixture(t, "retrieval");
+  const demo = "examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py";
+  const testFile = "tests/sparse_encoder/test_weighted_rrf_example.py";
+  writeFileSync(path.join(f.workRoot, "prior-test-author"), "provisional test\n");
+  writeFileSync(path.join(f.workRoot, "prior-builder"), "provisional example\n");
+  const author = f.prepare("author", "test-author", [testFile]);
+  const builder = f.prepare("builder", "builder", [demo]);
+  assert.equal(readFileSync(path.join(author.directory, testFile), "utf8"), "provisional test\n");
+  assert.equal(readFileSync(path.join(builder.directory, demo), "utf8"), "provisional example\n");
+  assert.throws(() => readFileSync(path.join(author.directory, demo)), { code: "ENOENT" });
+  assert.throws(() => readFileSync(path.join(builder.directory, testFile)), { code: "ENOENT" });
+  f.write(author.directory, testFile, "corrected test\n");
+  f.integrate("author");
+  f.integrate("builder");
+  assert.equal(f.git("show", `:${testFile}`), "corrected test\n");
+  assert.equal(f.git("show", `:${demo}`), "provisional example\n");
+});
 
 test("retrieval writers own only the separate new example and its independent test", (t) => {
   const f = fixture(t, "retrieval");
