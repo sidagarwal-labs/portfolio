@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T20:59:35.838Z",
+  "generatedAt": "2026-12-19T21:01:43.758Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -62,8 +62,8 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T20:58:04Z",
-      "updatedAt": "2026-12-19T20:58:04Z",
-      "status": "queued",
+      "updatedAt": "2026-12-19T20:59:50Z",
+      "status": "in_progress",
       "conclusion": null,
       "branch": "main",
       "agentCredits": null,
@@ -83,10 +83,17 @@
         {
           "id": 155942027256,
           "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155942429140,
+          "name": "agent",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Enforce shared paid admission"
+            "Compare view baseline outside the agent sandbox"
           ]
         }
       ]
@@ -5810,8 +5817,8 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T20:58:04Z",
-          "updatedAt": "2026-12-19T20:58:04Z",
-          "status": "queued",
+          "updatedAt": "2026-12-19T20:59:50Z",
+          "status": "in_progress",
           "conclusion": null,
           "branch": "main",
           "agentCredits": null,
@@ -5831,10 +5838,17 @@
             {
               "id": 155942027256,
               "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155942429140,
+              "name": "agent",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Enforce shared paid admission"
+                "Compare view baseline outside the agent sandbox"
               ]
             }
           ]
@@ -11662,7 +11676,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T20:59:53.504Z",
+        "checkedAt": "2026-12-19T21:02:01.062Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
