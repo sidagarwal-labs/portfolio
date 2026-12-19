@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T18:54:56.617Z",
+  "generatedAt": "2026-12-19T18:56:48.258Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -63,8 +63,8 @@
       "assignment": 233,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T18:51:54Z",
-      "updatedAt": "2026-12-19T18:53:32Z",
-      "status": "queued",
+      "updatedAt": "2026-12-19T18:53:34Z",
+      "status": "in_progress",
       "conclusion": null,
       "branch": "main",
       "agentCredits": null,
@@ -94,7 +94,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Install Playwright browsers"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -5623,8 +5623,8 @@
           "assignment": 233,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T18:51:54Z",
-          "updatedAt": "2026-12-19T18:53:32Z",
-          "status": "queued",
+          "updatedAt": "2026-12-19T18:53:34Z",
+          "status": "in_progress",
           "conclusion": null,
           "branch": "main",
           "agentCredits": null,
@@ -5654,7 +5654,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Install Playwright browsers"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -11285,7 +11285,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T18:55:14.024Z",
+        "checkedAt": "2026-12-19T18:57:04.265Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
