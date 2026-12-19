@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-18T23:57:55.168Z",
+  "generatedAt": "2026-12-19T00:09:20.351Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,9 +39,9 @@
     ]
   },
   "budget": {
-    "knownCredits": 4967.7675,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 5189.14531,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [],
@@ -49,18 +49,38 @@
     {
       "id": 50413766695,
       "attempt": 1,
+      "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T23:52:58Z",
-      "updatedAt": "2026-12-18T23:54:52Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-19T00:07:42Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 162.92971,
+      "detectionCredits": 58.4481,
+      "knownCredits": 221.37781,
+      "credits": 221.37781,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 39,
+          "credits": 158.03709999999995
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.4481
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 3,
+          "credits": 4.8926099999999995
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155546467910,
@@ -79,11 +99,30 @@
         {
           "id": 155547259781,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Install Playwright browsers"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155551462037,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155552234443,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 155552533647,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5000,9 +5039,9 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4967.7675,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 5189.14531,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -5010,18 +5049,38 @@
         {
           "id": 50413766695,
           "attempt": 1,
+          "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T23:52:58Z",
-          "updatedAt": "2026-12-18T23:54:52Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-19T00:07:42Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 162.92971,
+          "detectionCredits": 58.4481,
+          "knownCredits": 221.37781,
+          "credits": 221.37781,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 39,
+              "credits": 158.03709999999995
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.4481
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 3,
+              "credits": 4.8926099999999995
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155546467910,
@@ -5040,11 +5099,30 @@
             {
               "id": 155547259781,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Install Playwright browsers"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155551462037,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155552234443,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 155552533647,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -10016,7 +10094,7 @@
         "duplicateCI": 2,
         "last": {
           "runId": 50413766695,
-          "stage": "working"
+          "stage": "no-op"
         }
       }
     },
@@ -10068,7 +10146,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-18T23:58:10.132Z",
+        "checkedAt": "2026-12-19T00:09:34.902Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10213,9 +10291,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50413766695,
-        "since": "2026-12-18T23:58:14.530Z"
+        "state": "watching",
+        "since": "2026-12-19T00:09:39.485Z"
       },
       {
         "id": "reticle",
@@ -10276,9 +10353,9 @@
       "minutes": 49
     },
     "noChange": {
-      "count": 17,
-      "minutes": 264,
-      "credits": 4648
+      "count": 18,
+      "minutes": 279,
+      "credits": 4869
     }
   }
 }
