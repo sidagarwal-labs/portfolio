@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T19:07:26.632Z",
+  "generatedAt": "2026-12-19T19:09:35.791Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -63,7 +63,7 @@
       "assignment": 233,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T18:51:54Z",
-      "updatedAt": "2026-12-19T18:53:34Z",
+      "updatedAt": "2026-12-19T19:07:52Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -91,10 +91,17 @@
         {
           "id": 155902589326,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 155907110958,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Execute threat detection with AWF"
           ]
         }
       ]
@@ -5623,7 +5630,7 @@
           "assignment": 233,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T18:51:54Z",
-          "updatedAt": "2026-12-19T18:53:34Z",
+          "updatedAt": "2026-12-19T19:07:52Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -5651,10 +5658,17 @@
             {
               "id": 155902589326,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 155907110958,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Execute threat detection with AWF"
               ]
             }
           ]
@@ -11285,7 +11299,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T19:07:43.560Z",
+        "checkedAt": "2026-12-19T19:09:52.780Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
