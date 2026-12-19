@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-19T22:56:52.338Z",
+  "generatedAt": "2026-12-19T23:00:53.832Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,19 +46,9 @@
   },
   "backlog": [
     {
-      "number": 237,
-      "title": "[factory] Keep desktop icon double-clicks out of window text and controls",
-      "kind": "pull"
-    },
-    {
       "number": 230,
       "title": "[factory] Keep desktop icon double-clicks out of windows that open under the pointer (touch-safe correction)",
       "kind": "pull"
-    },
-    {
-      "number": 229,
-      "title": "[factory] Desktop icon double-click leaks into the newly opened window (selects text, drops focus, maximizes)",
-      "kind": "issues"
     }
   ],
   "runs": [
@@ -5780,19 +5770,9 @@
       },
       "backlog": [
         {
-          "number": 237,
-          "title": "[factory] Keep desktop icon double-clicks out of window text and controls",
-          "kind": "pull"
-        },
-        {
           "number": 230,
           "title": "[factory] Keep desktop icon double-clicks out of windows that open under the pointer (touch-safe correction)",
           "kind": "pull"
-        },
-        {
-          "number": 229,
-          "title": "[factory] Desktop icon double-click leaks into the newly opened window (selects text, drops focus, maximizes)",
-          "kind": "issues"
         }
       ],
       "runs": [
@@ -11462,6 +11442,14 @@
         "intent": "repair",
         "outcomes": [
           {
+            "number": 237,
+            "outcome": "merged"
+          },
+          {
+            "number": 229,
+            "outcome": "resolved"
+          },
+          {
             "number": 228,
             "outcome": "merged"
           },
@@ -11500,36 +11488,26 @@
           {
             "number": 201,
             "outcome": "resolved"
-          },
-          {
-            "number": 205,
-            "outcome": "merged"
-          },
-          {
-            "number": 198,
-            "outcome": "resolved"
           }
         ]
       },
       "flow": {
         "tickets": [
           {
-            "number": 237,
-            "stage": "sign-off",
-            "runId": 50549176827
-          },
-          {
             "number": 230,
             "runId": 50455807022,
             "stage": "investigate"
-          },
-          {
-            "number": 229,
-            "stage": "inspect",
-            "runId": 50451574399
           }
         ],
         "changes": [
+          {
+            "number": 237,
+            "stage": "deployed",
+            "deployment": 50550923576,
+            "claimMinutes": null,
+            "deliveryMinutes": 68,
+            "credits": null
+          },
           {
             "number": 228,
             "stage": "deployed",
@@ -11572,14 +11550,6 @@
             "deployment": 49878177811,
             "claimMinutes": null,
             "deliveryMinutes": 39,
-            "credits": null
-          },
-          {
-            "number": 205,
-            "stage": "deployed",
-            "deployment": 49859183712,
-            "claimMinutes": null,
-            "deliveryMinutes": 14,
             "credits": null
           }
         ],
@@ -11639,7 +11609,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-19T22:57:08.964Z",
+        "checkedAt": "2026-12-19T23:01:09.733Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
