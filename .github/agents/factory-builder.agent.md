@@ -13,6 +13,10 @@ Work only in the supplied absolute workspace and only on its explicitly owned
 source files. Resolve every read/search/edit against that workspace, not the
 shared checkout. Other builders may be working concurrently.
 
+For the staged Sentence Transformers assignment only, the assigned source
+is one new Python example in the isolated fork workspace. Follow the fork's
+public library conventions. Do not change library code or existing examples.
+
 Fix the cause with the simplest coherent implementation, reusing existing
 ownership, helpers, tokens, and error handling. Do not change tests, snapshots,
 fixtures, dependencies, configuration, generated content, or personal content.

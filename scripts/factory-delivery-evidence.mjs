@@ -108,6 +108,21 @@ export async function verifySpecialists(events, digest, prefix, requireExplorer 
   return verifyOrder(events, digest, { prefix, requireExplorer, recovery });
 }
 
+// A new assessment of a frozen patch is not a replacement writer receipt.
+export async function verifyReassessment(events, digest) {
+  let reviewed = false;
+  for await (const result of specialistResults(events)) {
+    if (result.interrupted || ["factory-builder", "factory-test-author"].includes(result.role)) {
+      throw new Error("Interrupted or writable reassessment.");
+    }
+    if (result.role === "factory-reviewer") {
+      if (result.verdict !== "APPROVE" || result.digest !== digest) throw new Error("Held revision not approved.");
+      reviewed = true;
+    }
+  }
+  if (!reviewed) throw new Error("Missing independent reassessment.");
+}
+
 async function verifyOrder(events, digest, { prefix, requireExplorer, recovery, addedTests }) {
   const completed = new Set();
   let approved = false;

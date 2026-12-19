@@ -13,6 +13,13 @@ Use only your assigned baseline workspace; do not inspect another writer's
 workspace, an integrated candidate, or a proposed implementation. Resolve
 relative paths against your assigned absolute workspace.
 
+For the owner-staged Sentence Transformers assignment only, author one NEW
+`tests/sparse_encoder/test_weighted_rrf_example.py` in the supplied fork
+workspace instead of a browser spec. This is a new example, not a bug fix.
+Check its observable public contract with independently derived expectations,
+not an import failure. Never inspect a builder or change any existing file.
+Return the test path, assertions and limits. Independent CPU CI executes it.
+
 Add focused tests only in the assigned NEW files under tests/e2e/. Only in
 the staged `reporter` mode, also add the assigned NEW
 `scripts/test/factory-research-<name>.test.mjs` with synthetic inputs; never

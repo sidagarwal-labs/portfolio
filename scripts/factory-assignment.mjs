@@ -1,0 +1,165 @@
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { pathToFileURL } from "node:url";
+import { inspectFactoryPatch, inspectRetrievalPatch, requireAutomaticScope } from "./factory-quality-gate.mjs";
+import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
+
+const controller = { owner: "sidagarwal-labs", repo: "portfolio" };
+const workflow = "portfolio-factory.lock.yml";
+export const approved = {
+  230: { id: "recheck", pin: "06e1014b3bca8be21ef506d46eec0da28065e7d4" },
+  232: { id: "spec-kit", pin: "ef49c03881f773da55019f50bc41156a6334ec43" },
+  233: { id: "sentence-transformers", pin: "4144e499e9225d5b81a8c9033ce7301bba554f95" }
+};
+const original = "e588d1976dead0bd3de7cc7057fa1edf87fc218e";
+export const reviewed = "8107a286cb805934358720b9d41d7d4b8c727b747e2028517f6f8ae04872ed33";
+const sha = (input) => createHash("sha256").update(input).digest("hex");
+const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+const target = "factory-target";
+
+function grant(issue, pin) {
+  if (!Object.hasOwn(approved, issue) || approved[issue].pin !== pin) throw new Error("Unapproved assignment or pin.");
+  return approved[issue];
+}
+
+export function requireHeldDraft(pr) {
+  if (pr.number !== 230 || pr.state !== "open" || pr.locked !== false || !pr.draft || pr.commits !== 1 ||
+      pr.user.login !== "github-actions[bot]" || pr.head.sha !== approved[230].pin || pr.base.ref !== "main" ||
+      pr.head.repo.full_name !== "sidagarwal-labs/portfolio" || pr.base.repo.full_name !== pr.head.repo.full_name ||
+      pr.labels.length !== 2 || !["agentic-threat-detected", "software-factory"].every((l) => pr.labels.some(({ name }) => name === l)) ||
+      sha(pr.body) !== "fdaf689a79e354784a17abf798638e0737afcf93816ad94ec4bd0686ae224a04") throw new Error("Held proposal changed.");
+}
+
+async function verifyPublicMain(github, owner, repo, pin, parent) {
+  const { data: project } = await github.rest.repos.get({ owner, repo });
+  const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
+  if (project.full_name !== `${owner}/${repo}` || project.private !== false || project.archived !== false ||
+      project.disabled !== false || project.default_branch !== "main" || project.fork !== Boolean(parent) ||
+      project.parent?.full_name !== parent || branch.commit.sha !== pin) throw new Error("Project, fork or main revision changed.");
+}
+
+export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {
+  const { id, pin } = grant(issue, assignment);
+  const name = `Factory assignment ${issue} at ${pin}`;
+  const current = runs.find((run) => run.id === context.runId);
+  if (mode !== "assignment" || publish !== false || order || peer || repair || maintenance ||
+      context.ref !== "refs/heads/main" || context.actor !== controller.owner || context.eventName !== "workflow_dispatch" ||
+      current?.display_title !== name || current.actor?.login !== controller.owner || current.event !== context.eventName ||
+      current.status !== "in_progress" || current.run_attempt !== 1 || current.head_sha !== context.sha ||
+      current.path !== `.github/workflows/${workflow}` || current.head_branch !== "main" ||
+      current.repository?.full_name !== "sidagarwal-labs/portfolio" || current.head_repository?.full_name !== current.repository.full_name ||
+      runs.some((run) => run.id < current.id && run.display_title === name && run.actor?.login === controller.owner)) {
+    throw new Error("Only a fresh, staged owner assignment on main is permitted.");
+  }
+  const number = Number(issue);
+  if (id === "recheck") {
+    const { data: pr } = await github.rest.pulls.get({ ...controller, pull_number: number });
+    requireHeldDraft(pr);
+    return { id, pin, number, digest: reviewed, body: pr.body };
+  }
+  const { data: ticket } = await github.rest.issues.get({ ...controller, issue_number: number });
+  if (ticket.number !== number || ticket.pull_request || ticket.state !== "open" || ticket.locked !== false ||
+      ticket.author_association !== "OWNER" || ticket.user.login !== controller.owner || ticket.labels.length !== 3 ||
+      !["software-factory", `factory-project:${id}`, "factory-pilot-approved"].every((l) => ticket.labels.some(({ name }) => name === l))) {
+    throw new Error("An open project-specific owner approval is required.");
+  }
+  const spec = id === "spec-kit";
+  const owner = spec ? "github" : "huggingface";
+  await verifyPublicMain(github, owner, id, pin);
+  const { data: search } = await github.rest.search.issuesAndPullRequests({
+    q: `repo:${owner}/${id} is:pr is:open in:title,body "${spec ? "#5909" : "dense_weight"}"`, per_page: 1
+  });
+  if (search.incomplete_results !== false || search.total_count !== 0) throw new Error("Recheck competing work.");
+  if (spec) {
+    const { data } = await github.rest.issues.get({ owner, repo: id, issue_number: 5909 });
+    if (data.number !== 5909 || data.html_url !== "https://github.com/github/spec-kit/issues/5909" ||
+        data.pull_request || data.state !== "open" || data.locked !== false ||
+        data.assignees.length || data.comments !== 0 || data.labels.length || data.user.login !== "Kiborgik" ||
+        typeof data.body !== "string" || !data.body || Buffer.byteLength(data.body) > 12000) throw new Error("Spec Kit discussion changed.");
+    const timeline = await github.rest.issues.listEventsForTimeline({ owner, repo: id, issue_number: 5909, per_page: 100 });
+    if (timeline.headers.link?.includes('rel="next"') || timeline.data.some((event) =>
+      ["connected", "commented", "assigned"].includes(event.event) || event.source?.issue?.pull_request)) {
+      throw new Error("Spec Kit discussion or linked work changed.");
+    }
+    return { id, pin, number, body: data.body };
+  }
+  await verifyPublicMain(github, controller.owner, id, pin, `${owner}/${id}`);
+  return { id, pin, number };
+}
+
+export function checkoutRetrieval() {
+  checkout("sidagarwal-labs/sentence-transformers", approved[233].pin);
+}
+
+function checkout(repository, pin) {
+  git(".", "init", "--quiet", target);
+  git(target, "fetch", "--no-tags", "--depth=1", `https://github.com/${repository}.git`, pin);
+  git(target, "checkout", "--detach", "--quiet", pin);
+  if (git(target, "rev-parse", "HEAD") !== pin) throw new Error("Unexpected assignment checkout.");
+}
+
+function prepare({ number, pin }) {
+  const { id } = grant(number, pin);
+  if (id === "recheck") {
+    git(".", "fetch", "--no-tags", "--depth=2", "https://github.com/sidagarwal-labs/portfolio.git", "refs/pull/230/head");
+    if (git(".", "rev-parse", "FETCH_HEAD") !== pin || git(".", "show", "-s", "--format=%P", pin) !== original) {
+      throw new Error("Proposal identity changed.");
+    }
+    const patch = inspectFactoryPatch({ repository: ".", base: original, head: pin });
+    requireAutomaticScope(patch);
+    if (patch.patchDigest !== reviewed) throw new Error("Original reviewed digest changed.");
+    const raw = execFileSync("git", ["diff", "--binary", "--full-index", "--no-renames", original, pin, "--"]);
+    writeFileSync("/tmp/gh-aw/recheck.patch", raw, { flag: "wx" });
+    execFileSync("git", ["apply", "--index"], { input: raw });
+    return;
+  }
+  if (id === "spec-kit") checkout("github/spec-kit", pin);
+  else checkoutRetrieval();
+  appendFileSync(".git/info/exclude", "\n/factory-target/\n");
+}
+
+export async function retainAssignment({ number, pin }, root, work, base, output) {
+  const { id } = grant(number, pin);
+  const recheck = id === "recheck";
+  const outcome = await terminalOutcome(root);
+  if (outcome !== (recheck ? "create_pull_request" : "noop")) throw new Error("Missing staged terminal evidence.");
+  if (git(".", "ls-files", "--others", "--exclude-standard")) throw new Error("Unexpected files in controller.");
+  if (recheck) {
+    const raw = execFileSync("git", ["diff", "--binary", "--full-index", "--no-renames", base, "--"]);
+    if (sha(raw) !== reviewed) throw new Error("Reassessment must preserve the exact patch.");
+    await verifyReassessment(await session(root), reviewed);
+    return;
+  }
+  if (git(".", "rev-parse", "HEAD") !== base || git(".", "status", "--porcelain") ||
+      git(target, "rev-parse", "HEAD") !== pin || git(target, "ls-files", "--others", "--exclude-standard") ||
+      (id === "spec-kit" && git(target, "status", "--porcelain"))) throw new Error("Assignment changed a read-only checkout.");
+  if (id === "sentence-transformers") {
+    const file = path.join(work, "review.patch");
+    const patch = readFileSync(file);
+    const digest = sha(patch);
+    const checked = inspectRetrievalPatch({ repository: target, base: pin, file, digest });
+    if (git(target, "write-tree") !== checked.tree || git(target, "diff", "--name-only")) throw new Error("Review input changed.");
+    await verifySpecialists(await session(root), digest);
+    writeFileSync(path.join(output, "candidate.patch"), patch, { flag: "wx" });
+    return `factory-retrieval-${digest}`;
+  }
+  const completed = new Set();
+  for await (const { type, data } of await session(root)) {
+    if (type === "subagent.completed") completed.add(data.agentName);
+  }
+  if (!completed.has("factory-reviewer") || !completed.has("factory-thinker")) {
+    throw new Error("Independent assignment review is missing.");
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  const env = process.env;
+  const brief = JSON.parse(env.ASSIGNMENT);
+  if (process.argv[2] === "prepare") prepare(brief);
+  else if (process.argv[2] === "retain") {
+    const artifact = await retainAssignment(brief, "/tmp/gh-aw", env.FACTORY_WORK_ROOT, env.FACTORY_START_SHA, env.RUNNER_TEMP);
+    if (artifact) appendFileSync(env.GITHUB_OUTPUT, `artifact=${artifact}\n`);
+  } else throw new Error("Unknown assignment operation.");
+}

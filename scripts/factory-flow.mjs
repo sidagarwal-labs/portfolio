@@ -187,7 +187,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const checkpoints = [];
   let last;
   for (const run of portfolio.runs) {
-    if (run.branch !== "main" || run.attempt !== 1 || Date.parse(run.createdAt) < Date.parse(since)) continue;
+    if (run.assignment || run.branch !== "main" || run.attempt !== 1 || Date.parse(run.createdAt) < Date.parse(since)) continue;
     const evidence = checks.filter((entry) => entry.display_title.startsWith(`Validate checkpoint ${run.id} at `));
     const stage = classifyResult(run, evidence);
     if (run.saved && !published.has(run.id)) checkpoints.push({ source: run.id, stage, ...(evidence[0] && { runId: evidence[0].id }) });

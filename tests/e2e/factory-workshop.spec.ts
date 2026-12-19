@@ -178,6 +178,26 @@ test("maintenance explains an idle room, preserves the review boundary and withd
   await expect(panel.getByRole("link")).toHaveCount(0);
 });
 
+test("a staged assignment counts once and lights only its own room while the agent actually runs", async ({ page }) => {
+  const run = { ...activeRun, assignment: 233, event: "workflow_dispatch" };
+  const payload = { ...snapshot, projects: [{ ...portfolio, runs: [run] }], contributionWatches: [
+    { id: "sentence-transformers", repository: "huggingface/sentence-transformers", ticket: 233, state: "paused" }
+  ] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  await page.goto("./factory");
+  const rooms = page.locator(".factory-project__summary");
+  await expect(rooms.first()).toHaveAttribute("data-activity", "idle");
+  await expect(rooms.last()).toHaveAttribute("data-activity", "reported");
+  await expect(page.locator(".factory-work")).toHaveCount(1);
+  await expect(page.locator(".factory-work")).toContainText("Sentence Transformers · Staged example");
+  run.status = "queued";
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(rooms.last()).toHaveAttribute("data-activity", "workflow");
+  payload.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(rooms.last()).toHaveAttribute("data-activity", "unverified");
+});
+
 test("closed rooms distinguish current work and scheduling from past outcomes", async ({ page }) => {
   const empty = { ...portfolio, backlog: [], runs: [{ ...idleRun, conclusion: "skipped" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [empty, pilot] } }));

@@ -654,6 +654,13 @@ the detection-only records agree exactly with the headline. All other missing
 or conflicting coverage stays unknown. Do not add model totals to the combined
 estimate again. The native daily guard is not the manual-admission check.
 
+If the detector reports `agent_failure` with an empty proxy file, the
+controller also checks the first-attempt detector job's execution and billing
+steps. The over-limit message and charge summary must agree exactly and fall
+inside their respective step times. Count the charge once without inventing
+model attribution. Missing or ambiguous evidence blocks paid admission.
+This cost check is **not** a detection verdict.
+
 Observed model costs use per-response proxy records, not cumulative counters,
 configured profiles, guessed token prices, or agent self-reports. They are
 model/phase aggregates, not per-specialist invoices. Historical artifacts can
@@ -843,7 +850,7 @@ Initial controls:
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
 | Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. |
-| Threat detection | Separate 30 estimated AI-credit allowance |
+| Threat detection | Separate 100 estimated AI-credit allowance on Portfolio, including owner-staged runs |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
 | Portfolio patch | At most 24 files / 256 KiB; automatic delivery only for application TS/TSX/CSS outside `src/content/` plus new `tests/e2e` TypeScript files |
@@ -874,7 +881,7 @@ and ambiguous issue labels fail closed. Keep recurring AI disabled until
 multiple supervised cycles and billing behavior have been reviewed.
 
 Portfolio reserves its configured agent and detection limits plus a 70-credit
-margin (1,100 per team initially). Paired admission covers both reservations;
+margin (1,170 per team). Paired admission covers both reservations;
 the public total stays incomplete while usage is pending. Stop controls can
 overshoot and an admitted run can still take the rolling total above 10,000.
 Do not launch another run until the
@@ -957,7 +964,7 @@ temporary opt-in, and validates CI and deployment in the ordinary PR. This does
 not permit an autonomous repair to evade its trusted-base guards by relabeling.
 
 Portfolio has room for broader exploration, implementation and feedback:
-1,000 estimated agent credits plus the separate 30-credit detection control.
+1,000 estimated agent credits plus the separate 100-credit detection control.
 `max-turns` compiles to one pooled 250-invocation allowance, not 250 per
 specialist. Reserve most of it for implementation, independent review, focused
 validation and handoff. Reticle stays at 500 agent credits and 150 calls;
@@ -1201,6 +1208,54 @@ The published data includes only the registered identities, ticket numbers and
 states. No upstream text is sent to an agent. These rooms cannot run code,
 contact maintainers, claim work or publish. Recheck the upstream rules, scope
 and competing changes before authorizing a separate, pinned fork workflow.
+
+## Owner-staged assignments
+
+The watches alone cannot start a job. After the manual budget check, an
+owner may explicitly dispatch the existing Portfolio workflow on `main` with
+`mode=assignment`, `publish=false`, `issue` set to the exact Portfolio
+number and `assignment` set to the reviewed 40-character pin. Leave all
+other inputs empty. The same shared reservation and ledger apply. One
+first-attempt dispatch per ticket and pin in seven days; no automatic retries.
+Do not use the parallel lane. Each assignment is a staged preview. The
+[worker briefs](factory-projects/assignments.md) define the allowed work.
+
+- **#232**: Spec Kit at `ef49c03881f773da55019f50bc41156a6334ec43`.
+  A thinker and independent reviewer assess the upstream proposal and
+  current commands. No code changes or automatic comments. The supervisor
+  must recheck discussion, disclose all AI involvement and obtain upstream
+  design agreement before any implementation.
+- **#233**: `sidagarwal-labs/sentence-transformers` at
+  `4144e499e9225d5b81a8c9033ce7301bba554f95`. The fork must still match
+  the public upstream. An isolated builder and separate test author own
+  one new example and one new test. A fresh reviewer decides whether the
+  digest may go to CI. The owner dispatches **Check retrieval example**
+  with `source` (assignment run) and `digest` (reviewed SHA-256) on the same
+  controller revision. It verifies origin, actual specialist approval and
+  a clean detector receipt before restoring the two files. It runs the
+  example, focused tests, Ruff checks and upstream's complete default pytest
+  selection on Linux/Python 3.11 CPU. This is not the full multi-OS CI matrix.
+  No Hub credential or local research worker is used. Report unavailable
+  fixtures, network failures or gated models; never silently skip them.
+
+Both external tickets must be open owner issues with exactly their two watch
+labels **plus** `factory-pilot-approved` for dispatch. This pauses ordinary
+scouting until that temporary label is removed. Removing approval or closing
+the ticket blocks new work. No run has fork or upstream write permission.
+The owner must review results before any contribution is offered.
+
+**#230** is a single pinned reassessment, not permission to ignore a warning.
+Its original detector timed out on credits after one 37.6458-credit request
+against a 30-credit allowance. The exact held draft, body and original
+reviewed diff are pinned. No writer may change it. The staged PR tool
+reassesses the patch without publishing. An owner may then run Test portfolio
+with `factory_pr=230`, the exact `factory_head` and `factory_recheck` set to
+the successful reassessment run. The detector must explicitly clear all
+three checks. Independent CI must recover the same patch from the detector
+input and the current integration, reproduce regressions, and pass the full
+suite. There is no automatic promotion or delivery through this path. Keep
+the original hold until all evidence, the current tree and independent review
+have been verified. Do not remove an actual finding.
 
 ## Growing toward open-source contributions
 

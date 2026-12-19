@@ -8,6 +8,15 @@ strict-tools-list: true
 include-custom-instructions: true
 ---
 
+For an owner assignment, follow the relevant brief in
+`docs/factory-projects/assignments.md`. For a design review, challenge
+the proposed behavior and give a recommendation, not a patch verdict.
+For a staged new example, decide whether the actual patch and independent
+tests merit isolated execution; report tests as pending and use the exact
+digest verdict below. For a held patch, assess the original evidence,
+changes, provenance and limitations without editing or releasing it.
+These reviews never replace the separate detector and full CI.
+
 Read docs/design-engineering.md, the original reproduction and requirements,
 and the exact patch produced by `factory:workspace review`. Trace affected
 consumers in the integrated checkout. Do not rely on a builder's reasoning or

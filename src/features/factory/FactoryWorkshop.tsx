@@ -328,18 +328,24 @@ const watchStates: Record<ContributionWatch["state"], [string, string]> = {
   unverified: ["Unverified", "Wait for a fresh upstream check."]
 };
 
-export function ContributionWorkshop({ watch, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { watch: ContributionWatch }) {
+export function ContributionWorkshop({ watch, run, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & {
+  watch: ContributionWatch; run?: FactoryProjectSnapshot["runs"][number];
+}) {
   const state = unverified ? "unverified" : watch.state;
-  const [label, caption] = watchStates[state];
+  const [label, next] = watchStates[state];
   const spec = watch.id === "spec-kit";
+  const active = !unverified && run && run.status !== "completed";
+  const typing = active && run.status === "in_progress" && run.jobs.some((job) => job.name === "agent" && job.status === "in_progress");
+  const caption = active ? spec ? "Review the proposal without implementation." : "Prepare and review an isolated retrieval example." : next;
   const url = `https://github.com/${watch.repository}`;
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
   return (
     <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
-      activity={state === "paused" || state === "unverified" ? state : "idle"}
-      state={<span className="factory-workshop__state">{label}</span>} scene={<FactoryRoom night={spec} />} caption={caption}
+      activity={typing ? "reported" : active ? "workflow" : state === "paused" || state === "unverified" ? state : "idle"}
+      state={<span className="factory-workshop__state">{typing ? "Agent active" : active ? "Workflow" : label}</span>}
+      scene={<FactoryRoom night={spec} />} caption={caption}
       plates={<>
-        <span><Radar size={14} aria-hidden="true" />Read-only</span>
+        <span><Radar size={14} aria-hidden="true" />{active && !spec ? "Staged" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
       </>}>
       <h3>{spec ? "Archived tasks" : "Weighted hybrid retrieval"}</h3>
@@ -352,7 +358,9 @@ export function ContributionWorkshop({ watch, roomNumber, unverified }: Pick<Pro
         Check document IDs in {pull(4407)} and duplicate ranks in {pull(4518)}.
       </p>}
       <div className="factory-decision">
-        <p><strong>{label}.</strong> {caption}</p>
+        {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Owner assignment {run.id}</a>
+          {!unverified && <> · {run.conclusion ?? run.status.replace(/_/g, " ")}. Not an upstream submission.</>}</p>}
+        <p><strong>{label}.</strong> {next}</p>
         <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
           {" · "}<a href={url}>Upstream</a>{" · "}<a href={`${url}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
       </div>
@@ -375,11 +383,12 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
   const decision = next && flowLabels[next.stage];
   const queued = project.backlog.length;
   const review = project.backlog.some((item) => item.kind === "pull");
-  const activeRuns = unverified ? [] : project.runs.filter((run) => run.status !== "completed");
+  const productRuns = project.runs.filter((run) => !run.assignment || run.assignment === 230);
+  const activeRuns = unverified ? [] : productRuns.filter((run) => run.status !== "completed");
   const runningJobs = activeRuns.filter((run) => run.status === "in_progress").flatMap((run) => run.jobs
     .filter((job) => job.status === "in_progress").map((job) => ({ job, run })));
   const current = runningJobs.find(({ job }) => job.name === "agent") ?? runningJobs[0];
-  const run = current?.run ?? activeRuns[0] ?? project.runs[0];
+  const run = current?.run ?? activeRuns[0] ?? productRuns[0];
   const job = current?.job;
   const activity = unverified ? "unverified" : job?.name === "agent" ? "reported"
     : activeRuns.length || order?.check || delivery?.check ? "workflow" : paused ? "paused" : "idle";

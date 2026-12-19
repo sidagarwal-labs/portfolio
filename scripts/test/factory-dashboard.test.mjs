@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildSnapshot, calculateBudget, collectRunMetadata, repository, summarizeModels } from "../factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, repository, summarizeModels } from "../factory-dashboard.mjs";
 
 const now = Date.parse("2026-12-09T15:00:00Z");
 const policy = { recurring: false, dailyLimit: 300, jobLimit: 150, detectionLimit: 30, roles: [{ role: "builder", model: "claude-sonnet-5.5", secret: "DO_NOT_PUBLISH" }] };
@@ -70,6 +70,24 @@ test("missing usage, mismatched attempts, active work and truncated windows neve
     metadata: { total_count: 1, workflow_runs: [run({ run_attempt: 2 })] },
     report: { runs: [usage({ run_attempt: "2" })] }
   }).budget.complete, false);
+});
+
+test("an over-budget detector with an empty usage file requires two matching step-local amounts", () => {
+  const source = run({ head_sha: "a".repeat(40), conclusion: "success" });
+  const job = { name: "detection", id: 42, status: "completed", head_sha: source.head_sha, run_id: 1, run_attempt: 1,
+    steps: ["Execute threat detection with AWF", "Parse threat detection token usage for step summary"].map((name, i) => ({
+      name, status: "completed", started_at: `2026-12-19T06:26:2${i}Z`, completed_at: `2026-12-19T06:26:2${i}Z`
+    })) };
+  const log = "2026-12-19T06:26:20.088Z [engine] 403 Maximum AI credits exceeded (37.645800 / 30).\n" +
+    "2026-12-19T06:26:21.999Z AI Credits: 37.6458\n";
+  const charge = (raw, jobs = [job]) => detectorOverrun(source, jobs, () => raw);
+  const bill = (overrun) => snapshot({ modelsByRun: new Map([[1, { models: [], complete: false, detectorFailed: true, overrun }]]) });
+  assert.equal(bill(charge(log)).budget.knownCredits, 155.1458);
+  assert.equal(bill(charge(log)).runs[0].modelsComplete, false);
+  for (const value of [charge(log + log), charge(log, [job, job]), charge(log.replace("21.999", "31.999")),
+    charge(log.replace("Credits: 37", "Credits: 17")), charge(log, [{ ...job, run_attempt: 2 }])]) {
+    assert.equal(bill(value).budget.complete, false);
+  }
 });
 
 test("a proven failed install before Copilot counts the detection-only headline exactly once", () => {

@@ -88,6 +88,27 @@ export function calculateBudget(runs, { now, limit, windowComplete }) {
   };
 }
 
+// A detector can exceed its cap on the very first response, leaving an empty
+// proxy file. Only the detector's own matching execution and billing steps count.
+export function detectorOverrun(run, jobs, readLog) {
+  const candidates = jobs.filter((job) => job.name === "detection");
+  const [job] = candidates;
+  if (candidates.length !== 1 || !positiveId(job.id) || job.run_id !== run.id || job.head_sha !== run.head_sha ||
+      job.status !== "completed" || job.run_attempt !== 1 || run.run_attempt !== 1 || run.status !== "completed") return null;
+  const lines = readLog(job.id).split(/\r?\n/);
+  const amount = (name, pattern) => {
+    const steps = job.steps.filter((step) => step.name === name);
+    const [step] = steps;
+    if (steps.length !== 1 || step.status !== "completed" || !timestamp(step.started_at) || !timestamp(step.completed_at)) return null;
+    const matches = lines.map((line) => pattern.exec(line)).filter((match) => match &&
+      Date.parse(match[1]) >= Date.parse(step.started_at) && Date.parse(match[1]) < Date.parse(step.completed_at) + 1000);
+    return matches.length === 1 ? Number(matches[0][2]) : null;
+  };
+  const spent = amount("Execute threat detection with AWF", /^(\S+) \[engine\] 403 Maximum AI credits exceeded \((\d+(?:\.\d+)?) \/ \d+\)\.$/);
+  const summary = amount("Parse threat detection token usage for step summary", /^(\S+) AI Credits: (\d+(?:\.\d+)?)$/);
+  return finite(spent) && spent > 0 && spent === summary ? spent : null;
+}
+
 // With no agent telemetry, gh-aw can report the detection total as the headline.
 // Only reattribute it if both the job timeline and the independent charges agree.
 function detectionOnly(run, jobs, usage, observed) {
@@ -151,17 +172,22 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     const setupOnly = matched && detectionOnly(run, jobs, usage, observed);
     const agentCredits = skipped || setupOnly ? 0 : matched && usage.aic_coverage === "available" && finite(usage.aic) ? usage.aic : null;
     const detection = observed.models.filter((model) => model.phase === "detection");
-    const detectionCredits = skipped ? 0 : (setupOnly || observed.complete) && detection.every((model) => finite(model.credits))
+    const detectionCredits = skipped ? 0 : observed.detectorFailed && !detection.length
+      ? observed.overrun ?? null : (setupOnly || observed.complete) && detection.every((model) => finite(model.credits))
       ? rounded(detection.reduce((sum, model) => sum + model.credits, 0)) : null;
     const knownCredits = rounded((agentCredits ?? 0) + (detectionCredits ?? 0));
     const credits = agentCredits === null || detectionCredits === null ? null : knownCredits;
     const maintenance = run.actor === "github-actions[bot]" && run.event === "workflow_dispatch" && run.head_branch === "main" &&
       /^Portfolio maintenance ((?:handoff|setup|slow|no-change)-[1-9]\d*)$/.exec(run.display_title)?.[1];
+    const assignment = run.path === `.github/workflows/${workflow}` && run.actor === "sidagarwal-labs" &&
+      run.event === "workflow_dispatch" && run.head_branch === "main" &&
+      /^Factory assignment (230|232|233) at [a-f0-9]{40}$/.exec(run.display_title)?.[1];
     return {
       id: run.id,
       attempt: run.run_attempt,
       ...(setupOnly && { setupOnly: true }),
       ...(maintenance && { maintenance, staged: reported("Preserve maintenance proposal") }),
+      ...(assignment && { assignment: Number(assignment) }),
       ...(reported("Preserve unreviewed candidate") && { unreviewed: true }),
       ...(reported("Record explicit no-op") && { noChange: true }),
       ...(reported("Record pending validation") && reported("Preserve approved candidate") && { saved: true }),
@@ -176,7 +202,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       knownCredits,
       credits,
       models: observed.models,
-      modelsComplete: skipped || setupOnly || observed.complete,
+      modelsComplete: skipped || setupOnly || (observed.complete && !observed.detectorFailed),
       jobs: jobs.map((job) => ({
         ...(positiveId(job.id) ? { id: job.id } : {}),
         name: text(job.name),
@@ -246,7 +272,16 @@ export async function readModels(directory) {
       console.warn(`factory dashboard: ${phase} model telemetry unavailable for ${path.basename(directory)}`);
     }
   }
-  return { models: summarizeModels(records), complete: !missing.length, missing };
+  const models = summarizeModels(records);
+  if (!models.some((model) => model.phase === "detection") && !missing.includes("detection")) {
+    const result = await readFile(path.join(directory, "usage", "detection", "detection_result.json"), "utf8")
+      .catch((error) => {
+        if (error.code !== "ENOENT") throw error;
+        return null;
+      });
+    if (result && json(result).reason === "agent_failure") return { models, complete: false, missing, detectorFailed: true };
+  }
+  return { models, complete: !missing.length, missing };
 }
 
 export async function readPolicy(workflowSource = ".github/workflows/portfolio-factory.md", roleNames = ["coordinator", "explorer", "thinker", "builder", "test-author", "reviewer", "scout"]) {
