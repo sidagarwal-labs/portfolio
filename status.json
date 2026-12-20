@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T05:59:43.007Z",
+  "generatedAt": "2026-12-20T06:06:57.376Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -44,13 +44,7 @@
     "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [
-    {
-      "number": 238,
-      "title": "[factory] Show Sid's bundled avatar when the GitHub photo fails to load",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 50562916970,
@@ -5945,13 +5939,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 238,
-          "title": "[factory] Show Sid's bundled avatar when the GitHub photo fails to load",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 50562916970,
@@ -11790,16 +11778,15 @@
           "jobs": []
         }
       ],
-      "delivery": {
-        "number": 238,
-        "state": "findings",
-        "runId": 50559098200
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "mobile layout",
         "intent": "improve",
         "outcomes": [
+          {
+            "number": 238,
+            "outcome": "merged"
+          },
           {
             "number": 230,
             "outcome": "declined"
@@ -11843,22 +11830,21 @@
           {
             "number": 211,
             "outcome": "merged"
-          },
-          {
-            "number": 206,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 238,
-            "runId": 50559098200,
-            "stage": "review"
-          }
-        ],
-        "changes": [
+            "stage": "deployed",
+            "deployment": 50589071920,
+            "claimMinutes": null,
+            "deliveryMinutes": 370,
+            "credits": 438.3,
+            "source": 50556287235
+          },
           {
             "number": 237,
             "stage": "deployed",
@@ -11902,21 +11888,13 @@
             "credits": 405.59,
             "source": 49974724738,
             "ticket": 210
-          },
-          {
-            "number": 206,
-            "stage": "deployed",
-            "deployment": 49878177811,
-            "claimMinutes": null,
-            "deliveryMinutes": 39,
-            "credits": null
           }
         ],
         "checkpoints": [],
         "duplicateCI": 1,
         "last": {
           "runId": 50556287235,
-          "stage": "idle"
+          "stage": "deployed"
         }
       }
     },
@@ -11968,7 +11946,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T06:00:01.190Z",
+        "checkedAt": "2026-12-20T06:07:15.341Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12127,8 +12105,10 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-20T00:26:15.704Z"
+        "state": "overdue",
+        "runId": 50556287235,
+        "since": "2026-12-20T06:07:21.586Z",
+        "probe": 50589178255
       },
       {
         "id": "reticle",
