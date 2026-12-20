@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T06:15:11.493Z",
+  "generatedAt": "2026-12-20T06:30:19.136Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,13 +39,54 @@
     ]
   },
   "budget": {
-    "knownCredits": 3072.06663,
-    "complete": true,
-    "state": "below-limit",
+    "knownCredits": 2652.31368,
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50589964621,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-20T06:13:49Z",
+      "updatedAt": "2026-12-20T06:15:37Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 156101544026,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156101652671,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156102024299,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Execute GitHub Copilot CLI"
+          ]
+        }
+      ]
+    },
     {
       "id": 50562916970,
       "attempt": 1,
@@ -5934,13 +5975,54 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 3072.06663,
-        "complete": true,
-        "state": "below-limit",
+        "knownCredits": 2652.31368,
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50589964621,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-20T06:13:49Z",
+          "updatedAt": "2026-12-20T06:15:37Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 156101544026,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156101652671,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156102024299,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Execute GitHub Copilot CLI"
+              ]
+            }
+          ]
+        },
         {
           "id": 50562916970,
           "attempt": 1,
@@ -11780,8 +11862,8 @@
       ],
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "mobile layout",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 238,
@@ -11893,8 +11975,8 @@
         "checkpoints": [],
         "duplicateCI": 1,
         "last": {
-          "runId": 50556287235,
-          "stage": "deployed"
+          "runId": 50589964621,
+          "stage": "working"
         }
       }
     },
@@ -11946,7 +12028,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T06:15:27.596Z",
+        "checkedAt": "2026-12-20T06:30:36.245Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12105,10 +12187,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "overdue",
-        "runId": 50556287235,
-        "since": "2026-12-20T06:07:21.586Z",
-        "probe": 50589178255
+        "state": "active",
+        "runId": 50589964621,
+        "since": "2026-12-20T06:30:41.822Z"
       },
       {
         "id": "reticle",
@@ -12128,6 +12209,15 @@
       }
     ],
     "lessons": [
+      {
+        "id": "portfolio",
+        "state": "overdue",
+        "since": "2026-12-20T06:07:21.586Z",
+        "until": "2026-12-20T06:30:41.822Z",
+        "next": "active",
+        "runId": 50556287235,
+        "probe": 50589178255
+      },
       {
         "id": "portfolio",
         "state": "check-failed",
