@@ -290,6 +290,23 @@ test("an approval-required PR gets one notice and one explicit review request, t
   assert.equal(calls.length, 3);
 });
 
+test("a failed review is not a code finding or approval, even when the app sets both finding flags", async () => {
+  const { pr, review, github, calls } = fixture();
+  pr.draft = false;
+  const plan = () => deliveryPlan(github, [{ ...pr, pull_request: {} }]);
+  Object.assign(review, { status: "failed", has_any_findings: true, has_unresolved_findings: true });
+  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" } });
+  review.status = "running";
+  assert.equal((await plan()).status.state, "review");
+  review.status = "completed";
+  assert.equal((await plan()).status.state, "findings");
+  Object.assign(review, { status: "failed", has_any_findings: false, has_unresolved_findings: false });
+  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" } });
+  assert.deepEqual(calls, []);
+  review.status = "completed";
+  assert.equal((await plan()).status.state, "ready");
+});
+
 test("delegated handoff approves only the pinned, unstarted bot test, and never approves the PR itself", async () => {
   const f = fixture();
   f.pr.draft = false;

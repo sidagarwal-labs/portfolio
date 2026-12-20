@@ -21,7 +21,7 @@ type FactoryBudget = {
 };
 type FactoryBacklogItem = { number: number; title: string; kind: "pull" | "issues" };
 type ActiveCheck = { id: number; status: string; createdAt: string };
-const deliveryStates = ["approval", "review-needed", "review", "checks", "ready", "validating", "findings", "held"] as const;
+const deliveryStates = ["approval", "review-needed", "review", "review-failed", "checks", "ready", "validating", "findings", "held"] as const;
 export type DeliveryStatus = {
   number: number;
   state: typeof deliveryStates[number];
@@ -283,7 +283,7 @@ function isActiveCheck(value: unknown, runId: unknown): value is ActiveCheck {
 function isDelivery(value: unknown, backlog: FactoryBacklogItem[]): value is DeliveryStatus {
   return record(value) && deliveryStates.some((state) => state === value.state) &&
     backlog.some((item) => item.kind === "pull" && item.number === value.number) &&
-    (value.state === "held" && value.runId === undefined || id(value.runId)) &&
+    ((value.state === "held" || value.state === "review-failed") && value.runId === undefined || id(value.runId)) &&
     (value.check === undefined ? value.state !== "validating"
       : (value.state === "validating" || value.state === "checks") && isActiveCheck(value.check, value.runId));
 }

@@ -266,6 +266,13 @@ test("a promoted PR shows the missing gate and automatically transitions to curr
   await refresh.click();
   await expect(project).toContainText("@codex review");
   await expect(project).not.toContainText("Approve workflows to run");
+  await show({ number: 169, state: "review-failed" });
+  await refresh.click();
+  await expect(summary).toContainText("Review unavailable");
+  await expect(project).toContainText("No verdict");
+  await expect(project).not.toContainText("Changes needed");
+  await expect(project.getByRole("link", { name: "Open check run" })).toHaveCount(0);
+  await expect(project.getByRole("link", { name: "#169", exact: true }).first()).toHaveAttribute("href", /\/pull\/169$/);
   await show({ number: 169, state: "validating", runId: 521, check: { id: 521, status: "in_progress", createdAt: now.toISOString() } });
   await refresh.click();
   await expect(summary).toContainText("Rechecking");
