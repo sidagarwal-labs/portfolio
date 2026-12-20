@@ -70,7 +70,7 @@ max-turns: 250
 max-ai-credits: 1000
 max-daily-ai-credits: 10000
 concurrency:
-  group: ${{ inputs.mode == 'fork' && github.actor == 'github-actions[bot]' && format('software-factory-fork-{0}', inputs.issue) || inputs.peer && github.actor == 'github-actions[bot]' && 'software-factory-peer' || 'software-factory' }}
+  group: ${{ github.actor == 'github-actions[bot]' && vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && vars.SOFTWARE_FACTORY_PARALLEL == 'true' && (inputs.mode == 'fork' && vars.SOFTWARE_FACTORY_COORDINATED == 'true' && format('software-factory-fork-{0}', inputs.issue) || inputs.peer && 'software-factory-peer') || 'software-factory' }}
   cancel-in-progress: false
   job-discriminator: ${{ github.run_id }}
 network:
@@ -578,7 +578,9 @@ jobs:
           FACTORY_PARTNER: ${{ steps.admission.outputs.partner }}
           FACTORY_RESERVE_PAIR: ${{ steps.admission.outputs.pair }}
           FACTORY_ROOM: ${{ steps.admission.outputs.room }}
-          FACTORY_PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' && vars.SOFTWARE_FACTORY_COORDINATED == 'true' }}
+          FACTORY_AUTO_MERGE: ${{ vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
+          FACTORY_PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
+          FACTORY_COORDINATED: ${{ vars.SOFTWARE_FACTORY_COORDINATED == 'true' }}
       - name: Confirm funded room ${{ inputs.peer != '' && 'peer' || steps.admission.outputs.room }}
         if: steps.budget.outcome == 'success' && steps.admission.outputs.room != ''
         run: echo "The serialized queue verified this room and reserved its complete allowance."

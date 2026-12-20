@@ -592,6 +592,19 @@ test("the primary can still work when only one reservation fits; a peer never ge
   assert.throws(() => teamAllocation(status, "portfolio"), /Insufficient/);
 });
 
+test("an independent Portfolio pair needs automatic delivery and parallel work, but not cross-room coordination", () => {
+  const controls = { autoMerge: true, parallel: true, coordinated: false, room: "portfolio" };
+  const portfolio = { ...policy, recurring: true, jobLimit: 1000, detectionLimit: 100 };
+  const status = { policy: portfolio, projects: [{ id: "portfolio", policy: portfolio }],
+    budget: { complete: true, state: "below-limit", knownCredits: 0 } };
+  for (const pair of [{ requestPair: true }, { partnerCredits: 0 }]) {
+    const fund = (change) => fundRoom(status, "portfolio", { ...controls, ...pair, ...change });
+    assert.equal(fund().reserved, 2340);
+    assert.throws(() => fund({ autoMerge: false }), /denied/);
+    assert.throws(() => fund({ parallel: false }), /denied/);
+  }
+});
+
 test("each staged fork reserves its own complete allowance and cannot request the Portfolio peer", () => {
   const status = { policy, projects: [{ id: "reticle", policy: { ...policy, jobLimit: 500 } },
     { id: "mcp-typescript-sdk", policy }], budget: { knownCredits: 9400 } };
@@ -605,7 +618,24 @@ test("each staged fork reserves its own complete allowance and cannot request th
   assert.throws(() => teamAllocation(status, "mcp-typescript-sdk"), /Invalid/);
 });
 
+test("a previously enabled dashboard cannot authorize overlap after automatic delivery or parallel work stops", async (t) => {
+  const { github, status, calls } = forkFixture(t);
+  status.projects[0].policy = { autoMerge: true, parallel: true, coordinated: true };
+  status.projects[0].runs.push({ id: 99, status: "in_progress", attempt: 1 });
+  Object.assign(status.budget, { complete: false, state: "unknown", teams: [{ id: 99, room: "portfolio", extra: 1170 }] });
+  await requestMissedSlot(github, now, false, true);
+  await requestMissedSlot(github, now, true, false);
+  assert.equal(calls.length, 0);
+  await requestMissedSlot(github, now, true, true);
+  assert.deepEqual(calls.map((call) => call.inputs.issue), ["233"]);
+  status.projects[0].runs = [];
+  Object.assign(status.budget, { complete: true, state: "below-limit", teams: [] });
+  await requestMissedSlot(github, now, false, true);
+  assert.equal(calls.length, 2, "a separately granted staged team may still run alone");
+});
+
 test("a fourth disjoint room must cover all live reservations at dispatch and inside the queue", async () => {
+  const controls = { autoMerge: true, parallel: true, coordinated: true };
   const head = "d".repeat(40);
   const names = ["Portfolio order 1-writing-" + "a".repeat(64),
     `Portfolio order 2-factory-${"b".repeat(64)} peer 1`, `Factory fork 232 issue-77-${head}-${"a".repeat(64)}`];
@@ -624,20 +654,25 @@ test("a fourth disjoint room must cover all live reservations at dispatch and in
   const collect = (known, total_count = rows.length) => {
     const team = buildSnapshot({ metadata: { total_count, workflow_runs: rows }, jobsByRun: jobs,
       policy: { ...policy, recurring: true, jobLimit: 1000, detectionLimit: 100 }, now, items: [], report: { runs: [] } });
-    team.policy.parallel = true;
+    Object.assign(team.policy, controls);
     return sharedSnapshot({ catalog, now, snapshots: [team, projectSnapshot("reticle", 100, known), projectSnapshot("mcp-typescript-sdk", 101, 0)] });
   };
   let status = collect(5320);
   const github = { rest: { repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify(status)).toString("base64") } }) } } };
-  const can = () => publishedBudgetReady(github, now, { project: "portfolio", room: "233" });
-  const fund = (room = "233", parallel = true) => fundRoom(status, "portfolio", { room, parallel });
+  const can = () => publishedBudgetReady(github, now, { project: "portfolio", room: "233", controls });
+  const fund = (room = "233", changes) => fundRoom(status, "portfolio", { room, ...controls, ...changes });
   assert.equal(status.budget.complete, false);
   assert.equal(status.projects[0].runs[2].assignment, 232);
   assert.equal(await can(), true);
   assert.equal(fund().reserved, 1170);
   assert.throws(() => fund("232"), /room allowance|denied/);
   assert.throws(() => fund("portfolio"), /denied/);
-  assert.throws(() => fund("233", false), /denied/);
+  for (const flag of Object.keys(controls)) {
+    assert.throws(() => fund("233", { [flag]: false }), /denied/, `paid queue requires ${flag}`);
+    status.projects[0].policy[flag] = false;
+    assert.equal(await can(), false, `the published reservation also requires ${flag}`);
+    status.projects[0].policy[flag] = true;
+  }
   status = collect(5320.01);
   assert.equal(await can(), false);
   assert.throws(() => fund(), /Insufficient/);

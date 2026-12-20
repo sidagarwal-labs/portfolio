@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, readModels, readPolicy, repository, roomBudget, roomReservation, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, parallelEnabled, readModels, readPolicy, repository, roomBudget, roomReservation, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
 import { discoveryMemory } from "./factory-memory.mjs";
 
@@ -294,14 +294,17 @@ export function teamAllocation(snapshot, project, requestPair = false, partnerCr
   return { paired, reserved };
 }
 
-export function fundRoom(snapshot, project, { room, parallel, requestPair, partnerCredits = null }) {
+export function fundRoom(snapshot, project, controls) {
+  const { room, requestPair, partnerCredits = null } = controls;
+  const parallel = project === "portfolio" && snapshot.policy.recurring === true && parallelEnabled(controls);
+  if ((requestPair || partnerCredits !== null) && !parallel) throw new Error("Parallel Portfolio admission denied.");
   const fork = room === "232" || room === "233";
   if (fork && (project !== "portfolio" || requestPair || partnerCredits !== null || !roomBudget(snapshot, room))) {
     throw new Error("Fork reservation exceeds its room allowance or requested a peer.");
   }
   // A Portfolio peer's primary has already been checked and removed by
   // admissionMetadata. teamAllocation charges that reservation separately.
-  const extra = parallel && project === "portfolio" && room ? roomReservation(snapshot, room) : null;
+  const extra = parallel && controls.coordinated === true && room ? roomReservation(snapshot, room) : null;
   if ((!snapshot.budget.complete || snapshot.budget.state !== "below-limit") && extra === null) {
     throw new Error(`Shared paid admission denied: ${snapshot.budget.state}; ${snapshot.budget.knownCredits} known credits.`);
   }
@@ -385,6 +388,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   if (admissionProject) {
     const { reserved, paired } = fundRoom(snapshot, admissionProject, {
       room: process.env.FACTORY_ROOM, parallel: process.env.FACTORY_PARALLEL === "true",
+      autoMerge: process.env.FACTORY_AUTO_MERGE === "true", coordinated: process.env.FACTORY_COORDINATED === "true",
       requestPair: process.env.FACTORY_RESERVE_PAIR === "true", partnerCredits: partner ? observedPartner : null
     });
     if (paired) await appendFile(process.env.GITHUB_OUTPUT, "paired=true\n");

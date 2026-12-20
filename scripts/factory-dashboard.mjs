@@ -23,19 +23,26 @@ export function forkRun(run) {
   return { ticket: Number(match[1]), key: match[2], kind: match[3], number: Number(match[4]), pin: match[5] };
 }
 
+export function parallelEnabled(controls) {
+  return controls?.autoMerge === true && controls.parallel === true;
+}
+
 // A conservative dispatch check only. The paid queue still rebuilds the complete ledger.
-export async function publishedBudgetReady(github, now, { project, peerId, room = "portfolio" }) {
+export async function publishedBudgetReady(github, now, { project, peerId, room = "portfolio", controls }) {
   const [owner, repo] = repository.split("/");
   const { data } = await github.rest.repos.getContent({ owner, repo, ref: "factory-status", path: "status.json" });
   const status = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
   const { projects, dailyLimit } = JSON.parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
   const age = now - Date.parse(status.generatedAt);
+  const parallel = project === "portfolio" && parallelEnabled(controls);
   if (!Array.isArray(status.projects) || !projects.some((p) => p.id === project) ||
-      (peerId !== undefined && (project !== "portfolio" || !positiveId(peerId)))) return false;
-  const policy = project === "portfolio" ? status.policy : status.projects.find((p) => p.id === project)?.policy;
+      (peerId !== undefined && (!parallel || !positiveId(peerId)))) return false;
+  const published = status.projects.find((p) => p.id === project)?.policy;
+  const policy = project === "portfolio" ? status.policy : published;
   const reserved = positiveId(peerId) && status.budget?.reservedRun === peerId;
-  const parallel = project === "portfolio" && status.projects.find((p) => p.id === project)?.policy?.parallel;
-  const extra = parallel ? roomReservation(status, room, peerId) : null;
+  // A recent snapshot can still predate a switch being turned off.
+  const overlap = parallel && controls.coordinated === true && parallelEnabled(published) && published.coordinated === true;
+  const extra = overlap ? roomReservation(status, room, peerId) : null;
   if (room !== "portfolio" && (project !== "portfolio" || peerId || !roomBudget(status, room))) return false;
   return status.repository === repository && status.version === 1 && age >= 0 && age <= 30 * 60_000 &&
     status.policy?.recurring === true && (reserved || extra !== null || (status.budget?.complete === true && status.budget.state === "below-limit")) &&

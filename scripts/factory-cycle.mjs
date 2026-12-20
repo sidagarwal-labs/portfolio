@@ -302,8 +302,8 @@ export async function readLearningBrief(github, now = Date.now()) {
   return { goal: visitorGoal, intent, focus, outcomes };
 }
 
-async function dispatchWork(github, now, { ticket, repair, partner, maintenance }) {
-  if (!await publishedBudgetReady(github, now, { project: "portfolio", peerId: partner?.runId })) {
+async function dispatchWork(github, now, controls, { ticket, repair, partner, maintenance }) {
+  if (!await publishedBudgetReady(github, now, { project: "portfolio", peerId: partner?.runId, controls })) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
@@ -321,7 +321,7 @@ const disjoint = (ticket, primary) => ticket.scope !== primary.scope && ticket.n
 
 // Short repairs can finish before the next heartbeat. Wait only for a
 // newly dispatched primary's reservation, never for its implementation.
-async function joinNewPrimary(github, title, since, pause) {
+async function joinNewPrimary(github, title, since, pause, controls) {
   for (let i = 0; i < 8; i++) {
     await pause(15_000);
     const recent = await history(github, workflow, new Date(since).toISOString());
@@ -338,7 +338,7 @@ async function joinNewPrimary(github, title, since, pause) {
     const ready = await availableTickets(github, await withContracts(github, items), runs, now);
     const ticket = ready.find((entry) => disjoint(entry, partner));
     if (!ticket) break;
-    const hold = await dispatchWork(github, now, { ticket, partner });
+    const hold = await dispatchWork(github, now, controls, { ticket, partner });
     return hold ?? `Requested scoped Portfolio ticket #${ticket.number} alongside ${primary.id}.`;
   }
   return "No confirmed peer yet; the next heartbeat rechecks.";
@@ -362,9 +362,9 @@ async function roomRequests(github, now) {
 
 // Fund one new room per heartbeat. A waiting room does not consume a slot;
 // every receiving queue recomputes its assignment and full reservation.
-async function dispatchRoom(github, now, requests) {
+async function dispatchRoom(github, now, controls, requests) {
   for (const { project, room, request } of requests) {
-    if (!await publishedBudgetReady(github, now, { project, room })) continue;
+    if (!await publishedBudgetReady(github, now, { project, room, controls })) continue;
     await github.rest.actions.createWorkflowDispatch({ ...repo, ref: "main", ...request });
     return `Reserved work requested for ${room ?? project}.`;
   }
@@ -372,10 +372,11 @@ async function dispatchRoom(github, now, requests) {
 }
 
 export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false) {
-  const rooms = process.env.FACTORY_COORDINATED === "true" ? await roomRequests(github, now) : [];
-  const feedback = await dispatchRoom(github, now, rooms.filter((r) => r.priority === 0));
+  const controls = { autoMerge, parallel, coordinated: process.env.FACTORY_COORDINATED === "true" };
+  const rooms = controls.coordinated ? await roomRequests(github, now) : [];
+  const feedback = await dispatchRoom(github, now, controls, rooms.filter((r) => r.priority === 0));
   if (feedback) return feedback;
-  const other = () => dispatchRoom(github, now, rooms.filter((r) => r.priority > 0));
+  const other = () => dispatchRoom(github, now, controls, rooms.filter((r) => r.priority > 0));
   const free = await automaticSlot(github, null, now);
   const reclaim = !free && autoMerge && await automaticSlot(github, null, now, true);
   if (!free && !reclaim && !(autoMerge && parallel)) return await other() ?? "No missed Portfolio slot.";
@@ -397,21 +398,21 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
     if (upkeep && autoMerge && !partner && !items.length) {
       const plan = await maintenancePlan(github, now);
       if (plan.key) {
-        const hold = await dispatchWork(github, now, { maintenance: plan.key });
+        const hold = await dispatchWork(github, now, controls, { maintenance: plan.key });
         return hold ?? `Requested staged maintenance ${plan.key} instead of discovery.`;
       }
       if (plan.cooldown) return `Repeated no-change investigations. Discovery cooling until ${plan.cooldown}.`;
     }
     if (!free || partner) return "No eligible Portfolio ticket.";
   }
-  const hold = await dispatchWork(github, now, { ticket, repair, partner });
+  const hold = await dispatchWork(github, now, controls, { ticket, repair, partner });
   if (hold) return await other() ?? hold;
   const result = ticket ? `Requested scoped Portfolio ticket #${ticket.number}.`
     : repair ? `Returned ${repair} for correction.` : "Requested one missed Portfolio investigation.";
   if (parallel && !partner && (ticket || (repair && pending.reason !== "finding")) &&
       available.some((entry) => disjoint(entry, ticket || { scope: pending.ticket?.scope, number: pending.number }))) {
     const title = repair ? `Portfolio repair ${repair}` : `Portfolio order ${ticket.key}`;
-    return `${result} ${await joinNewPrimary(github, title, now, pause)}`;
+    return `${result} ${await joinNewPrimary(github, title, now, pause, controls)}`;
   }
   return result;
 }

@@ -320,10 +320,14 @@ Native Portfolio cron still has its own hourly slot and backlog guard. Fork
 runs never consume that slot. Waiting for upstream permission, non-AI CI,
 review and local training consume no hosted inference lane.
 
-With `SOFTWARE_FACTORY_PARALLEL=true`, up to four independent paid teams
-can overlap: Portfolio primary, eligible disjoint Portfolio peer and one per
-enabled Python fork. Reticle uses the shared primary lane with no concurrent
-exception. The paused SDK and local GPU keep their own authority boundaries.
+With automatic delivery and `SOFTWARE_FACTORY_PARALLEL=true`, up to four
+independent paid teams can overlap: Portfolio primary, eligible disjoint
+Portfolio peer and one per enabled Python fork. Turning off either control
+returns staged fork work to the shared lane, even if the last dashboard
+snapshot still shows parallel work enabled. It does not revoke a separate
+fork grant or cancel running sessions. Reticle uses the shared primary lane
+with no concurrent exception. The paused SDK and local GPU keep their own
+authority boundaries.
 An empty room is not an instruction to invent work.
 
 The Portfolio engine serializes **admission**, not agent execution. A live
