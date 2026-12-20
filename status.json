@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T18:58:40.344Z",
+  "generatedAt": "2026-12-20T19:01:18.512Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -12400,7 +12400,7 @@
           {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 691,
+            "postCiMinutes": 694,
             "stage": "review"
           }
         ],
@@ -12551,7 +12551,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T18:59:01.229Z",
+        "checkedAt": "2026-12-20T19:01:42.385Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12709,6 +12709,68 @@
       "repository": "huggingface/sentence-transformers",
       "ticket": 233,
       "state": "overlap"
+    }
+  ],
+  "contributionProgress": [
+    {
+      "id": "spec-kit",
+      "assignments": 1,
+      "credits": 295.66,
+      "activity": {
+        "open": 1,
+        "pulls": [
+          {
+            "number": 5920,
+            "head": "202619843e793264602748a578a547bc888d09e8",
+            "draft": false,
+            "review": "waiting",
+            "checks": "approval",
+            "approvals": 4
+          }
+        ],
+        "leads": [
+          {
+            "number": 5769,
+            "invited": false,
+            "comments": 0
+          }
+        ]
+      }
+    },
+    {
+      "id": "sentence-transformers",
+      "assignments": 2,
+      "credits": 623.29,
+      "activity": {
+        "open": 1,
+        "pulls": [
+          {
+            "number": 4649,
+            "head": "e65ebc6a5961d08f8b59da87c5eb448de3a4bf2f",
+            "draft": false,
+            "review": "waiting",
+            "checks": "approval",
+            "approvals": 3
+          }
+        ],
+        "leads": [
+          {
+            "number": 4377,
+            "invited": false,
+            "comments": 2
+          },
+          {
+            "number": 4258,
+            "invited": false,
+            "comments": 0
+          },
+          {
+            "number": 4059,
+            "invited": false,
+            "comments": 2
+          }
+        ]
+      }
     }
   ],
   "maintenance": {
