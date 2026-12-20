@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T00:10:57.287Z",
+  "generatedAt": "2026-12-20T00:25:54.353Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,28 +39,53 @@
     ]
   },
   "budget": {
-    "knownCredits": 4737.12568,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 5175.43046,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 238,
+      "title": "[factory] Show Sid's bundled avatar when the GitHub photo fails to load",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 50556287235,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-19T23:54:33Z",
-      "updatedAt": "2026-12-19T23:56:18Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-20T00:16:55Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 368.98838,
+      "detectionCredits": 69.3164,
+      "knownCredits": 438.30478,
+      "credits": 438.30478,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 91,
+          "credits": 344.71944
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 3,
+          "credits": 69.31639999999999
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 13,
+          "credits": 24.268940000000004
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155996314612,
@@ -79,11 +104,30 @@
         {
           "id": 155996794762,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156002101804,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156002644060,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156002796198,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5879,28 +5923,53 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 4737.12568,
-        "complete": false,
-        "state": "unknown",
+        "knownCredits": 5175.43046,
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 238,
+          "title": "[factory] Show Sid's bundled avatar when the GitHub photo fails to load",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 50556287235,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-19T23:54:33Z",
-          "updatedAt": "2026-12-19T23:56:18Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-20T00:16:55Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 368.98838,
+          "detectionCredits": 69.3164,
+          "knownCredits": 438.30478,
+          "credits": 438.30478,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 91,
+              "credits": 344.71944
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 3,
+              "credits": 69.31639999999999
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 13,
+              "credits": 24.268940000000004
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155996314612,
@@ -5919,11 +5988,30 @@
             {
               "id": 155996794762,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156002101804,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156002644060,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156002796198,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -11671,7 +11759,7 @@
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "loading and error states",
-        "intent": "repair",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 230,
@@ -11724,7 +11812,13 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 238,
+            "runId": 50559098200,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 237,
@@ -11783,7 +11877,7 @@
         "duplicateCI": 1,
         "last": {
           "runId": 50556287235,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -11835,7 +11929,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T00:11:13.872Z",
+        "checkedAt": "2026-12-20T00:26:10.927Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -11994,9 +12088,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50556287235,
-        "since": "2026-12-20T00:11:19.302Z"
+        "state": "held",
+        "since": "2026-12-20T00:26:15.704Z"
       },
       {
         "id": "reticle",
