@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import path from "node:path";
-import { approved, checkoutRetrieval, requireHeldDraft, reviewed } from "./factory-assignment.mjs";
+import { approved, checkoutFork, checkoutRetrieval, requireHeldDraft, reviewed } from "./factory-assignment.mjs";
 import { repository } from "./factory-dashboard.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
-import { inspectRetrievalPatch } from "./factory-quality-gate.mjs";
+import { inspectForkPatch, inspectRetrievalPatch } from "./factory-quality-gate.mjs";
+import { verifyForkSource } from "./factory-forks.mjs";
 import { completedJobs } from "./factory-repair.mjs";
 import { rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
 
@@ -13,14 +14,60 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" 
 const read = (dir, file) => JSON.parse(readFileSync(path.join(dir, "usage", file), "utf8"));
 
 export function requireCleanAssessment(info, verdict, run) {
+  return cleanAssessment(info, verdict, run, "sidagarwal-labs");
+}
+
+function cleanAssessment(info, verdict, run, actor) {
   if (info.run_id !== run.id || info.run_attempt !== "1" || info.repository !== repository ||
-      info.actor !== "sidagarwal-labs" || info.staged !== true || info.dry_run !== false ||
+      info.actor !== actor || info.staged !== true || info.dry_run !== false ||
       info.sha !== run.head_sha || info.ref !== "refs/heads/main" ||
       info.workflow_id !== `${repository}/.github/workflows/portfolio-factory.lock.yml@refs/heads/main` ||
       verdict.job_result !== "success" || verdict.conclusion !== "success" || verdict.reason !== "" ||
       verdict.prompt_injection !== false || verdict.malicious_patch !== false || verdict.secret_leak !== false) {
     throw new Error("Missing clean detector verdict for this exact staged run.");
   }
+}
+
+export async function prepareFork(github, context, phase) {
+  if (!["baseline", "candidate"].includes(phase) || process.env.GITHUB_RUN_ATTEMPT !== "1" ||
+      git(".", "rev-parse", "HEAD") !== context.sha) throw new Error("Invalid fork check environment.");
+  const { run, task, digest } = await verifyForkSource(github, context);
+  const dir = mkdtempSync(path.join(process.env.RUNNER_TEMP, "fork-proof-"));
+  try {
+    const artifact = `factory-fork-${task.ticket}-${digest}`;
+    execFileSync("gh", ["run", "download", String(run.id), "--repo", repository, "-n", "agent", "-n", "usage",
+      "-n", artifact, "--dir", dir]);
+    cleanAssessment(read(dir, "aw_info.json"), read(dir, "detection/detection_result.json"), run, "github-actions[bot]");
+    const agent = path.join(dir, "agent");
+    if (await terminalOutcome(agent) !== "noop") throw new Error("Fork proposal has no staged result.");
+    await verifySpecialists(await session(agent), digest);
+    checkoutFork(task);
+    return materializeFork({
+      repository: "factory-target", base: task.pin, file: path.join(dir, artifact, "candidate.patch"), digest
+    }, task.id, phase);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export function materializeFork(input, project, phase) {
+  const { repository: target, base, digest } = input;
+  // A post-restore check alone misses dirty files overwritten by the patch.
+  if (git(target, "rev-parse", "HEAD") !== base || git(target, "status", "--porcelain", "--untracked-files=all", "--ignored")) {
+    throw new Error("Require a clean fork checkout at the exact reviewed revision.");
+  }
+  const patch = inspectForkPatch(input, project);
+  const paths = phase === "candidate" ? patch.changedFiles : phase === "baseline" ? patch.regressionFiles : null;
+  if (!paths) throw new Error("Invalid fork check phase.");
+  git(target, "restore", `--source=${patch.tree}`, "--staged", "--worktree", "--", ...paths);
+  const tree = git(target, "write-tree");
+  if (git(target, "diff", "--name-only") || git(target, "ls-files", "--others", "--exclude-standard") ||
+      (phase === "candidate" ? tree !== patch.tree :
+        git(target, "diff", "--cached", "--name-only", base) !== paths.join("\n"))) {
+    throw new Error("Unexpected fork integration.");
+  }
+  console.log(`Verified ${phase} inputs for ${project} at ${base}, proposal ${digest}, tree ${tree}.`);
+  return { project, tests: patch.regressionFiles, python: patch.changedFiles.filter((file) => file.endsWith(".py")) };
 }
 
 async function evidence(github, context, ticket, source, extra) {

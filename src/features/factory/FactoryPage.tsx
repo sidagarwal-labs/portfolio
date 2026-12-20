@@ -11,7 +11,7 @@ const credits = (value: number | null) => value === null ? "Unreported" : value.
 const time = (value: string) => new Date(value).toLocaleString();
 const actionsUrl = `${factoryRepository}/actions/workflows/portfolio-factory.lock.yml`;
 
-type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance" | "assignment">;
+type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance" | "assignment" | "fork">;
 
 const runLabel = (project: FactoryProjectSnapshot, run: WorkRun) => run.assignment === 232
   ? contributionNames["spec-kit"] : run.assignment === 233 ? contributionNames["sentence-transformers"] : project.name;
@@ -20,7 +20,8 @@ function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; r
   const url = `${factoryRepository}/actions/runs/${run.id}`;
   const jobs = run.jobs.filter((job) => job.status !== "completed" &&
     (run.status === "in_progress" || job.status !== "in_progress"));
-  const purpose = check ?? (run.assignment === 230 ? "Draft reassessment" : run.assignment === 232 ? "Design review"
+  const purpose = check ?? (run.fork ? `Staged fork ${run.fork.kind} #${run.fork.number}` :
+    run.assignment === 230 ? "Draft reassessment" : run.assignment === 232 ? "Design review"
     : run.assignment === 233 ? "Staged example" : run.maintenance ? "Factory maintenance" : project.mode === "staged-review" ? "Read-only pilot"
     : project.mode === "staged-repair" ? "Staged repair"
     : run.event === "schedule" ? "Hourly exploration"
@@ -142,6 +143,7 @@ function FactoryPage() {
     ? `${running} running · ${activeRuns.length - running} waiting` : "No active runs in this snapshot.";
   const backlogEntries = projectSnapshots.flatMap((project) => project.backlog.map((item) => ({ project, item })));
   const autoMerge = projectSnapshots.some((project) => project.id === "portfolio" && project.policy.recurring && project.policy.autoMerge);
+  const controls = projectSnapshots.find((project) => project.id === "portfolio")?.policy;
   const models = observedModels(recentRuns.map(({ run }) => run));
   const budgetState = unverified ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
@@ -235,6 +237,9 @@ function FactoryPage() {
             <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. The ledger counts agent and detection charges separately, including verified detection-only runs. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
             {!unverified && projectSnapshots.some(({ policy }) => policy.runtime) && <>
               <h3>Per-team limits</h3>
+              {controls?.coordinated !== undefined && <p>Shared scheduler: {controls.coordinated ? "on" : "off"} ·
+                {" "}One-session continuations: {controls.continuations ? "on" : "off"} ·
+                {" "}Backup review: {controls.secondary ? "Copilot" : "off"}</p>}
               <ul className="factory-project__list">{projectSnapshots.map(({ id, name, policy }) => policy.runtime && <li key={id}>
                 <strong>{name}{policy.paused && " (paused)"}</strong> · {policy.jobLimit} agent + {policy.detectionLimit} detection
                 {" "}· {policy.runtime.reservation.toLocaleString()} credits reserved with margin · {policy.runtime.calls} pooled model calls

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { deliveryTarget, deliverPortfolio, promotePortfolio } from "../factory-delivery.mjs";
 import { verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, requestMissedSlot } from "../factory-cycle.mjs";
-import { deliveryPlan, requestHandoff } from "../factory-handoff.mjs";
+import { deliveryPlan, externalGate, requestHandoff } from "../factory-handoff.mjs";
 import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
 
 const name = "sidagarwal-labs/portfolio";
@@ -315,6 +315,117 @@ test("a failed review is not a code finding or approval, even when the app sets 
   assert.deepEqual(calls, []);
   review.status = "completed";
   assert.equal((await plan()).status.state, "ready");
+});
+
+function alternate(t) {
+  const old = process.env.FACTORY_SECONDARY_REVIEW;
+  process.env.FACTORY_SECONDARY_REVIEW = "copilot";
+  t.after(() => {
+    if (old === undefined) delete process.env.FACTORY_SECONDARY_REVIEW;
+    else process.env.FACTORY_SECONDARY_REVIEW = old;
+  });
+  const f = fixture();
+  f.pr.draft = false;
+  Object.assign(f.review, { status: "failed", has_any_findings: true, has_unresolved_findings: true });
+  const paginate = f.github.paginate;
+  f.github.paginate = (method) => paginate(method).map((item) => item.performed_via_github_app
+    ? { ...item, id: 123, updated_at: "2026-12-14T13:00:00Z" } : item);
+  const secondary = "BOT_kgDOCnlnWA";
+  const request = { __typename: "ReviewRequestedEvent", actor: { login: "sidagarwal-labs", __typename: "User" },
+    createdAt: "2026-12-14T13:02:00Z", requestedReviewer: { id: secondary } };
+  const review = { id: 45, node_id: "PRR_45", is_copilot_code_review: true, state: "COMMENTED", commit_id: head,
+    submitted_at: "2026-12-14T13:05:00Z", user: { type: "Bot", login: "copilot-pull-request-reviewer[bot]", node_id: secondary },
+    pull_request_url: `https://api.github.com/repos/${name}/pulls/21`,
+    body: "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nChecks look good.\n\n**No open issues** \u{1f389}\n" };
+  const record = { id: review.node_id, lastEditedAt: null, author: { id: secondary }, commit: { oid: head },
+    state: review.state, submittedAt: review.submitted_at };
+  f.reviews.push(review);
+  Object.assign(f.decision, { state: "OPEN", isDraft: false, locked: false,
+    timelineItems: { nodes: [request], pageInfo: { hasPreviousPage: false } }, reviews: { totalCount: 1, nodes: [record] } });
+  f.decision.reviewThreads.totalCount = 0;
+  return { ...f, request, alternate: review, record, gate: () => externalGate(f.github, target),
+    plan: () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]) };
+}
+
+test("a secondary request needs an actual failed app receipt, green native CI and a delegated owner; request once", async (t) => {
+  const f = alternate(t);
+  f.reviews.length = 0;
+  f.decision.reviews = { totalCount: 0, nodes: [] };
+  f.decision.timelineItems.nodes = [];
+  const { handoff, status } = await f.plan();
+  assert.equal(status.state, "review-failed");
+  assert.equal(handoff.secondary, 123);
+  const graphql = f.github.graphql;
+  f.github.graphql = (query, params) => {
+    if (!query.includes("requestReviews(")) return graphql(query, params);
+    f.calls.push(params.input);
+    f.decision.timelineItems.nodes.push(f.request);
+  };
+  await requestHandoff(f.github, handoff, false);
+  assert.deepEqual(f.calls, []);
+  await requestHandoff(f.github, handoff, true);
+  assert.deepEqual(f.calls, [{ pullRequestId: f.pr.node_id, botIds: ["BOT_kgDOCnlnWA"], union: true }]);
+  assert.equal((await f.plan()).handoff, undefined);
+  await assert.rejects(requestHandoff(f.github, handoff, true), /eligibility changed/);
+  f.decision.timelineItems.nodes = [];
+  f.native.conclusion = "failure";
+  assert.equal((await f.plan()).handoff, undefined);
+});
+
+test("only authenticated exact-head affirmative secondary evidence clears a failed primary; never override a hold or finding", async (t) => {
+  const f = alternate(t);
+  assert.equal((await f.plan()).status.state, "ready");
+  assert.equal((await f.gate()).secondary, true);
+  for (const [object, field, bad] of [
+    [f.alternate, "body", "No open issues"], [f.alternate, "body", f.alternate.body.replace("Approval recommended", "Needs a closer look")],
+    [f.alternate, "body", `${f.alternate.body}1 file not reviewed`], [f.alternate, "is_copilot_code_review", false],
+    [f.alternate, "commit_id", base], [f.alternate.user, "node_id", "another"], [f.alternate, "pull_request_url", "other"],
+    [f.record, "lastEditedAt", f.record.submittedAt], [f.record.commit, "oid", base], [f.request.actor, "login", "someone"],
+    [f.request, "createdAt", "2026-12-14T12:59:00Z"], [f.decision.reviewThreads, "totalCount", 1],
+    [f.decision.timelineItems.pageInfo, "hasPreviousPage", true], [f.native, "conclusion", "failure"]
+  ]) {
+    const original = object[field];
+    object[field] = bad;
+    assert.notEqual((await f.gate()).state, "clear", field);
+    object[field] = original;
+  }
+  f.review.status = "completed";
+  assert.equal((await f.gate()).state, "findings");
+  f.review.status = "failed";
+  f.comments.push({ user: { type: "User" }, body: "Hold" });
+  assert.equal((await f.gate()).state, "held");
+  f.comments.pop();
+  delete process.env.FACTORY_SECONDARY_REVIEW;
+  assert.equal((await f.gate()).state, "review-failed");
+  await assert.rejects(deliverPortfolio(f.github, { ...recovery, proof: { preview, tree } }, async () => {}), /review-failed/);
+  assert.deepEqual(f.calls, []);
+});
+
+test("an exact secondary counterexample returns only the rejected head, including after a proven base advance", async (t) => {
+  const f = alternate(t);
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e1} Changes recommended\n\nContrast is too low.";
+  const line = { databaseId: 601, lastEditedAt: null, author: f.record.author, commit: { oid: head }, pullRequestReview: { id: f.record.id } };
+  f.decision.reviewThreads = { totalCount: 1, nodes: [{ isResolved: false, isOutdated: false, comments: { totalCount: 1, nodes: [line] } }] };
+  assert.equal((await f.plan()).status.state, "findings");
+  const pages = f.github.paginate;
+  const inline = { id: 601, user: f.alternate.user, pull_request_review_id: 45, commit_id: head,
+    path: "src/app.ts", line: 4, body: "Light theme contrast", created_at: "t", updated_at: "t" };
+  f.github.rest.pulls.listReviewComments = () => {};
+  f.github.paginate = (method) => method === f.github.rest.pulls.listReviewComments ? [inline] : pages(method);
+  const list = f.github.rest.actions.listWorkflowRuns;
+  f.github.rest.actions.listWorkflowRuns = (args) => args.workflow_id === "portfolio-factory.lock.yml"
+    ? { data: { total_count: 1, workflow_runs: [f.source] } } : list(args);
+  const select = () => findRepair(f.github, [{ ...f.pr, pull_request: {} }], { base: merged });
+  const repair = await select();
+  assert.equal(repair.key, `review-21-19-33-${head}`);
+  assert.deepEqual(await reviewFeedback(f.github, repair), [{ path: inline.path, line: 4, finding: inline.body }]);
+  inline.updated_at = "changed";
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  line.lastEditedAt = "changed";
+  assert.equal(await select(), null);
+  line.lastEditedAt = null;
+  f.github.rest.repos.compareCommits = () => ({ data: { status: "diverged" } });
+  assert.equal(await select(), null);
 });
 
 test("delegated handoff approves only the pinned, unstarted bot test, and never approves the PR itself", async () => {

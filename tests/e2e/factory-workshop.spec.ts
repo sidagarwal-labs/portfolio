@@ -190,6 +190,37 @@ test("upstream rooms keep scouting through approval, review and merge without in
   await expect(details).not.toContainText("github/spec-kit#44");
 });
 
+test("a funded fork shows its own limits, live agent and independent sign-off without advertising upstream delivery", async ({ page }) => {
+  const fork = { ...activeRun, event: "workflow_dispatch", assignment: 232, fork: { number: 123, kind: "issue", staged: false } };
+  const team = { enabled: true, limit: 2340, used: null };
+  const observed = { ...snapshot, projects: [{ ...portfolio, runs: [fork],
+    policy: { ...policy, coordinated: true, continuations: true, secondary: true, runtime: {
+      calls: 250, agentMinutes: 45, jobMinutes: 60, reservation: 1170
+    } } }], contributionWatches: [{ id: "spec-kit", repository: "github/spec-kit", ticket: 232, state: "review" }],
+    contributionProgress: [{ id: "spec-kit", assignments: 1, credits: null, team, activity: { open: 0, pulls: [], leads: [] } }] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: observed }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const rooms = page.locator(".factory-project__summary");
+  await expect(rooms.nth(0)).not.toHaveAttribute("data-activity", "reported");
+  await expect(rooms.nth(1)).toHaveAttribute("data-activity", "reported");
+  await rooms.nth(1).click();
+  const details = page.getByRole("region", { name: "GitHub Spec Kit details" });
+  await expect(details).toContainText("Unknown usage / 2,340");
+  await expect(details).toContainText("No automatic submission");
+  Object.assign(fork, { status: "completed", conclusion: "success", jobs: [] });
+  Object.assign(team, { used: 312, check: { source: fork.id, run: 505, state: "sign-off" } });
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(rooms.nth(1)).toHaveAttribute("data-activity", "idle");
+  await expect(details).toContainText("312 / 2,340");
+  await expect(details.getByRole("link", { name: "Independent fork checks" })).toHaveAttribute("href", /runs\/505$/);
+  await expect(details).toContainText("Read the patch before any submission");
+  await page.locator(".factory-details > summary").click();
+  await expect(page.locator(".factory-budget")).toContainText("Shared scheduler: on");
+  await expect(page.locator(".factory-budget")).toContainText("Backup review: Copilot");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test("maintenance explains an idle room, preserves the review boundary and withdraws stale claims", async ({ page }) => {
   const maintenance = {
     enabled: true,

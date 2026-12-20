@@ -14,7 +14,7 @@ allowances; this guide explains the other gates. Neither is an account invoice.
 | Closing time | Credit and call guidance only | Reassess progress and remaining capacity around 30-35 minutes. Finish early or continue within scope if verification still fits. Never extend the 45-minute agent step. |
 | Learning | Closed issues/PRs, empty streak and interruptions | Count slow runs too. Record actual reported checks separately from broad topics. **Observation only** by default. No duplicate veto. |
 | Interrupted work | Saved candidate linked from a run | Show the original revision, digest and expiry when known. A local data-only inspector checks the exact bytes and frozen tests. Still unreviewed. |
-| Failed external review | Block delivery | Also flag the app receipt for a supervisor and measure elapsed time after CI. No automated retry, substitute approval or merge. |
+| Failed external review | Block delivery | Flag the receipt. An explicitly enabled, verified secondary review can return a finding or satisfy this one gate. No blind retry or automatic approval on failure. |
 
 ### Current switches
 
@@ -30,6 +30,10 @@ Actions > Variables** before changing policy.
 | `SOFTWARE_FACTORY_PARALLEL=true` | Also requires automatic delivery. Permits one funded, disjoint Portfolio peer, not two discoveries. |
 | `SOFTWARE_FACTORY_MAINTENANCE=true` | Enables diagnostics and transient-read handling. A paid maintenance investigation also requires automatic delivery. |
 | `SOFTWARE_FACTORY_MEMORY=advisory` | Opt in to filtered prior observations in eligible discovery briefs only. Also requires upkeep and automatic delivery. Unset to return to observation only. No extra lane. |
+| `SOFTWARE_FACTORY_COORDINATED=true` | Prioritize eligible cross-room work each heartbeat. One new room at a time, no extra paid polling. |
+| `SOFTWARE_FACTORY_SPEC_KIT=true` / `SOFTWARE_FACTORY_SENTENCE_TRANSFORMERS=true` | Independent staged fork grants, requiring coordination and the exact open owner ticket. No submission rights. |
+| `SOFTWARE_FACTORY_CONTINUATIONS=true` | One exact, deliberate pre-review checkpoint continuation on the same main, with fresh budget and all original gates. |
+| `SOFTWARE_FACTORY_SECONDARY_REVIEW=copilot` | [Secondary Portfolio review](software-factory.md#secondary-review-after-an-execution-failure) only after a verified primary execution failure. |
 | `FACTORY_PROVISIONAL_TEST` | Normally absent. One [supervisor-verified provisional test correction](software-factory.md#recovering-a-prematurely-frozen-provisional-spec), bound to the original source and exact digests. Not permission to change accepted tests. |
 
 Stopping new work is not cancellation. For a full stop follow the
@@ -44,6 +48,7 @@ midnight reset or three separate budgets. All times here are minutes.
 | Hosted lane | Agent credits | Detector credits | Reserved | Maximum prior spend for one team | Agent calls | Agent step / job |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | [Portfolio](../.github/workflows/portfolio-factory.md), including staged assignments and maintenance | 1,000 | 100 | 1,170 | 8,830 | 250 | 45 / 60 |
+| [Spec Kit and Sentence Transformers](factory-projects/fork-teams.md), **each** via Portfolio | 1,000 | 100 | 1,170 | 8,830 | 250 | 45 / 60 |
 | [Reticle](../.github/workflows/reticle-factory.md), assignment required | 500 | 30 | 600 | 9,400 | 150 | 45 / 60 |
 | [MCP TypeScript SDK](../.github/workflows/mcp-sdk-factory.md), **paused** | 150 | 30 | 250 | 9,750 | 35 | 35 / 50 |
 
@@ -56,6 +61,13 @@ midnight reset or three separate budgets. All times here are minutes.
   at most **7,660**); use the larger of the partner's reservation or observed
   charges if it overshoots. Fall back to a single primary if only one fits.
   A peer never gets that discount. Independent non-AI CI can overlap.
+- [Coordinated dispatch](software-factory.md#coordinated-work) can also fund
+  one staged Spec Kit and one staged Sentence Transformers team. Four full
+  allowances reserve **4,680** from the shared 10,000, not four separate
+  budgets. Each Python room's rolling allowance is **2,340**, including prior
+  owner assignments. Up to two automatic starts (one new issue) in 24 hours,
+  never the same issue/base or PR/head twice. Isolated baseline and candidate
+  validation have 60 minutes each on Linux CPU.
 - The [ledger](../scripts/factory-dashboard.mjs) counts whole runs active or
   updated within 24 hours across branches, including failures, previews and
   detection. Use per-response usage, not cumulative counters. Missing,
@@ -134,12 +146,12 @@ midnight reset or three separate budgets. All times here are minutes.
 | Gate | Limit |
 | --- | --- |
 | [Test portfolio](../.github/workflows/test-portfolio.yml) | 20 minutes for test, five for read-only attestation, five for handoff, 30 for delivery. Separate trusted jobs. One validation per draft head; reconcile missed completions over 24 hours and ready PRs on each beat. |
-| Independent review | Fresh reviewer approval bound to the exact SHA-256; separate detector, native CI and completed finding-free Codex app receipt on the exact head. Request missing review once. Failed service, pending review, extra labels, unresolved threads, requested changes or human holds block delivery. Copilot advice is not automatic approval. |
+| Independent review | Fresh reviewer approval bound to the exact SHA-256; separate detector, native CI and completed finding-free Codex app receipt on the exact head, or the explicitly enabled secondary review after failure. Request once. Extra labels, unresolved threads, requested changes or human holds block delivery. |
 | Revalidation | One fresh integration after review. One more only for verified base movement, never for failed tests. Rebuild stale previews only from ancestors. Test, attest and delivery trees must agree. |
 | [Delivery](../scripts/factory-delivery.mjs) | Single-commit bot proposal on owned `main`. Regular two-parent merge, atomic comparisons of base, head and predecessor refs. Never force, bypass branch protection or squash. Poll merge confirmation 12 times at five seconds, Pages 40 times at 15 seconds. No automatic redeploy after failure. |
 | Evidence | Seven days for candidates, screenshots, baseline/failure proofs and proposals; one day for return transfer. The repository default for ordinary Actions logs/artifacts was 90 days at audit, **not** a longer repair window. Evidence JSONL/failed assertion reports: 32 MiB each; checkpoint receipt: 64 KiB. |
 | Feedback | At most five failing assertions (160-character title, 800-character message) or five inline findings (1,200 characters each); supervisor/revision feedback excerpts up to 4,000 characters. A digest is not proof a test passed. |
-| Interrupted work | Pending independently approved patches get one read-only validation per run/digest. Green without a publication receipt still needs supervision. Unreviewed patches are for [inspection only](software-factory.md#inspecting-an-unreviewed-handoff). |
+| Interrupted work | Pending independently approved patches get one read-only validation per run/digest. Green without a publication receipt still needs supervision. Ordinary unreviewed patches are for [inspection only](software-factory.md#inspecting-an-unreviewed-handoff); [deliberate continuations](software-factory.md#one-funded-continuation) use a separate verified receipt. |
 
 ## Memory, reporting and data bounds
 
@@ -176,7 +188,7 @@ midnight reset or three separate budgets. All times here are minutes.
 | --- | --- |
 | [Reticle](factory-projects/reticle.md) | One pinned fork baseline, one staged repair per issue and pin. Sole assignment by another human, not a claim, app or self-assignment. Screen up to five additional reports from the latest 100; one complete 100-event timeline and 24 KiB assigned brief. Check jobs: five minutes authorization, 55 verification, ten publication. One new fork branch only after personal post-validation sign-off at most 24 hours old. No upstream writes. |
 | [MCP TypeScript SDK](factory-projects/mcp-typescript-sdk.md) | Paused; workflow remains registered for accounting. When enrolled, scout every six hours, at most ten eligible bugs per pass, complete 100-event timeline, no competing claims. Owner decision at most 15 minutes old on a candidate at most six hours old; queue approval under 30 minutes. A missing run after 30 minutes blocks. One read-only staged validation, no implementation. |
-| [GitHub Spec Kit and Sentence Transformers](software-factory.md#owner-staged-assignments) | Read-only watches, not funded teams. Exact owner ticket, extra approval, approved pin and duplicate check required for one staged dispatch per ticket/pin in seven days. Portfolio limits, no peer. Original Spec Kit grant: design only, 12,000-byte issue, no existing discussion. Original retrieval pin retired; one rejected-digest correction, exactly one example and one new test, 60-minute Linux CPU validation. Neither grants upstream writes or bypasses maintainer approvals. |
+| [GitHub Spec Kit and Sentence Transformers](software-factory.md#owner-staged-assignments) | Read-only watches plus separate [staged fork grants](factory-projects/fork-teams.md). The original owner assignments remain pinned: one per ticket/pin in seven days. Original Spec Kit grant: design only. Original retrieval pin retired; one rejected-digest correction. No upstream writes or bypass of maintainer approvals. |
 | [Local LLM research](factory-projects/looped-compute-budget.md) | Not a hosted Copilot job. Separate exact enrollment and two-field public signal. Poll local state once/minute; local state under two minutes old; phase changes immediate, repeated active/idle reports at most every two minutes; eight-minute expiry. Browser signal timeout ten seconds. No GPU control from the site. |
 
 The [contribution observer](software-factory.md#contribution-watches) checks up to

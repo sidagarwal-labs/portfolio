@@ -15,25 +15,43 @@ const positiveId = (value) => Number.isSafeInteger(value) && value > 0;
 const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.parse(value));
 const text = (value, limit = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").slice(0, limit) : "";
 
+export function forkRun(run) {
+  const match = /^Factory fork (232|233) ((feedback|issue)-([1-9]\d*)-([0-9a-f]{40})-[0-9a-f]{64})$/.exec(run.display_title);
+  if (!match || !positiveId(Number(match[4])) || run.path !== `.github/workflows/${workflow}` ||
+      run.head_branch !== "main" || run.event !== "workflow_dispatch" ||
+      (run.actor?.login ?? run.actor) !== "github-actions[bot]") return null;
+  return { ticket: Number(match[1]), key: match[2], kind: match[3], number: Number(match[4]), pin: match[5] };
+}
+
+export function parallelEnabled(controls) {
+  return controls?.autoMerge === true && controls.parallel === true;
+}
+
 // A conservative dispatch check only. The paid queue still rebuilds the complete ledger.
-export async function publishedBudgetReady(github, now, { project, peerId }) {
+export async function publishedBudgetReady(github, now, { project, peerId, room = "portfolio", controls }) {
   const [owner, repo] = repository.split("/");
   const { data } = await github.rest.repos.getContent({ owner, repo, ref: "factory-status", path: "status.json" });
   const status = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
   const { projects, dailyLimit } = JSON.parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
   const age = now - Date.parse(status.generatedAt);
+  const parallel = project === "portfolio" && parallelEnabled(controls);
   if (!Array.isArray(status.projects) || !projects.some((p) => p.id === project) ||
-      (peerId !== undefined && (project !== "portfolio" || !positiveId(peerId)))) return false;
-  const policy = project === "portfolio" ? status.policy : status.projects.find((p) => p.id === project)?.policy;
+      (peerId !== undefined && (!parallel || !positiveId(peerId)))) return false;
+  const published = status.projects.find((p) => p.id === project)?.policy;
+  const policy = project === "portfolio" ? status.policy : published;
   const reserved = positiveId(peerId) && status.budget?.reservedRun === peerId;
+  // A recent snapshot can still predate a switch being turned off.
+  const overlap = parallel && controls.coordinated === true && parallelEnabled(published) && published.coordinated === true;
+  const extra = overlap ? roomReservation(status, room, peerId) : null;
+  if (room !== "portfolio" && (project !== "portfolio" || peerId || !roomBudget(status, room))) return false;
   return status.repository === repository && status.version === 1 && age >= 0 && age <= 30 * 60_000 &&
-    status.policy?.recurring === true && (reserved || (status.budget?.complete === true && status.budget.state === "below-limit")) &&
+    status.policy?.recurring === true && (reserved || extra !== null || (status.budget?.complete === true && status.budget.state === "below-limit")) &&
     finite(status.budget.knownCredits) && status.policy.dailyLimit === dailyLimit && policy?.dailyLimit === dailyLimit &&
     policy.recurring === true && !policy.paused && finite(policy.jobLimit) && finite(policy.detectionLimit) &&
-    status.budget.knownCredits + (peerId ? 2 : 1) * teamReservation(policy) <= dailyLimit &&
+    status.budget.knownCredits + (extra ?? 0) + (peerId ? 2 : 1) * teamReservation(policy) <= dailyLimit &&
     projects.length === status.projects.length &&
     projects.every(({ id }) => status.projects.some((p) => p.id === id)) &&
-    status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed" ||
+    status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed" || extra !== null ||
       (reserved && p.id === "portfolio" && run.id === peerId && run.attempt === 1 && run.status === "in_progress")));
 }
 
@@ -42,6 +60,49 @@ export async function publishedBudgetReady(github, now, { project, peerId }) {
 export function teamReservation(policy) {
   if (!finite(policy.jobLimit) || !finite(policy.detectionLimit)) throw new Error("Missing team reservation limits.");
   return policy.jobLimit + policy.detectionLimit + 70;
+}
+
+export function roomBudget(snapshot, room) {
+  const used = snapshot.budget?.forkCredits?.[room];
+  return ["232", "233"].includes(room) && finite(used) && finite(snapshot.policy?.jobLimit) &&
+    finite(snapshot.policy.detectionLimit) && used + teamReservation(snapshot.policy) <= 2 * teamReservation(snapshot.policy);
+}
+
+// Only the controller's serialized queue can record a live reservation. The
+// public budget remains incomplete during work; no other gap is excused.
+export function roomReservation(snapshot, room, peerId) {
+  const { budget, policy, projects } = snapshot;
+  const teams = budget?.teams;
+  if (!Array.isArray(teams) || !teams.length || !finite(policy?.jobLimit) || !finite(policy.detectionLimit) ||
+      !["portfolio", "232", "233"].includes(room) || !projects.every((p) => Array.isArray(p.runs)) ||
+      projects.some((p) => p.id !== "portfolio" && p.runs.some((r) => r.status !== "completed"))) return null;
+  const active = projects.find((p) => p.id === "portfolio")?.runs.filter((r) => r.status !== "completed");
+  if (teams.length !== active?.length || new Set(teams.map((t) => t.id)).size !== teams.length ||
+      new Set(teams.map((t) => t.room)).size !== teams.length ||
+      teams.some((t) => !["portfolio", "peer", "232", "233"].includes(t.room) || !finite(t.extra) ||
+        !active.some((r) => r.id === t.id && r.status === "in_progress" && r.attempt === 1))) return null;
+  if (peerId && !teams.some((t) => t.id === peerId && t.room === "portfolio" && t.paired)) return null;
+  if (teams.some((t) => t.room === room && t.id !== peerId || room === "portfolio" && t.room === "peer")) return null;
+  const spare = teams.some((t) => t.paired) && !peerId && !teams.some((t) => t.room === "peer");
+  return teams.reduce((sum, t) => sum + (t.id === peerId ? 0 : t.extra), spare ? teamReservation(policy) : 0);
+}
+
+function fundedTeam(run, row, jobs, policy, now) {
+  if (!run || run.run_attempt !== 1 || run.status !== "in_progress" || run.head_branch !== "main" ||
+      run.path !== `.github/workflows/${workflow}` || !/^[a-f0-9]{40}$/.test(run.head_sha) ||
+      !(run.event === "schedule" || run.event === "workflow_dispatch" && run.actor === "github-actions[bot]") ||
+      now - Date.parse(run.created_at) >= 90 * 60000) return null;
+  const matching = (name) => jobs.filter((j) => j.name === name && j.head_sha === run.head_sha &&
+    j.run_id === run.id && j.run_attempt === 1);
+  const [queue] = matching("queue");
+  if (matching("queue").length !== 1 || queue.status !== "completed" || queue.conclusion !== "success" ||
+      matching("agent").length !== 1 || matching("agent")[0].status !== "in_progress") return null;
+  const room = row.fork ? String(row.assignment) : /^Portfolio order .+ peer [1-9]\d*$/.test(run.display_title) ? "peer" : "portfolio";
+  const passed = (name) => queue.steps.filter((s) => s.name === name && s.conclusion === "success").length === 1;
+  if (!passed("Enforce shared paid admission") || !passed(`Confirm funded room ${room}`)) return null;
+  const paired = room === "portfolio" && passed("Confirm paired reservation");
+  const observed = row.models.reduce((sum, model) => sum + (model.credits ?? 0), 0);
+  return { id: run.id, room, paired, extra: Math.max(teamReservation(policy), observed, row.knownCredits) - row.knownCredits };
 }
 
 export function summarizeModels(records) {
@@ -182,7 +243,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
     const credits = agentCredits === null || detectionCredits === null ? null : knownCredits;
     const maintenance = run.actor === "github-actions[bot]" && run.event === "workflow_dispatch" && run.head_branch === "main" &&
       /^Portfolio maintenance ((?:handoff|setup|slow|no-change)-[1-9]\d*)$/.exec(run.display_title)?.[1];
-    const assignment = run.path === `.github/workflows/${workflow}` && run.actor === "sidagarwal-labs" &&
+    const fork = forkRun(run);
+    const assignment = fork?.ticket || run.path === `.github/workflows/${workflow}` && run.actor === "sidagarwal-labs" &&
       run.event === "workflow_dispatch" && run.head_branch === "main" &&
       (/^Factory assignment (230|232|233) at [a-f0-9]{40}$/.exec(run.display_title) ??
         /^Factory assignment (233) at [a-f0-9]{64}$/.exec(run.display_title))?.[1];
@@ -192,6 +254,7 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       ...(setupOnly && { setupOnly: true }),
       ...(maintenance && { maintenance, staged: reported("Preserve maintenance proposal") }),
       ...(assignment && { assignment: Number(assignment) }),
+      ...(fork && { fork: { kind: fork.kind, number: fork.number, staged: reported("Retain reviewed fork proposal") } }),
       ...(reported("Preserve unreviewed candidate") && { unreviewed: true }),
       ...(reported("Record explicit no-op") && { noChange: true }),
       ...(reported("Record pending validation") && reported("Preserve approved candidate") && { saved: true }),
@@ -219,6 +282,11 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
   const windowComplete = metadata.total_count === runs.length;
   const budget = calculateBudget(runs, { now, limit: policy.dailyLimit, windowComplete });
   const active = runs.filter((run) => run.status !== "completed");
+  if (active.length && calculateBudget(runs.filter((r) => r.status === "completed"), { now, limit: policy.dailyLimit, windowComplete }).complete) {
+    const teams = active.map((row) => fundedTeam(metadata.workflow_runs.find((r) => r.id === row.id), row,
+      jobsByRun.get(row.id) ?? [], policy, now));
+    if (teams.every(Boolean)) budget.teams = teams;
+  }
   if (active.length === 1 && active[0].attempt === 1 && active[0].status === "in_progress" &&
       jobsByRun.get(active[0].id)?.some((job) => job.name === "queue" && job.conclusion === "success" &&
         job.steps?.some((step) => step.name === "Confirm paired reservation" && step.conclusion === "success")) &&

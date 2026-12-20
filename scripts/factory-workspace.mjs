@@ -3,9 +3,10 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compactLimits, focusedCheck, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, focusedCheck, forkRole, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
+const forkProjects = ["spec-kit", "sentence-transformers"];
 const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const git = (repository, ...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });
@@ -59,7 +60,7 @@ function withState(repository, workRoot, operation) {
 }
 
 export function initializeWorkspaces(repository, workRoot, project = "portfolio") {
-  if (!["portfolio", "reticle", "reporter", "maintenance", "retrieval"].includes(project)) throw new Error("Unsupported workspace project.");
+  if (!["portfolio", "reticle", "reporter", "maintenance", "retrieval", ...forkProjects].includes(project)) throw new Error("Unsupported workspace project.");
   const root = realpathSync(repository);
   const workspaceRoot = realpathSync(workRoot);
   const relative = path.relative(root, workspaceRoot);
@@ -121,6 +122,10 @@ export function prepareWorkspace(repository, workRoot, id, role, files) {
         if (maintenanceRole(file) !== role) throw new Error(`Outside maintenance ${role} scope: ${file}`);
       } else if (state.project === "retrieval") {
         if (retrievalRole(file) !== role) throw new Error(`Outside retrieval ${role} scope: ${file}`);
+      } else if (forkProjects.includes(state.project)) {
+        if (forkRole(state.project, file) !== role || (role === "builder" && !existsSync(ownedPath(repository, file)))) {
+          throw new Error(`Outside ${state.project} ${role} scope: ${file}`);
+        }
       } else if (role === "builder" && (!file.startsWith("src/") || file.startsWith("src/content/generated/"))) {
         throw new Error(`Builders may own only non-generated source files: ${file}`);
       }
@@ -275,7 +280,8 @@ export function cleanupWorkspaces(repository, workRoot, id) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
   const reticle = process.env.FACTORY_PROJECT === "reticle";
-  const repository = reticle || process.env.FACTORY_PROJECT === "retrieval" ? path.join(process.cwd(), "factory-target") : process.cwd();
+  const fork = forkProjects.includes(process.env.FACTORY_PROJECT);
+  const repository = reticle || fork || process.env.FACTORY_PROJECT === "retrieval" ? path.join(process.cwd(), "factory-target") : process.cwd();
   const workRoot = process.env.FACTORY_WORK_ROOT;
   if (!workRoot || !path.isAbsolute(workRoot)) throw new Error("FACTORY_WORK_ROOT must name the trusted setup's absolute temporary directory.");
   const [command, id, role, ...files] = process.argv.slice(2);
@@ -286,11 +292,11 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   else if (command === "inspect" && id && !role) result = inspectWorkspace(repository, workRoot, id);
   else if (command === "integrate" && id && !role) result = integrateWorkspace(repository, workRoot, id, true);
   else if (command === "review" && !id) result = createReviewPatch(repository, workRoot);
-  else if (command === "check" && !reticle && id === "author" && role && !files.length) {
+  else if (command === "check" && !reticle && !fork && id === "author" && role && !files.length) {
     result = previewAuthor(repository, workRoot, role);
     process.exitCode = result.status;
   }
-  else if (command === "check" && !reticle) {
+  else if (command === "check" && !reticle && !fork) {
     result = withState(repository, workRoot, (state) => focusedCheck({
       repository: state.repository, base: state.base,
       tests: new Set([...acceptedTests(state)].filter((file) => file.startsWith("tests/e2e/"))),

@@ -8,6 +8,11 @@ strict-tools-list: true
 include-custom-instructions: true
 ---
 
+For controller-only `fork` mode, review the exact diff, original requirements,
+upstream policy and independent regression. Follow the staged fork guide,
+not the Portfolio browser procedures. Report CPU validation as pending, not
+passed. Only approve the exact digest for isolated testing, not release.
+
 For an owner assignment, follow the relevant brief in
 `docs/factory-projects/assignments.md`. For a design review, challenge
 the proposed behavior and give a recommendation, not a patch verdict.

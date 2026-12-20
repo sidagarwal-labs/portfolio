@@ -73,12 +73,19 @@ jobs:
       - uses: actions/github-script@v7
         env:
           FORK_ENABLED: ${{ secrets.RETICLE_FORK_TOKEN != '' }}
+          FACTORY_COORDINATED: ${{ vars.SOFTWARE_FACTORY_COORDINATED }}
         with:
           script: |
             const { reconcileReticle } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-reticle.mjs`);
             core.info(await reconcileReticle(github, context, Date.now(), process.env.FORK_ENABLED === 'true'));
 
   portfolio:
+    env:
+      FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
+      FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
+      FACTORY_COORDINATED: ${{ vars.SOFTWARE_FACTORY_COORDINATED }}
+      FACTORY_SPEC_KIT: ${{ vars.SOFTWARE_FACTORY_SPEC_KIT }}
+      FACTORY_SENTENCE_TRANSFORMERS: ${{ vars.SOFTWARE_FACTORY_SENTENCE_TRANSFORMERS }}
     if: >-
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&

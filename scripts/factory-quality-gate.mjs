@@ -17,6 +17,17 @@ export function retrievalRole(file) {
   return null;
 }
 
+export function forkRole(project, file) {
+  if (!["spec-kit", "sentence-transformers"].includes(project)) return null;
+  if (/^tests\/(?:[a-zA-Z0-9_]+\/)*test_[a-zA-Z0-9_]+\.py$/.test(file)) return "test-author";
+  const root = project === "spec-kit" ? "src/specify_cli/" : "sentence_transformers/";
+  if (file.startsWith(root) && /^(?:[a-zA-Z0-9_]+\/)*[a-zA-Z0-9_]+\.py$/.test(file.slice(root.length)) &&
+      !/(?:^|\/)(?:tests?|fixtures|generated|__pycache__|conftest\.py|setup\.py|test_[^/]+\.py)(?:\/|$)/.test(file)) return "builder";
+  if (project === "spec-kit" && /^templates\/commands\/(?:analyze|converge)\.md$/.test(file)) return "builder";
+  if (project === "sentence-transformers" && /^examples\/sparse_encoder\/applications\/retrieve_rerank\/weighted_rrf\.py$/.test(file)) return "builder";
+  return null;
+}
+
 // A ticket grants a single existing feature boundary, never a user-supplied glob.
 export const ticketScopes = ["factory", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
@@ -147,7 +158,8 @@ function inspectRange(repository, before, after, roleFor) {
     if (file.startsWith("src/content/generated/")) throw new Error(`Generated content is protected: ${file}`);
     if (roleFor) {
       const role = roleFor(file);
-      const scope = roleFor === reporterRole ? "research reporter" : roleFor === retrievalRole ? "retrieval" : "maintenance";
+      const scope = roleFor === reporterRole ? "research reporter" : roleFor === retrievalRole ? "retrieval" :
+        roleFor === maintenanceRole ? "maintenance" : "fork";
       if (!role || status !== (role === "builder" && roleFor !== retrievalRole ? "M" : "A")) throw new Error(`Outside staged ${scope} scope: ${file}`);
       if (file.endsWith(".spec.ts") || (roleFor !== reporterRole && role === "test-author")) regressionFiles.push(file);
     } else if (file.startsWith("tests/e2e/")) {
@@ -204,6 +216,14 @@ export function inspectMaintenancePatch({ repository, base, file, digest }) {
 
 export function inspectRetrievalPatch({ repository, base, file, digest }) {
   return inspectSavedPatch({ repository, base, file, digest }, retrievalRole);
+}
+
+export function inspectForkPatch(options, project) {
+  const patch = inspectSavedPatch(options, (file) => forkRole(project, file));
+  if (!patch.changedFiles.some((file) => forkRole(project, file) === "builder")) {
+    throw new Error("A fork proposal needs an existing source change and new independent tests.");
+  }
+  return patch;
 }
 
 function inspectSavedPatch({ repository, base, file, digest }, roleFor) {

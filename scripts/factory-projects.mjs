@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, readModels, readPolicy, repository, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, parallelEnabled, readModels, readPolicy, repository, roomBudget, roomReservation, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
 import { discoveryMemory } from "./factory-memory.mjs";
 
@@ -167,7 +167,7 @@ export function admissionMetadata(metadata, { currentRunId, currentJob, requireC
 }
 
 // These owner tickets opt into observation, never paid admission.
-function observationOrder({ id, repository, ticket }, items, recurring) {
+export function observationOrder({ id, repository, ticket }, items, recurring) {
   const orders = items.filter((item) => item.number === ticket);
   const [order] = orders;
   const labels = order?.labels?.map((label) => label.name) ?? [];
@@ -248,6 +248,15 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   if (portfolio.budget.reservedRun && snapshots.every((entry) => entry === portfolio || entry.budget.complete)) {
     budget.reservedRun = portfolio.budget.reservedRun;
   }
+  if (portfolio.budget.teams && snapshots.every((entry) => entry === portfolio || entry.budget.complete)) {
+    budget.teams = portfolio.budget.teams;
+  }
+  budget.forkCredits = Object.fromEntries((catalog.contributionWatches ?? []).map(({ ticket }) => {
+    const subset = portfolio.runs.filter((r) => r.assignment === ticket &&
+      (r.status !== "completed" || Date.parse(r.updatedAt) > now - day));
+    return [ticket, subset.every((r) => r.attempt === 1 && Number.isFinite(r.credits))
+      ? subset.reduce((sum, run) => sum + run.credits, 0) : null];
+  }));
   return {
     ...portfolio,
     ...(catalog.localResearch ? { localResearch: observationOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
@@ -273,16 +282,33 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   };
 }
 
-export function teamAllocation(snapshot, project, requestPair = false, partnerCredits = null) {
+export function teamAllocation(snapshot, project, requestPair = false, partnerCredits = null, extra = 0) {
   const policy = snapshot.projects.find((entry) => entry.id === project)?.policy;
   if (!policy || policy.paused || policy.dailyLimit !== snapshot.policy.dailyLimit ||
       (project !== "portfolio" && (requestPair || partnerCredits !== null))) throw new Error("Invalid team reservation.");
   const capacity = teamReservation(policy);
-  const available = snapshot.policy.dailyLimit - snapshot.budget.knownCredits;
+  const available = snapshot.policy.dailyLimit - snapshot.budget.knownCredits - extra;
   const paired = partnerCredits === null && requestPair && available >= 2 * capacity;
   const reserved = capacity + (partnerCredits !== null ? Math.max(capacity, partnerCredits) : paired ? capacity : 0);
   if (reserved > available) throw new Error(`Insufficient shared capacity for ${reserved} reserved ${project} credits.`);
   return { paired, reserved };
+}
+
+export function fundRoom(snapshot, project, controls) {
+  const { room, requestPair, partnerCredits = null } = controls;
+  const parallel = project === "portfolio" && snapshot.policy.recurring === true && parallelEnabled(controls);
+  if ((requestPair || partnerCredits !== null) && !parallel) throw new Error("Parallel Portfolio admission denied.");
+  const fork = room === "232" || room === "233";
+  if (fork && (project !== "portfolio" || requestPair || partnerCredits !== null || !roomBudget(snapshot, room))) {
+    throw new Error("Fork reservation exceeds its room allowance or requested a peer.");
+  }
+  // A Portfolio peer's primary has already been checked and removed by
+  // admissionMetadata. teamAllocation charges that reservation separately.
+  const extra = parallel && controls.coordinated === true && room ? roomReservation(snapshot, room) : null;
+  if ((!snapshot.budget.complete || snapshot.budget.state !== "below-limit") && extra === null) {
+    throw new Error(`Shared paid admission denied: ${snapshot.budget.state}; ${snapshot.budget.knownCredits} known credits.`);
+  }
+  return teamAllocation(snapshot, project, requestPair, partnerCredits, extra ?? 0);
 }
 
 export async function collectProjects(outputRoot, { admissionProject = null, currentRunId = null, partner } = {}) {
@@ -360,7 +386,11 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   const snapshot = sharedSnapshot({ catalog, snapshots, items });
   if (memory) snapshot.projects.find((project) => project.id === "portfolio").memory = memory;
   if (admissionProject) {
-    const { reserved, paired } = teamAllocation(snapshot, admissionProject, process.env.FACTORY_RESERVE_PAIR === "true", partner ? observedPartner : null);
+    const { reserved, paired } = fundRoom(snapshot, admissionProject, {
+      room: process.env.FACTORY_ROOM, parallel: process.env.FACTORY_PARALLEL === "true",
+      autoMerge: process.env.FACTORY_AUTO_MERGE === "true", coordinated: process.env.FACTORY_COORDINATED === "true",
+      requestPair: process.env.FACTORY_RESERVE_PAIR === "true", partnerCredits: partner ? observedPartner : null
+    });
     if (paired) await appendFile(process.env.GITHUB_OUTPUT, "paired=true\n");
     console.log(`Reserved ${reserved} combined credits for ${admissionProject} admission.`);
   }
@@ -389,10 +419,7 @@ async function main() {
       throw new Error("Paid admission requires the first queue job in the controller repository.");
     }
     const partner = args[0] === "portfolio" && process.env.FACTORY_PARTNER ? parse(process.env.FACTORY_PARTNER) : undefined;
-    const snapshot = await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID), partner });
-    if (!snapshot.budget.complete || snapshot.budget.state !== "below-limit") {
-      throw new Error(`Shared paid admission denied: ${snapshot.budget.state}; ${snapshot.budget.knownCredits} known credits.`);
-    }
+    await collectProjects(args[1], { admissionProject: args[0], currentRunId: Number(process.env.GITHUB_RUN_ID), partner });
     console.log("factory projects: shared paid admission passed; this does not authorize publication.");
   } else {
     throw new Error("Usage: node scripts/factory-projects.mjs collect <output-directory> | admit <project-id> <output-directory>");

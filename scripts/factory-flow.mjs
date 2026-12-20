@@ -7,7 +7,7 @@ const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
-const correctionTitle = /^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint)-(\d+)-(\d+)-/;
+const correctionTitle = /^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint|continue)-(\d+)-(\d+)-/;
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const minutes = (start, end) => {
   const elapsed = Date.parse(end) - Date.parse(start);
