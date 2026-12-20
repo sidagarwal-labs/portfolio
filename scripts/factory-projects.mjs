@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { appendFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, portfolioReservation, readModels, readPolicy, repository, runMetadataQuery } from "./factory-dashboard.mjs";
+import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, readModels, readPolicy, repository, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
+import { discoveryMemory } from "./factory-memory.mjs";
 
 const day = 86_400_000;
 const notStartedJobStatuses = new Set(["queued", "pending", "requested", "waiting"]);
@@ -272,12 +273,15 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   };
 }
 
-export function portfolioAllocation(snapshot, requestPair, partnerCredits = null) {
-  const capacity = portfolioReservation(snapshot.policy);
+export function teamAllocation(snapshot, project, requestPair = false, partnerCredits = null) {
+  const policy = snapshot.projects.find((entry) => entry.id === project)?.policy;
+  if (!policy || policy.paused || policy.dailyLimit !== snapshot.policy.dailyLimit ||
+      (project !== "portfolio" && (requestPair || partnerCredits !== null))) throw new Error("Invalid team reservation.");
+  const capacity = teamReservation(policy);
   const available = snapshot.policy.dailyLimit - snapshot.budget.knownCredits;
   const paired = partnerCredits === null && requestPair && available >= 2 * capacity;
   const reserved = capacity + (partnerCredits !== null ? Math.max(capacity, partnerCredits) : paired ? capacity : 0);
-  if (reserved > available) throw new Error(`Insufficient shared capacity for ${reserved} reserved Portfolio credits.`);
+  if (reserved > available) throw new Error(`Insufficient shared capacity for ${reserved} reserved ${project} credits.`);
   return { paired, reserved };
 }
 
@@ -289,6 +293,7 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
   }
   const items = api("--paginate", "--slurp", `repos/${repository}/issues?state=open&labels=software-factory&per_page=100`).flat();
   const snapshots = [];
+  let memory;
   let currentFound = false;
   let observedPartner = 0;
   await mkdir(outputRoot, { recursive: true });
@@ -349,13 +354,15 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
       runLimit: Infinity
     }));
+    if (deliveryWindow) memory = discoveryMemory(snapshots.at(-1).runs, metadata.workflow_runs, jobsByRun);
   }
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
   const snapshot = sharedSnapshot({ catalog, snapshots, items });
-  if (admissionProject === "portfolio") {
-    const { reserved, paired } = portfolioAllocation(snapshot, process.env.FACTORY_RESERVE_PAIR === "true", partner ? observedPartner : null);
+  if (memory) snapshot.projects.find((project) => project.id === "portfolio").memory = memory;
+  if (admissionProject) {
+    const { reserved, paired } = teamAllocation(snapshot, admissionProject, process.env.FACTORY_RESERVE_PAIR === "true", partner ? observedPartner : null);
     if (paired) await appendFile(process.env.GITHUB_OUTPUT, "paired=true\n");
-    console.log(`Reserved ${reserved} combined credits for Portfolio admission.`);
+    console.log(`Reserved ${reserved} combined credits for ${admissionProject} admission.`);
   }
   const pilot = snapshot.projects.find((project) => project.id === "mcp-typescript-sdk");
   if (!admissionProject && pilot?.policy.recurring && pilot.backlog.some((item) => item.number === pilotIssue) &&

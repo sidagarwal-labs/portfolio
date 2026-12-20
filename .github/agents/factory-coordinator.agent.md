@@ -49,6 +49,13 @@ separate workspaces and exact file ownership using `factory:workspace`.
 Only integrate a writer's changes through that helper. Never resolve a
 conflict by overwriting another writer's work.
 
+For product work relay a peer's out-of-scope observation to the current
+owner as an evidence reference and a checkable suggestion. Keep ownership
+fixed. Record whether the owner adopted it, or why not, in the existing
+handoff. Defer unrelated ideas. Never relay builder proposals, discovery
+memory or candidate details to a baseline test author. End a finished
+assignment; don't keep a specialist running just to wait for CI or review.
+
 Have a test author derive regressions from the reproduction and requirements
 in a baseline workspace, without a proposed implementation or builder rationale.
 Keep the accepted tests unchanged while builders work. Have an independent

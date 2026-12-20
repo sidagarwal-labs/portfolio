@@ -31,6 +31,8 @@ The controller also revisits Ready PRs every 15 minutes. It requests missing rev
 
 The public [factory dashboard](https://agarwal-labs.com/factory) shows active work, job steps and links to GitHub Actions above the animated project rooms. Workers take coffee breaks when idle and type only for a reported agent job. Open a room for its queue and configured roles, or expand the history for observed models and estimated credits. It has no write controls, secrets, or raw transcripts. Its deterministic telemetry refresh does not invoke AI. Manual `mode=review` requests a read-only website assessment without publishing changes or clearing the repair backlog; the same budget admission check still applies.
 
+**Factory 2.0:** see [operating limits](docs/factory-limits.md) for all six rooms. Expand **Factory maintenance** to search [discovery memory](docs/software-factory.md#discovery-memory), inspect held handoffs and compare verified deliveries against combined credit use. Memory starts in observation-only mode; it cannot skip a job, approve a test or merge a change.
+
 Changes follow the [design and engineering contract](docs/design-engineering.md): preserve each view's identity, reuse shared patterns, assess affected consumers, and justify a direct fix versus a targeted refactor with an explicit technical-debt assessment. Passing tests alone is not approval to ship.
 
 ## Portfolio views and Lab OS

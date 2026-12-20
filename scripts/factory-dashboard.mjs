@@ -16,19 +16,22 @@ const timestamp = (value) => typeof value === "string" && Number.isFinite(Date.p
 const text = (value, limit = 160) => typeof value === "string" ? value.replace(/[\u0000-\u001f]/g, " ").slice(0, limit) : "";
 
 // A conservative dispatch check only. The paid queue still rebuilds the complete ledger.
-export async function publishedBudgetReady(github, now, { portfolio = false, peerId } = {}) {
+export async function publishedBudgetReady(github, now, { project, peerId }) {
   const [owner, repo] = repository.split("/");
   const { data } = await github.rest.repos.getContent({ owner, repo, ref: "factory-status", path: "status.json" });
   const status = JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
-  const { projects } = JSON.parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
+  const { projects, dailyLimit } = JSON.parse(await readFile(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
   const age = now - Date.parse(status.generatedAt);
+  if (!Array.isArray(status.projects) || !projects.some((p) => p.id === project) ||
+      (peerId !== undefined && (project !== "portfolio" || !positiveId(peerId)))) return false;
+  const policy = project === "portfolio" ? status.policy : status.projects.find((p) => p.id === project)?.policy;
   const reserved = positiveId(peerId) && status.budget?.reservedRun === peerId;
   return status.repository === repository && status.version === 1 && age >= 0 && age <= 30 * 60_000 &&
     status.policy?.recurring === true && (reserved || (status.budget?.complete === true && status.budget.state === "below-limit")) &&
-    finite(status.budget.knownCredits) && finite(status.policy.dailyLimit) && status.budget.knownCredits < status.policy.dailyLimit &&
-    (!portfolio || (finite(status.policy.jobLimit) && finite(status.policy.detectionLimit) &&
-      status.budget.knownCredits + (peerId ? 2 : 1) * portfolioReservation(status.policy) <= status.policy.dailyLimit)) &&
-    Array.isArray(status.projects) && projects.length === status.projects.length &&
+    finite(status.budget.knownCredits) && status.policy.dailyLimit === dailyLimit && policy?.dailyLimit === dailyLimit &&
+    policy.recurring === true && !policy.paused && finite(policy.jobLimit) && finite(policy.detectionLimit) &&
+    status.budget.knownCredits + (peerId ? 2 : 1) * teamReservation(policy) <= dailyLimit &&
+    projects.length === status.projects.length &&
     projects.every(({ id }) => status.projects.some((p) => p.id === id)) &&
     status.projects.every((p) => Array.isArray(p.runs) && p.runs.every((run) => run.status === "completed" ||
       (reserved && p.id === "portfolio" && run.id === peerId && run.attempt === 1 && run.status === "in_progress")));
@@ -36,8 +39,8 @@ export async function publishedBudgetReady(github, now, { portfolio = false, pee
 
 // Stop controls can overshoot on the final response. This is a conservative
 // admission reservation, not a guarantee about account billing.
-export function portfolioReservation(policy) {
-  if (!finite(policy.jobLimit) || !finite(policy.detectionLimit)) throw new Error("Missing Portfolio reservation limits.");
+export function teamReservation(policy) {
+  if (!finite(policy.jobLimit) || !finite(policy.detectionLimit)) throw new Error("Missing team reservation limits.");
   return policy.jobLimit + policy.detectionLimit + 70;
 }
 
@@ -231,6 +234,8 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       dailyLimit: policy.dailyLimit,
       jobLimit: policy.jobLimit,
       detectionLimit: policy.detectionLimit,
+      ...(policy.runtime && { runtime: { calls: policy.runtime.calls, agentMinutes: policy.runtime.agentMinutes,
+        jobMinutes: policy.runtime.jobMinutes, reservation: teamReservation(policy) } }),
       roles: policy.roles.map((role) => ({ role: text(role.role, 50), model: text(role.model, 100) }))
     },
     budget,
@@ -305,6 +310,11 @@ export async function readPolicy(workflowSource = ".github/workflows/portfolio-f
     dailyLimit: number(/^max-daily-ai-credits: (\d+)\r?$/m),
     jobLimit: number(/^max-ai-credits: (\d+)\r?$/m),
     detectionLimit: number(/^  threat-detection:\r?\n    max-ai-credits: (\d+)\r?$/m),
+    runtime: {
+      calls: number(/^max-turns: (\d+)\r?$/m),
+      agentMinutes: number(/^timeout-minutes: (\d+)\r?$/m),
+      jobMinutes: number(/^  agent:\r?\n(?:    .*\r?\n)*?    timeout-minutes: (\d+)\r?$/m)
+    },
     roles
   };
 }

@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
@@ -493,7 +493,16 @@ test("interrupted work before review is recoverable only as an unreviewed, scope
   assert.equal(receipt.digest, digest);
   assert.equal(receipt.tree, f.git("write-tree").trim());
   assert.deepEqual(receipt.frozen.map(({ file }) => file), ["tests/e2e/helper.ts", "tests/e2e/phone.spec.ts"]);
+  const inspect = () => inspectHandoff(destination, { source: 555, base, digest }, f.repository);
+  const report = await inspect();
+  assert.equal(report.verdict, "UNREVIEWED");
+  assert.deepEqual(report.regressions, ["tests/e2e/phone.spec.ts"]);
+  assert.deepEqual(report.frozen, receipt.frozen);
   await assert.rejects(verifyCheckpoint(destination, { source: 555, base, digest }, f.repository), /verdict/);
+  f.write(destination, "receipt.json", JSON.stringify({ ...receipt, pending: true }));
+  await assert.rejects(inspect(), /Not an unreviewed handoff/);
+  f.write(destination, "receipt.json", JSON.stringify({ ...receipt, frozen: receipt.frozen.slice(1) }));
+  await assert.rejects(inspect(), /frozen tests changed/);
   f.write(f.workRoot, `review-${digest}.patch`, "substitution");
   await assert.rejects(save(), /digest mismatch/);
 });
@@ -523,6 +532,12 @@ test("an approval followed by report_incomplete is independently recoverable wit
   const patch = await check();
   assert.deepEqual(patch.regressionFiles, [spec]);
   assert.equal(patch.tree, f.git("write-tree").trim());
+  f.write(f.repository, "src/two.ts", "export const two = 22;\n");
+  f.git("commit", "-qm", "Advance main independently\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>", "--", "src/two.ts");
+  const moved = await check({ current: f.git("rev-parse", "HEAD").trim() });
+  assert.notEqual(moved.tree, patch.tree);
+  assert.equal(moved.tree, f.git("write-tree").trim(), "keep both the reviewed changes and new main files");
+  assert.equal(moved.patchDigest, digest);
   await assert.rejects(check({ source: 556 }), /identity/);
   await assert.rejects(check({ bounds: { scope: "robotics" } }), /contract/);
   f.write(destination, `agent/${evidence}`, logs.replace("APPROVE", "REVISE"));

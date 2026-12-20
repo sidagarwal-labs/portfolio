@@ -74,6 +74,7 @@ function DeliveryHistory({ flow }: { flow: PortfolioFlow }) {
           {change.ticket && <> · <a href={`${factoryRepository}/issues/${change.ticket}`}>#{change.ticket}</a></>}
           {change.claimMinutes != null && <> · {change.claimMinutes} min to first claim</>}
           {change.deliveryMinutes != null && <> · {change.deliveryMinutes} min from {change.ticket ? "ticket" : change.source ? "run" : "PR"} to live</>}
+          {change.postCiMinutes != null && <> · {change.postCiMinutes} min from both checks passing to live</>}
           {change.deployment && <> · {change.credits == null ? "Cost unknown" : `${change.credits.toLocaleString()} credits`}</>}
         </li>)}</ul>}
       <p className="factory-muted">Recent accepted factory changes only. Credits include linked attempts with complete usage; missing evidence is not zero.</p>
@@ -104,6 +105,8 @@ function DeliveryDecision({ delivery }: { delivery: DeliveryStatus }) {
   return (
     <div className="factory-decision">
       <p><strong>Delivery of <a href={`${factoryRepository}/pull/${number}`}>#{number}</a></strong> · {deliveryLabels[state][1]}</p>
+      {delivery.receipt && <p><a href={`${factoryRepository}/pull/${number}#issuecomment-${delivery.receipt.id}`}>Reviewer notice</a>
+        {" "}· {new Date(delivery.receipt.at).toLocaleString()}</p>}
       {state === "approval" && <p>Without delegated approval, a repository writer must select <strong>Approve workflows to run</strong> on the PR. The factory checks again automatically.</p>}
       {state === "review-needed" && <p>The controller requests review once. If the app does not respond, a maintainer can post <code>@codex review</code> on the PR.</p>}
       {runId && <p><a href={`${factoryRepository}/actions/runs/${runId}`}>Open check run</a></p>}
@@ -480,9 +483,10 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
             const ticket = flow?.tickets.find((entry) => entry.number === item.number);
             return <li key={`${item.kind}:${item.number}`}>
               <a href={`${factoryRepository}/${item.kind}/${item.number}`}>#{item.number} {item.title}</a>
-              {ticket && <> · <strong>{flowLabels[ticket.stage][0]}</strong>. {flowLabels[ticket.stage][1]}
+              {ticket && delivery?.number !== item.number && <> · <strong>{flowLabels[ticket.stage][0]}</strong>. {flowLabels[ticket.stage][1]}
                 {ticket.runId && <> <a href={`${factoryRepository}/actions/runs/${ticket.runId}`}>Check run</a></>}
                 {ticket.claimMinutes != null && <> · {ticket.claimMinutes} min to first claim</>}</>}
+              {ticket?.postCiMinutes != null && <> · {ticket.postCiMinutes} min since both checks passed</>}
             </li>;
           })}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
           <h4>Configured stations</h4>

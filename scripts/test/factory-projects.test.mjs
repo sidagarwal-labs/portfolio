@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
-import { admissionMetadata, contributionWatches, portfolioAllocation, projectItems, selectPilot, sharedSnapshot, validateProjects } from "../factory-projects.mjs";
+import { admissionMetadata, contributionWatches, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -66,6 +66,7 @@ test("reads the OSS workflow's actual shared budget controls and configured role
       dailyLimit: 10000,
       jobLimit: 150,
       detectionLimit: 30,
+      runtime: { calls: 35, agentMinutes: 35, jobMinutes: 50 },
       roles: [
         { role: "oss-coordinator", model: "claude-opus-5.5" },
         { role: "oss-validator", model: "claude-sonnet-5.5" },
@@ -181,14 +182,27 @@ test("OSS pilot needs a project-scoped open issue with explicit human approval",
 });
 
 test("the primary can still work when only one reservation fits; a peer never gets that discount", () => {
-  const status = { policy: { ...policy, jobLimit: 1000 }, budget: { knownCredits: 7800 } };
-  assert.deepEqual(portfolioAllocation(status, true), { paired: true, reserved: 2200 });
-  assert.throws(() => portfolioAllocation(status, true, 1101), /Insufficient/);
+  const status = { policy, projects: [{ id: "portfolio", policy: { ...policy, jobLimit: 1000 } }], budget: { knownCredits: 7800 } };
+  assert.deepEqual(teamAllocation(status, "portfolio", true), { paired: true, reserved: 2200 });
+  assert.throws(() => teamAllocation(status, "portfolio", true, 1101), /Insufficient/);
   status.budget.knownCredits++;
-  assert.deepEqual(portfolioAllocation(status, true), { paired: false, reserved: 1100 });
-  assert.throws(() => portfolioAllocation(status, false, 0), /Insufficient/);
+  assert.deepEqual(teamAllocation(status, "portfolio", true), { paired: false, reserved: 1100 });
+  assert.throws(() => teamAllocation(status, "portfolio", false, 0), /Insufficient/);
   status.budget.knownCredits = 9284;
-  assert.throws(() => portfolioAllocation(status, false), /Insufficient/);
+  assert.throws(() => teamAllocation(status, "portfolio"), /Insufficient/);
+});
+
+test("each staged fork reserves its own complete allowance and cannot request the Portfolio peer", () => {
+  const status = { policy, projects: [{ id: "reticle", policy: { ...policy, jobLimit: 500 } },
+    { id: "mcp-typescript-sdk", policy }], budget: { knownCredits: 9400 } };
+  assert.deepEqual(teamAllocation(status, "reticle"), { paired: false, reserved: 600 });
+  status.budget.knownCredits += 0.01;
+  assert.throws(() => teamAllocation(status, "reticle"), /Insufficient/);
+  assert.deepEqual(teamAllocation(status, "mcp-typescript-sdk"), { paired: false, reserved: 250 });
+  assert.throws(() => teamAllocation(status, "reticle", true), /Invalid/);
+  assert.throws(() => teamAllocation(status, "mcp-typescript-sdk", false, 0), /Invalid/);
+  status.projects[1].policy = { ...policy, paused: true };
+  assert.throws(() => teamAllocation(status, "mcp-typescript-sdk"), /Invalid/);
 });
 
 test("only the funded, still-running first ticket can be covered by a paired reservation", () => {

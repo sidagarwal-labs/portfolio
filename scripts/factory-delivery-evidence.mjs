@@ -99,7 +99,9 @@ export async function verifyVisitorJourney(events) {
     const lines = message.split(/\r?\n/).map((line) =>
       line.trim().replace(/^\*\*((?:Find|Contribution|Destination):)\*\*/, "$1"));
     const answered = (label) => lines.some((line) => line.startsWith(label) && line.slice(label.length).trim());
-    if (["Find:", "Contribution:", "Destination:"].every(answered)) return;
+    if (["Find:", "Contribution:", "Destination:"].every(answered)) {
+      return lines.filter((line) => line.startsWith("Probe:"));
+    }
   }
   throw new Error("Missing first-time visitor journey: the explorer must report Find, Contribution and Destination.");
 }
@@ -293,16 +295,34 @@ export async function checkpointUnreviewed({ root, workRoot, base, source, desti
   return `factory-unreviewed-${digest}`;
 }
 
-export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {
+async function checkpointFiles(root, { source, base, digest }, checkout) {
   const receiptPath = path.join(root, "receipt.json");
   const stat = await lstat(receiptPath);
   if (!stat.isFile() || stat.size > 64 * 1024) throw new Error("Invalid checkpoint receipt.");
   const receipt = JSON.parse(await readFile(receiptPath, "utf8"));
   const file = path.join(root, "candidate.patch");
   const patch = inspectReturnPatch({ repository: checkout, base, file, digest });
-  if (receipt.version !== 1 || receipt.verdict !== "APPROVE" || receipt.source !== source || receipt.pending !== true ||
-      receipt.base !== base || receipt.digest !== digest || receipt.order !== order || receipt.repair !== repair ||
+  if (receipt.version !== 1 || receipt.source !== source || receipt.base !== base || receipt.digest !== digest ||
       receipt.tree !== patch.tree || JSON.stringify(receipt.frozen) !== JSON.stringify(frozenFiles(checkout, patch))) {
+    throw new Error("Checkpoint identity, verdict or frozen tests changed.");
+  }
+  return { receipt, patch, file };
+}
+
+// Local inspection verifies bytes only. It has no approval or dispatch path.
+export async function inspectHandoff(root, { source, base, digest }, checkout = process.cwd()) {
+  if (!Number.isSafeInteger(source) || source <= 0 || !/^[a-f0-9]{40}$/.test(base) || !/^[a-f0-9]{64}$/.test(digest)) {
+    throw new Error("Expected a source run, original base and exact patch digest.");
+  }
+  const { receipt, patch } = await checkpointFiles(root, { source, base, digest }, checkout);
+  if (receipt.verdict !== "UNREVIEWED" || receipt.pending !== false) throw new Error("Not an unreviewed handoff.");
+  return { verdict: "UNREVIEWED", source, base, digest, tree: patch.tree, files: patch.changedFiles,
+    regressions: patch.regressionFiles, frozen: receipt.frozen };
+}
+
+export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {
+  const { receipt, patch, file } = await checkpointFiles(root, { source, base, digest }, checkout);
+  if (receipt.verdict !== "APPROVE" || receipt.pending !== true || receipt.order !== order || receipt.repair !== repair) {
     throw new Error("Checkpoint identity, verdict or frozen tests changed.");
   }
   verifyContract(patch.changedFiles, bounds);

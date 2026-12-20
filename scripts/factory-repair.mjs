@@ -88,7 +88,11 @@ export function appReviews(comments, head) {
     const match = /<!-- codex-review-state:v1 (.+?) -->/.exec(comment.body);
     if (!match) continue;
     const review = JSON.parse(match[1]).code_review;
-    if (review?.commit_sha === head) reviews.push(review);
+    if (review?.commit_sha === head) {
+      const receipt = positive(comment.id) && Number.isFinite(Date.parse(comment.updated_at))
+        ? { id: comment.id, at: new Date(comment.updated_at).toISOString() } : undefined;
+      reviews.push({ ...review, receipt });
+    }
   }
   return reviews;
 }

@@ -667,6 +667,46 @@ test("failed discovery evidence is not displayed as awaiting a test run that can
   assert.deepEqual(flow.tickets, [200, 199].map((number) => ({ number, stage: "investigate", runId: 99 })));
 });
 
+test("delivery yield counts unsuccessful work, first validations and only the interval after both matching checks", async () => {
+  const { github } = client();
+  const repo = { full_name: repository };
+  const at = (minutes) => new Date(now + minutes * 60000).toISOString();
+  const source = { id: 70, actor: bot, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
+    run_attempt: 1, head_sha: "b".repeat(40), head_branch: "main", head_repository: repo, repository: repo,
+    display_title: "Portfolio software factory", created_at: at(-370), updated_at: at(-348), status: "completed", conclusion: "success" };
+  const pr = { number: 238, user: bot, merged: true, head: { ref: "factory/photo", sha: "c".repeat(40) },
+    base: { ref: "main" }, created_at: at(-350), merged_at: at(-1), merge_commit_sha: "d".repeat(40),
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: "70", run_attempt: "1" })} -->` };
+  const check = { ...source, id: 72, path: ".github/workflows/test-portfolio.yml", updated_at: at(-327),
+    display_title: `Validate factory draft 238 at ${pr.head.sha}` };
+  const native = { ...check, id: 73, head_sha: pr.head.sha, head_branch: pr.head.ref, event: "pull_request",
+    pull_requests: [], updated_at: at(-313) };
+  const deployment = { ...source, id: 74, path: ".github/workflows/deploy.yml", head_sha: pr.merge_commit_sha, updated_at: at(0) };
+  const tests = [check];
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const rows = workflow_id === "deploy.yml" ? [deployment] : workflow_id === "test-portfolio.yml" ? tests :
+      [source, { ...source, id: 71, conclusion: "failure" }, { ...source, id: 75, display_title: "Portfolio maintenance slow-71" }];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: 1, jobs: [{ name: "deploy",
+    head_sha: deployment.head_sha, conclusion: "success", completed_at: at(0), steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] }] } });
+  github.paginate = () => [native, { ...native, id: 76, head_sha: "e".repeat(40), updated_at: at(-1) }];
+  const runs = [70, 71, 75].map((id) => ({ id, attempt: 1, status: "completed", branch: "main",
+    jobs: [], createdAt: source.created_at, credits: id === 70 ? 438.30 : 100 }));
+  const report = () => portfolioFlow(github, { runs }, [], [], now);
+  const flow = await report();
+  assert.deepEqual(flow.performance, { delivered: 1, credits: 538.30, recovered: 0, validations: 1, passed: 1 });
+  assert.equal(flow.changes[0].postCiMinutes, 313);
+  native.conclusion = "failure";
+  runs[1].credits = null;
+  const missing = await report();
+  assert.equal(missing.changes[0].postCiMinutes, undefined);
+  assert.equal(missing.performance.credits, null);
+  tests.push({ ...check, id: 65, conclusion: "failure" });
+  assert.equal((await report()).performance.passed, 0, "a later green does not turn an earlier failure into a first pass");
+});
+
 test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {
   const item = { number: 41, state: "closed", labels: [], user: owner, title: "Keyboard focus: DO_NOT_COPY" };
   const results = [
