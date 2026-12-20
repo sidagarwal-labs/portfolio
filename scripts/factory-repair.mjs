@@ -163,7 +163,8 @@ export function publishedBy(item) {
 }
 
 const human = (comment) => comment.user?.type !== "Bot";
-const step = (job, name, conclusion = "success") => job.steps.some((s) => s.name === name && s.conclusion === conclusion);
+const step = (job, name, conclusion = "success") =>
+  Array.isArray(job?.steps) && job.steps.some((s) => s.name === name && s.conclusion === conclusion);
 
 export function humanHold(comment) {
   return human(comment) && !(comment.user?.login === repo.owner && comment.user.type === "User" &&

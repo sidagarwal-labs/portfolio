@@ -487,6 +487,13 @@ test("one same-base deliberate checkpoint can continue; expired, crashed and alr
   jobs[1].steps[0].conclusion = "skipped";
   assert.equal(await read(), null);
   jobs[1].steps[0].conclusion = "success";
+  for (const [index, change] of [[1, { conclusion: "failure" }], [4, { conclusion: "skipped" }],
+    [1, { steps: undefined }], [4, { steps: undefined }]]) {
+    const original = jobs[index];
+    jobs[index] = { ...original, ...change };
+    assert.equal(await read(), null, `an uploaded offer without verified ${original.name} evidence stays held`);
+    jobs[index] = original;
+  }
   rows.push(newer);
   assert.equal((await read())?.key, key, "a more recent failed investigation cannot hide a deliberate handoff");
   const original = offer.name;

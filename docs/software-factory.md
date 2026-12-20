@@ -503,6 +503,8 @@ The receipt says **UNREVIEWED**, not approved.
 
 Only the same main revision and complete original agent, queue, detection,
 safe-output and incomplete-result evidence can yield one `continue` key.
+An upload followed by a failed agent job or missing conclusion evidence
+remains available for inspection, but cannot fund a continuation.
 The next eligible slot pays for a new team only after normal admission.
 The queue and attester independently reconstruct original evidence, frozen
 test blobs and the patch in a temporary index. A new independent test author,
