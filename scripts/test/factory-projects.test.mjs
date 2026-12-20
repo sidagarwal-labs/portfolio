@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import childProcess from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { buildSnapshot, publishedBudgetReady, readPolicy, repository } from "../factory-dashboard.mjs";
 import { contributionProgress } from "../factory-contributions.mjs";
 import { approved } from "../factory-assignment.mjs";
+import { prepareFork } from "../factory-assignment-check.mjs";
 import { admitPortfolio, requestMissedSlot } from "../factory-cycle.mjs";
 import { checkFork, describeForkTeams, forkPlans, verifyForkSource } from "../factory-forks.mjs";
 import { admissionMetadata, contributionWatches, fundRoom, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
@@ -172,9 +177,8 @@ test("incomplete or redirected evidence affects only its watch and never implies
   assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["unverified", "unverified"]);
 });
 
-function followUp() {
+function followUp(head = "b".repeat(40)) {
   const watches = catalog.contributionWatches.map((watch) => ({ ...watch, state: "review" }));
-  const head = "b".repeat(40);
   const rollup = { state: "SUCCESS" };
   const complete = { hasNextPage: false };
   const pull = { number: 5920, state: "OPEN", isDraft: false, author: { login: "sidagarwal-labs" },
@@ -307,19 +311,20 @@ test("incomplete or wrong-origin metadata cannot show an upstream submission as 
   assert.equal((await read())[0].activity, null);
 });
 
-function forkFixture(t) {
-  for (const key of ["FACTORY_COORDINATED", "FACTORY_SPEC_KIT", "FACTORY_SENTENCE_TRANSFORMERS"]) {
-    const prior = process.env[key];
-    process.env[key] = "true";
-    t.after(() => {
-      if (prior === undefined) delete process.env[key];
-      else process.env[key] = prior;
-    });
-  }
+function setEnv(t, key, value) {
+  const prior = process.env[key];
+  process.env[key] = value;
+  t.after(() => {
+    if (prior === undefined) delete process.env[key];
+    else process.env[key] = prior;
+  });
+}
+
+function forkFixture(t, base = "c".repeat(40), head) {
+  for (const key of ["FACTORY_COORDINATED", "FACTORY_SPEC_KIT", "FACTORY_SENTENCE_TRANSFORMERS"]) setEnv(t, key, "true");
   const owner = "sidagarwal-labs";
   const bot = "github-actions[bot]";
-  const base = "c".repeat(40);
-  const { github, pull, data } = followUp();
+  const { github, pull, data } = followUp(head);
   const issued = new Date(now - 3600000).toISOString();
   const issue = { ...data.repository.issues.nodes[0], comments: 0, state: "open", assignees: [], updated_at: issued,
     body: "A CLI flag gives the wrong output.", html_url: "https://github.com/github/spec-kit/issues/42",
@@ -428,13 +433,11 @@ test("a watch, comment, competing PR, held grant or incomplete timeline cannot p
   assert.deepEqual(await plan(), [], "one new issue per room per day");
 });
 
-test("a single reviewed fork proposal gets one isolated check; stale or missing evidence never reports sign-off", async (t) => {
-  const f = forkFixture(t);
-  const [, candidate] = await forkPlans(f.github, now);
+async function reviewedFork(f, ticket, digest) {
+  const candidate = (await forkPlans(f.github, now)).find((plan) => plan.brief.ticket === ticket);
   const { run } = f.add(candidate);
   Object.assign(run, { status: "completed", conclusion: "success" });
-  const digest = "e".repeat(64);
-  const artifact = { name: `factory-fork-232-${digest}`, expired: false };
+  const artifact = { name: `factory-fork-${ticket}-${digest}`, expired: false };
   const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion", "verify (baseline)", "verify (candidate)"]
     .map((name) => ({ name, run_attempt: 1, head_sha: run.head_sha, status: "completed", conclusion: "success",
       steps: ["Retain reviewed fork proposal", "Check every new test file for genuine red or clean green",
@@ -446,9 +449,16 @@ test("a single reviewed fork proposal gets one isolated check; stale or missing 
   const [request] = f.calls;
   assert.equal(request.workflow_id, "factory-fork-checks.yml");
   f.validations.push({ ...run, id: 101, path: ".github/workflows/factory-fork-checks.yml", display_title: `Check fork 100 at ${digest}` });
+  const context = { ...f.ctx, runId: 101, payload: { ...f.ctx.payload, inputs: request.inputs } };
+  return { run, artifact, jobs, context };
+}
+
+test("a single reviewed fork proposal gets one isolated check; stale or missing evidence never reports sign-off", async (t) => {
+  const f = forkFixture(t);
+  const { run, artifact, jobs, context } = await reviewedFork(f, 232, "e".repeat(64));
   await checkFork(f.github, run);
   assert.equal(f.calls.length, 1);
-  const check = () => verifyForkSource(f.github, { ...f.ctx, runId: 101, payload: { ...f.ctx.payload, inputs: request.inputs } });
+  const check = () => verifyForkSource(f.github, context);
   assert.equal((await check()).task.pin, approved[232].pin);
   artifact.expired = true;
   await assert.rejects(check(), /ambiguous/);
@@ -466,6 +476,96 @@ test("a single reviewed fork proposal gets one isolated check; stale or missing 
   assert.equal(snapshot.contributionProgress[0].team.check, undefined, "withdraw stale evaluation evidence");
   assert.equal(snapshot.contributionProgress[1].team.enabled, true);
   assert.deepEqual(snapshot.budget, ledger);
+});
+
+test("prepareFork binds both clean runners to the staged run, detector, reviewer and exact maintainer-requested head", async (t) => {
+  const home = process.cwd();
+  const dir = mkdtempSync(path.join(tmpdir(), "fork-check-"));
+  t.after(() => {
+    process.chdir(home);
+    rmSync(dir, { recursive: true, force: true });
+  });
+  setEnv(t, "RUNNER_TEMP", dir);
+  setEnv(t, "GITHUB_RUN_ATTEMPT", "1");
+  setEnv(t, "GIT_ALLOW_PROTOCOL", "file");
+  const exec = childProcess.execFileSync;
+  const git = (...args) => exec("git", args, { encoding: "utf8" }).trim();
+  const write = (file, text) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  process.chdir(dir);
+  git("init", "-q");
+  git("config", "user.name", "Factory fixture");
+  git("config", "user.email", "factory-fixture@example.invalid");
+  git("config", "core.autocrlf", "false");
+  const commit = (message) => git("commit", "--allow-empty", "-qm", `${message}\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>`);
+  commit("Controller fixture");
+  const controller = git("rev-parse", "HEAD");
+  const source = "sentence_transformers/example.py", spec = "tests/test_value.py";
+  write(source, "value = 1\n");
+  git("add", source);
+  commit("Contributor revision");
+  const pin = git("rev-parse", "HEAD");
+  write(spec, "from sentence_transformers.example import value\n\ndef test_value():\n    assert value == 2\n");
+  git("add", spec);
+  const baseline = git("write-tree");
+  write(source, "value = 2\n");
+  git("add", source);
+  const candidate = git("write-tree");
+  const patch = exec("git", ["diff", "--cached", "--binary", "--full-index", "--no-renames", pin, "--"]);
+  const digest = createHash("sha256").update(patch).digest("hex");
+  const f = forkFixture(t, controller, pin);
+  const { context, run, artifact } = await reviewedFork(f, 233, digest);
+  const detector = { job_result: "success", conclusion: "success", reason: "", prompt_injection: false, secret_leak: false, malicious_patch: false };
+  let verdict = digest;
+  // Replace only the two network transports. Git checkout, evidence verification and restoration are real.
+  const transport = t.mock.method(childProcess, "execFileSync", (cmd, args, options) => {
+    if (cmd === "git") {
+      if (args[0] === "fetch") {
+        assert.deepEqual(args.slice(-2), ["https://github.com/sidagarwal-labs/sentence-transformers.git", pin]);
+        return exec(cmd, [...args.slice(0, -2), pathToFileURL(dir).href, pin], options);
+      }
+      return exec(cmd, args, options);
+    }
+    assert.equal(cmd, "gh");
+    assert.deepEqual(args.slice(0, -1), ["run", "download", String(run.id), "--repo", repository, "-n", "agent",
+      "-n", "usage", "-n", artifact.name, "--dir"]);
+    const save = (file, body) => write(path.join(args.at(-1), file), body);
+    save(`${artifact.name}/candidate.patch`, patch);
+    save("usage/aw_info.json", JSON.stringify({ run_id: run.id, run_attempt: "1", repository, sha: controller, ref: context.ref,
+      actor: context.actor, staged: true, dry_run: false, workflow_id: `${repository}/${run.path}@${context.ref}` }));
+    save("usage/detection/detection_result.json", JSON.stringify(detector));
+    const events = [];
+    for (const agentId of ["test-author", "builder", "reviewer"]) {
+      const data = { agentName: `factory-${agentId}`, toolCallId: agentId };
+      events.push({ type: "subagent.started", agentId, data });
+      if (agentId === "reviewer") events.push({ type: "assistant.message", agentId, data: { content: `FACTORY_REVIEW APPROVE ${verdict}` } });
+      events.push({ type: "subagent.completed", agentId, data });
+    }
+    events.push({ type: "tool.execution_start", data: { toolCallId: "end", toolName: "safeoutputs-noop" } },
+      { type: "tool.execution_complete", data: { toolCallId: "end", success: true } }, { type: "session.shutdown" });
+    save("agent/sandbox/agent/logs/copilot-session-state/session/events.jsonl", events.map((e) => JSON.stringify(e)).join("\n"));
+  });
+  syncBuiltinESMExports();
+  t.after(() => {
+    transport.mock.restore();
+    syncBuiltinESMExports();
+  });
+  for (const [phase, tree] of [["baseline", baseline], ["candidate", candidate]]) {
+    const runner = path.join(dir, phase);
+    git("worktree", "add", "-q", "--detach", runner, controller);
+    process.chdir(runner);
+    const result = await prepareFork(f.github, context, phase);
+    assert.deepEqual(result, { project: "sentence-transformers", tests: [spec], python: [source, spec] });
+    assert.equal(git("-C", "factory-target", "rev-parse", "HEAD"), pin);
+    assert.equal(git("-C", "factory-target", "write-tree"), tree);
+  }
+  detector.malicious_patch = true;
+  await assert.rejects(prepareFork(f.github, context, "candidate"), /clean detector/);
+  detector.malicious_patch = false;
+  verdict = "0".repeat(64);
+  await assert.rejects(prepareFork(f.github, context, "candidate"), /independent approval/);
 });
 
 test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {
