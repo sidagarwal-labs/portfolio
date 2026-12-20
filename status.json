@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T18:36:19.415Z",
+  "generatedAt": "2026-12-20T18:38:38.337Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 3583.42314,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null
   },
   "backlog": [
@@ -63,16 +63,16 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-20T18:34:20Z",
-      "updatedAt": "2026-12-20T18:34:24Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-20T18:35:10Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156332605635,
@@ -6213,8 +6213,8 @@
       },
       "budget": {
         "knownCredits": 3583.42314,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -6230,16 +6230,16 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-20T18:34:20Z",
-          "updatedAt": "2026-12-20T18:34:24Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-20T18:35:10Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156332605635,
@@ -12400,7 +12400,7 @@
           {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 669,
+            "postCiMinutes": 671,
             "stage": "review"
           }
         ],
@@ -12485,15 +12485,15 @@
         "checkpoints": [],
         "performance": {
           "delivered": 6,
-          "credits": null,
+          "credits": 21317.68,
           "recovered": 0,
           "validations": 10,
           "passed": 7
         },
         "duplicateCI": 1,
         "last": {
-          "runId": 50663904530,
-          "stage": "working"
+          "runId": 50589964621,
+          "stage": "idle"
         }
       }
     },
@@ -12551,7 +12551,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T18:36:44.167Z",
+        "checkedAt": "2026-12-20T18:39:01.939Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12716,9 +12716,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50663904530,
-        "since": "2026-12-20T18:36:50.315Z"
+        "state": "held",
+        "since": "2026-12-20T18:39:07.764Z"
       },
       {
         "id": "reticle",
