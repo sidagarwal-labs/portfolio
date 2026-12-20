@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T23:46:55.140Z",
+  "generatedAt": "2026-12-20T23:49:15.679Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 1369.41424,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
@@ -62,6 +62,47 @@
     }
   ],
   "runs": [
+    {
+      "id": 50696591018,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-20T23:46:04Z",
+      "updatedAt": "2026-12-20T23:47:44Z",
+      "status": "queued",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 156435691969,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156435791384,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156436197466,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Install the test suite's Chromium"
+          ]
+        }
+      ]
+    },
     {
       "id": 50689024428,
       "attempt": 1,
@@ -6274,14 +6315,14 @@
         ],
         "autoMerge": true,
         "parallel": true,
-        "coordinated": false,
-        "continuations": false,
-        "secondary": false
+        "coordinated": true,
+        "continuations": true,
+        "secondary": true
       },
       "budget": {
         "knownCredits": 1369.41424,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -6292,6 +6333,47 @@
         }
       ],
       "runs": [
+        {
+          "id": 50696591018,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-20T23:46:04Z",
+          "updatedAt": "2026-12-20T23:47:44Z",
+          "status": "queued",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 156435691969,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156435791384,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156436197466,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Install the test suite's Chromium"
+              ]
+            }
+          ]
+        },
         {
           "id": 50689024428,
           "attempt": 1,
@@ -12459,13 +12541,12 @@
         "recent": [],
         "advisory": false
       },
-      "delivery": {
-        "number": 240,
-        "state": "review-failed",
-        "receipt": {
-          "id": 7882453365,
-          "at": "2026-12-20T07:14:37.000Z"
-        }
+      "repair": {
+        "reason": "review",
+        "evaluation": 50593921871,
+        "round": 1,
+        "state": "requested",
+        "attempt": 50696591018
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
@@ -12527,7 +12608,7 @@
           {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 979,
+            "postCiMinutes": 982,
             "stage": "review"
           }
         ],
@@ -12619,8 +12700,8 @@
         },
         "duplicateCI": 1,
         "last": {
-          "runId": 50589964621,
-          "stage": "idle"
+          "runId": 50696591018,
+          "stage": "working"
         }
       }
     },
@@ -12678,7 +12759,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T23:47:19.894Z",
+        "checkedAt": "2026-12-20T23:49:42.061Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12864,7 +12945,7 @@
         ]
       },
       "team": {
-        "enabled": false,
+        "enabled": true,
         "limit": 2340,
         "used": 0
       }
@@ -12904,7 +12985,7 @@
         ]
       },
       "team": {
-        "enabled": false,
+        "enabled": true,
         "limit": 2340,
         "used": 0
       }
@@ -12915,8 +12996,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-20T22:36:15.857Z"
+        "state": "active",
+        "runId": 50696591018,
+        "since": "2026-12-20T23:49:49.609Z"
       },
       {
         "id": "reticle",
