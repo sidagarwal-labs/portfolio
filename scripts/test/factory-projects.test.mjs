@@ -189,7 +189,7 @@ function followUp() {
     { ...issue, number: 50, labels: { pageInfo: complete, nodes: [{ name: "help wanted" }] } }];
   const data = { open: { issueCount: 1, nodes: [pull] }, closed: { issueCount: 0, nodes: [] },
     repository: { nameWithOwner: watches[0].repository, issues: { nodes: issues } } };
-  const run = { event: "pull_request", head_sha: head, head_branch: "proposal", head_repository: { full_name: "sidagarwal-labs/spec-kit" },
+  const run = { workflow_id: 41, run_number: 8, event: "pull_request", head_sha: head, head_branch: "proposal", head_repository: { full_name: "sidagarwal-labs/spec-kit" },
     repository: { full_name: watches[0].repository }, pull_requests: [], status: "completed", conclusion: "action_required" };
   const checks = { total_count: 1, workflow_runs: [run] };
   const reads = [];
@@ -224,6 +224,39 @@ test("a green license check does not hide an approval wait; unrelated issues and
   watches[1].state = "unverified";
   assert.deepEqual(await read(rows), []);
   assert.deepEqual(reads, ["spec-kit", "sentence-transformers"]);
+});
+
+test("a newer approval supersedes an older discussion but not unresolved threads or later feedback", async () => {
+  const { read, watches, pull } = followUp();
+  watches.pop();
+  const state = async () => (await read())[0].activity.pulls[0].review;
+  const author = { __typename: "User", login: "maintainer" };
+  pull.comments.nodes.push({ author, updatedAt: "2026-12-09T13:00:00Z" });
+  pull.latestReviews.nodes.push({ author, state: "APPROVED", submittedAt: "2026-12-09T13:15:00Z" });
+  pull.reviewDecision = "APPROVED";
+  assert.equal(await state(), "approved");
+  pull.comments.nodes[0].updatedAt = "2026-12-09T13:30:00Z";
+  assert.equal(await state(), "discussion");
+  pull.reviewThreads.nodes.push({ isResolved: false });
+  assert.equal(await state(), "feedback");
+});
+
+test("only the latest invocation per workflow affects a reopened PR at the same head", async () => {
+  const { read, watches, checks, run } = followUp();
+  watches.pop();
+  const state = async () => (await read())[0].activity.pulls[0];
+  checks.workflow_runs.unshift({ ...run, run_number: 9, conclusion: "success" });
+  checks.workflow_runs.push({ ...run, run_number: 7, conclusion: "failure" });
+  checks.total_count = 3;
+  assert.equal((await state()).checks, "passed");
+  checks.workflow_runs.push({ ...run, workflow_id: 42, run_number: 2 });
+  checks.total_count++;
+  assert.equal((await state()).approvals, 1);
+  checks.workflow_runs.push({ ...run, workflow_id: 42, run_number: 3, status: "queued", conclusion: null });
+  checks.total_count++;
+  assert.equal((await state()).checks, "running");
+  delete checks.workflow_runs[0].workflow_id;
+  assert.equal((await state()).checks, "unverified");
 });
 
 test("watch transitions from human feedback to revised checks and merge without losing the next issue leads", async () => {

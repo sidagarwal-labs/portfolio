@@ -1330,7 +1330,9 @@ checks the contributor's open PRs against the registered upstream, owned fork
 and current head. It shows the four most recently updated open PRs and the
 latest closed or merged PR. It distinguishes review feedback, unanswered
 human discussion, conflicts, CI failure and maintainer approval. A successful
-license check is not evidence that fork workflows have run. Missing or partial
+license check is not evidence that fork workflows have run. Only the newest
+matching invocation per workflow counts when a PR reopens on the same SHA.
+A later approval supersedes old discussion, not unresolved threads. Missing or partial
 evidence is not clearance. A comment is not an instruction to change code.
 
 The observer checks the latest 45 open issues even while waiting for review

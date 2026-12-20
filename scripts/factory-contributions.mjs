@@ -52,11 +52,11 @@ function reviewState(pr) {
       pr.comments.pageInfo.hasPreviousPage !== false) return "unverified";
   if (pr.reviewDecision === "CHANGES_REQUESTED" || pr.reviewThreads.nodes.some((t) => !t.isResolved) ||
       pr.latestReviews.nodes.some((r) => r.state === "CHANGES_REQUESTED")) return "feedback";
-  const messages = [...pr.comments.nodes, ...pr.latestReviews.nodes.filter((r) => r.state === "COMMENTED")];
+  const messages = [...pr.comments.nodes, ...pr.latestReviews.nodes.filter((r) => ["COMMENTED", "APPROVED"].includes(r.state))];
   if (messages.some((m) => !m.author?.login || !Number.isFinite(Date.parse(m.updatedAt ?? m.submittedAt)))) return "unverified";
   const last = messages.filter((m) => m.author.__typename === "User")
     .sort((a, b) => Date.parse(b.updatedAt ?? b.submittedAt) - Date.parse(a.updatedAt ?? a.submittedAt))[0];
-  if (last && last.author.login !== contributor) return "discussion";
+  if (last && last.author.login !== contributor && last.state !== "APPROVED") return "discussion";
   if (pr.mergeable === "CONFLICTING") return "conflict";
   if (pr.isDraft) return "draft";
   return pr.reviewDecision === "APPROVED" ? "approved" : "waiting";
@@ -70,11 +70,21 @@ async function pullChecks(github, owner, repo, pr, rollup) {
   if (!Array.isArray(data.workflow_runs) || data.total_count !== data.workflow_runs.length) {
     throw new Error("Incomplete contribution workflow history.");
   }
-  const runs = data.workflow_runs.filter((r) => r.event === "pull_request" && r.repository?.full_name === `${owner}/${repo}` &&
+  const matching = data.workflow_runs.filter((r) => r.event === "pull_request" && r.repository?.full_name === `${owner}/${repo}` &&
     r.head_repository?.full_name === pr.headRepository.nameWithOwner && r.head_sha === pr.headRefOid &&
     r.head_branch === pr.headRefName && Array.isArray(r.pull_requests) &&
     (!r.pull_requests.length || r.pull_requests.some((ref) => ref.number === pr.number)));
-  if (data.total_count && !runs.length) throw new Error("Missing matching fork workflow.");
+  if (data.total_count && !matching.length) throw new Error("Missing matching fork workflow.");
+  // Reopening a PR can start a new invocation on the same commit. The run
+  // number, unlike updated_at, cannot be advanced by retrying an older run.
+  const latest = new Map();
+  for (const run of matching) {
+    if (!positive(run.workflow_id) || !positive(run.run_number)) throw new Error("Missing upstream workflow identity.");
+    const previous = latest.get(run.workflow_id);
+    if (previous?.run_number === run.run_number) throw new Error("Ambiguous workflow invocation.");
+    if (!previous || previous.run_number < run.run_number) latest.set(run.workflow_id, run);
+  }
+  const runs = [...latest.values()];
   const approvals = runs.filter((r) => r.status === "completed" && r.conclusion === "action_required").length;
   if (["FAILURE", "ERROR"].includes(rollup) || runs.some((r) => r.status === "completed" &&
       !["action_required", "success", "skipped", "neutral"].includes(r.conclusion))) return { checks: "inspect", approvals };
