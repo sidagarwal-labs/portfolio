@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { archivedResearchNotes, courseworkProjects, featuredResearchNotes, marketsInsightsPath } from "../../../content/journalContent";
+import { ProfileAvatar } from "../../../components/ProfileAvatar";
 import { profileContent } from "../../../content/siteContent";
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
 import { useResearchNoteDates } from "../../../hooks/useResearchNoteDates";
@@ -184,7 +185,7 @@ function TrainingRunPage() {
 
         <Cell id="intro" code={cells[0].code} run={runs.intro} selected={selectedId === "intro"}>
           <div className="tr-hero">
-            <img className="tr-avatar" src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="64" height="64" />
+            <ProfileAvatar className="tr-avatar" alt="Sid Agarwal's GitHub avatar" width="64" height="64" />
             <div>
               <h1 id="tr-intro-heading">{profileContent.shortName}</h1>
               <p className="tr-role">{roleLine}</p>

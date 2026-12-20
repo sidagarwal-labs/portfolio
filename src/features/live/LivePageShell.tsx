@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { ChartCandlestick, Factory, Rocket, Trophy } from "lucide-react";
 import { Link, NavLink } from "react-router-dom";
+import { ProfileAvatar } from "../../components/ProfileAvatar";
 import { profileContent } from "../../content/siteContent";
 import "./live.css";
 
@@ -47,7 +48,7 @@ function LivePageShell({ section, title, documentTitle, lede, meta, sources, chi
       <header className="live-top">
         <div className="live-wrap live-top__inner">
           <Link className="live-brand" to="/">
-            <img src={profileContent.avatarUrl} alt="" width="28" height="28" />
+            <ProfileAvatar alt="" width="28" height="28" />
             <span>agarwal-labs</span>
           </Link>
           <nav className="live-nav" aria-label="Live pages" ref={navigation}>

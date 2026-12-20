@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { Link } from "react-router-dom";
 import { Lock, Power, Search, X } from "lucide-react";
 import { archivedResearchNotes, courseworkProjects, featuredResearchNotes, marketsInsightsPath } from "../../../content/journalContent";
+import { ProfileAvatar } from "../../../components/ProfileAvatar";
 import { profileContent } from "../../../content/siteContent";
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
 import { useResearchNoteDates } from "../../../hooks/useResearchNoteDates";
@@ -285,7 +286,7 @@ function SearchPage() {
                 <article className="se-hero" aria-labelledby="se-intro-heading">
                   <Source href="#intro" />
                   <div className="se-hero__head">
-                    <img className="se-hero__avatar" src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="76" height="76" />
+                    <ProfileAvatar className="se-hero__avatar" alt="Sid Agarwal's GitHub avatar" width="76" height="76" />
                     <h1 id="se-intro-heading">{profileContent.shortName} <span><span className="se-hero__sep">· </span>Senior PM, AI search &amp; retrieval</span></h1>
                   </div>
                   <ProfileActions className="se-panel__actions se-hero__actions" />
@@ -314,7 +315,7 @@ function SearchPage() {
 
             <aside className="se-panel" aria-labelledby="se-panel-heading">
               <div className="se-panel__head">
-                <img src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="76" height="76" />
+                <ProfileAvatar alt="Sid Agarwal's GitHub avatar" width="76" height="76" />
                 <div>
                   <h2 id="se-panel-heading"><span className="sr-only">About </span>{profileContent.shortName}</h2>
                   <p>Senior Product Manager at Microsoft</p>

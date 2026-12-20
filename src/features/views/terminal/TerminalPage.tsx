@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { archivedResearchNotes, courseworkProjects, featuredResearchNotes, marketsInsightsPath } from "../../../content/journalContent";
+import { ProfileAvatar } from "../../../components/ProfileAvatar";
 import { profileContent } from "../../../content/siteContent";
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
 import { useResearchNoteDates } from "../../../hooks/useResearchNoteDates";
@@ -305,7 +306,7 @@ function TerminalPage() {
             <PanelBar id="tm-des-heading" code="DES" title="Profile" />
             <div className="tm-panel__body">
               <div className="tm-des__head">
-                <img className="tm-avatar" src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="64" height="64" />
+                <ProfileAvatar className="tm-avatar" alt="Sid Agarwal's GitHub avatar" width="64" height="64" />
                 <dl className="tm-kv">
                   <div><dt>Role</dt><dd>{roleLine}</dd></div>
                   <div><dt>Location</dt><dd>Charlotte, North Carolina</dd></div>
