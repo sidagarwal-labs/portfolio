@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { contributionNames, factoryRepository, isResearchSignal, researchSignalUrl, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder } from "./factoryData";
+import { contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
 import FactoryRoom, { ResearchStation } from "./FactoryRoom";
 import { useRoomReader } from "./useRoomReader";
 
@@ -332,11 +332,23 @@ const watchStates: Record<ContributionWatch["state"], [string, string]> = {
   unverified: ["Unverified", "Wait for a fresh upstream check."]
 };
 
-export function ContributionWorkshop({ watch, run, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & {
+const reviews: Record<UpstreamPull["review"], string> = {
+  discussion: "Check the latest comment", feedback: "Inspect review feedback", conflict: "Merge conflict",
+  draft: "Draft", approved: "Approved upstream", waiting: "Awaiting review", unverified: "Review unverified"
+};
+const checks: Record<UpstreamPull["checks"], string> = {
+  inspect: "Inspect stopped or failing checks", approval: "CI approval needed", running: "CI running",
+  passed: "Checks passed", unreported: "No confirmed CI result", unverified: "CI unverified"
+};
+
+export function ContributionWorkshop({ watch, run, progress, policy, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & {
   watch: ContributionWatch; run?: FactoryProjectSnapshot["runs"][number];
+  progress?: ContributionProgress; policy: FactoryProjectSnapshot["policy"];
 }) {
   const state = unverified ? "unverified" : watch.state;
-  const [label, next] = watchStates[state];
+  const activity = progress?.activity;
+  const step = progress && contributionStep(progress);
+  const [label, next] = step ? [step.label, step.reason] : watchStates[state];
   const spec = watch.id === "spec-kit";
   const active = !unverified && run && run.status !== "completed";
   const typing = active && run.status === "in_progress" && run.jobs.some((job) => job.name === "agent" && job.status === "in_progress");
@@ -345,13 +357,32 @@ export function ContributionWorkshop({ watch, run, roomNumber, unverified }: Pic
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
   return (
     <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
-      activity={typing ? "reported" : active ? "workflow" : state === "paused" || state === "unverified" ? state : "idle"}
+      activity={typing ? "reported" : active ? "workflow" : activity === null ? "unverified" :
+        state === "paused" || state === "unverified" ? state : "idle"}
       state={<span className="factory-workshop__state">{typing ? "Agent active" : active ? "Workflow" : label}</span>}
       scene={<FactoryRoom night={spec} />} caption={caption}
       plates={<>
         <span><Radar size={14} aria-hidden="true" />{active && !spec ? "Staged" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
       </>}>
+      {activity && <>
+        <h3>Upstream contributions</h3>
+        <p>{activity.open} open{activity.open > activity.pulls.length && " · showing four recent PRs"}. {spec
+          ? "At three open PRs, another submission requires personal permission."
+          : "The default limit is two non-draft PRs until three are merged."}</p>
+        {activity.pulls.map((pr) => <p key={pr.number}>
+          {pull(pr.number)} · <a href={`${url}/commit/${pr.head}`}>{pr.head.slice(0, 7)}</a>
+          {" "}· {reviews[pr.review]} · {checks[pr.checks]}
+          {!!pr.approvals && <> · {pr.approvals} {pr.approvals === 1 ? "workflow needs" : "workflows need"} maintainer approval</>}
+        </p>)}
+        {activity.last && <p>Last updated closed PR: {pull(activity.last.number)} · {activity.last.merged ? "Merged" : "Closed without merge"}</p>}
+        <h4>Next issues to check</h4>
+        {activity.leads.length ? <ul className="factory-project__list">{activity.leads.map((lead) => <li key={lead.number}>
+          <a href={`${url}/issues/${lead.number}`}>{watch.repository}#{lead.number}</a> · {lead.invited ? "Help requested" : "Unassigned"}
+          {lead.comments > 0 && <> · {lead.comments} {lead.comments === 1 ? "comment" : "comments"}</>}
+        </li>)}</ul> : <p>No leads in the recent sample.</p>}
+        <p className="factory-muted">Check discussion, competing work and project rules before starting. A lead is not an assignment.</p>
+      </>}
       <h3>{spec ? "Archived tasks" : "Weighted hybrid retrieval"}</h3>
       {spec ? <p>
         <a href={`${url}/issues/5909`}>github/spec-kit#5909</a> proposes moving completed tasks out of the active list
@@ -365,6 +396,10 @@ export function ContributionWorkshop({ watch, run, roomNumber, unverified }: Pic
         {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Owner assignment {run.id}</a>
           {!unverified && <> · {run.conclusion ?? run.status.replace(/_/g, " ")}. Not an upstream submission.</>}</p>}
         <p><strong>{label}.</strong> {next}</p>
+        {progress && <p>Last 7 days: {progress.assignments} staged {progress.assignments === 1 ? "run" : "runs"} · {progress.credits == null
+          ? "cost unknown" : `${progress.credits.toLocaleString()} estimated credits`}, counted in Portfolio.
+          {" "}Watching costs no AI credits. A separate grant uses Portfolio's {policy.jobLimit} agent + {policy.detectionLimit} detection limits
+          {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}. No dedicated paid team.</p>}
         <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
           {" · "}<a href={url}>Upstream</a>{" · "}<a href={`${url}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
       </div>

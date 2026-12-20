@@ -93,6 +93,8 @@ jobs:
             }
             const { contributionWatches } = await import(`${root}/scripts/factory-projects.mjs`);
             snapshot.contributionWatches = await contributionWatches(github, snapshot.policy.recurring);
+            const { contributionProgress } = await import(`${root}/scripts/factory-contributions.mjs`);
+            snapshot.contributionProgress = await contributionProgress(github, snapshot.contributionWatches, portfolio.runs);
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;

@@ -4,6 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
+import { contributionProgress } from "../factory-contributions.mjs";
 import { admissionMetadata, contributionWatches, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
@@ -166,6 +167,108 @@ test("incomplete or redirected evidence affects only its watch and never implies
   github.rest.pulls.get = async () => ({ data: pulls[0] });
   matches.incomplete_results = true;
   assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["unverified", "unverified"]);
+});
+
+function followUp() {
+  const watches = catalog.contributionWatches.map((watch) => ({ ...watch, state: "review" }));
+  const head = "b".repeat(40);
+  const rollup = { state: "SUCCESS" };
+  const complete = { hasNextPage: false };
+  const pull = { number: 5920, state: "OPEN", isDraft: false, author: { login: "sidagarwal-labs" },
+    repository: { nameWithOwner: watches[0].repository }, headRepository: { nameWithOwner: "sidagarwal-labs/spec-kit" },
+    headRefOid: head, headRefName: "proposal", baseRefName: "main", commits: { nodes: [{ commit: { oid: head, statusCheckRollup: rollup } }] },
+    comments: { nodes: [], pageInfo: { hasPreviousPage: false } }, latestReviews: { nodes: [], pageInfo: complete },
+    reviewThreads: { nodes: [], pageInfo: complete } };
+  const issue = { number: 42, title: "Do not publish the raw title", locked: false, assignees: { totalCount: 0 },
+    comments: { totalCount: 2 }, labels: { nodes: [], pageInfo: complete }, timelineItems: { nodes: [], totalCount: 0 } };
+  const issues = [issue, { ...issue, number: 44, locked: true }, { ...issue, number: 45, assignees: { totalCount: 1 } },
+    { ...issue, number: 46, timelineItems: { totalCount: 1, nodes: [] } },
+    { ...issue, number: 47, timelineItems: { totalCount: 1, nodes: [{ __typename: "CrossReferencedEvent", source: { __typename: "PullRequest" } }] } },
+    { ...issue, number: 48, labels: { pageInfo: complete, nodes: [{ name: "stale" }] } },
+    { ...issue, number: 49, title: "[Extension]: update catalog" }, { ...issue, number: 5909 },
+    { ...issue, number: 50, labels: { pageInfo: complete, nodes: [{ name: "help wanted" }] } }];
+  const data = { open: { issueCount: 1, nodes: [pull] }, closed: { issueCount: 0, nodes: [] },
+    repository: { nameWithOwner: watches[0].repository, issues: { nodes: issues } } };
+  const run = { event: "pull_request", head_sha: head, head_branch: "proposal", head_repository: { full_name: "sidagarwal-labs/spec-kit" },
+    repository: { full_name: watches[0].repository }, pull_requests: [], status: "completed", conclusion: "action_required" };
+  const checks = { total_count: 1, workflow_runs: [run] };
+  const reads = [];
+  const github = {
+    graphql: async (_, variables) => {
+      reads.push(variables.repo);
+      if (variables.repo !== "spec-kit") throw Object.assign(new Error("Offline"), { status: 503 });
+      return data;
+    },
+    rest: { actions: { listWorkflowRunsForRepo: async () => ({ data: checks }) } }
+  };
+  const read = (rows = []) => contributionProgress(github, watches, rows, now);
+  return { read, reads, watches, pull, data, checks, run };
+}
+
+test("a green license check does not hide an approval wait; unrelated issues and assignment spend stay separate", async () => {
+  const { read, reads, watches, checks, run } = followUp();
+  checks.workflow_runs.push({ ...run, head_sha: "f".repeat(40), conclusion: "failure" },
+    { ...run, pull_requests: [{ number: 9000 }] });
+  checks.total_count = 3;
+  const job = { assignment: 232, credits: 295.66, attempt: 1, status: "completed", createdAt: new Date(now - 10000).toISOString() };
+  const rows = [job, { ...job, assignment: 233, credits: null }, { ...job, createdAt: new Date(now - 8 * 86400000).toISOString() }];
+  const [spec, hf] = await read(rows);
+  assert.equal(spec.assignments, 1);
+  assert.equal(spec.credits, 295.66);
+  assert.equal(spec.activity.pulls[0].checks, "approval");
+  assert.equal(spec.activity.pulls[0].approvals, 1);
+  assert.deepEqual(spec.activity.leads, [{ number: 50, invited: true, comments: 2 }, { number: 42, invited: false, comments: 2 }]);
+  assert.equal(JSON.stringify(spec).includes("Do not publish"), false);
+  assert.deepEqual(hf, { id: "sentence-transformers", assignments: 1, credits: null, activity: null });
+  watches[0].state = "paused";
+  watches[1].state = "unverified";
+  assert.deepEqual(await read(rows), []);
+  assert.deepEqual(reads, ["spec-kit", "sentence-transformers"]);
+});
+
+test("watch transitions from human feedback to revised checks and merge without losing the next issue leads", async () => {
+  const { read, watches, pull, run, data } = followUp();
+  watches.pop();
+  const current = async () => (await read())[0].activity;
+  const message = { author: { __typename: "User", login: "maintainer" }, updatedAt: "2026-12-09T14:00:00Z" };
+  pull.comments.nodes.push(message);
+  assert.equal((await current()).pulls[0].review, "discussion");
+  pull.comments.nodes.push({ author: { __typename: "Bot", login: "checks" }, updatedAt: "2026-12-09T14:12:00Z" });
+  pull.reviewThreads.nodes.push({ isResolved: false });
+  assert.equal((await current()).pulls[0].review, "feedback");
+  pull.reviewThreads.nodes[0].isResolved = true;
+  pull.comments.nodes.push({ author: { __typename: "User", login: "sidagarwal-labs" }, updatedAt: "2026-12-09T14:15:00Z" });
+  pull.headRefOid = pull.commits.nodes[0].commit.oid = "c".repeat(40);
+  assert.equal((await current()).pulls[0].checks, "unverified", "the old head's check does not apply to a maintainer edit");
+  run.head_sha = pull.headRefOid;
+  run.conclusion = "failure";
+  assert.equal((await current()).pulls[0].checks, "inspect");
+  run.conclusion = "success";
+  assert.equal((await current()).pulls[0].checks, "passed");
+  pull.state = "MERGED";
+  data.closed = data.open;
+  data.open = { issueCount: 0, nodes: [] };
+  const merged = await current();
+  assert.equal(merged.open, 0);
+  assert.deepEqual(merged.last, { number: pull.number, merged: true });
+  assert.equal(merged.leads.length, 2);
+  pull.state = "CLOSED";
+  assert.equal((await current()).last.merged, false);
+});
+
+test("incomplete or wrong-origin metadata cannot show an upstream submission as successfully checked", async () => {
+  const { read, watches, checks, pull } = followUp();
+  watches.pop();
+  checks.total_count = 3;
+  pull.comments.pageInfo.hasPreviousPage = true;
+  const [entry] = await read();
+  assert.equal(entry.activity.pulls[0].review, "unverified");
+  assert.equal(entry.activity.pulls[0].checks, "unverified");
+  pull.headRepository.nameWithOwner = "elsewhere/spec-kit";
+  assert.equal((await read())[0].activity, null);
+  pull.headRepository.nameWithOwner = "sidagarwal-labs/spec-kit";
+  pull.author.login = "other";
+  assert.equal((await read())[0].activity, null);
 });
 
 test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {

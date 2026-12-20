@@ -203,12 +203,14 @@ function FactoryPage() {
             roomNumber={projectSnapshots.length + 1} unverified={unverified} now={clock} />}
           {snapshot.contributionWatches?.map((watch, index) => <ContributionWorkshop key={watch.id} watch={watch}
             run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
+            progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
+            policy={snapshot.policy}
             roomNumber={projectSnapshots.length + (snapshot.localResearch ? 2 : 1) + index} unverified={unverified} />)}
         </div>}
       </section>
 
       {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots}
-        watches={snapshot.contributionWatches} unverified={unverified} />}
+        watches={snapshot.contributionWatches} progress={snapshot.contributionProgress} unverified={unverified} />}
 
       {snapshot && <details className="factory-details">
           <summary>

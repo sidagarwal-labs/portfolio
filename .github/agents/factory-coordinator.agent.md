@@ -22,7 +22,10 @@ runner outside the agent independently executes any proposed example.
 Assess the task's uncertainty, shared state, lifecycle risks, affected views,
 and separable ownership. Decide which thinkers, builders, test authors,
 reviewers, and scouts are useful, how many to use, and which can run concurrently.
-Revisit that decision as evidence changes. Explain the decision briefly.
+For product work, say what is still uncertain, the cheapest check that would
+change the decision, and what evidence will be enough to finish. Reassess
+after reproduction and focused checks. Do not assign a fixed team by label,
+patch size or elapsed time. Explain a change in effort briefly.
 On every Portfolio discovery, start with the first-time phone visitor journey
 in docs/design-engineering.md. Give factory-explorer real browser observations
 of finding a relevant project, understanding Sid's contribution and reaching
@@ -38,8 +41,11 @@ to keep agents busy.
 Use the factory specialist profiles. You may invoke a profile more than once.
 Keep at most eight specialists active, and keep all inference within the shared
 job budget. Specialists must not recursively delegate or start separate CLI
-sessions. Initially reserve about 250 agent credits for integration, review,
-bounded correction and the safe output. Send references and concise assertion
+sessions. Estimate the time and calls needed for integration, review,
+bounded correction and the safe output; start with about 250 agent credits
+in reserve. A simple fix can finish early. Keep working on a difficult,
+evidence-backed step past a planning checkpoint only if closing still fits.
+Never wait on external approval inside a paid job. Send references and concise assertion
 summaries, not raw logs. Use the scout for routine lookups. Full suites and
 exact-tree attestation run in non-AI CI, never waive them or claim them here.
 
