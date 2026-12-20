@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T17:12:45.550Z",
+  "generatedAt": "2026-12-20T17:28:05.407Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -12194,7 +12194,7 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
+        "focus": "mobile layout",
         "intent": "improve",
         "outcomes": [
           {
@@ -12366,7 +12366,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T17:13:04.912Z",
+        "checkedAt": "2026-12-20T17:28:27.282Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
