@@ -940,7 +940,8 @@ repeated probes, never to invent a change. Retain the first-visit gate.
    user task, route, viewport, observed baseline, expected result, acceptance
    checks and why this choice beats the alternatives. Do not call an
    intentional improvement a bug. If no useful testable change fits, use noop.
-   Use at most a quarter of the budget exploring alternatives. Prefer a
+   Use at most a quarter of the budget exploring alternatives. Stop much
+   earlier when another comparison would not change the decision. Prefer a
    small number of relevant observations to a transcript of every action.
    For assigned work exceeding six files or 64 KiB, have `factory-explorer`
    assess the assigned change's impact instead of exploring unrelated work.
@@ -956,22 +957,34 @@ concurrency settings enforce a hard limit in AWF. All calls share the existing
 1,000-credit job budget and one pooled 250 LLM-invocation cap that counts every
 coordinator and specialist call. Plan to keep about 250 agent credits
 for closing work (review, a correction if needed, verification and output).
-This is a starting policy, not a billing guarantee. Stop expanding scope at
-the first of 750 estimated credits, 180 pooled calls or 35 minutes of CLI time.
-If the brief reports an interrupted review or at least two `slowRuns`, use
-30 minutes instead. These are planning checkpoints, not additional time.
-Spend the reserve on independent
-review and handoff, not another optional investigation. If required evidence
+These are ceilings, not targets. For product work, choose the smallest
+useful next step based on evidence, uncertainty, coupling and impact:
+
+- For a localized, reproducible change, skip extra scouts, plans and duplicate
+  reviews. Use the required independent author, builder and fresh reviewer,
+  plus the explorer where required. Hand off as soon as the evidence is good.
+- When an unresolved question could change the design or correctness, give
+  it to the right specialist. Parallelize independent questions, not shared
+  edits. Add another reviewer only for a distinct risk or changed revision.
+- Reassess after reproduction, focused results and reviewer feedback. Compare
+  the likely cost of the next check and closing work to remaining time, calls
+  and credits. Use the brief's slow runs or interruptions to plan an earlier
+  handoff, not to classify an unrelated task as simple or cut it short.
+
+At 750 estimated credits or 180 pooled calls stop adding scope. At about
+30-35 minutes take stock, not a mandatory stop. Continue a hard problem
+within the same scope when the next check can resolve a concrete uncertainty
+and there is still room to close. Otherwise use the appropriate existing
+checkpoint, finding or incomplete result. Do not launch a replacement,
+extend the 45-minute step or spend the reserve on optional work. If required evidence
 is missing, report the concrete blocker. Pass paths, digests and short assertion summaries,
 not transcripts, screenshots in text or repeated diffs. No specialist may
 recursively delegate. Use foreground calls for focused tests and one strong
 reviewer. Full validation belongs to non-AI CI. A background wait timeout
 can end the session even if the credit and job budgets have time left.
 
-For Portfolio product work, start with the smallest useful team. Normally
-keep two to four specialists active at most; exceed four only for explicitly
-independent work with enough closing reserve. Do not pad a team or drop
-independent testing or review. Finish a task by handing off its evidence,
+Do not pad a team or drop independent testing or review. One active
+specialist can be enough. Finish a task by handing off its evidence,
 remaining uncertainty and next check. Give genuinely new work to a fresh
 specialist, not an automatic replacement for an idle worker.
 
@@ -1137,7 +1150,7 @@ Its body must contain:
   rationale, compatibility/lifecycle implications, and debt removed, introduced,
   or deferred. Cite concrete source locations and summarize independent findings.
 - Team decision: complexity/coupling assessment, roles and actual models used,
-  parallel ownership, changes to the plan, and reviewer verdicts tied to the
+  why more work was or was not worthwhile, parallel ownership, changes to the plan, and reviewer verdicts tied to the
   final patch digest. Do not present configured model names as observed usage.
 - Regression test, exact commands, failing assertion before, and results after.
 - Explicitly mark full independent CI pending. Report limitations.

@@ -10,8 +10,8 @@ allowances; this guide explains the other gates. Neither is an account invoice.
 | Decision | Before 2.0 | First 2.0 rollout |
 | --- | --- | --- |
 | Paid admission | Only Portfolio checked that a whole job fit | Every paid project needs its own agent + detection + 70-credit margin at dispatch and again in the paid queue. No higher spending limit. |
-| Team size | Up to eight active specialists | Start with the smallest useful team, normally no more than two to four at once. Justify more with disjoint work. Eight remains the maximum. |
-| Closing time | Credit and call guidance only | Stop expanding scope by minute 35 of Copilot time, or minute 30 after an interrupted review or two slow runs. The earlier credit/call threshold still wins. |
+| Team size | Up to eight active specialists | The coordinator decides from risk, uncertainty and independent work. No minimum or fixed role count. Eight remains the maximum. |
+| Closing time | Credit and call guidance only | Reassess progress and remaining capacity around 30-35 minutes. Finish early or continue within scope if verification still fits. Never extend the 45-minute agent step. |
 | Learning | Closed issues/PRs, empty streak and interruptions | Count slow runs too. Record actual reported checks separately from broad topics. **Observation only** by default. No duplicate veto. |
 | Interrupted work | Saved candidate linked from a run | Show the original revision, digest and expiry when known. A local data-only inspector checks the exact bytes and frozen tests. Still unreviewed. |
 | Failed external review | Block delivery | Also flag the app receipt for a supervisor and measure elapsed time after CI. No automated retry, substitute approval or merge. |
@@ -74,8 +74,9 @@ midnight reset or three separate budgets. All times here are minutes.
   disjoint file ownership, serial integration and IDs of 1-40 lowercase slug
   characters are [enforced](../scripts/factory-workspace.mjs).
 - Portfolio planning: at most a quarter of the agent budget on alternatives,
-  reserve about 250 credits for closing. At **750 estimated agent credits,
-  180 pooled calls, or the 30/35-minute checkpoint**, stop adding scope.
+  reserve about 250 credits for closing. At **750 estimated agent credits
+  or 180 pooled calls**, stop adding scope. The 30-35 minute time check
+  is not a cutoff. A slow prior run is not a reason to stop an unrelated one.
   The 1,800-second background-task wait watchdog is separate. Full suites run
   outside paid inference. No artificial target for keeping workers busy.
 
@@ -177,6 +178,14 @@ midnight reset or three separate budgets. All times here are minutes.
 | [MCP TypeScript SDK](factory-projects/mcp-typescript-sdk.md) | Paused; workflow remains registered for accounting. When enrolled, scout every six hours, at most ten eligible bugs per pass, complete 100-event timeline, no competing claims. Owner decision at most 15 minutes old on a candidate at most six hours old; queue approval under 30 minutes. A missing run after 30 minutes blocks. One read-only staged validation, no implementation. |
 | [GitHub Spec Kit and Sentence Transformers](software-factory.md#owner-staged-assignments) | Read-only watches, not funded teams. Exact owner ticket, extra approval, approved pin and duplicate check required for one staged dispatch per ticket/pin in seven days. Portfolio limits, no peer. Original Spec Kit grant: design only, 12,000-byte issue, no existing discussion. Original retrieval pin retired; one rejected-digest correction, exactly one example and one new test, 60-minute Linux CPU validation. Neither grants upstream writes or bypasses maintainer approvals. |
 | [Local LLM research](factory-projects/looped-compute-budget.md) | Not a hosted Copilot job. Separate exact enrollment and two-field public signal. Poll local state once/minute; local state under two minutes old; phase changes immediate, repeated active/idle reports at most every two minutes; eight-minute expiry. Browser signal timeout ten seconds. No GPU control from the site. |
+
+The [contribution observer](software-factory.md#contribution-watches) checks up to
+four open PRs per watch, the last updated closed PR and 45 recent issues, even
+while a PR waits. It shows at most three unassigned leads. This is independent
+of the **two paid Portfolio teams**: monitoring and external CI need no paid
+team. Spec Kit requires explicit permission to submit again with three PRs
+open. Sentence Transformers normally allows two open non-drafts until three
+are merged. Always recheck the current upstream rules before submission.
 
 The separate [registered GPU campaign](https://github.com/sidagarwal-labs/looped-compute-budget/blob/de23ec818b3b8ef35f4b4c19811f6e0853129050/docs/scaling-campaign.md)
 has one worker, 42 starts total, at most 18 trials and four hours per round.

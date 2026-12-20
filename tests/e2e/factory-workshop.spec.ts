@@ -146,6 +146,50 @@ test("contribution rooms show separate next steps without turning upstream leads
   await expect(page.getByRole("alert")).toContainText("unsupported or incomplete");
 });
 
+test("upstream rooms keep scouting through approval, review and merge without inventing workers or double billing", async ({ page }) => {
+  const submission = { number: 5920, head: "a".repeat(40), draft: false, review: "waiting", checks: "approval", approvals: 4 };
+  const progress = { id: "spec-kit", assignments: 1, credits: 295.66, activity: {
+    open: 1, pulls: [submission], leads: [{ number: 44, invited: true, comments: 1 }] } };
+  const observed = { ...snapshot, policy: { ...policy, jobLimit: 1000, detectionLimit: 100,
+    runtime: { calls: 250, agentMinutes: 45, jobMinutes: 60, reservation: 1170 } },
+    contributionWatches: [{ id: "spec-kit", repository: "github/spec-kit", ticket: 232, state: "review" },
+      { id: "sentence-transformers", repository: "huggingface/sentence-transformers", ticket: 233, state: "overlap" }],
+    contributionProgress: [progress, { id: "sentence-transformers", assignments: 2, credits: 623.29, activity: null }] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: observed }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const projects = page.locator(".factory-project__summary");
+  const spec = projects.nth(1);
+  await expect(spec).toContainText("CI approval");
+  await expect(spec).toHaveAttribute("data-activity", "idle");
+  await expect(projects.nth(2)).toContainText("Unverified");
+  await spec.click();
+  const details = page.getByRole("region", { name: "GitHub Spec Kit details" });
+  await expect(details.getByRole("link", { name: "github/spec-kit#5920" })).toHaveAttribute("href", "https://github.com/github/spec-kit/pull/5920");
+  await expect(details).toContainText("4 workflows need maintainer approval");
+  await expect(details).toContainText("295.66 estimated credits");
+  await expect(details).toContainText("1,170 reserved");
+  await expect(details.getByRole("link", { name: "github/spec-kit#44" })).toHaveAttribute("href", "https://github.com/github/spec-kit/issues/44");
+  await page.locator(".factory-details > summary").click();
+  await expect(page.locator(".factory-budget")).toContainText("318.23 known", { useInnerText: true });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  submission.review = "feedback";
+  await refresh.click();
+  await expect(spec).toContainText("Feedback");
+  await expect(details).toContainText("Inspect review feedback");
+  Object.assign(progress.activity, { open: 0, pulls: [], last: { number: 5920, merged: true } });
+  await refresh.click();
+  await expect(spec).toContainText("Merged");
+  await expect(details).toContainText("github/spec-kit#44");
+  await expect(details).not.toContainText("CI approval needed");
+  observed.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await refresh.click();
+  await expect(spec).toContainText("Unverified");
+  await expect(details).not.toContainText("github/spec-kit#5920");
+  await expect(details).not.toContainText("github/spec-kit#44");
+});
+
 test("maintenance explains an idle room, preserves the review boundary and withdraws stale claims", async ({ page }) => {
   const maintenance = {
     enabled: true,

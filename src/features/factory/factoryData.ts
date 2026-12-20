@@ -166,6 +166,50 @@ type WatchState = "paused" | "unverified" | "review";
 export type ContributionWatch =
   | { id: "spec-kit"; repository: "github/spec-kit"; ticket: 232; state: WatchState | "discussion" | "closed" }
   | { id: "sentence-transformers"; repository: "huggingface/sentence-transformers"; ticket: 233; state: WatchState | "overlap" | "compare" };
+const reviewStates = ["feedback", "discussion", "conflict", "waiting", "draft", "approved", "unverified"] as const;
+const checkStates = ["inspect", "approval", "running", "passed", "unreported", "unverified"] as const;
+export type UpstreamPull = {
+  number: number;
+  head: string;
+  draft: boolean;
+  review: typeof reviewStates[number];
+  checks: typeof checkStates[number];
+  approvals?: number;
+};
+export type ContributionProgress = {
+  id: ContributionWatch["id"];
+  assignments: number;
+  credits: number | null;
+  activity: {
+    open: number;
+    pulls: UpstreamPull[];
+    last?: { number: number; merged: boolean };
+    leads: { number: number; invited: boolean; comments: number }[];
+  } | null;
+};
+
+export function contributionStep(progress: ContributionProgress) {
+  const activity = progress.activity;
+  const check = (label: string, reason: string) => ({ label, reason, attention: true });
+  const wait = (label: string, reason: string) => ({ label, reason, attention: false });
+  if (!activity) return check("Unverified", "Could not verify upstream activity. Recheck the PRs.");
+  const { pulls, last } = activity;
+  if (pulls.some((pr) => pr.review === "feedback" || pr.review === "discussion")) {
+    return check("Feedback", "Read the latest discussion before deciding whether the patch needs work.");
+  }
+  if (pulls.some((pr) => pr.review === "conflict" || pr.checks === "inspect")) {
+    return check("Check PR", "Inspect conflicts or stopped checks before proposing a revision.");
+  }
+  if (activity.open !== pulls.length || pulls.some((pr) => pr.checks === "unverified" || pr.review === "unverified")) {
+    return check("Partial data", "Check upstream for missing review or workflow evidence.");
+  }
+  if (pulls.some((pr) => pr.checks === "approval")) return wait("CI approval", "An upstream maintainer must allow fork checks to run.");
+  if (pulls.some((pr) => pr.checks === "running")) return wait("Upstream CI", "Checks are running upstream, not in the factory.");
+  if (pulls.some((pr) => pr.draft)) return check("Draft", "Review the draft before requesting upstream review.");
+  if (pulls.length) return wait("With maintainers", "Waiting for upstream review or merge.");
+  if (last) return wait(last.merged ? "Merged" : "Closed", "Check the outcome and review the next issue leads.");
+  return wait("Scouting", "Review possible leads. None is an assignment.");
+}
 const healthStates = [
   "usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal", "active", "paused",
   "assignment", "watching", "held", "busy", "budget", "scheduled", "local"
@@ -207,6 +251,7 @@ export type FactorySnapshot = {
   projects?: FactoryProjectSnapshot[];
   localResearch?: ResearchOrder;
   contributionWatches?: ContributionWatch[];
+  contributionProgress?: ContributionProgress[];
   maintenance?: MaintenanceReport;
 };
 
@@ -406,6 +451,23 @@ function isContributionWatch(value: unknown): value is ContributionWatch {
       (common || value.state === "overlap" || value.state === "compare"));
 }
 
+function isContributionProgress(value: unknown): value is ContributionProgress {
+  if (!record(value) || !count(value.assignments) || !charge(value.credits) ||
+      (value.id !== "spec-kit" && value.id !== "sentence-transformers")) return false;
+  const data = value.activity;
+  if (data === null) return true;
+  return record(data) && count(data.open) && Array.isArray(data.pulls) && data.pulls.length === Math.min(4, data.open) &&
+    new Set(data.pulls.map((pr) => pr?.number)).size === data.pulls.length &&
+    data.pulls.every((pr: unknown) => record(pr) && id(pr.number) && typeof pr.draft === "boolean" &&
+      typeof pr.head === "string" && /^[a-f0-9]{40}$/.test(pr.head) &&
+      reviewStates.some((state) => state === pr.review) && checkStates.some((state) => state === pr.checks) &&
+      (pr.approvals === undefined ? pr.checks !== "approval" :
+        (pr.checks === "approval" ? id(pr.approvals) : pr.checks === "inspect" && count(pr.approvals)))) &&
+    (data.last === undefined || (record(data.last) && id(data.last.number) && typeof data.last.merged === "boolean")) &&
+    Array.isArray(data.leads) && data.leads.length <= 3 &&
+    data.leads.every((lead: unknown) => record(lead) && id(lead.number) && typeof lead.invited === "boolean" && count(lead.comments));
+}
+
 function isMaintenance(value: unknown, projects: FactoryProjectSnapshot[], local: boolean): value is MaintenanceReport {
   const ids = new Set(projects.map((project) => project.id));
   if (local) ids.add("looped-compute-budget");
@@ -441,13 +503,17 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
       local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
       typeof local.enabled !== "boolean" || (local.enabled && !value.policy.recurring))) return false;
   const watches = value.contributionWatches;
-  if (value.projects === undefined) return value.maintenance === undefined && watches === undefined;
+  const progress = value.contributionProgress;
+  if (value.projects === undefined) return value.maintenance === undefined && watches === undefined && progress === undefined;
   if (!isProjectList(value.projects)) return false;
   const projects = value.projects;
   if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||
       new Set(watches.map((w) => w.id)).size !== watches.length ||
       watches.some((w) => projects.some((p) => p.id === w.id)) ||
       (!value.policy.recurring && watches.some((w) => w.state !== "paused")))) return false;
+  if (progress !== undefined && (!Array.isArray(watches) || !Array.isArray(progress) || !progress.every(isContributionProgress) ||
+      new Set(progress.map((p) => p.id)).size !== progress.length ||
+      progress.some((p) => !watches.some((w) => w.id === p.id && w.state !== "paused" && w.state !== "unverified")))) return false;
   return value.maintenance === undefined || isMaintenance(value.maintenance, projects, local !== undefined);
 }
 

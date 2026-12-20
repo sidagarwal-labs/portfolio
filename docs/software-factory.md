@@ -808,10 +808,16 @@ name is not proof that the model executed. Unavailable required models are a
 blocker, not permission for an agent to invent a fallback.
 
 The coordinator may use multiple instances of a role and adapt its plan.
-Normally use at most two to four active product specialists, fewer when useful.
-Use more only for independent work with closing capacity. Stop adding scope
-by 35 minutes of Copilot time (30 with an interruption or two slow runs in
-the brief), 750 estimated agent credits or 180 calls, whichever comes first.
+For product work it chooses effort from the next unresolved question, not
+a fixed team size or the duration of previous tasks. A localized change
+can skip optional design passes and use one fresh whole-patch reviewer.
+A coupled change can justify distinct probes, serialized writing and another
+review for a new risk. Both need the same independent authorship and baseline,
+candidate and delivery evidence. After reproduction, tests or review, weigh
+the next check against remaining time, calls, credits and closing costs.
+The 30-35 minute guidance is a progress check, not a stop. After 750 estimated
+agent credits or 180 calls, protect the reserve instead of adding scope.
+Stop early when done, or hand off honestly if the 45-minute step will not fit.
 Its policy ceiling is eight active specialists; the Portfolio budget is
 1,000 estimated credits shared by the job, not per specialist. Specialists
 have no delegation tools and must not start separate CLI sessions. Their
@@ -1318,13 +1324,37 @@ work also stops the reads. No approval label, new secret or extra timer is neede
   and [duplicate-rank work](https://github.com/huggingface/sentence-transformers/pull/4518)
   before extending the tutorial. Follow the [project's contribution rules](https://github.com/huggingface/sentence-transformers/blob/main/CONTRIBUTING.md).
 
-The focused open-PR searches use the Spec Kit issue number and `dense_weight`,
-respectively. They are leads, not an exhaustive duplicate check. Read failures
-show **Unverified** for that watch without invalidating the shared usage ledger.
-The published data includes only the registered identities, ticket numbers and
-states. No upstream text is sent to an agent. These rooms cannot run code,
-contact maintainers, claim work or publish. Recheck the upstream rules, scope
-and competing changes before authorizing a separate, pinned fork workflow.
+The original watches still check the Spec Kit issue number and `dense_weight`.
+On the same refresh the [read-only observer](../scripts/factory-contributions.mjs)
+checks the contributor's open PRs against the registered upstream, owned fork
+and current head. It shows the four most recently updated open PRs and the
+latest closed or merged PR. It distinguishes review feedback, unanswered
+human discussion, conflicts, CI failure and maintainer approval. A successful
+license check is not evidence that fork workflows have run. Only the newest
+matching invocation per workflow counts when a PR reopens on the same SHA.
+A later approval supersedes old discussion, not unresolved threads. Missing or partial
+evidence is not clearance. A comment is not an instruction to change code.
+
+The observer checks the latest 45 open issues even while waiting for review
+or after a merge. Up to three unassigned, unlocked issue numbers are shown,
+favoring invitations and excluding known linked PRs, incomplete link evidence,
+holds, stale labels and catalog submissions. This is not a full duplicate or
+claim check. Read the issue, discussion and recently closed PRs before acting.
+The public snapshot uses an optional separate `contributionProgress` array so
+existing readers still recognize the four-field watch entries. It contains
+only IDs, head SHAs, counts, estimated seven-day assignment costs and status
+flags. No titles, comments or code are forwarded. Costs are included in
+Portfolio, never added twice. No new paid team, workflow, credential or timer.
+
+Upstream rules still apply: [Spec Kit](https://github.com/github/spec-kit/blob/main/CONTRIBUTING.md#ai-contributions-in-spec-kit)
+requires ongoing disclosure, including every agent commit and AI reply, and
+explicit permission before another PR when three are already open.
+[Sentence Transformers](https://github.com/huggingface/sentence-transformers/blob/main/CONTRIBUTING.md#contribution-guidelines)
+requires personal review of changes and AI-written messages, relevant testing,
+and normally at most two open non-draft PRs until three are merged. Neither
+watch can execute a patch, reply, claim work or merge upstream. Recheck the
+current rules and fork revision, including any maintainer edits, before
+authorizing further work.
 
 ## Owner-staged assignments
 
