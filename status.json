@@ -1,12 +1,18 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T18:13:48.794Z",
+  "generatedAt": "2026-12-20T18:21:27.479Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
     "jobLimit": 1000,
     "detectionLimit": 100,
+    "runtime": {
+      "calls": 250,
+      "agentMinutes": 45,
+      "jobMinutes": 60,
+      "reservation": 1170
+    },
     "roles": [
       {
         "role": "coordinator",
@@ -6106,6 +6112,12 @@
         "dailyLimit": 10000,
         "jobLimit": 1000,
         "detectionLimit": 100,
+        "runtime": {
+          "calls": 250,
+          "agentMinutes": 45,
+          "jobMinutes": 60,
+          "reservation": 1170
+        },
         "roles": [
           {
             "role": "coordinator",
@@ -6136,7 +6148,8 @@
             "model": "claude-haiku-5.5"
           }
         ],
-        "autoMerge": true
+        "autoMerge": true,
+        "parallel": true
       },
       "budget": {
         "knownCredits": 3583.42314,
@@ -12188,14 +12201,29 @@
           "jobs": []
         }
       ],
+      "memory": {
+        "eligible": 28,
+        "recorded": 0,
+        "tagged": 0,
+        "sameBrief": 0,
+        "sameProbe": 0,
+        "noChange": 0,
+        "repeatCredits": 0,
+        "recent": [],
+        "advisory": false
+      },
       "delivery": {
         "number": 240,
-        "state": "review-failed"
+        "state": "review-failed",
+        "receipt": {
+          "id": 7882453365,
+          "at": "2026-12-20T07:14:37.000Z"
+        }
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "mobile layout",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 238,
@@ -12252,6 +12280,7 @@
           {
             "number": 240,
             "runId": 50593921871,
+            "postCiMinutes": 654,
             "stage": "review"
           }
         ],
@@ -12263,7 +12292,8 @@
             "claimMinutes": null,
             "deliveryMinutes": 370,
             "credits": 438.3,
-            "source": 50556287235
+            "source": 50556287235,
+            "postCiMinutes": 313
           },
           {
             "number": 237,
@@ -12280,7 +12310,8 @@
             "claimMinutes": null,
             "deliveryMinutes": 74,
             "credits": 424.22,
-            "source": 50435990068
+            "source": 50435990068,
+            "postCiMinutes": 18
           },
           {
             "number": 222,
@@ -12289,7 +12320,8 @@
             "claimMinutes": null,
             "deliveryMinutes": 76,
             "credits": 399.24,
-            "source": 50271110418
+            "source": 50271110418,
+            "postCiMinutes": 19
           },
           {
             "number": 218,
@@ -12307,10 +12339,37 @@
             "deliveryMinutes": 71,
             "credits": 405.59,
             "source": 49974724738,
+            "postCiMinutes": 17,
             "ticket": 210
+          },
+          {
+            "number": 197,
+            "stage": "deployed",
+            "deployment": 49794678790,
+            "claimMinutes": null,
+            "deliveryMinutes": 74,
+            "credits": 715.08,
+            "source": 49781696875,
+            "postCiMinutes": 20
+          },
+          {
+            "number": 169,
+            "stage": "deployed",
+            "deployment": 49615402347,
+            "claimMinutes": null,
+            "deliveryMinutes": 1045,
+            "credits": 514.5,
+            "source": 49435110717
           }
         ],
         "checkpoints": [],
+        "performance": {
+          "delivered": 6,
+          "credits": 21317.68,
+          "recovered": 0,
+          "validations": 10,
+          "passed": 7
+        },
         "duplicateCI": 1,
         "last": {
           "runId": 50589964621,
@@ -12330,6 +12389,12 @@
         "dailyLimit": 10000,
         "jobLimit": 500,
         "detectionLimit": 30,
+        "runtime": {
+          "calls": 150,
+          "agentMinutes": 45,
+          "jobMinutes": 60,
+          "reservation": 600
+        },
         "roles": [
           {
             "role": "reticle-coordinator",
@@ -12366,7 +12431,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T18:14:11.137Z",
+        "checkedAt": "2026-12-20T18:21:52.056Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12388,6 +12453,12 @@
         "dailyLimit": 10000,
         "jobLimit": 150,
         "detectionLimit": 30,
+        "runtime": {
+          "calls": 35,
+          "agentMinutes": 35,
+          "jobMinutes": 50,
+          "reservation": 250
+        },
         "roles": [
           {
             "role": "oss-coordinator",
@@ -12658,6 +12729,14 @@
       "count": 18,
       "minutes": 279,
       "credits": 4869
-    }
+    },
+    "handoffs": [
+      {
+        "source": 50206631705,
+        "base": "851ccdafa6081bd3858d83517f52ca1627f75369",
+        "digest": "ce528dc8ae2e307ba8b901fca7af7d900e880bba54bbbb3953c8f5ed8f1e9eda",
+        "expiresAt": "2026-12-25T02:47:23Z"
+      }
+    ]
   }
 }
