@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { ProfileAvatar } from "./ProfileAvatar";
 import { profileContent } from "../content/siteContent";
 
 const sections = [["lab", "Projects"], ["writing", "Writing"], ["impact", "About"]] as const;
@@ -17,7 +18,7 @@ function JournalLayout({ children, home = false }: { children: ReactNode; home?:
             <p className="masthead__role">Senior Product Manager, AI search &amp; retrieval at Microsoft</p>
             <p className="masthead__location">Charlotte, North Carolina</p>
           </div>
-          <img className="portrait" src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="132" height="132" />
+          <ProfileAvatar className="portrait" alt="Sid Agarwal's GitHub avatar" width="132" height="132" />
 
           <div className="masthead__bar">
             <nav className="site-links" aria-label="Primary">

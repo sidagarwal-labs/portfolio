@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { archivedResearchNotes, courseworkProjects, featuredResearchNotes, marketsInsightsPath } from "../../../content/journalContent";
+import { ProfileAvatar } from "../../../components/ProfileAvatar";
 import { profileContent } from "../../../content/siteContent";
 import { usePrefersReducedMotion } from "../../../hooks/usePrefersReducedMotion";
 import { useResearchNoteDates } from "../../../hooks/useResearchNoteDates";
@@ -336,7 +337,7 @@ function ForwardPassPage() {
         <header className="fp-hero" id="intro">
           <p className="fp-kicker fp-mono">Layer 00 · Tokenize</p>
           <div className="fp-hero__identity">
-            <img className="fp-avatar" src={profileContent.avatarUrl} alt="Sid Agarwal's GitHub avatar" width="72" height="72" />
+            <ProfileAvatar className="fp-avatar" alt="Sid Agarwal's GitHub avatar" width="72" height="72" />
             <div>
               <h1>{profileContent.shortName}</h1>
               <p className="sr-only">{roleLine}</p>
