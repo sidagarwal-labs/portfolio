@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T07:00:33.435Z",
+  "generatedAt": "2026-12-20T07:15:41.054Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -12068,6 +12068,10 @@
           "jobs": []
         }
       ],
+      "delivery": {
+        "number": 240,
+        "state": "review-failed"
+      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "storage and reload",
@@ -12128,7 +12132,7 @@
           {
             "number": 240,
             "runId": 50593921871,
-            "stage": "awaiting-ci"
+            "stage": "review"
           }
         ],
         "changes": [
@@ -12242,7 +12246,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T07:00:52.274Z",
+        "checkedAt": "2026-12-20T07:16:00.684Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12416,12 +12420,19 @@
       },
       {
         "id": "looped-compute-budget",
-        "state": "signal",
-        "since": "2026-12-20T05:45:03.246Z",
-        "probe": 50587342869
+        "state": "local",
+        "since": "2026-12-20T07:16:05.830Z"
       }
     ],
     "lessons": [
+      {
+        "id": "looped-compute-budget",
+        "state": "signal",
+        "since": "2026-12-20T05:45:03.246Z",
+        "until": "2026-12-20T07:16:05.830Z",
+        "next": "local",
+        "probe": 50587342869
+      },
       {
         "id": "portfolio",
         "state": "overdue",
