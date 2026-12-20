@@ -13,6 +13,12 @@ Use only your assigned baseline workspace; do not inspect another writer's
 workspace, an integrated candidate, or a proposed implementation. Resolve
 relative paths against your assigned absolute workspace.
 
+For `fork` mode only, instead of a browser spec author a new, focused
+`tests/.../test_<behavior>.py` regression on the supplied isolated unfixed
+fork. Follow the fork team guide. Exercise a public interface without network,
+secrets, model downloads or GPU. Include a passing control. Never inspect the
+builder's files, execute code, edit existing tests or claim execution.
+
 For the owner-staged Sentence Transformers assignment only, author one NEW
 `tests/sparse_encoder/test_weighted_rrf_example.py` in the supplied fork
 workspace instead of a browser spec. This is a new example, not a bug fix.

@@ -83,7 +83,8 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   never gets merge credentials.
 - **GitHub Spec Kit and Hugging Face Sentence Transformers:** the
   [contribution watches](#contribution-watches) check public metadata on
-  dashboard refresh. Neither is a paid worker or an approved fork pilot.
+  dashboard refresh. Only a separate [fork team grant](factory-projects/fork-teams.md)
+  can commission staged work. Upstream publication remains manual.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   staged fork repair. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
@@ -300,11 +301,44 @@ companion key. If only one team fits, start just the primary. The controller
 checks for the funded agent for up to two minutes; subsequent heartbeats can
 still join it on the same revision. The second assignment must be a different
 approved order with a disjoint contract. It cannot recruit another team.
-No second discovery, simultaneous repairs, manual or OSS lane.
+The peer is not a second discovery, simultaneous repair, manual or OSS lane.
 The primary keeps the shared group. Both admissions recheck capacity and
 the peer must prove the successful paired reservation and live agent job.
 Unknown activity elsewhere blocks admission. Disable the variable to revert
 to one team. Final merge and deployment remain serialized.
+
+### Coordinated work
+
+`SOFTWARE_FACTORY_COORDINATED=true` routes new cross-room work through the
+existing bot heartbeat. It does not create another cron or pay a model to
+poll. The [scheduler](../scripts/factory-cycle.mjs) looks first for verified
+maintainer revisions on enrolled forks, then eligible Portfolio corrections,
+continuations and owner orders, then an assigned Reticle repair, invited
+fork bugs, and finally Portfolio maintenance or exploration. One new room
+is requested per beat, apart from the existing disjoint Portfolio companion.
+Native Portfolio cron still has its own hourly slot and backlog guard. Fork
+runs never consume that slot. Waiting for upstream permission, non-AI CI,
+review and local training consume no hosted inference lane.
+
+With `SOFTWARE_FACTORY_PARALLEL=true`, up to four independent paid teams
+can overlap: Portfolio primary, eligible disjoint Portfolio peer and one per
+enabled Python fork. Reticle uses the shared primary lane with no concurrent
+exception. The paused SDK and local GPU keep their own authority boundaries.
+An empty room is not an instruction to invent work.
+
+The Portfolio engine serializes **admission**, not agent execution. A live
+reservation requires the exact first-attempt main workflow, a successful
+queue and funded-room step, and the corresponding active agent job. The
+published screen and paid queue cover the greater of observed spend or the
+full reservation, including any promised peer. A missing proof, expired
+90-minute activity window, duplicate room, unverified foreign job or any
+other missing usage blocks overlap. Actual usage remains incomplete while
+agents run. The ledger counts each run only once.
+
+The two Python rooms share this engine but have separate grants, concurrency
+groups, limits and isolated validation. See the [operator and worker
+contract](factory-projects/fork-teams.md). Enabling coordination does not
+enable either grant, change Reticle's assignment rule or authorize publication.
 
 ### Staged research reporter orders
 
@@ -451,6 +485,28 @@ Give the pinned report to a fresh reviewer rather than reconstructing a
 writer's conversation. Independently verify provenance and current constraints,
 reproduce the baseline, test in isolation and follow ordinary supervised PR
 review and CI. An inspection is not a pending checkpoint or a retry key.
+
+### One funded continuation
+
+`SOFTWARE_FACTORY_CONTINUATIONS=true` permits a **deliberate** handoff
+from automatic discovery, never a generic retry of a failed job or a legacy
+`factory-unreviewed-*` artifact. Before any reviewer starts, both independent
+writers must have finished. The coordinator prepares the exact scoped patch
+and reports incomplete with its digest and a concrete next check of at most
+500 characters. The trusted post-step verifies the visitor assessment and
+last workspace result, and records `factory-continuation-<sha256>` separately.
+The receipt says **UNREVIEWED**, not approved.
+
+Only the same main revision and complete original agent, queue, detection,
+safe-output and incomplete-result evidence can yield one `continue` key.
+The next eligible slot pays for a new team only after normal admission.
+The queue and attester independently reconstruct original evidence, frozen
+test blobs and the patch in a temporary index. A new independent test author,
+meaningful source change, fresh digest-bound review, red/green checks and
+all CI and release gates remain mandatory. A continuation cannot request
+another continuation. A later independently rejected *changed* revision
+can still use the ordinary repair process. Disable the switch to hold the
+path, including any pending evidence that relies on it.
 
 ### Recovering a prematurely frozen provisional spec
 
@@ -639,11 +695,34 @@ commit, not that the patch needs changes. For example, a quota error can
 set both finding flags without producing a verdict. Inspect the PR before
 requesting another review. A failure neither commissions a repair nor
 authorizes delivery. A completed, clean review on the same head can still
-resume the normal checks. A separate GitHub Copilot recommendation can
-inform a supervised review but does not substitute for the automatic gate.
+resume the normal checks. Without explicit opt-in, a separate GitHub Copilot
+recommendation is for supervised review only.
 The dashboard links the matching app notice, using the GitHub comment ID
 and update time, not values claimed in the payload. The publisher warns
 on a newly observed failure receipt; refreshing does not request a reviewer.
+
+### Secondary review after an execution failure
+
+`SOFTWARE_FACTORY_SECONDARY_REVIEW=copilot` applies to eligible bot Portfolio
+PRs only. A unique failed Codex app receipt on the exact head can request
+one GitHub Copilot review after trusted draft attestation and green native
+checks. The delegated owner requests it or the owner uses GitHub's reviewer
+picker. A missing, pending or negative primary verdict cannot take this path.
+The review service has its own usage rules; it is not an additional worker
+in the gh-aw ledger.
+
+The controller verifies the owner request after failure, the immutable
+Copilot bot identity, GitHub's native Copilot review flag, unedited exact-head
+review in both GitHub APIs, and the explicit affirmative overview with no
+unreviewed files or threads. A comment, zero findings by itself, "Needs a
+closer look", a changed head, any human hold or contradictory evidence never
+authorizes delivery. The release runner checks again before the atomic merge.
+An explicit negative recommendation with up to five original, still-open,
+unedited Copilot counterexamples on this head can instead fund one keyed
+correction. If main advanced, the prior successful validation must be an
+ancestor and the reviewed patch must replay exactly. The original PR is
+not modified. A new proposal still needs independent approval and full CI.
+The secondary path does not grant approval on an upstream project.
 
 For unattended handoff, the owner may configure a separate repository
 Actions secret `FACTORY_HANDOFF_TOKEN`: a fine-grained owner token for
@@ -967,7 +1046,7 @@ Core controls (see the [complete limits reference](factory-limits.md)):
 | Automatic delivery | Off unless recurring AI and `SOFTWARE_FACTORY_AUTO_MERGE=true` are both enabled |
 | Schedule when enabled | Hourly at :21 UTC (up to 24 slots/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
-| Overlap | One primary team plus independent CI; optional second funded, disjoint ticket only |
+| Overlap | One primary, one disjoint approved Portfolio peer and up to two separately authorized staged forks; independent CI does not occupy a seat |
 | Backlog | Verified corrections, then approved orders. Discovery waits for an empty non-parked Portfolio queue. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
@@ -998,7 +1077,10 @@ The project catalog is an exact owned-repository allowlist, not a discovery
 mechanism. The same `software-factory` concurrency group serializes primary
 runs. Unlabelled legacy factory issues remain in the Portfolio queue; external
 project work must carry its exact `factory-project:<id>` label and the
-`factory-pilot-approved` label. Unknown projects, incomplete project reports,
+`factory-pilot-approved` label for the original pilots. The two new
+[staged fork teams](factory-projects/fork-teams.md) require independent
+owner switches, unchanged watch tickets and live eligibility, not a pilot
+label. Unknown projects, incomplete project reports,
 and ambiguous issue labels fail closed. Keep recurring AI disabled until
 multiple supervised cycles and billing behavior have been reviewed.
 

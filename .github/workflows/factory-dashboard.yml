@@ -3,7 +3,7 @@ name: Refresh factory dashboard
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio", "Deploy Portfolio", "Check factory maintenance"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio", "Deploy Portfolio", "Check factory maintenance", "Check staged fork proposal"]
     types: [requested, in_progress, completed]
   schedule:
     - cron: "7,22,37,52 * * * *"
@@ -40,6 +40,11 @@ jobs:
       UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' && 'true' || 'false' }}
       ADVISORY: ${{ vars.SOFTWARE_FACTORY_MEMORY == 'advisory' && 'true' || 'false' }}
       PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' && 'true' || 'false' }}
+      FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
+      FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
+      FACTORY_COORDINATED: ${{ vars.SOFTWARE_FACTORY_COORDINATED }}
+      FACTORY_SPEC_KIT: ${{ vars.SOFTWARE_FACTORY_SPEC_KIT }}
+      FACTORY_SENTENCE_TRANSFORMERS: ${{ vars.SOFTWARE_FACTORY_SENTENCE_TRANSFORMERS }}
     steps:
       # Never execute a workflow_run's head revision or any downloaded agent code.
       - uses: actions/checkout@v4
@@ -72,6 +77,9 @@ jobs:
             const items = await portfolioQueue(github);
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
             portfolio.policy.parallel = portfolio.policy.autoMerge && process.env.PARALLEL === 'true';
+            portfolio.policy.coordinated = portfolio.policy.recurring && process.env.FACTORY_COORDINATED === 'true';
+            portfolio.policy.continuations = portfolio.policy.autoMerge && process.env.FACTORY_CONTINUATIONS === 'true';
+            portfolio.policy.secondary = portfolio.policy.autoMerge && process.env.FACTORY_SECONDARY_REVIEW === 'copilot';
             portfolio.memory.advisory = portfolio.policy.autoMerge && process.env.UPKEEP === 'true' && process.env.ADVISORY === 'true';
             if (portfolio.policy.autoMerge) {
               const { repairStatus } = await import(`${root}/scripts/factory-repair.mjs`);
@@ -95,6 +103,8 @@ jobs:
             snapshot.contributionWatches = await contributionWatches(github, snapshot.policy.recurring);
             const { contributionProgress } = await import(`${root}/scripts/factory-contributions.mjs`);
             snapshot.contributionProgress = await contributionProgress(github, snapshot.contributionWatches, portfolio.runs);
+            const { describeForkTeams } = await import(`${root}/scripts/factory-forks.mjs`);
+            await describeForkTeams(github, snapshot, portfolio);
             const branch = 'factory-status';
             const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;

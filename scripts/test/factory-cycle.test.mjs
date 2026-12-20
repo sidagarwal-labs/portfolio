@@ -449,6 +449,44 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
   assert.equal(calls.length, 1);
 });
 
+test("one same-base deliberate checkpoint can continue; expired, crashed and already spent attempts stay held", async (t) => {
+  const old = process.env.FACTORY_CONTINUATIONS;
+  t.after(() => {
+    if (old === undefined) delete process.env.FACTORY_CONTINUATIONS;
+    else process.env.FACTORY_CONTINUATIONS = old;
+  });
+  const base = "a".repeat(40), digest = "e".repeat(64);
+  const run = { id: 37, head_branch: "main", head_sha: base, run_attempt: 1, repository: { full_name: repository },
+    head_repository: { full_name: repository }, event: "workflow_dispatch", actor: bot, status: "completed",
+    path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio software factory", conclusion: "failure" };
+  const { github } = client();
+  const rows = [run];
+  const offer = { name: `factory-continuation-${digest}`, expired: false };
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, head_sha: base, run_attempt: 1, status: "completed", conclusion: name === "conclusion" ? "failure" : "success",
+    steps: (name === "agent" ? ["Confirm deliberate continuation", "Preserve unreviewed candidate", "Execute GitHub Copilot CLI"] :
+      name === "conclusion" ? ["Record incomplete"] : []).map((name) => ({ name, conclusion: "success" }))
+  }));
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: rows.length, workflow_runs: rows } });
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 2, artifacts: [offer, { name: "agent", expired: false }] } });
+  const read = () => findRepair(github, [], { base, now });
+  delete process.env.FACTORY_CONTINUATIONS;
+  assert.equal(await read(), null);
+  process.env.FACTORY_CONTINUATIONS = "true";
+  const key = `continue-0-37-37-${digest}`;
+  assert.equal((await read()).key, key);
+  assert.equal(await findRepair(github, [], { base: "b".repeat(40), now }), null);
+  offer.expired = true;
+  assert.equal(await read(), null);
+  offer.expired = false;
+  jobs[1].steps[0].conclusion = "skipped";
+  assert.equal(await read(), null);
+  jobs[1].steps[0].conclusion = "success";
+  rows.push({ ...run, id: 38, status: "in_progress", conclusion: null, display_title: `Portfolio repair ${key}` });
+  assert.equal((await read()).attempt, 38);
+});
+
 test("an interrupted exact reviewer return reserves the next slot and can reclaim only a demonstrably unpaid cron", async () => {
   const base = "a".repeat(40);
   const digest = "f".repeat(64);

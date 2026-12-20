@@ -244,6 +244,9 @@ export async function reconcileReticle(github, context, now = Date.now(), forkEn
   if (!["workflow_dispatch", "workflow_run"].includes(context.eventName)) return "Reticle: not a controller cycle.";
   const { status, request } = await planReticle(github, { now });
   if (!request) return `Reticle: ${status.state}.`;
+  if (process.env.FACTORY_COORDINATED === "true" && request.workflow_id === "reticle-factory.lock.yml") {
+    return "Reticle: paid work goes through the shared scheduler.";
+  }
   if (request.inputs.approval && (!forkEnabled || context.actor !== bot || context.eventName !== "workflow_dispatch")) {
     return "Reticle: signed off; waiting for the configured fork publisher on the automatic heartbeat.";
   }

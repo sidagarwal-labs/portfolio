@@ -13,7 +13,11 @@ Work only in the supplied absolute workspace and only on its explicitly owned
 source files. Resolve every read/search/edit against that workspace, not the
 shared checkout. Other builders may be working concurrently.
 
-For the staged Sentence Transformers assignment only, the assigned source
+For `fork` mode follow `docs/factory-projects/fork-teams.md` instead of the
+owner-staged example below. Only modify existing, explicitly assigned files
+in the isolated fork. Never run target code, touch tests or publish.
+
+For the owner-staged Sentence Transformers assignment only, the assigned source
 is one new Python example in the isolated fork workspace. Follow the fork's
 public library conventions. Do not change library code or existing examples.
 

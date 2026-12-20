@@ -9,6 +9,9 @@ type FactoryPolicy = {
   paused?: boolean;
   autoMerge?: boolean;
   parallel?: boolean;
+  coordinated?: boolean;
+  continuations?: boolean;
+  secondary?: boolean;
   dailyLimit: number;
   jobLimit: number;
   detectionLimit: number;
@@ -32,7 +35,7 @@ export type DeliveryStatus = {
   receipt?: { id: number; at: string };
 };
 type RepairStatus = {
-  reason: "ci" | "review" | "revise" | "tests" | "finding" | "checkpoint";
+  reason: "ci" | "review" | "revise" | "tests" | "finding" | "checkpoint" | "continue";
   state: "queued" | "requested" | "proposed" | "stopped";
   evaluation: number;
   round?: number;
@@ -123,6 +126,7 @@ export type FactoryRun = {
   event?: "schedule" | "workflow_dispatch";
   maintenance?: string;
   assignment?: 230 | 232 | 233;
+  fork?: { kind: "feedback" | "issue"; number: number; staged: boolean };
   createdAt: string;
   updatedAt: string;
   status: string;
@@ -180,6 +184,12 @@ export type ContributionProgress = {
   id: ContributionWatch["id"];
   assignments: number;
   credits: number | null;
+  team?: {
+    enabled: boolean;
+    limit: number;
+    used: number | null;
+    check?: { source: number; run: number; state: "checking" | "sign-off" | "inspect" };
+  };
   activity: {
     open: number;
     pulls: UpstreamPull[];
@@ -194,6 +204,9 @@ export function contributionStep(progress: ContributionProgress) {
   const wait = (label: string, reason: string) => ({ label, reason, attention: false });
   if (!activity) return check("Unverified", "Could not verify upstream activity. Recheck the PRs.");
   const { pulls, last } = activity;
+  if (progress.team?.check?.state === "sign-off") return check("Fork proposal", "Independent checks passed. Read the patch before any submission.");
+  if (progress.team?.check?.state === "inspect") return check("Check failed", "Inspect the isolated fork checks. Nothing was published.");
+  if (progress.team?.check?.state === "checking") return wait("Fork CI", "Separate runners are checking the baseline and candidate.");
   if (pulls.some((pr) => pr.review === "feedback" || pr.review === "discussion")) {
     return check("Feedback", "Read the latest discussion before deciding whether the patch needs work.");
   }
@@ -275,6 +288,9 @@ function isPolicy(value: unknown): value is FactoryPolicy {
     (value.paused === undefined || value.paused === false || (value.paused === true && !value.recurring)) &&
     (value.autoMerge === undefined || typeof value.autoMerge === "boolean") &&
     (value.parallel === undefined || typeof value.parallel === "boolean") &&
+    (value.coordinated === undefined || typeof value.coordinated === "boolean") &&
+    (value.continuations === undefined || typeof value.continuations === "boolean") &&
+    (value.secondary === undefined || typeof value.secondary === "boolean") &&
     (value.runtime === undefined || (record(value.runtime) && id(value.runtime.calls) &&
       id(value.runtime.agentMinutes) && id(value.runtime.jobMinutes) && value.runtime.jobMinutes >= value.runtime.agentMinutes &&
       id(value.runtime.reservation))) &&
@@ -299,6 +315,8 @@ function isRun(value: unknown): value is FactoryRun {
     (value.event === undefined || value.event === "schedule" || value.event === "workflow_dispatch") &&
     (value.assignment === undefined || (value.event === "workflow_dispatch" && value.branch === "main" &&
       (value.assignment === 230 || value.assignment === 232 || value.assignment === 233))) &&
+    (value.fork === undefined || (record(value.fork) && (value.assignment === 232 || value.assignment === 233) &&
+      (value.fork.kind === "issue" || value.fork.kind === "feedback") && id(value.fork.number) && typeof value.fork.staged === "boolean")) &&
     (value.maintenance === undefined || (typeof value.maintenance === "string" &&
       /^(handoff|setup|slow|no-change)-[1-9]\d*$/.test(value.maintenance))) &&
     typeof value.status === "string" && nullableText(value.conclusion) && typeof value.branch === "string" &&
@@ -368,7 +386,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
 
 function isRepair(value: unknown): value is RepairStatus {
   return record(value) && id(value.evaluation) && (value.round === undefined || id(value.round)) && typeof value.reason === "string" &&
-    ["ci", "review", "revise", "tests", "finding", "checkpoint"].includes(value.reason) &&
+    ["ci", "review", "revise", "tests", "finding", "checkpoint", "continue"].includes(value.reason) &&
     (value.state === "queued" ? value.attempt === undefined :
       (value.state === "requested" || value.state === "proposed" || value.state === "stopped") && id(value.attempt));
 }
@@ -454,6 +472,10 @@ function isContributionWatch(value: unknown): value is ContributionWatch {
 function isContributionProgress(value: unknown): value is ContributionProgress {
   if (!record(value) || !count(value.assignments) || !charge(value.credits) ||
       (value.id !== "spec-kit" && value.id !== "sentence-transformers")) return false;
+  const team = value.team;
+  if (team !== undefined && (!record(team) || typeof team.enabled !== "boolean" || !id(team.limit) || !charge(team.used) ||
+      (team.check !== undefined && (!record(team.check) || !id(team.check.source) || !id(team.check.run) ||
+        (team.check.state !== "checking" && team.check.state !== "sign-off" && team.check.state !== "inspect"))))) return false;
   const data = value.activity;
   if (data === null) return true;
   return record(data) && count(data.open) && Array.isArray(data.pulls) && data.pulls.length === Math.min(4, data.open) &&

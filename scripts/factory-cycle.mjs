@@ -1,6 +1,8 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { publishedBudgetReady, repository } from "./factory-dashboard.mjs";
+import { forkRun, publishedBudgetReady, repository } from "./factory-dashboard.mjs";
+import { admitFork, checkFork, forkPlans } from "./factory-forks.mjs";
+import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
@@ -40,7 +42,7 @@ export async function automaticSlot(github, currentId, now = Date.now(), repair 
   if (currentId && !data.workflow_runs.some((run) => run.id === currentId)) {
     throw new Error("Current run not visible in its Portfolio slot.");
   }
-  const earlier = data.workflow_runs.filter((run) => !currentId || run.id < currentId);
+  const earlier = data.workflow_runs.filter((run) => (!currentId || run.id < currentId) && !forkRun(run));
   if (!earlier.length) return true;
   // A native cron can't carry a repair key. Only reclaim its slot when
   // trusted job evidence proves the backlog stopped it before paid admission.
@@ -138,7 +140,7 @@ async function supervisedDraft(github, context, key, now) {
 }
 
 async function activePartner(github, runs, items, now, currentId) {
-  const active = runs.filter((run) => run.status !== "completed" && run.id !== currentId);
+  const active = runs.filter((run) => run.status !== "completed" && run.id !== currentId && !forkRun(run));
   if (active.length !== 1) return null;
   const [run] = active;
   if (run.status !== "in_progress" || run.run_attempt !== 1 ||
@@ -164,6 +166,9 @@ async function activePartner(github, runs, items, now, currentId) {
 }
 
 export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep, assignment, advisory }, now = Date.now()) {
+  if (mode === "fork") {
+    return admitFork(github, context, { mode, issue, publish, repair, order, peer, maintenance, assignment }, now);
+  }
   if (mode === "assignment" || assignment) {
     const input = { mode, issue, publish, repair, order, peer, maintenance, assignment };
     const brief = await admitAssignment(github, context, input, await orderHistory(github, now));
@@ -339,21 +344,54 @@ async function joinNewPrimary(github, title, since, pause) {
   return "No confirmed peer yet; the next heartbeat rechecks.";
 }
 
+async function roomRequests(github, now) {
+  const [forks, reticle] = await Promise.allSettled([forkPlans(github, now), planReticle(github, { now })]);
+  const requests = [];
+  if (forks.status === "fulfilled") {
+    for (const { brief, key } of forks.value) {
+      requests.push({ project: "portfolio", room: String(brief.ticket), priority: brief.kind === "feedback" ? 0 : 2,
+        request: { workflow_id: workflow, inputs: { mode: "fork", issue: String(brief.ticket), assignment: key, publish: "false" } } });
+    }
+  } else console.warn("Holding fork work: unavailable assignment history.");
+  if (reticle.status === "rejected") console.warn("Holding Reticle: unavailable assignment evidence.");
+  else if (reticle.value.request?.workflow_id === "reticle-factory.lock.yml") {
+    requests.push({ project: "reticle", priority: 1, request: reticle.value.request });
+  }
+  return requests.sort((a, b) => a.priority - b.priority);
+}
+
+// Fund one new room per heartbeat. A waiting room does not consume a slot;
+// every receiving queue recomputes its assignment and full reservation.
+async function dispatchRoom(github, now, requests) {
+  for (const { project, room, request } of requests) {
+    if (!await publishedBudgetReady(github, now, { project, room })) continue;
+    await github.rest.actions.createWorkflowDispatch({ ...repo, ref: "main", ...request });
+    return `Reserved work requested for ${room ?? project}.`;
+  }
+  return null;
+}
+
 export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false) {
+  const rooms = process.env.FACTORY_COORDINATED === "true" ? await roomRequests(github, now) : [];
+  const feedback = await dispatchRoom(github, now, rooms.filter((r) => r.priority === 0));
+  if (feedback) return feedback;
+  const other = () => dispatchRoom(github, now, rooms.filter((r) => r.priority > 0));
   const free = await automaticSlot(github, null, now);
   const reclaim = !free && autoMerge && await automaticSlot(github, null, now, true);
-  if (!free && !reclaim && !(autoMerge && parallel)) return "No missed Portfolio slot.";
+  if (!free && !reclaim && !(autoMerge && parallel)) return await other() ?? "No missed Portfolio slot.";
   const items = await portfolioQueue(github);
-  if (items.some((item) => portfolioRoute(item).state === "unknown")) return "Incomplete Portfolio queue.";
+  if (items.some((item) => portfolioRoute(item).state === "unknown")) return await other() ?? "Incomplete Portfolio queue.";
   const tickets = autoMerge && hasOrders(items);
   const runs = tickets ? await orderHistory(github, now) : [];
   const partner = tickets && parallel && await activePartner(github, runs, items, now);
-  if (!free && !reclaim && !partner) return "No missed Portfolio slot.";
+  if (!free && !reclaim && !partner) return await other() ?? "No missed Portfolio slot.";
   const pending = autoMerge && !partner && await findRepair(github, items, { now });
   const repair = pending && !pending.attempt ? pending.key : null;
   const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now) : [];
   const ticket = !repair && available.find((entry) => !partner || disjoint(entry, partner));
   if (!repair && !ticket) {
+    const assigned = await other();
+    if (assigned) return assigned;
     const blockers = discoveryBlockers(items);
     if (blockers.length) return `Discovery paused: finish or explicitly park Portfolio work ${blockers.join(", ")}.`;
     if (upkeep && autoMerge && !partner && !items.length) {
@@ -367,7 +405,7 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
     if (!free || partner) return "No eligible Portfolio ticket.";
   }
   const hold = await dispatchWork(github, now, { ticket, repair, partner });
-  if (hold) return hold;
+  if (hold) return await other() ?? hold;
   const result = ticket ? `Requested scoped Portfolio ticket #${ticket.number}.`
     : repair ? `Returned ${repair} for correction.` : "Requested one missed Portfolio investigation.";
   if (parallel && !partner && (ticket || (repair && pending.reason !== "finding")) &&
@@ -388,6 +426,7 @@ async function openDrafts(github) {
 }
 
 export async function reconcileSource(github, run, autoMerge, drafts, upkeep = false) {
+  if (forkRun(run)) return checkFork(github, run);
   if (run.display_title?.startsWith("Portfolio maintenance ")) {
     return upkeep && autoMerge ? checkMaintenance(github, run) : "Automatic maintenance disabled.";
   }
@@ -416,7 +455,7 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
   }
   if (autoMerge) {
     const delivery = await deliveryPlan(github, await portfolioQueue(github));
-    if (delivery && !["findings", "held", "review-failed"].includes(delivery.status.state)) {
+    if (delivery && (delivery.handoff?.secondary || !["findings", "held", "review-failed"].includes(delivery.status.state))) {
       if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
       const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
       return { status: delivery.status, handoff: delivery.handoff, scheduling };

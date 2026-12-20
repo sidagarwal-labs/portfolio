@@ -3,7 +3,7 @@ import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-or
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
   appReviews, automaticOrigin, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
-  publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff
+  publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -60,12 +60,22 @@ export async function externalGate(github, target) {
   if (decisions.some((review) => review.state === "CHANGES_REQUESTED")) return { state: "held" };
   const [review] = reviews;
   // The app can set both finding flags when a quota error prevents any review.
-  if (review?.status === "failed") return { state: "review-failed", receipt: review.receipt };
+  const failed = review?.status === "failed";
+  const secondary = failed && await secondaryReview(github, target, review.receipt, decisions);
+  if (failed && secondary.state === "held") return { state: "review-failed", receipt: review.receipt };
+  if (failed && secondary.state === "findings") return { state: "findings" };
   if (review?.status === "completed" && (review.has_any_findings || review.has_unresolved_findings)) {
     return { state: "findings" };
   }
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
+  if (failed) {
+    if (native.status !== "completed" || native.conclusion !== "success") return { state: "review-failed", receipt: review.receipt };
+    if (secondary.state === "request") return { state: "review-failed", receipt: review.receipt,
+      handoff: { ...target, secondary: review.receipt.id } };
+    if (secondary.state !== "clear") return { state: "held" };
+    return { state: "clear", secondary: true };
+  }
   const approval = needsApproval(native);
   const missing = !reviews.length;
   const notice = comments.some((c) => c.user?.login === bot && c.body.includes(marker(head)));
@@ -92,7 +102,11 @@ export async function externalGate(github, target) {
 export async function requestHandoff(github, order, delegated) {
   const { number, head, approval, reviewRequest, ownerRequest, notice } = order;
   const request = delegated ? ownerRequest : reviewRequest;
-  if (!request && !(approval && (delegated || notice))) return;
+  if (order.secondary && !delegated) {
+    console.warn("A secondary Copilot request needs the delegated owner or a manual owner review request.");
+    return;
+  }
+  if (!order.secondary && !request && !(approval && (delegated || notice))) return;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (pr.draft !== false || !eligibleProposal(pr, order) || pr.requested_reviewers?.length || pr.requested_teams?.length) {
     throw new Error("PR changed or was held before requesting checks.");
@@ -100,6 +114,14 @@ export async function requestHandoff(github, order, delegated) {
   if (delegated) {
     const { data: actor } = await github.rest.users.getAuthenticated();
     if (actor.login !== repo.owner || actor.type !== "User") throw new Error("Unexpected handoff identity.");
+  }
+  if (order.secondary) {
+    const gate = await externalGate(github, order);
+    if (gate.handoff?.secondary !== order.secondary) throw new Error("Secondary review eligibility changed.");
+    await github.graphql(`mutation($input:RequestReviewsInput!) {
+      requestReviews(input:$input) { pullRequest { number } }
+    }`, { input: { pullRequestId: pr.node_id, botIds: [copilot], union: true } });
+    return;
   }
   const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
   if (approval && delegated) {
@@ -177,7 +199,8 @@ async function planProposal(github, items, item) {
     if (previous.length > 1 || !await movedDuringValidation(github, last, main.commit.sha)) return status("held", { runId: last.id });
   }
   const gate = await externalGate(github, { ...target, base: main.commit.sha, originalBase });
-  if (gate.state === "review-failed") return status(gate.state, gate.receipt ? { receipt: gate.receipt } : {});
+  if (gate.state === "review-failed") return { ...status(gate.state, gate.receipt ? { receipt: gate.receipt } : {}),
+    ...(gate.handoff && { handoff: gate.handoff }) };
   if (gate.state === "findings") return status("findings", { runId: initial.id });
   if (gate.state !== "clear") {
     const evidence = { runId: gate.native ?? initial.id, ...(gate.check ? { check: gate.check } : {}) };

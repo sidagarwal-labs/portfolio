@@ -7,6 +7,7 @@ import { OrderHold } from "./factory-quality-gate.mjs";
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const reviewer = "chatgpt-codex-connector";
+export const copilot = "BOT_kgDOCnlnWA";
 const positive = (number) => Number.isSafeInteger(number) && number > 0;
 const sha = /^[a-f0-9]{40}$/;
 const factory = "portfolio-factory.lock.yml";
@@ -191,6 +192,66 @@ export async function unresolvedAppReview(github, number, head) {
     await reviewsPermitRepair(github, { ...repo, pull_number: number }, head, true);
 }
 
+// A service failure is not a verdict. Require the actual owner request,
+// immutable reviewer identity and exact revision in both GitHub APIs.
+export async function secondaryReview(github, { number, head }, receipt, decisions) {
+  const held = { state: "held" };
+  if (process.env.FACTORY_SECONDARY_REVIEW !== "copilot" || !receipt || decisions.length > 1) return held;
+  const { repository: { pullRequest: pr } } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
+    repository(owner:$owner, name:$repo) {
+      pullRequest(number:$number) {
+        headRefOid state isDraft locked reviewDecision reviewRequests(first:1) { totalCount }
+        reviewThreads(first:5) { totalCount nodes { isResolved isOutdated comments(first:1) { totalCount nodes {
+          databaseId lastEditedAt author { ... on Bot { id } } pullRequestReview { id } commit { oid }
+        } } } }
+        timelineItems(last:10,itemTypes:[REVIEW_REQUESTED_EVENT,REVIEW_REQUEST_REMOVED_EVENT]) {
+          pageInfo { hasPreviousPage }
+          nodes { __typename ... on ReviewRequestedEvent {
+            actor { login __typename } requestedReviewer { ... on Bot { id } } createdAt
+          } }
+        }
+        reviews(last:2) { totalCount nodes { id state lastEditedAt submittedAt author { ... on Bot { id } } commit { oid } } }
+      }
+    }
+  }`, { ...repo, number });
+  if (pr?.state !== "OPEN" || pr.isDraft !== false || pr.locked !== false || pr.headRefOid !== head ||
+      ![null, "APPROVED"].includes(pr.reviewDecision) || pr.reviewThreads.totalCount !== pr.reviewThreads.nodes.length ||
+      pr.reviewRequests.totalCount !== 0 || pr.timelineItems.pageInfo.hasPreviousPage !== false ||
+      pr.reviews.totalCount !== decisions.length || pr.reviews.nodes.length !== decisions.length) return held;
+  const requests = pr.timelineItems.nodes;
+  const threads = pr.reviewThreads.nodes;
+  if (!requests.length && !decisions.length && !threads.length) return { state: "request" };
+  const [request] = requests;
+  const [review] = decisions;
+  const [record] = pr.reviews.nodes;
+  if (requests.length !== 1 || request.__typename !== "ReviewRequestedEvent" || request.actor?.login !== repo.owner ||
+      request.actor.__typename !== "User" || request.requestedReviewer?.id !== copilot ||
+      !(Date.parse(request.createdAt) >= Date.parse(receipt.at)) || !review || !positive(review.id) ||
+      review.is_copilot_code_review !== true || review.user?.type !== "Bot" || review.user.node_id !== copilot ||
+      review.user.login !== "copilot-pull-request-reviewer[bot]" || review.commit_id !== head ||
+      review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
+      !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
+      record.author?.id !== copilot || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
+      record.lastEditedAt !== null || record.state !== review.state || record.submittedAt !== review.submitted_at) return held;
+  const body = review.body?.replaceAll("\r\n", "\n") ?? "";
+  if (threads.length && /^<!-- ccr-overview-v2 -->\n\n### \u{1F7E1} Changes recommended\n/u.test(body)) {
+    const ids = [];
+    for (const thread of threads) {
+      const [line] = thread.comments.nodes;
+      if (thread.isResolved !== false || thread.isOutdated !== false || thread.comments.totalCount !== 1 ||
+          !positive(line?.databaseId) || line.author?.id !== copilot || line.lastEditedAt !== null ||
+          line.pullRequestReview?.id !== record.id || line.commit?.oid !== head) return held;
+      ids.push(line.databaseId);
+    }
+    return { state: "findings", review: review.id, ids };
+  }
+  // "Needs a closer look" can also have zero issues. Unknown formats,
+  // incomplete coverage and even one resolved thread require supervision.
+  if (threads.length || !/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) ||
+      /files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) return held;
+  return { state: "clear" };
+}
+
 async function failedEvaluation(github, item, base, comments, sourceBase) {
   const number = item.number;
   const ref = { ...repo, pull_number: number };
@@ -205,14 +266,23 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
   const resumed = records.filter((run) => run.display_title === deliveryTitle(number, head) && run.head_sha === base);
   if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)))) return null;
   const check = resumed[0] ?? initial;
-  if (!firstAttempt(check, validation, base) ||
+  const reviews = appReviews(comments, head);
+  const fallback = !pr.draft && !resumed.length && check.conclusion === "success" && reviews.length === 1 &&
+    reviews[0].status === "failed" && process.env.FACTORY_SECONDARY_REVIEW === "copilot";
+  const validated = fallback ? check.head_sha : base;
+  if (!firstAttempt(check, validation, validated) ||
       !(check.conclusion === "failure" || (!pr.draft && check.conclusion === "success"))) return null;
+  if (validated !== base) {
+    const { data } = await github.rest.repos.compareCommits({ ...repo, base: validated, head: base, per_page: 1 });
+    if (data.status !== "ahead" || data.merge_base_commit?.sha !== validated) return null;
+  }
   const jobs = await runJobs(github, check.id);
-  const attest = finishedJob(jobs, "attest", base);
+  const attest = finishedJob(jobs, "attest", validated);
   if (!attest) return null;
   const red = pr.draft || (resumed.length > 0 && !!finishedJob(jobs, "test", base, "failure"));
-  const test = finishedJob(jobs, "test", base, red ? "failure" : "success");
+  const test = finishedJob(jobs, "test", validated, red ? "failure" : "success");
   if (!test) return null;
+  let secondary;
   if (red) {
     const suite = "Build and test portfolio";
     if (check.conclusion !== "failure" ||
@@ -220,20 +290,39 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
         !step(test, suite, "failure") || test.steps.some((s) => s.conclusion === "failure" && s.name !== suite) ||
         !step(attest, "Verify candidate assertion failures")) return null;
   } else {
-    const reviews = appReviews(comments, head);
-    if (!verifiedHandoff(jobs, base) || reviews.length !== 1 ||
-        reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
+    if (!verifiedHandoff(jobs, validated) || reviews.length !== 1) return null;
+    if (fallback) {
+      const decisions = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
+      secondary = await secondaryReview(github, { number, head }, reviews[0].receipt, decisions);
+      if (secondary.state !== "findings") return null;
+    } else if (reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
   }
-  if (!await reviewsPermitRepair(github, ref, head, !red)) return null;
+  if (!await reviewsPermitRepair(github, ref, head, !red && !secondary)) return null;
   const { data: commit } = await github.rest.git.getCommit({ ...repo, commit_sha: head });
   if (commit.sha !== head || commit.parents.length !== 1 || commit.parents[0].sha !== originalBase) return null;
-  return { reason: red ? "ci" : "review", evaluation: check.id, revision: head, branch: pr.head.ref, originalBase };
+  return { reason: red ? "ci" : "review", evaluation: check.id, revision: head, branch: pr.head.ref, originalBase,
+    ...(secondary && { secondary }) };
 }
 
 async function unfinished(github, run, issue) {
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
   if (data.total_count !== data.artifacts.length) throw new Error("Incomplete return artifact evidence.");
   const pending = data.artifacts.filter((entry) => entry.name.startsWith("factory-pending-"));
+  const offers = data.artifacts.filter((entry) => entry.name.startsWith("factory-continuation-"));
+  if (offers.length) {
+    const revision = /^factory-continuation-([0-9a-f]{64})$/.exec(offers[0].name)?.[1];
+    if (process.env.FACTORY_CONTINUATIONS !== "true" || issue || !revision || offers.length !== 1 ||
+        offers[0].expired !== false || run.display_title !== normalTitle || run.conclusion !== "failure" ||
+        data.artifacts.some((entry) => /^factory-(pending|approved|return|unreviewed)-/.test(entry.name)) ||
+        data.artifacts.filter((entry) => entry.name === "agent" && entry.expired === false).length !== 1) return null;
+    const jobs = await runJobs(github, run.id);
+    const agent = finishedJob(jobs, "agent", run.head_sha);
+    const end = finishedJob(jobs, "conclusion", run.head_sha, "failure");
+    if (!["queue", "detection", "safe_outputs"].every((name) => finishedJob(jobs, name, run.head_sha)) ||
+        !step(end, "Record incomplete") || !step(agent, "Preserve unreviewed candidate") ||
+        !step(agent, "Confirm deliberate continuation") || !step(agent, "Execute GitHub Copilot CLI")) return null;
+    return { reason: "continue", revision, evaluation: run.id };
+  }
   if (!issue && pending.length === 1 && !pending[0].expired) {
     const revision = pending[0].name.slice("factory-pending-".length);
     if (!/^[a-f0-9]{64}$/.test(revision)) return null;
@@ -304,7 +393,9 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
       ? (await history(github, validation, since)).filter(controllerCheck) : [];
     const ids = checks.filter((check) => check.conclusion === "failure")
       .map((check) => Number(/^Validate checkpoint ([1-9]\d*) at [a-f0-9]{64}$/.exec(check.display_title)?.[1])).filter(positive);
-    const prior = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId)
+    const continuation = /^continue-0-([1-9]\d*)-/.exec(key ?? "");
+    const prior = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId &&
+      (!continuation || r.id === Number(continuation[1])))
       .sort((a, b) => b.id - a.id)[0];
     if (prior) ids.push(prior.id);
     for (const id of new Set(ids)) {
@@ -433,7 +524,11 @@ function reviewerFinding(comment, head) {
 
 export async function reviewFeedback(github, repair) {
   const comments = await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: repair.number, per_page: 100 });
-  const findings = comments.filter((comment) => reviewerFinding(comment, repair.revision));
+  const findings = repair.secondary ? comments.filter((line) => line.user?.node_id === copilot && line.user.type === "Bot" &&
+    line.pull_request_review_id === repair.secondary.review && repair.secondary.ids.includes(line.id) &&
+    line.commit_id === repair.revision && !line.in_reply_to_id && line.created_at === line.updated_at && line.body?.trim())
+    : comments.filter((comment) => reviewerFinding(comment, repair.revision));
+  if (repair.secondary && findings.length !== repair.secondary.ids.length) throw new Error("Secondary review feedback changed.");
   if (!findings.length) throw new Error("No exact-head findings available to give the repair team.");
   return findings.slice(0, 5).map(({ path, line, body }) => ({ path, line, finding: body.slice(0, 1200) }));
 }

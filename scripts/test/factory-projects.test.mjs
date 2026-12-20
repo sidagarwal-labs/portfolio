@@ -3,9 +3,12 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildSnapshot, readPolicy, repository } from "../factory-dashboard.mjs";
+import { buildSnapshot, publishedBudgetReady, readPolicy, repository } from "../factory-dashboard.mjs";
 import { contributionProgress } from "../factory-contributions.mjs";
-import { admissionMetadata, contributionWatches, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
+import { approved } from "../factory-assignment.mjs";
+import { admitPortfolio, requestMissedSlot } from "../factory-cycle.mjs";
+import { checkFork, describeForkTeams, forkPlans, verifyForkSource } from "../factory-forks.mjs";
+import { admissionMetadata, contributionWatches, fundRoom, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -202,7 +205,7 @@ function followUp() {
     rest: { actions: { listWorkflowRunsForRepo: async () => ({ data: checks }) } }
   };
   const read = (rows = []) => contributionProgress(github, watches, rows, now);
-  return { read, reads, watches, pull, data, checks, run };
+  return { github, read, reads, watches, pull, data, checks, run };
 }
 
 test("a green license check does not hide an approval wait; unrelated issues and assignment spend stay separate", async () => {
@@ -304,6 +307,160 @@ test("incomplete or wrong-origin metadata cannot show an upstream submission as 
   assert.equal((await read())[0].activity, null);
 });
 
+function forkFixture(t) {
+  for (const key of ["FACTORY_COORDINATED", "FACTORY_SPEC_KIT", "FACTORY_SENTENCE_TRANSFORMERS"]) {
+    const prior = process.env[key];
+    process.env[key] = "true";
+    t.after(() => {
+      if (prior === undefined) delete process.env[key];
+      else process.env[key] = prior;
+    });
+  }
+  const owner = "sidagarwal-labs";
+  const bot = "github-actions[bot]";
+  const base = "c".repeat(40);
+  const { github, pull, data } = followUp();
+  const issued = new Date(now - 3600000).toISOString();
+  const issue = { ...data.repository.issues.nodes[0], comments: 0, state: "open", assignees: [], updated_at: issued,
+    body: "A CLI flag gives the wrong output.", html_url: "https://github.com/github/spec-kit/issues/42",
+    labels: [{ name: "bug" }, { name: "help wanted" }] };
+  const controllers = catalog.contributionWatches.map((watch) => ({ number: watch.ticket, state: "open", locked: false,
+    user: { login: owner }, author_association: "OWNER", labels: [{ name: "software-factory" }, { name: `factory-project:${watch.id}` }] }));
+  const actor = { login: "maintainer", type: "User" };
+  const review = { id: 23, user: actor, author_association: "MEMBER", commit_id: pull.headRefOid,
+    body: "Please cover the other encoding.", state: "CHANGES_REQUESTED", submitted_at: issued };
+  const events = [], runs = [], validations = [], calls = [];
+  const matches = { incomplete_results: false, total_count: 0 };
+  const status = { version: 1, repository, generatedAt: new Date(now).toISOString(),
+    policy: { recurring: true, dailyLimit: 10000, jobLimit: 1000, detectionLimit: 100 },
+    budget: { complete: true, state: "below-limit", knownCredits: 2500, forkCredits: { 232: 0, 233: 0 } },
+    projects: catalog.projects.map((p) => ({ id: p.id, runs: [] })) };
+  const spec = { ...data, open: { issueCount: 0, nodes: [] }, repository: { nameWithOwner: "github/spec-kit", issues: {
+    nodes: [{ ...data.repository.issues.nodes[0], labels: { pageInfo: { hasNextPage: false }, nodes: issue.labels }, comments: { totalCount: 0 } }]
+  } } };
+  pull.repository.nameWithOwner = "huggingface/sentence-transformers";
+  pull.headRepository.nameWithOwner = "sidagarwal-labs/sentence-transformers";
+  pull.reviewDecision = "CHANGES_REQUESTED";
+  const hf = { ...data, repository: { nameWithOwner: pull.repository.nameWithOwner, issues: { nodes: [] } } };
+  github.graphql = (_, variables) => variables.owner === "github" ? spec : hf;
+  const pin = (repo) => approved[repo === "spec-kit" ? 232 : 233].pin;
+  github.rest.repos = {
+    get: ({ owner: org, repo }) => ({ data: { full_name: `${org}/${repo}`, private: false, archived: false, disabled: false,
+      default_branch: "main", fork: org === owner, parent: org === owner ? { full_name: repo === "spec-kit" ? "github/spec-kit" : pull.repository.nameWithOwner } : undefined } }),
+    getBranch: ({ repo }) => ({ data: { commit: { sha: repo === "portfolio" ? base : pin(repo) } } }),
+    getContent: () => ({ data: { content: Buffer.from(JSON.stringify(status)).toString("base64") } })
+  };
+  github.rest.issues = { listForRepo() {}, get: ({ issue_number }) => ({
+    data: issue_number === issue.number ? issue : controllers.find((i) => i.number === issue_number) }),
+    listEventsForTimeline: () => ({ data: events, headers: {} }) };
+  github.rest.search = { issuesAndPullRequests: () => ({ data: matches }) };
+  github.rest.pulls = { listReviews() {}, listReviewComments() {}, get: () => ({ data: {
+    number: pull.number, title: "Own change", user: { login: owner }, locked: false, draft: false, state: "open", labels: [],
+    base: { repo: { full_name: pull.repository.nameWithOwner }, ref: "main" },
+    head: { repo: { full_name: pull.headRepository.nameWithOwner }, sha: pull.headRefOid }
+  } }) };
+  github.paginate = (fn) => fn === github.rest.pulls.listReviews ? [review] : [];
+  Object.assign(github.rest.actions, {
+    listWorkflowRunsForRepo: () => ({ data: { total_count: 0, workflow_runs: [] } }),
+    listWorkflowRuns: ({ workflow_id }) => {
+      const batch = workflow_id === "portfolio-factory.lock.yml" ? runs : validations;
+      return { data: { total_count: batch.length, workflow_runs: batch } };
+    },
+    createWorkflowDispatch: (value) => calls.push(value)
+  });
+  const ctx = { runId: 100, sha: base, actor: bot, ref: "refs/heads/main", eventName: "workflow_dispatch",
+    payload: { repository: { full_name: repository } } };
+  const add = ({ brief, key }) => {
+    const run = { id: ctx.runId, repository: ctx.payload.repository, head_repository: ctx.payload.repository, head_sha: base,
+      run_attempt: 1, path: ".github/workflows/portfolio-factory.lock.yml", head_branch: "main", event: "workflow_dispatch",
+      actor: { login: bot }, status: "in_progress", created_at: issued, display_title: `Factory fork ${brief.ticket} ${key}` };
+    runs.push(run);
+    return { run, inputs: { mode: "fork", publish: false, issue: String(brief.ticket), assignment: key } };
+  };
+  return { github, ctx, controllers, runs, review, events, matches, issue, status, calls, validations, add };
+}
+
+test("coordinator prefers human maintainer feedback, still funds another invited room, and the receiving job rejects changed evidence", async (t) => {
+  const f = forkFixture(t);
+  const plans = await forkPlans(f.github, now);
+  assert.deepEqual(plans.map(({ brief }) => [brief.ticket, brief.kind]), [[233, "feedback"], [232, "issue"]]);
+  await requestMissedSlot(f.github, now, true, true);
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].inputs.assignment, plans[0].key);
+  assert.equal(f.calls[0].inputs.publish, "false");
+  const { run, inputs } = f.add(plans[0]);
+  const admit = (args = inputs) => admitPortfolio(f.github, f.ctx, args, now);
+  assert.deepEqual((await admit()).assignment, plans[0].brief);
+  await assert.rejects(admit({ ...inputs, publish: true }), /Bot-only/);
+  await assert.rejects(admitPortfolio(f.github, { ...f.ctx, actor: "sidagarwal-labs" }, inputs, now), /Bot-only/);
+  f.review.body = "Edited request";
+  await assert.rejects(admit(), /changed/);
+  f.review.user.type = "Bot";
+  await assert.rejects(admit(), /changed/);
+  f.review.user.type = "User";
+  run.status = "completed";
+  run.created_at = new Date(now - 12 * 86400000).toISOString();
+  assert.deepEqual((await forkPlans(f.github, now)).map((p) => p.brief.ticket), [232], "a spent PR head cannot replay");
+  await requestMissedSlot(f.github, now, true, true);
+  assert.equal(f.calls[1].inputs.assignment, plans[1].key);
+});
+
+test("a watch, comment, competing PR, held grant or incomplete timeline cannot purchase a fork issue", async (t) => {
+  const f = forkFixture(t);
+  f.review.state = "COMMENTED";
+  const plan = () => forkPlans(f.github, now);
+  const [candidate] = await plan();
+  assert.equal(candidate.brief.id, "spec-kit");
+  for (const [item, key, value] of [[f.issue, "comments", 1], [f.issue, "locked", true], [f.issue, "assignees", [{}]],
+    [f.issue, "labels", [{ name: "bug" }]], [f.matches, "total_count", 1], [f.matches, "incomplete_results", true],
+    [f.controllers[0], "locked", true], [process.env, "FACTORY_SPEC_KIT", "false"], [process.env, "FACTORY_COORDINATED", "false"]]) {
+    const old = item[key];
+    item[key] = value;
+    assert.deepEqual(await plan(), []);
+    item[key] = old;
+  }
+  f.events.push({ event: "cross-referenced", source: { issue: { pull_request: {} } } });
+  assert.deepEqual(await plan(), []);
+  f.events.pop();
+  const { run } = f.add(candidate);
+  run.status = "completed";
+  run.display_title = run.display_title.replace("issue-42-", "issue-52-");
+  assert.deepEqual(await plan(), [], "one new issue per room per day");
+});
+
+test("a single reviewed fork proposal gets one isolated check; stale or missing evidence never reports sign-off", async (t) => {
+  const f = forkFixture(t);
+  const [, candidate] = await forkPlans(f.github, now);
+  const { run } = f.add(candidate);
+  Object.assign(run, { status: "completed", conclusion: "success" });
+  const digest = "e".repeat(64);
+  const artifact = { name: `factory-fork-232-${digest}`, expired: false };
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion", "verify (baseline)", "verify (candidate)"]
+    .map((name) => ({ name, run_attempt: 1, head_sha: run.head_sha, status: "completed", conclusion: "success",
+      steps: ["Retain reviewed fork proposal", "Check every new test file for genuine red or clean green",
+        "Validate the candidate on Linux CPU"].map((name) => ({ name, conclusion: "success" })) }));
+  Object.assign(f.github.rest.actions, { getWorkflowRun: () => ({ data: run }),
+    listJobsForWorkflowRun: () => ({ data: { total_count: jobs.length, jobs } }),
+    listWorkflowRunArtifacts: () => ({ data: { total_count: 1, artifacts: [artifact] } }) });
+  await checkFork(f.github, run);
+  const [request] = f.calls;
+  assert.equal(request.workflow_id, "factory-fork-checks.yml");
+  f.validations.push({ ...run, id: 101, path: ".github/workflows/factory-fork-checks.yml", display_title: `Check fork 100 at ${digest}` });
+  await checkFork(f.github, run);
+  assert.equal(f.calls.length, 1);
+  const check = () => verifyForkSource(f.github, { ...f.ctx, runId: 101, payload: { ...f.ctx.payload, inputs: request.inputs } });
+  assert.equal((await check()).task.pin, approved[232].pin);
+  artifact.expired = true;
+  await assert.rejects(check(), /ambiguous/);
+  const snapshot = { ...f.status, contributionWatches: catalog.contributionWatches, contributionProgress: [{ id: "spec-kit" }] };
+  const room = { policy: f.status.policy, runs: [{ id: run.id, createdAt: run.created_at, conclusion: "success", assignment: 232, fork: { staged: true } }] };
+  await describeForkTeams(f.github, snapshot, room);
+  assert.equal(snapshot.contributionProgress[0].team.check.state, "sign-off");
+  jobs.at(-1).conclusion = "skipped";
+  await describeForkTeams(f.github, snapshot, room);
+  assert.equal(snapshot.contributionProgress[0].team.check.state, "inspect");
+});
+
 test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {
   const item = {
     number: 23, state: "open", pull_request: false,
@@ -339,6 +496,58 @@ test("each staged fork reserves its own complete allowance and cannot request th
   assert.throws(() => teamAllocation(status, "mcp-typescript-sdk", false, 0), /Invalid/);
   status.projects[1].policy = { ...policy, paused: true };
   assert.throws(() => teamAllocation(status, "mcp-typescript-sdk"), /Invalid/);
+});
+
+test("a fourth disjoint room must cover all live reservations at dispatch and inside the queue", async () => {
+  const head = "d".repeat(40);
+  const names = ["Portfolio order 1-writing-" + "a".repeat(64),
+    `Portfolio order 2-factory-${"b".repeat(64)} peer 1`, `Factory fork 232 issue-77-${head}-${"a".repeat(64)}`];
+  const rows = names.map((display_title, index) => ({ id: index + 1, head_sha: head, head_branch: "main",
+    path: ".github/workflows/portfolio-factory.lock.yml", display_title, event: "workflow_dispatch",
+    actor: "github-actions[bot]", run_attempt: 1, status: "in_progress", conclusion: null,
+    created_at: new Date(now - 240000).toISOString(), updated_at: new Date(now - 60000).toISOString() }));
+  const jobs = new Map(rows.map(({ id }) => {
+    const common = { run_id: id, run_attempt: 1, head_sha: head };
+    const room = ["portfolio", "peer", "232"][id - 1];
+    return [id, [{ ...common, name: "queue", status: "completed", conclusion: "success", steps: [
+      { name: "Enforce shared paid admission", conclusion: "success" }, { name: `Confirm funded room ${room}`, conclusion: "success" },
+      { name: "Confirm paired reservation", conclusion: id === 1 ? "success" : "skipped" }
+    ] }, { ...common, name: "agent", status: "in_progress" }]];
+  }));
+  const collect = (known, total_count = rows.length) => {
+    const team = buildSnapshot({ metadata: { total_count, workflow_runs: rows }, jobsByRun: jobs,
+      policy: { ...policy, recurring: true, jobLimit: 1000, detectionLimit: 100 }, now, items: [], report: { runs: [] } });
+    team.policy.parallel = true;
+    return sharedSnapshot({ catalog, now, snapshots: [team, projectSnapshot("reticle", 100, known), projectSnapshot("mcp-typescript-sdk", 101, 0)] });
+  };
+  let status = collect(5320);
+  const github = { rest: { repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify(status)).toString("base64") } }) } } };
+  const can = () => publishedBudgetReady(github, now, { project: "portfolio", room: "233" });
+  const fund = (room = "233", parallel = true) => fundRoom(status, "portfolio", { room, parallel });
+  assert.equal(status.budget.complete, false);
+  assert.equal(status.projects[0].runs[2].assignment, 232);
+  assert.equal(await can(), true);
+  assert.equal(fund().reserved, 1170);
+  assert.throws(() => fund("232"), /room allowance|denied/);
+  assert.throws(() => fund("portfolio"), /denied/);
+  assert.throws(() => fund("233", false), /denied/);
+  status = collect(5320.01);
+  assert.equal(await can(), false);
+  assert.throws(() => fund(), /Insufficient/);
+  rows.splice(1, 1);
+  status = collect(5321);
+  assert.equal(await can(), false, "a promised peer that has not started is still funded");
+  status = collect(0, 10);
+  assert.throws(() => fund(), /denied/);
+  jobs.get(3)[0].steps[1].conclusion = "skipped";
+  status = collect(0);
+  assert.equal(await can(), false);
+  assert.throws(() => fund(), /denied/);
+  jobs.get(3)[0].steps[1].conclusion = "success";
+  status = collect(0);
+  status.budget.forkCredits[233] = 1170.01;
+  assert.throws(() => fund(), /room allowance/);
+  assert.equal(await can(), false);
 });
 
 test("only the funded, still-running first ticket can be covered by a paired reservation", () => {

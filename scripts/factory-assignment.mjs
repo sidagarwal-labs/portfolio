@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { inspectFactoryPatch, inspectRetrievalPatch, requireAutomaticScope } from "./factory-quality-gate.mjs";
+import { inspectFactoryPatch, inspectForkPatch, inspectRetrievalPatch, requireAutomaticScope } from "./factory-quality-gate.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
 import { rejectedRun, rejection, verifyTestRevision } from "./factory-retrieval-return.mjs";
 
@@ -71,7 +71,7 @@ export function verifiedControlFeedback(pr) {
   return note.body;
 }
 
-async function verifyPublicMain(github, owner, repo, pin, parent) {
+export async function verifyPublicMain(github, owner, repo, pin, parent) {
   const { data: project } = await github.rest.repos.get({ owner, repo });
   const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
   if (project.full_name !== `${owner}/${repo}` || project.private !== false || project.archived !== false ||
@@ -137,6 +137,13 @@ export function checkoutRetrieval() {
   checkout("sidagarwal-labs/sentence-transformers", approved[233].pin);
 }
 
+export function checkoutFork({ ticket, pin, id }) {
+  if (![232, 233].includes(ticket) || approved[ticket].id !== id || !/^[a-f0-9]{40}$/.test(pin)) {
+    throw new Error("Invalid scoped fork checkout.");
+  }
+  checkout(`${controller.owner}/${id}`, pin);
+}
+
 function checkout(repository, pin) {
   git(".", "init", "--quiet", target);
   git(target, "fetch", "--no-tags", "--depth=1", `https://github.com/${repository}.git`, pin);
@@ -162,6 +169,22 @@ function prepare({ number, pin }) {
   if (id === "spec-kit") checkout("github/spec-kit", pin);
   else checkoutRetrieval();
   appendFileSync(".git/info/exclude", "\n/factory-target/\n");
+}
+
+async function retainFork({ ticket, pin, id }, root, work, base, output) {
+  if (![232, 233].includes(ticket) || approved[ticket].id !== id || !/^[a-f0-9]{40}$/.test(pin) ||
+      git(".", "rev-parse", "HEAD") !== base || git(".", "status", "--porcelain") ||
+      git(target, "rev-parse", "HEAD") !== pin || git(target, "ls-files", "--others", "--exclude-standard") ||
+      git(target, "diff", "--name-only") || await terminalOutcome(root) !== "noop") throw new Error("Invalid staged fork result.");
+  if (git(target, "write-tree") === git(target, "rev-parse", "HEAD^{tree}")) return null;
+  const file = path.join(work, "review.patch");
+  const patch = readFileSync(file);
+  const digest = sha(patch);
+  const checked = inspectForkPatch({ repository: target, base: pin, file, digest }, id);
+  if (git(target, "write-tree") !== checked.tree) throw new Error("Staged fork differs from the reviewed patch.");
+  await verifySpecialists(await session(root), digest);
+  writeFileSync(path.join(output, "candidate.patch"), patch, { flag: "wx" });
+  return `factory-fork-${ticket}-${digest}`;
 }
 
 export async function retainAssignment({ number, pin, correction }, root, work, base, output) {
@@ -204,6 +227,13 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const env = process.env;
   const brief = JSON.parse(env.ASSIGNMENT);
   if (process.argv[2] === "prepare") prepare(brief);
+  else if (process.argv[2] === "fork") {
+    checkoutFork(brief);
+    appendFileSync(".git/info/exclude", "\n/factory-target/\n");
+  } else if (process.argv[2] === "retain-fork") {
+    const artifact = await retainFork(brief, "/tmp/gh-aw", env.FACTORY_WORK_ROOT, env.FACTORY_START_SHA, env.RUNNER_TEMP);
+    if (artifact) appendFileSync(env.GITHUB_OUTPUT, `artifact=${artifact}\n`);
+  }
   else if (process.argv[2] === "retain") {
     const artifact = await retainAssignment(brief, "/tmp/gh-aw", env.FACTORY_WORK_ROOT, env.FACTORY_START_SHA, env.RUNNER_TEMP);
     if (artifact) appendFileSync(env.GITHUB_OUTPUT, `artifact=${artifact}\n`);

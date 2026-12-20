@@ -275,9 +275,7 @@ async function lastPreparation(root) {
   return digest;
 }
 
-// Evidence for a supervisor only. No completed or interrupted reviewer may
-// be reclassified as missing, and this is never a pending CI or repair input.
-export async function checkpointUnreviewed({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+async function preparedWithoutReview(root) {
   if (!["report_incomplete", "unfinished"].includes(await terminalOutcome(root))) return null;
   const writers = new Set();
   for await (const result of specialistResults(await session(root))) {
@@ -285,14 +283,38 @@ export async function checkpointUnreviewed({ root, workRoot, base, source, desti
     if (result.role === "factory-builder" || result.role === "factory-test-author") writers.add(result.role);
   }
   if (writers.size !== 2) return null;
-  const digest = await lastPreparation(root);
+  return lastPreparation(root);
+}
+
+async function continuationNote(root, digest) {
+  let note;
+  for await (const { type, data, agentId } of await session(root)) {
+    if (agentId || type !== "tool.execution_start" || data.toolName !== "safeoutputs-report_incomplete") continue;
+    const matches = Object.values(data.arguments ?? {}).filter((value) => typeof value === "string")
+      .flatMap((value) => value.split(/\r?\n/)).filter((line) => line.startsWith("Factory continuation:"));
+    const prefix = `Factory continuation: ${digest} `;
+    if (note || matches.length !== 1 || !matches[0].startsWith(prefix)) return null;
+    note = matches[0].slice(prefix.length).trim();
+    if (!note || note.length > 500) return null;
+  }
+  return note;
+}
+
+// A crash or ordinary incomplete result stays for inspection only. A deliberate
+// handoff has its own artifact namespace; neither receipt constitutes approval.
+export async function checkpointUnreviewed({ root, workRoot, base, source, destination, order = "", repair = "", bounds, checkout = process.cwd() }) {
+  const digest = await preparedWithoutReview(root);
   if (!digest) return null;
   const file = path.join(workRoot, `review-${digest}.patch`);
   const patch = inspectReturnPatch({ repository: checkout, base, file, digest });
   verifyContract(patch.changedFiles, bounds);
+  const continuation = !order && !repair && process.env.FACTORY_CONTINUATIONS === "true" &&
+    await terminalOutcome(root) === "report_incomplete" && await continuationNote(root, digest);
+  if (continuation) await verifyVisitorJourney(await session(root));
   await saveCheckpoint(destination, file, { version: 1, source, base, digest, order, repair, verdict: "UNREVIEWED",
+    ...(continuation && { continuation: true }),
     tree: patch.tree, frozen: frozenFiles(checkout, patch), pending: false });
-  return `factory-unreviewed-${digest}`;
+  return `factory-${continuation ? "continuation" : "unreviewed"}-${digest}`;
 }
 
 async function checkpointFiles(root, { source, base, digest }, checkout) {
@@ -318,6 +340,18 @@ export async function inspectHandoff(root, { source, base, digest }, checkout = 
   if (receipt.verdict !== "UNREVIEWED" || receipt.pending !== false) throw new Error("Not an unreviewed handoff.");
   return { verdict: "UNREVIEWED", source, base, digest, tree: patch.tree, files: patch.changedFiles,
     regressions: patch.regressionFiles, frozen: receipt.frozen };
+}
+
+export async function verifyContinuation(root, target, checkout = process.cwd()) {
+  const { receipt, patch } = await checkpointFiles(root, target, checkout);
+  const logs = path.join(root, "agent");
+  if (receipt.verdict !== "UNREVIEWED" || receipt.pending !== false || receipt.continuation !== true ||
+      receipt.order !== "" || receipt.repair !== "" || await terminalOutcome(logs) !== "report_incomplete" ||
+      await preparedWithoutReview(logs) !== target.digest) throw new Error("Not an eligible discovery continuation.");
+  await verifyVisitorJourney(await session(logs));
+  const next = await continuationNote(logs, target.digest);
+  if (!next) throw new Error("Missing checkpoint next step.");
+  return { patch, next };
 }
 
 export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {
@@ -535,6 +569,19 @@ export async function prepareReturn(repair, workRoot, { brief = false, findings 
     if (brief || base !== originalBase) {
       await writeFile(file, git("diff", "--binary", "--full-index", "--no-renames", originalBase, revision, "--"), { flag: "wx" });
       if (base !== originalBase) patch = inspectReturnPatch({ repository: checkout, base, file, digest: patch.patchDigest });
+    }
+  } else if (reason === "continue") {
+    // Never overlay the original session on the new team's attestation logs.
+    const original = await mkdtemp(path.join(os.tmpdir(), "portfolio-continuation-"));
+    try {
+      download(source, `factory-continuation-${revision}`, original);
+      download(source, "agent", path.join(original, "agent"));
+      const evidence = await verifyContinuation(original, { source, base, digest: revision }, checkout);
+      patch = evidence.patch;
+      findings = evidence.next;
+      if (brief) await writeFile(file, await readFile(path.join(original, "candidate.patch")), { flag: "wx" });
+    } finally {
+      await rm(original, { recursive: true, force: true });
     }
   } else {
     download(source, reason === "checkpoint" ? `factory-pending-${revision}` : `factory-return-${reason}-${revision}`, workRoot);

@@ -93,7 +93,7 @@ async function pullChecks(github, owner, repo, pr, rollup) {
   return { checks: rollup === "SUCCESS" && runs.some((r) => r.conclusion === "success") ? "passed" : "unreported" };
 }
 
-async function progress(github, { id, repository }) {
+export async function readContribution(github, { id, repository }) {
   const [owner, repo] = repository.split("/");
   const filter = `repo:${repository} is:pr author:${contributor}`;
   const data = await github.graphql(query, { owner, repo,
@@ -126,7 +126,7 @@ async function progress(github, { id, repository }) {
 
 export async function contributionProgress(github, watches, runs, now = Date.now()) {
   const active = watches.filter((watch) => !["paused", "unverified"].includes(watch.state));
-  const results = await Promise.allSettled(active.map((watch) => progress(github, watch)));
+  const results = await Promise.allSettled(active.map((watch) => readContribution(github, watch)));
   return active.map(({ id, ticket }, index) => {
     const jobs = runs.filter((run) => run.assignment === ticket && Date.parse(run.createdAt) >= now - 7 * 86400000);
     const credits = jobs.every((run) => run.status === "completed" && run.attempt === 1 && Number.isFinite(run.credits))

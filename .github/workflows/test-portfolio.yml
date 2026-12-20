@@ -36,6 +36,9 @@ permissions:
   contents: read
   pull-requests: read
 
+env:
+  FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
+
 jobs:
   test:
     # Playwright 1.59 can't install Chromium on ubuntu-latest's Ubuntu 26.04 (#82).
@@ -66,6 +69,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           GH_TOKEN: ${{ github.token }}
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         with:
           script: |
             const { loadCheckpoint } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-checkpoint.mjs`);
@@ -79,6 +83,7 @@ jobs:
           PR: ${{ inputs.factory_pr }}
           HEAD_SHA: ${{ inputs.factory_head }}
           GH_TOKEN: ${{ github.token }}
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         with:
           script: |
             if (context.ref !== 'refs/heads/main' || !/^[1-9]\d*$/.test(process.env.PR)) throw new Error('Invalid factory draft request.');
@@ -246,6 +251,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TESTED_TREE: ${{ needs.test.outputs.tested_tree }}
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         with:
           script: |
             const { loadCheckpoint } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-checkpoint.mjs`);
@@ -255,6 +261,8 @@ jobs:
       - name: Verify originating workflow before reading its evidence
         id: origin
         if: inputs.factory_run != ''
+        env:
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
@@ -338,6 +346,8 @@ jobs:
           persist-credentials: false
       - name: Promote the verified draft for heartbeat review
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         with:
           script: |
             const { deliveryTarget, promotePortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
@@ -372,6 +382,7 @@ jobs:
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PROOF: ${{ needs.attest.outputs.proof }}
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         with:
           script: |
             const { deliveryTarget, deliverPortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);

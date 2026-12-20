@@ -1,0 +1,121 @@
+name: Check staged fork proposal
+run-name: Check fork ${{ inputs.source }} at ${{ inputs.digest }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: Controller-dispatched fork run
+        type: string
+        required: true
+      digest:
+        description: Independently reviewed patch SHA-256
+        type: string
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+  issues: read
+  pull-requests: read
+
+concurrency:
+  group: staged-fork-check-${{ inputs.source }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.actor == 'github-actions[bot]' && github.run_attempt == 1 && vars.SOFTWARE_FACTORY_ENABLED == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        phase: [baseline, candidate]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      TRANSFORMERS_IS_CI: "1"
+      HF_HUB_DISABLE_PROGRESS_BARS: "1"
+      UV_TORCH_BACKEND: cpu
+      UV_NO_CACHE: "1"
+      SPECKIT_TEST_REQUIRE_PWSH: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Recheck the fork, original review, detector and exact input
+        id: verify
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          GH_TOKEN: ${{ github.token }}
+          FACTORY_COORDINATED: ${{ vars.SOFTWARE_FACTORY_COORDINATED }}
+          FACTORY_SPEC_KIT: ${{ vars.SOFTWARE_FACTORY_SPEC_KIT }}
+          FACTORY_SENTENCE_TRANSFORMERS: ${{ vars.SOFTWARE_FACTORY_SENTENCE_TRANSFORMERS }}
+          PHASE: ${{ matrix.phase }}
+        with:
+          script: |
+            const { prepareFork } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-assignment-check.mjs`);
+            const { project, tests, python } = await prepareFork(github, context, process.env.PHASE);
+            core.setOutput('project', project);
+            core.setOutput('tests', tests.join(' '));
+            core.setOutput('python', python.join(' '));
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10
+        with:
+          enable-cache: false
+      - name: Install dependencies without agent or write credentials
+        working-directory: factory-target
+        env:
+          PROJECT: ${{ steps.verify.outputs.project }}
+        run: |
+          if [ "$PROJECT" = spec-kit ]; then
+            uv sync --extra test
+            echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+          elif [ "$PROJECT" = sentence-transformers ]; then
+            echo pyctcdecode > "$RUNNER_TEMP/excludes.txt"
+            uv pip install '.[train,merge]' --group test --excludes "$RUNNER_TEMP/excludes.txt" --system
+            uv pip install model2vec ruff==0.15.6 --system
+          else
+            exit 1
+          fi
+      - name: Check every new test file for genuine red or clean green
+        working-directory: factory-target
+        env:
+          REGRESSIONS: ${{ steps.verify.outputs.tests }}
+          PHASE: ${{ matrix.phase }}
+        run: |
+          python - <<'PY'
+          import os, pathlib, subprocess, sys, tempfile, xml.etree.ElementTree as ET
+          for spec in os.environ["REGRESSIONS"].split():
+              with tempfile.TemporaryDirectory() as root:
+                  result = pathlib.Path(root, "report.xml")
+                  status = subprocess.run([sys.executable, "-m", "pytest", "-q", spec, f"--junitxml={result}"]).returncode
+                  cases = ET.parse(result).findall(".//testcase")
+                  failures = [f for case in cases for f in case.findall("failure")]
+                  if not cases or any(case.find("skipped") is not None or case.find("error") is not None for case in cases):
+                      raise SystemExit(f"{spec}: incomplete or invalid test execution")
+                  if os.environ["PHASE"] == "baseline":
+                      if status != 1 or not failures or any(not f.get("message", "").startswith(("assert ", "AssertionError")) for f in failures):
+                          raise SystemExit(f"{spec}: missing reproducible assertion")
+                  elif status or failures:
+                      raise SystemExit(f"{spec}: candidate failed")
+          PY
+      - name: Validate the candidate on Linux CPU
+        if: matrix.phase == 'candidate'
+        working-directory: factory-target
+        env:
+          PROJECT: ${{ steps.verify.outputs.project }}
+          PYTHON_FILES: ${{ steps.verify.outputs.python }}
+        run: |
+          if [ "$PROJECT" = spec-kit ]; then
+            python -m pytest -n 2
+          else
+            read -ra files <<< "$PYTHON_FILES"
+            ruff check --no-fix "${files[@]}"
+            ruff format --check "${files[@]}"
+            python -m pytest --durations 20 --tb=short -q tests/
+          fi

@@ -7,8 +7,8 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
-import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyContinuation, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { inspectFactoryPatch, inspectForkPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 
 function fixture(t, project) {
@@ -40,6 +40,12 @@ function fixture(t, project) {
       mkdirSync(path.join(repository, folder), { recursive: true });
       writeFileSync(path.join(repository, folder, "existing.py"), "# upstream\n");
     }
+  }
+  if (project === "spec-kit" || project === "sentence-transformers") {
+    const folder = project === "spec-kit" ? "src/specify_cli" : "sentence_transformers";
+    mkdirSync(path.join(repository, folder), { recursive: true });
+    writeFileSync(path.join(repository, folder, "example.py"), "value = 1\n");
+    writeFileSync(path.join(repository, "tests", "test_existing.py"), "def test_control(): assert True\n");
   }
   git("add", ".");
   git("commit", "-qm", "Seed fixture\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
@@ -104,6 +110,31 @@ test("retrieval writers own only the separate new example and its independent te
   f.write(f.repository, testFile, "replaced\n");
   assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
 });
+
+for (const [project, folder] of [["spec-kit", "src/specify_cli"], ["sentence-transformers", "sentence_transformers"]]) {
+  test(`${project} keeps a compact existing-source patch and new tests isolated from Portfolio`, (t) => {
+    const f = fixture(t, project);
+    const source = `${folder}/example.py`, spec = "tests/test_behavior.py";
+    for (const wrong of [spec, "src/one.ts", ".github/workflows/check.yml", `${folder}/new.py`]) {
+      assert.throws(() => f.prepare("wrong", "builder", [wrong]), /Outside/);
+    }
+    assert.throws(() => f.prepare("old", "test-author", ["tests/test_existing.py"]), /frozen/);
+    const writer = f.prepare("writer", "builder", [source]);
+    const tests = f.prepare("tests", "test-author", [spec]);
+    f.write(writer.directory, source, "value = 2\n");
+    assert.equal(readFileSync(path.join(tests.directory, source), "utf8"), "value = 1\n");
+    f.write(tests.directory, spec, "def test_behavior(): assert value == 2\n");
+    f.integrate("tests");
+    f.integrate("writer");
+    const result = createReviewPatch(f.repository, f.workRoot);
+    const input = { repository: f.repository, base: f.git("rev-parse", "HEAD").trim(), file: result.patchPath, digest: result.patchDigest };
+    assert.deepEqual(inspectForkPatch(input, project).regressionFiles, [spec]);
+    assert.throws(() => inspectForkPatch(input, project === "spec-kit" ? "sentence-transformers" : "spec-kit"), /scope/);
+    assert.throws(() => inspectReturnPatch(input), /cannot modify/);
+    f.write(f.repository, spec, "# overwritten\n");
+    assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
+  });
+}
 
 test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {
   const f = fixture(t);
@@ -505,6 +536,46 @@ test("interrupted work before review is recoverable only as an unreviewed, scope
   await assert.rejects(inspect(), /frozen tests changed/);
   f.write(f.workRoot, `review-${digest}.patch`, "substitution");
   await assert.rejects(save(), /digest mismatch/);
+});
+
+test("only a deliberate first discovery handoff carries exact frozen tests and a next step, never approval", async (t) => {
+  const { f, base, spec, review, digest } = preparedCandidate(t);
+  const previous = process.env.FACTORY_CONTINUATIONS;
+  process.env.FACTORY_CONTINUATIONS = "true";
+  t.after(() => {
+    if (previous === undefined) delete process.env.FACTORY_CONTINUATIONS;
+    else process.env.FACTORY_CONTINUATIONS = previous;
+  });
+  const evidence = "sandbox/agent/logs/copilot-session-state/run/events.jsonl";
+  const target = { source: 555, base, digest };
+  const next = "Reproduce a second keyboard activation after restoring the window.";
+  const rows = [];
+  for (const role of ["explorer", "test-author", "builder"]) {
+    const data = { agentName: `factory-${role}`, toolCallId: role };
+    rows.push({ type: "subagent.started", data, agentId: role });
+    if (role === "explorer") rows.push({ type: "assistant.message", agentId: role,
+      data: { content: "Find: phone\nContribution: unclear\nDestination: link" } });
+    rows.push({ type: "subagent.completed", data, agentId: role });
+  }
+  rows.push({ type: "tool.execution_start", data: { toolName: "bash", toolCallId: "prep", arguments: { command: "npm run factory:workspace -- review" } } },
+    { type: "tool.execution_complete", data: { toolCallId: "prep", success: true, result: { content: JSON.stringify(review) } } },
+    { type: "tool.execution_start", data: { toolName: "safeoutputs-report_incomplete", toolCallId: "stop",
+      arguments: { reason: `Factory continuation: ${digest} ${next}` } } },
+    { type: "tool.execution_complete", data: { toolCallId: "stop", success: true } }, { type: "session.shutdown" });
+  const logs = rows.map((row) => JSON.stringify(row)).join("\n");
+  f.write(f.workRoot, evidence, logs);
+  const destination = path.join(f.workRoot, "deliberate");
+  const options = { ...target, root: f.workRoot, workRoot: f.workRoot, destination, checkout: f.repository };
+  assert.equal(await checkpointUnreviewed(options), `factory-continuation-${digest}`);
+  f.write(destination, `agent/${evidence}`, logs);
+  const result = await verifyContinuation(destination, target, f.repository);
+  assert.equal(result.next, next);
+  assert.deepEqual(result.patch.regressionFiles, [spec]);
+  await assert.rejects(verifyCheckpoint(destination, target, f.repository), /verdict/);
+  f.write(destination, `agent/${evidence}`, logs.replace("Factory continuation:", "Other:"));
+  await assert.rejects(verifyContinuation(destination, target, f.repository), /next step/);
+  assert.equal(await checkpointUnreviewed({ ...options, repair: "previous", destination: path.join(f.workRoot, "return") }),
+    `factory-unreviewed-${digest}`);
 });
 
 test("an approval followed by report_incomplete is independently recoverable without a terminal publish call", async (t) => {

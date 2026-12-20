@@ -25,6 +25,7 @@ const scoutLabels = {
 };
 
 const repairReasons = {
+  continue: "A discovery team handed off a verified checkpoint for one more work session",
   finding: "A discovery run found work but did not finish a patch",
   ci: "CI found a failing assertion",
   checkpoint: "Independent CI found a failing assertion in the saved candidate",
@@ -347,12 +348,14 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
 }) {
   const state = unverified ? "unverified" : watch.state;
   const activity = progress?.activity;
+  const team = progress?.team;
   const step = progress && contributionStep(progress);
   const [label, next] = step ? [step.label, step.reason] : watchStates[state];
   const spec = watch.id === "spec-kit";
   const active = !unverified && run && run.status !== "completed";
   const typing = active && run.status === "in_progress" && run.jobs.some((job) => job.name === "agent" && job.status === "in_progress");
-  const caption = active ? spec ? "Review the proposal without implementation." : "Prepare and review an isolated retrieval example." : next;
+  const caption = active ? run.fork ? `Stage a reviewed change for ${run.fork.kind === "feedback" ? "PR" : "issue"} #${run.fork.number}.`
+    : spec ? "Review the proposal without implementation." : "Prepare and review an isolated retrieval example." : next;
   const url = `https://github.com/${watch.repository}`;
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
   return (
@@ -362,7 +365,7 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
       state={<span className="factory-workshop__state">{typing ? "Agent active" : active ? "Workflow" : label}</span>}
       scene={<FactoryRoom night={spec} />} caption={caption}
       plates={<>
-        <span><Radar size={14} aria-hidden="true" />{active && !spec ? "Staged" : "Read-only"}</span>
+        <span><Radar size={14} aria-hidden="true" />{team?.enabled ? "Fork team" : active && !spec ? "Staged" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
       </>}>
       {activity && <>
@@ -393,17 +396,23 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
         Check document IDs in {pull(4407)} and duplicate ranks in {pull(4518)}.
       </p>}
       <div className="factory-decision">
-        {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Owner assignment {run.id}</a>
+        {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>{run.fork ? "Fork assignment" : "Owner assignment"} {run.id}</a>
           {!unverified && <> · {run.conclusion ?? run.status.replace(/_/g, " ")}. Not an upstream submission.</>}</p>}
         <p><strong>{label}.</strong> {next}</p>
         {progress && <p>Last 7 days: {progress.assignments} staged {progress.assignments === 1 ? "run" : "runs"} · {progress.credits == null
           ? "cost unknown" : `${progress.credits.toLocaleString()} estimated credits`}, counted in Portfolio.
-          {" "}Watching costs no AI credits. A separate grant uses Portfolio's {policy.jobLimit} agent + {policy.detectionLimit} detection limits
-          {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}. No dedicated paid team.</p>}
+          {" "}Watching costs no AI credits. Each staged grant uses {policy.jobLimit} agent + {policy.detectionLimit} detection limits
+          {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}.</p>}
+        {team && <p>Fork team: {team.enabled ? "enabled" : "off"} · {team.used == null ? "Unknown usage" : team.used.toLocaleString()}
+          {" / "}{team.limit.toLocaleString()} credits over 24 hours, within the shared limit.</p>}
+        {team?.check && <p><a href={`${factoryRepository}/actions/runs/${team.check.source}`}>Staged proposal</a> ·
+          {" "}<a href={`${factoryRepository}/actions/runs/${team.check.run}`}>Independent fork checks</a></p>}
         <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
           {" · "}<a href={url}>Upstream</a>{" · "}<a href={`${url}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
       </div>
-      <p className="factory-muted">This watch only reads public metadata. It never starts an agent, claims work or posts upstream.</p>
+      <p className="factory-muted">{team?.enabled
+        ? "Only an eligible invited bug or verified maintainer revision can start isolated work. No automatic submission, reply or merge."
+        : "This watch only reads public metadata. It never starts an agent, claims work or posts upstream."}</p>
     </RoomShell>
   );
 }
