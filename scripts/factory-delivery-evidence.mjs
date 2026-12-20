@@ -306,7 +306,7 @@ async function checkpointFiles(root, { source, base, digest }, checkout) {
       receipt.tree !== patch.tree || JSON.stringify(receipt.frozen) !== JSON.stringify(frozenFiles(checkout, patch))) {
     throw new Error("Checkpoint identity, verdict or frozen tests changed.");
   }
-  return { receipt, patch };
+  return { receipt, patch, file };
 }
 
 // Local inspection verifies bytes only. It has no approval or dispatch path.
@@ -321,7 +321,7 @@ export async function inspectHandoff(root, { source, base, digest }, checkout = 
 }
 
 export async function verifyCheckpoint(root, { source, base, digest, order = "", repair = "", bounds, current = base }, checkout = process.cwd()) {
-  const { receipt, patch } = await checkpointFiles(root, { source, base, digest }, checkout);
+  const { receipt, patch, file } = await checkpointFiles(root, { source, base, digest }, checkout);
   if (receipt.verdict !== "APPROVE" || receipt.pending !== true || receipt.order !== order || receipt.repair !== repair) {
     throw new Error("Checkpoint identity, verdict or frozen tests changed.");
   }

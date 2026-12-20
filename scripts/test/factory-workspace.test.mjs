@@ -532,6 +532,12 @@ test("an approval followed by report_incomplete is independently recoverable wit
   const patch = await check();
   assert.deepEqual(patch.regressionFiles, [spec]);
   assert.equal(patch.tree, f.git("write-tree").trim());
+  f.write(f.repository, "src/two.ts", "export const two = 22;\n");
+  f.git("commit", "-qm", "Advance main independently\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>", "--", "src/two.ts");
+  const moved = await check({ current: f.git("rev-parse", "HEAD").trim() });
+  assert.notEqual(moved.tree, patch.tree);
+  assert.equal(moved.tree, f.git("write-tree").trim(), "keep both the reviewed changes and new main files");
+  assert.equal(moved.patchDigest, digest);
   await assert.rejects(check({ source: 556 }), /identity/);
   await assert.rejects(check({ bounds: { scope: "robotics" } }), /contract/);
   f.write(destination, `agent/${evidence}`, logs.replace("APPROVE", "REVISE"));
