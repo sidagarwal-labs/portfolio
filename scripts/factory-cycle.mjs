@@ -422,7 +422,7 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
   }
   if (autoMerge) {
     const delivery = await deliveryPlan(github, await portfolioQueue(github));
-    if (delivery && !["findings", "held"].includes(delivery.status.state)) {
+    if (delivery && !["findings", "held", "review-failed"].includes(delivery.status.state)) {
       if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
       const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
       return { status: delivery.status, handoff: delivery.handoff, scheduling };

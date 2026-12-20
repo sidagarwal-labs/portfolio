@@ -75,7 +75,7 @@ jobs:
               const repair = await repairStatus(github, items);
               if (repair) portfolio.repair = repair;
               const delivery = await deliveryPlan(github, items);
-              if (delivery && (!repair || !['findings', 'held'].includes(delivery.status.state))) portfolio.delivery = delivery.status;
+              if (delivery && (!repair || !['findings', 'held', 'review-failed'].includes(delivery.status.state))) portfolio.delivery = delivery.status;
             }
             portfolio.learning = {
               goal, focus, intent, outcomes: outcomes.map(({ number, outcome, replacement }) =>

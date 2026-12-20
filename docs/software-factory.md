@@ -557,6 +557,14 @@ bot request, a maintainer can post exactly `@codex review`. An unedited
 request from the owner is not a hold or a review result. No rerun or
 manual merge is needed when these signals arrive.
 
+**Review unavailable** means the app reported a failed review on this
+commit, not that the patch needs changes. For example, a quota error can
+set both finding flags without producing a verdict. Inspect the PR before
+requesting another review. A failure neither commissions a repair nor
+authorizes delivery. A completed, clean review on the same head can still
+resume the normal checks. A separate GitHub Copilot recommendation can
+inform a supervised review but does not substitute for the automatic gate.
+
 For unattended handoff, the owner may configure a separate repository
 Actions secret `FACTORY_HANDOFF_TOKEN`: a fine-grained owner token for
 **this repository only**, with Actions and Pull requests read/write and

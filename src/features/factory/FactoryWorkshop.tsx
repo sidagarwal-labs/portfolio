@@ -91,6 +91,7 @@ const deliveryLabels: Record<DeliveryStatus["state"], [string, string]> = {
   approval: ["CI approval", "GitHub has not started the PR checks."],
   "review-needed": ["Review needed", "No independent GitHub review yet."],
   review: ["In review", "Waiting for a completed review of this commit."],
+  "review-failed": ["Review unavailable", "No verdict was returned. Check the review app's message on the PR before retrying."],
   checks: ["Checking", "Waiting for GitHub checks and the latest merge."],
   ready: ["Ready to test", "The next cycle will validate the current merge."],
   validating: ["Rechecking", "Testing the reviewed patch against current main."],
