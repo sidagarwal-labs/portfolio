@@ -42,20 +42,32 @@ export async function prepareFork(github, context, phase) {
     if (await terminalOutcome(agent) !== "noop") throw new Error("Fork proposal has no staged result.");
     await verifySpecialists(await session(agent), digest);
     checkoutFork(task);
-    const target = "factory-target";
-    const patch = inspectForkPatch({ repository: target, base: task.pin, file: path.join(dir, artifact, "candidate.patch"), digest }, task.id);
-    const paths = phase === "candidate" ? patch.changedFiles : patch.regressionFiles;
-    git(target, "restore", `--source=${patch.tree}`, "--staged", "--worktree", "--", ...paths);
-    if (git(target, "diff", "--name-only") || git(target, "ls-files", "--others", "--exclude-standard") ||
-        (phase === "candidate" ? git(target, "write-tree") !== patch.tree :
-          git(target, "diff", "--cached", "--name-only", task.pin) !== paths.join("\n"))) {
-      throw new Error("Unexpected fork integration.");
-    }
-    console.log(`Verified ${phase} inputs for ${task.id} at ${task.pin}, proposal ${digest}, tree ${patch.tree}.`);
-    return { project: task.id, tests: patch.regressionFiles, python: patch.changedFiles.filter((file) => file.endsWith(".py")) };
+    return materializeFork({
+      repository: "factory-target", base: task.pin, file: path.join(dir, artifact, "candidate.patch"), digest
+    }, task.id, phase);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+}
+
+export function materializeFork(input, project, phase) {
+  const { repository: target, base, digest } = input;
+  // A post-restore check alone misses dirty files overwritten by the patch.
+  if (git(target, "rev-parse", "HEAD") !== base || git(target, "status", "--porcelain", "--untracked-files=all", "--ignored")) {
+    throw new Error("Require a clean fork checkout at the exact reviewed revision.");
+  }
+  const patch = inspectForkPatch(input, project);
+  const paths = phase === "candidate" ? patch.changedFiles : phase === "baseline" ? patch.regressionFiles : null;
+  if (!paths) throw new Error("Invalid fork check phase.");
+  git(target, "restore", `--source=${patch.tree}`, "--staged", "--worktree", "--", ...paths);
+  const tree = git(target, "write-tree");
+  if (git(target, "diff", "--name-only") || git(target, "ls-files", "--others", "--exclude-standard") ||
+      (phase === "candidate" ? tree !== patch.tree :
+        git(target, "diff", "--cached", "--name-only", base) !== paths.join("\n"))) {
+    throw new Error("Unexpected fork integration.");
+  }
+  console.log(`Verified ${phase} inputs for ${project} at ${base}, proposal ${digest}, tree ${tree}.`);
+  return { project, tests: patch.regressionFiles, python: patch.changedFiles.filter((file) => file.endsWith(".py")) };
 }
 
 async function evidence(github, context, ticket, source, extra) {

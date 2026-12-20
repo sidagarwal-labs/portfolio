@@ -10,6 +10,7 @@ import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWork
 import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyContinuation, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
 import { inspectFactoryPatch, inspectForkPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
+import { materializeFork } from "../factory-assignment-check.mjs";
 
 function fixture(t, project) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -135,6 +136,63 @@ for (const [project, folder] of [["spec-kit", "src/specify_cli"], ["sentence-tra
     assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
   });
 }
+
+function forkCheckouts(t) {
+  const f = fixture(t, "spec-kit");
+  const source = "src/specify_cli/example.py";
+  const tests = ["tests/cli/test_value.py", "tests/test_behavior.py"];
+  const base = f.git("rev-parse", "HEAD").trim();
+  for (const spec of tests) f.write(f.repository, spec, "from specify_cli.example import value\ndef test_value(): assert value == 2\n");
+  f.git("add", ...tests);
+  const baseline = f.git("write-tree");
+  f.write(f.repository, source, "value = 2\n");
+  f.git("add", source);
+  const candidate = f.git("write-tree");
+  const patch = f.git("diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--");
+  const file = path.join(f.workRoot, "candidate.patch");
+  writeFileSync(file, patch);
+  const digest = createHash("sha256").update(patch).digest("hex");
+  const checkout = (name) => {
+    const repository = path.join(f.workRoot, name);
+    f.git("worktree", "add", "-q", "--detach", repository, base);
+    const git = (...args) => f.git("-C", repository, ...args);
+    const prepare = (phase, changes) => materializeFork({ repository, base, file, digest, ...changes }, "spec-kit", phase);
+    return { repository, git, prepare };
+  };
+  return { f, source, tests, baseline, candidate, checkout };
+}
+
+test("fork checks restore just the reviewed tests on unfixed source and the exact candidate on a separate checkout", (t) => {
+  const { source, tests, baseline, candidate, checkout } = forkCheckouts(t);
+  const before = checkout("baseline"), after = checkout("candidate");
+  const expected = { project: "spec-kit", tests, python: [source, ...tests] };
+  assert.deepEqual(before.prepare("baseline"), expected);
+  assert.deepEqual(after.prepare("candidate"), expected);
+  assert.equal(before.git("write-tree"), baseline);
+  assert.equal(after.git("write-tree"), candidate);
+  assert.equal(before.git("diff", "--name-only"), "");
+  assert.equal(after.git("diff", "--name-only"), "");
+  assert.equal(readFileSync(path.join(before.repository, source), "utf8"), "value = 1\n");
+  assert.equal(readFileSync(path.join(after.repository, source), "utf8"), "value = 2\n");
+});
+
+test("fork checks reject a mismatched review or checkout before overwriting local files", (t) => {
+  const { f, source, tests, checkout } = forkCheckouts(t);
+  const target = checkout("validation");
+  assert.throws(() => target.prepare("candidate", { digest: "0".repeat(64) }), /digest mismatch/);
+  assert.equal(target.git("status", "--porcelain"), "");
+  f.write(target.repository, source, "unrelated change\n");
+  assert.throws(() => target.prepare("candidate"), /clean fork/);
+  assert.equal(readFileSync(path.join(target.repository, source), "utf8"), "unrelated change\n");
+  const before = checkout("baseline");
+  f.write(before.repository, tests[0], "different test\n");
+  assert.throws(() => before.prepare("baseline"), /clean fork/);
+  before.git("add", tests[0]);
+  assert.throws(() => before.prepare("baseline"), /clean fork/);
+  const moved = checkout("moved");
+  moved.git("commit", "--allow-empty", "-qm", "Move checkout\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  assert.throws(() => moved.prepare("candidate"), /clean fork/);
+});
 
 test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {
   const f = fixture(t);
