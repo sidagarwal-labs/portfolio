@@ -459,6 +459,13 @@ test("a single reviewed fork proposal gets one isolated check; stale or missing 
   jobs.at(-1).conclusion = "skipped";
   await describeForkTeams(f.github, snapshot, room);
   assert.equal(snapshot.contributionProgress[0].team.check.state, "inspect");
+  snapshot.contributionProgress.push({ id: "sentence-transformers" });
+  const ledger = structuredClone(snapshot.budget);
+  f.github.rest.actions.listJobsForWorkflowRun = () => { throw Object.assign(new Error("service unavailable"), { status: 503 }); };
+  await describeForkTeams(f.github, snapshot, room);
+  assert.equal(snapshot.contributionProgress[0].team.check, undefined, "withdraw stale evaluation evidence");
+  assert.equal(snapshot.contributionProgress[1].team.enabled, true);
+  assert.deepEqual(snapshot.budget, ledger);
 });
 
 test("OSS pilot needs a project-scoped open issue with explicit human approval", () => {

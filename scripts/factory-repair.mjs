@@ -304,7 +304,7 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
     ...(secondary && { secondary }) };
 }
 
-async function unfinished(github, run, issue) {
+async function unfinished(github, run, issue, continuationOnly = false) {
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
   if (data.total_count !== data.artifacts.length) throw new Error("Incomplete return artifact evidence.");
   const pending = data.artifacts.filter((entry) => entry.name.startsWith("factory-pending-"));
@@ -323,6 +323,7 @@ async function unfinished(github, run, issue) {
         !step(agent, "Confirm deliberate continuation") || !step(agent, "Execute GitHub Copilot CLI")) return null;
     return { reason: "continue", revision, evaluation: run.id };
   }
+  if (continuationOnly) return null;
   if (!issue && pending.length === 1 && !pending[0].expired) {
     const revision = pending[0].name.slice("factory-pending-".length);
     if (!/^[a-f0-9]{64}$/.test(revision)) return null;
@@ -393,16 +394,21 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
       ? (await history(github, validation, since)).filter(controllerCheck) : [];
     const ids = checks.filter((check) => check.conclusion === "failure")
       .map((check) => Number(/^Validate checkpoint ([1-9]\d*) at [a-f0-9]{64}$/.exec(check.display_title)?.[1])).filter(positive);
-    const continuation = /^continue-0-([1-9]\d*)-/.exec(key ?? "");
-    const prior = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId &&
-      (!continuation || r.id === Number(continuation[1])))
-      .sort((a, b) => b.id - a.id)[0];
+    const [prior, ...older] = runs.filter((r) => r.display_title === normalTitle && r.conclusion === "failure" && r.id !== currentId)
+      .sort((a, b) => b.id - a.id);
     if (prior) ids.push(prior.id);
+    const ordinary = new Set(ids);
+    // Look past newer failures only for deliberate handoffs. A generic old
+    // rejected candidate must not become eligible through the wider lookup.
+    if (older.length && process.env.FACTORY_CONTINUATIONS === "true") {
+      base ??= (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
+      for (const run of older) if (firstAttempt(run, factory, base)) ids.push(run.id);
+    }
     for (const id of new Set(ids)) {
       const run = runs.find((entry) => entry.id === id);
       if (!run || items.some((entry) => entry.user?.login === bot && publishedBy(entry) === id)) continue;
       try {
-        const result = await repairFor(github, null, items, runs, base, currentId, now, key, run);
+        const result = await repairFor(github, null, items, runs, base, currentId, now, key, run, !ordinary.has(id));
         if (!result || (key && result.key !== key)) continue;
         if (!result.attempt || key) return result;
         spent ??= result;
@@ -414,7 +420,7 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
   return spent;
 }
 
-async function repairFor(github, item, items, runs, base, currentId, now, selectedKey, unpublished) {
+async function repairFor(github, item, items, runs, base, currentId, now, selectedKey, unpublished, continuationOnly = false) {
   if (item && (!allowedLabels(item) || item.locked || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
   const source = item && publishedBy(item);
@@ -439,7 +445,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     }) : [];
     if (comments.some(humanHold)) return null;
     const failure = item?.pull_request ? await failedEvaluation(github, item, base, comments, origin.head_sha)
-      : await unfinished(github, origin, item);
+      : await unfinished(github, origin, item, continuationOnly && origin === run);
     if (!failure || revisions.has(failure.revision)) return last;
     if (!item?.pull_request && failure.reason !== "finding" && origin.head_sha !== base) {
       // A numbered retained patch must still reproduce byte-for-byte on the

@@ -469,7 +469,11 @@ test("one same-base deliberate checkpoint can continue; expired, crashed and alr
   }));
   github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: rows.length, workflow_runs: rows } });
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
-  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 2, artifacts: [offer, { name: "agent", expired: false }] } });
+  const newer = { ...run, id: 38 };
+  const other = { name: `factory-return-revise-${"c".repeat(64)}`, expired: false };
+  github.rest.actions.listWorkflowRunArtifacts = ({ run_id }) => run_id === newer.id
+    ? { data: { total_count: 0, artifacts: [] } }
+    : { data: { total_count: 2, artifacts: [offer, { name: "agent", expired: false }] } };
   const read = () => findRepair(github, [], { base, now });
   delete process.env.FACTORY_CONTINUATIONS;
   assert.equal(await read(), null);
@@ -483,8 +487,15 @@ test("one same-base deliberate checkpoint can continue; expired, crashed and alr
   jobs[1].steps[0].conclusion = "skipped";
   assert.equal(await read(), null);
   jobs[1].steps[0].conclusion = "success";
-  rows.push({ ...run, id: 38, status: "in_progress", conclusion: null, display_title: `Portfolio repair ${key}` });
-  assert.equal((await read()).attempt, 38);
+  rows.push(newer);
+  assert.equal((await read())?.key, key, "a more recent failed investigation cannot hide a deliberate handoff");
+  const original = offer.name;
+  offer.name = other.name;
+  jobs[1].steps.push({ name: "Preserve rejected candidate", conclusion: "success" });
+  assert.equal(await read(), null, "this lookup cannot revive old reviewer returns");
+  offer.name = original;
+  rows.push({ ...run, id: 39, status: "in_progress", conclusion: null, display_title: `Portfolio repair ${key}` });
+  assert.equal((await read()).attempt, 39);
 });
 
 test("an interrupted exact reviewer return reserves the next slot and can reclaim only a demonstrably unpaid cron", async () => {

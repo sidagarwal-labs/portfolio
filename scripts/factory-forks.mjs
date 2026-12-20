@@ -200,8 +200,12 @@ export async function describeForkTeams(github, snapshot, portfolio) {
     const staged = portfolio.runs.find((r) => r.assignment === watch.ticket && r.fork?.staged &&
       r.conclusion === "success" && Date.parse(r.createdAt) > Date.parse(snapshot.generatedAt) - 7 * day);
     if (staged) {
-      const check = await checkedProposal(github, staged);
-      if (check) row.team.check = check;
+      try {
+        const check = await checkedProposal(github, staged);
+        if (check) row.team.check = check;
+      } catch (error) {
+        console.warn(`Cannot verify ${row.id} fork check for run ${staged.id} (${error.status ?? "incomplete evidence"}).`);
+      }
     }
   }
 }
