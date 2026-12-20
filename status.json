@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T06:52:20.283Z",
+  "generatedAt": "2026-12-20T06:55:19.077Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -39,36 +39,25 @@
     ]
   },
   "budget": {
-    "knownCredits": 2652.31368,
+    "knownCredits": 3583.42314,
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 240,
+      "title": "[factory] Show project descriptions on the Lab OS phone home",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 50591702617,
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-20T06:33:17Z",
-      "updatedAt": "2026-12-20T06:33:19Z",
-      "status": "pending",
-      "conclusion": null,
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
-    },
-    {
-      "id": 50589964621,
-      "attempt": 1,
-      "event": "workflow_dispatch",
-      "createdAt": "2026-12-20T06:13:49Z",
-      "updatedAt": "2026-12-20T06:15:37Z",
+      "updatedAt": "2026-12-20T06:53:43Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -78,6 +67,85 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 156112281271,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156112389462,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156112453693,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156112454094,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156112454904,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156112455301,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
+    {
+      "id": 50589964621,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-20T06:13:49Z",
+      "updatedAt": "2026-12-20T06:53:40Z",
+      "status": "completed",
+      "conclusion": "success",
+      "branch": "main",
+      "agentCredits": 857.602,
+      "detectionCredits": 73.50746,
+      "knownCredits": 931.10946,
+      "credits": 931.10946,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 157,
+          "credits": 774.4507800000001
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 73.50746
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 37,
+          "credits": 83.15122
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156101544026,
@@ -103,11 +171,23 @@
         {
           "id": 156111648647,
           "name": "detection",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Download container images"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156112026326,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156112133427,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -5999,36 +6079,25 @@
         "autoMerge": true
       },
       "budget": {
-        "knownCredits": 2652.31368,
+        "knownCredits": 3583.42314,
         "complete": false,
         "state": "unknown",
         "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 240,
+          "title": "[factory] Show project descriptions on the Lab OS phone home",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 50591702617,
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-20T06:33:17Z",
-          "updatedAt": "2026-12-20T06:33:19Z",
-          "status": "pending",
-          "conclusion": null,
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
-        },
-        {
-          "id": 50589964621,
-          "attempt": 1,
-          "event": "workflow_dispatch",
-          "createdAt": "2026-12-20T06:13:49Z",
-          "updatedAt": "2026-12-20T06:15:37Z",
+          "updatedAt": "2026-12-20T06:53:43Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -6038,6 +6107,85 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 156112281271,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156112389462,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156112453693,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156112454094,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156112454904,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156112455301,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
+        {
+          "id": 50589964621,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-20T06:13:49Z",
+          "updatedAt": "2026-12-20T06:53:40Z",
+          "status": "completed",
+          "conclusion": "success",
+          "branch": "main",
+          "agentCredits": 857.602,
+          "detectionCredits": 73.50746,
+          "knownCredits": 931.10946,
+          "credits": 931.10946,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 157,
+              "credits": 774.4507800000001
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 73.50746
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 37,
+              "credits": 83.15122
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156101544026,
@@ -6063,11 +6211,23 @@
             {
               "id": 156111648647,
               "name": "detection",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Download container images"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156112026326,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156112133427,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -11964,7 +12124,12 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 240,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 238,
@@ -12076,7 +12241,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T06:52:36.996Z",
+        "checkedAt": "2026-12-20T06:55:36.520Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
