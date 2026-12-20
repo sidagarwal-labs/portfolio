@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T01:05:31.675Z",
+  "generatedAt": "2026-12-20T01:07:49.281Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -52,6 +52,66 @@
     }
   ],
   "runs": [
+    {
+      "id": 50562916970,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-20T01:05:21Z",
+      "updatedAt": "2026-12-20T01:06:13Z",
+      "status": "completed",
+      "conclusion": "success",
+      "branch": "main",
+      "agentCredits": 0,
+      "detectionCredits": 0,
+      "knownCredits": 0,
+      "credits": 0,
+      "models": [],
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 156017308816,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156017467176,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156017557070,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156017558141,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156017558221,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156017558711,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 50556287235,
       "attempt": 1,
@@ -5936,6 +5996,66 @@
         }
       ],
       "runs": [
+        {
+          "id": 50562916970,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-20T01:05:21Z",
+          "updatedAt": "2026-12-20T01:06:13Z",
+          "status": "completed",
+          "conclusion": "success",
+          "branch": "main",
+          "agentCredits": 0,
+          "detectionCredits": 0,
+          "knownCredits": 0,
+          "credits": 0,
+          "models": [],
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 156017308816,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156017467176,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156017557070,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156017558141,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156017558221,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156017558711,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
         {
           "id": 50556287235,
           "attempt": 1,
@@ -11934,7 +12054,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T01:05:52.117Z",
+        "checkedAt": "2026-12-20T01:08:09.559Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
