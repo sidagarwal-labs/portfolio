@@ -174,7 +174,7 @@ export async function reconcilePilot(github, context, now = Date.now()) {
         throw new Error("Lead changed or is already covered. Await the next scan.");
       }
       const pending = { ...previous, state: "validating", checkedAt: new Date(Math.floor(now / 1000) * 1000).toISOString(), approval: comment.id };
-      if (!await publishedBudgetReady(github, now)) {
+      if (!await publishedBudgetReady(github, now, { project: "mcp-typescript-sdk" })) {
         await save({ ...pending, state: "blocked" });
         throw new Error("Pilot dispatch blocked: active work, stale evidence, or incomplete budget coverage.");
       }

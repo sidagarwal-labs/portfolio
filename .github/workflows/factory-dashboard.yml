@@ -38,6 +38,8 @@ jobs:
       FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
       FACTORY_AUTO_MERGE: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && 'true' || 'false' }}
       UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' && 'true' || 'false' }}
+      ADVISORY: ${{ vars.SOFTWARE_FACTORY_MEMORY == 'advisory' && 'true' || 'false' }}
+      PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' && 'true' || 'false' }}
     steps:
       # Never execute a workflow_run's head revision or any downloaded agent code.
       - uses: actions/checkout@v4
@@ -69,6 +71,8 @@ jobs:
             const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
             const items = await portfolioQueue(github);
             portfolio.policy.autoMerge = process.env.FACTORY_AUTO_MERGE === 'true';
+            portfolio.policy.parallel = portfolio.policy.autoMerge && process.env.PARALLEL === 'true';
+            portfolio.memory.advisory = portfolio.policy.autoMerge && process.env.UPKEEP === 'true' && process.env.ADVISORY === 'true';
             if (portfolio.policy.autoMerge) {
               const { repairStatus } = await import(`${root}/scripts/factory-repair.mjs`);
               const { deliveryPlan } = await import(`${root}/scripts/factory-handoff.mjs`);
@@ -97,9 +101,16 @@ jobs:
             } catch (error) {
               if (error.status !== 404) throw error;
             }
-            const previous = existing && JSON.parse(Buffer.from(existing.content, 'base64')).maintenance;
+            const previous = existing && JSON.parse(Buffer.from(existing.content, 'base64'));
+            const prior = previous?.projects?.find(project => project.id === 'portfolio')?.delivery;
+            const receipt = portfolio.delivery?.receipt;
+            if (portfolio.delivery?.state === 'review-failed' && receipt &&
+                (prior?.receipt?.id !== receipt.id || prior.receipt.at !== receipt.at)) {
+              const url = `https://github.com/${snapshot.repository}/pull/${portfolio.delivery.number}#issuecomment-${receipt.id}`;
+              core.warning(`External review failed without a verdict. Supervisor review required: ${url}`);
+            }
             const { maintenanceReport } = await import(`${root}/scripts/factory-maintenance.mjs`);
-            snapshot.maintenance = await maintenanceReport(github, snapshot, previous,
+            snapshot.maintenance = await maintenanceReport(github, snapshot, previous?.maintenance,
               process.env.UPKEEP === 'true' && portfolio.policy.autoMerge, context.runId);
             if (snapshot.maintenance.rooms.some(room => room.probe === context.runId)) core.setOutput('probe', 'true');
             portfolio.runs = portfolio.runs.slice(0, 100);

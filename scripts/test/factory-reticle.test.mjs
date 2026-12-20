@@ -37,7 +37,7 @@ function fixture() {
   const ledger = {
     repository: controller.full_name, version: 1, generatedAt: stamp, policy: { recurring: true, dailyLimit: 10000 },
     budget: { complete: true, state: "below-limit", knownCredits: 220 },
-    projects: catalog.projects.map(({ id }) => ({ id, runs: [] }))
+    projects: catalog.projects.map(({ id }) => ({ id, runs: [], policy: { recurring: true, dailyLimit: 10000, jobLimit: 500, detectionLimit: 30 } }))
   };
   const events = [], comments = [], requests = [], runs = [], recent = [];
   const duplicates = { incomplete_results: false, total_count: 0 };
@@ -284,6 +284,10 @@ test("an assignment survives a budget hold without expiring, but later reassignm
   const later = now + 4 * 3_600_000;
   f.ledger.generatedAt = new Date(later).toISOString();
   f.ledger.budget.complete = true;
+  f.ledger.budget.knownCredits = 9400.01;
+  await reconcileReticle(f.github, context, later);
+  assert.equal(f.requests.length, 0, "a below-limit ledger is not enough to fund the team");
+  f.ledger.budget.knownCredits = 9400;
   await reconcileReticle(f.github, context, later);
   assert.equal(f.requests.length, 1);
   f.record(33, title, workflow).conclusion = "failure";

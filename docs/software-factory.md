@@ -4,6 +4,9 @@ This is a small **GitHub Copilot CLI** factory hosted in GitHub Actions, not a
 Claude Code integration. You do not need an Anthropic account or a separate model
 API subscription. The website itself is unchanged by installing the factory.
 
+For the first 2.0 rollout, see the [operating limits and changes](factory-limits.md),
+[discovery memory](#discovery-memory) and [supervisor handoff](#inspecting-an-unreviewed-handoff).
+
 ## The loop
 
 ```text
@@ -116,8 +119,55 @@ or reviewers for independent perspectives, parallelize separable source work,
 or keep tightly coupled edits with one builder. More agents are not a goal:
 context duplication and integration also cost time and credits.
 
-The persistent memory is reviewed code, regression tests, and GitHub issues/PRs,
-not an unreviewed private agent diary.
+Reviewed code, regression tests and GitHub issues/PRs remain the source of truth.
+
+### Discovery memory
+
+Inspired by [Agensh's worker lifecycle and peer suggestions](https://agens-harness.github.io/project/v1-5/),
+the factory keeps GitHub Actions, Copilot CLI, isolated writers and the current
+delivery gates. A finished worker hands off its evidence, uncertainty and next
+check. An out-of-scope suggestion goes through the coordinator to the owner,
+who adopts it or explains why not. It never transfers ownership. A test author
+gets only requirements, reproduction and unfixed source, not a builder's
+solution or another explorer's interpretation.
+
+**Observation only is the default.** For automatic discovery the host keeps
+the mandatory three-part visitor check. From that same completed explorer it
+can also record up to three `Probe: surface/action/condition result` lines
+and a distinct `next` suggestion using the [controlled vocabulary](../.github/agents/factory-explorer.agent.md).
+For example, `note/load/blocked gap` and `note/save/offline next` distinguish
+an observed problem from a question nobody has tried. Only the normalized
+tags and the trusted brief's intent and focus enter a `Discovery record:`
+step name and summary. Missing or malformed tags produce a warning and
+brief-only coverage, not a failed product check. The host and reader both
+validate the vocabulary. No extra service, raw transcript, prompt, artifact
+download or model invocation is needed.
+
+The [replay](../scripts/factory-memory.mjs) reads existing job metadata before
+the display cap. Eligible runs are successful first-attempt automatic main
+discoveries with a successful CLI job. Older runs without a record are not
+backfilled from titles or the current focus. At each start, compare **only**
+previously finished explicit no-change runs on the same Git revision. Count
+same intent and topic separately from overlap on an actual reported check.
+Do not count an untried suggestion as coverage. These are observations,
+not proven duplication or savings. Search by topic, condition, run ID or
+base in **Factory maintenance**. The Actions run remains the evidence link.
+
+Run `node --test scripts/test/factory-memory.test.mjs` to replay the five
+historical matching briefs without GitHub access. Four repeated no-change
+results cost about 1,064 estimated credits. The fifth followed a storage
+investigation with [the fix for the misleading save hint](https://github.com/sidagarwal-labs/portfolio/pull/222).
+A topic blacklist would have lost that fix.
+
+**Advisory trial:** after inspecting the shadow data, an owner can set
+`SOFTWARE_FACTORY_MEMORY=advisory`. Only automatic discovery with maintenance
+and automatic delivery enabled can receive up to three same-revision notes
+from the 12-run/24-hour eligibility check. The receiving queue reads job
+evidence directly, never the public dashboard. Do not skip the primary journey,
+retry paid work, or change scope on a note. Unset the variable to roll back.
+Compare matching tasks at equal budgets: track verified deployments per
+1,000 combined credits, first validation passes, controller-delivered repairs,
+post-CI minutes and any missed regressions. Do not enable automatic suppression.
 
 ### Factory maintenance
 
@@ -169,7 +219,9 @@ new token or runner is required. The dashboard never dispatches AI.
   A second failure stops it. No budget or eligibility gate is bypassed. Use the
   usual hourly slot, primary team, full reservation, shared ledger and
   limits. No separate spending pool. Subsequent discovery briefs include
-  the empty-run streak and interrupted review count to help reserve time.
+  the empty-run streak, interrupted review count and number of slow runs
+  to help reserve time. A verified interrupted handoff can also be slow.
+  These counts do not add an assignment or extend a deadline.
 - **Evaluate, then supervise.** `mode=maintenance` is bot-only and cannot
   publish. It runs Node checks instead of installing or testing the website.
   An isolated builder may propose changes only to `factory-cycle.mjs`,
@@ -375,6 +427,31 @@ source and obtain fresh independent review and full current-tree CI before
 merging a supervised PR. A no-op, issued proposal or reviewer rejection
 does not use this path.
 
+### Inspecting an unreviewed handoff
+
+**Factory maintenance** checks only metadata for up to five retained
+pre-review handoffs. A missing, expired or ambiguous artifact is unverified.
+Check the original first attempt, trusted workflow revision, job steps,
+assignment and hold status in Actions. Confirm the exact artifact name,
+source run ID, original 40-character Git SHA and 64-character patch digest
+there, not from a peer note. Download only `factory-unreviewed-<digest>`
+into an empty directory outside the checkout. Use a trusted checkout with the
+original Git base available. For example, from PowerShell:
+
+```powershell
+gh run download $runId --repo sidagarwal-labs/portfolio --name "factory-unreviewed-$digest" --dir $emptyDirectory
+node scripts\factory-checkpoint.mjs inspect $emptyDirectory $runId $base $digest
+```
+
+The inspector checks the receipt, original Git tree reconstruction, canonical
+patch, automatic file scope and every frozen test/helper blob in a temporary
+index. It does not check out candidate code, run it, stage changes in your
+index, contact GitHub or authorize any action. The result is **UNREVIEWED**.
+Give the pinned report to a fresh reviewer rather than reconstructing a
+writer's conversation. Independently verify provenance and current constraints,
+reproduce the baseline, test in isolation and follow ordinary supervised PR
+review and CI. An inspection is not a pending checkpoint or a retry key.
+
 ### Recovering a prematurely frozen provisional spec
 
 An older interrupted job can have integrated a **new** spec before its
@@ -564,6 +641,9 @@ requesting another review. A failure neither commissions a repair nor
 authorizes delivery. A completed, clean review on the same head can still
 resume the normal checks. A separate GitHub Copilot recommendation can
 inform a supervised review but does not substitute for the automatic gate.
+The dashboard links the matching app notice, using the GitHub comment ID
+and update time, not values claimed in the payload. The publisher warns
+on a newly observed failure receipt; refreshing does not request a reviewer.
 
 For unattended handoff, the owner may configure a separate repository
 Actions secret `FACTORY_HANDOFF_TOKEN`: a fine-grained owner token for
@@ -664,6 +744,19 @@ Zero usage without an artifact requires trusted job metadata proving that every
 job in the first attempt was skipped; cancellation or missing data alone is not
 proof of zero cost.
 
+**Seven-day outcomes** are separate from billing admission. The dashboard
+counts confirmed Pages deployments linked to completed first-attempt automatic
+Portfolio product runs created in that window. The cost denominator includes
+those automatic investigations, orders and repairs even if unsuccessful or
+empty, not maintenance, human dispatches or external work. Unknown charges
+produce no rate. A controller-delivered repair also needs a bot merge and
+successful dedicated delivery workflow; that does not prove zero human input.
+First-pass counts use the earliest observed trusted initial draft workflow per
+PR, not later revalidations or manual reassessments. Post-CI time starts at
+the later successful update of the matching native and controller checks and
+ends at the snapshot or verified deployment. It includes non-review delays.
+No timing or productivity measure participates in authorization.
+
 The pinned CLI's headline `aic` normally covers the agent, not detection.
 If dependency installation failed **before** Copilot started, it can instead
 report the detection total. Count that amount once, as detection only, when
@@ -715,6 +808,10 @@ name is not proof that the model executed. Unavailable required models are a
 blocker, not permission for an agent to invent a fallback.
 
 The coordinator may use multiple instances of a role and adapt its plan.
+Normally use at most two to four active product specialists, fewer when useful.
+Use more only for independent work with closing capacity. Stop adding scope
+by 35 minutes of Copilot time (30 with an interruption or two slow runs in
+the brief), 750 estimated agent credits or 180 calls, whichever comes first.
 Its policy ceiling is eight active specialists; the Portfolio budget is
 1,000 estimated credits shared by the job, not per specialist. Specialists
 have no delegation tools and must not start separate CLI sessions. Their
@@ -856,7 +953,7 @@ personal bucket of free CLI tokens. Your administrator's policy and budget still
 apply. Actions runner compute is separate from inference; public-repository
 standard hosted runners are generally free, but confirm your account's billing.
 
-Initial controls:
+Core controls (see the [complete limits reference](factory-limits.md)):
 
 | Control | Setting |
 | --- | --- |
@@ -899,8 +996,9 @@ project work must carry its exact `factory-project:<id>` label and the
 and ambiguous issue labels fail closed. Keep recurring AI disabled until
 multiple supervised cycles and billing behavior have been reviewed.
 
-Portfolio reserves its configured agent and detection limits plus a 70-credit
-margin (1,170 per team). Paired admission covers both reservations;
+Each paid team reserves its configured agent and detection limits plus a
+70-credit margin (Portfolio 1,170, Reticle 600, paused SDK 250). Portfolio
+paired admission covers both reservations;
 the public total stays incomplete while usage is pending. Stop controls can
 overshoot and an admitted run can still take the rolling total above 10,000.
 Do not launch another run until the

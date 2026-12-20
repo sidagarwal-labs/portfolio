@@ -1,7 +1,7 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, controllerCheck, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -70,7 +70,25 @@ export function classifyResult(run, checks) {
   return "idle";
 }
 
-async function deployedChange(github, pr, source, runs, costs, deployments) {
+// This interval includes review, decisions, merge and deployment. It is not reviewer latency.
+function afterChecks(pr, checks, native, end) {
+  if (pr.user.login !== bot || !pr.head?.ref?.startsWith("factory/") || native.length >= 1000) return {};
+  const initial = checks.filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha));
+  const matching = native.filter((run) => run.head_sha === pr.head.sha && run.head_branch === pr.head.ref &&
+    run.path === `.github/workflows/${validation}` && run.event === "pull_request" &&
+    run.repository?.full_name === repository && run.head_repository?.full_name === repository);
+  // GitHub drops the PR references from native runs after the branch closes.
+  if (initial.length !== 1 || !matching.length || matching.some((run) =>
+    !((pr.merged && run.pull_requests?.length === 0) ||
+      (run.pull_requests?.length === 1 && run.pull_requests[0].number === pr.number)))) return {};
+  const both = [...initial, ...matching];
+  if (both.some((run) => run.status !== "completed" || run.conclusion !== "success")) return {};
+  const latest = Math.max(...both.map((run) => Date.parse(run.updated_at)));
+  if (!(latest >= Date.parse(pr.created_at) && latest <= Date.parse(end))) return {};
+  return { postCiMinutes: minutes(new Date(latest).toISOString(), end) };
+}
+
+async function deployedChange(github, pr, source, runs, costs, deployments, checks, native) {
   const matching = deployments.filter((run) => run.head_sha === pr.merge_commit_sha && run.path === ".github/workflows/deploy.yml" &&
     run.repository?.full_name === repository && Date.parse(run.updated_at) >= Date.parse(pr.merged_at));
   const deployment = matching.filter((run) => run.conclusion === "success").sort((a, b) => a.id - b.id)[0];
@@ -84,6 +102,7 @@ async function deployedChange(github, pr, source, runs, costs, deployments) {
   if (!source) return result;
   result.source = source.id;
   result.deliveryMinutes = minutes(source.created_at, job.completed_at);
+  Object.assign(result, afterChecks(pr, checks, native, job.completed_at));
   const correction = correctionTitle.exec(source.display_title);
   const ticket = ticketForRun(source)?.number ?? (correction && Number(correction[1]));
   if (ticket) {
@@ -148,7 +167,8 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
       return { number, stage: "investigate", runId: source.id };
     }
     if (!check) return { number, stage: pr.draft ? "awaiting-ci" : "review" };
-    return { number, runId: check.id, stage: check.status !== "completed" ? "awaiting-ci"
+    return { number, runId: check.id, ...afterChecks(pr, checks, native, new Date(now).toISOString()),
+      stage: check.status !== "completed" ? "awaiting-ci"
       : check.conclusion === "success" ? "review" : "investigate" };
   }
   if (route.state !== "ready") return { number, stage: route.state === "unknown" ? "held" : route.state };
@@ -175,14 +195,27 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now));
   const changes = [];
   const published = new Set(items.filter((item) => item.user?.login === bot).map(publishedBy));
-  for (const outcome of outcomes.filter((entry) => entry.outcome === "merged")) {
-    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: outcome.number });
+  const first = new Map();
+  for (const check of checks) {
+    const number = Number(/^Validate factory draft ([1-9]\d*) at [a-f0-9]{40}$/.exec(check.display_title)?.[1]);
+    if (positive(number) && (!first.has(number) || first.get(number).id > check.id)) first.set(number, check);
+  }
+  // Do not let the twelve-item learning brief truncate the delivery numerator.
+  const proposals = new Set(outcomes.filter((entry) => entry.outcome === "merged").map((entry) => entry.number));
+  for (const number of first.keys()) if (!items.some((item) => item.number === number)) proposals.add(number);
+  let recovered = 0;
+  for (const number of proposals) {
+    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
     if (!pr.merged || pr.base.ref !== "main" || Date.parse(pr.merged_at) < Date.parse(since)) continue;
     const prior = outcomes.find((entry) => entry.replacement === pr.number);
     const proposal = prior && pr.user.login !== bot ? (await github.rest.pulls.get({ ...repo, pull_number: prior.number })).data : pr;
     const source = proposal.user.login === bot && runs.find((run) => run.id === publishedBy(proposal) && automaticOrigin(run, proposal, run.head_sha));
     if (source) published.add(source.id);
-    changes.push(await deployedChange(github, pr, source, runs, portfolio.runs, deployments));
+    const change = await deployedChange(github, pr, source, runs, portfolio.runs, deployments, checks, native);
+    changes.push(change);
+    if (change.stage === "deployed" && source && correctionTitle.test(source.display_title) &&
+        pr.merged_by?.login === bot && checks.some((c) => c.conclusion === "success" &&
+          c.display_title === deliveryTitle(pr.number, pr.head.sha))) recovered++;
   }
   const checkpoints = [];
   let last;
@@ -196,5 +229,16 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
       last = { runId: run.id, stage: change?.stage ?? (published.has(run.id) ? "idle" : stage) };
     }
   }
-  return { tickets, changes, checkpoints, duplicateCI: native.length < 1000 ? duplicateCI(native) : null, ...(last && { last }) };
+  const completed = [...first.values()].filter((check) => check.status === "completed");
+  const product = runs.filter((run) => firstAttempt(run, factory, run.head_sha) &&
+    (run.display_title === "Portfolio software factory" || correctionTitle.test(run.display_title) || ticketForRun(run)));
+  const costs = new Map(portfolio.runs.filter((run) => run.attempt === 1 && run.status === "completed")
+    .map((run) => [run.id, run.credits]));
+  const credits = product.every((run) => Number.isFinite(costs.get(run.id)))
+    ? Math.round(product.reduce((sum, run) => sum + costs.get(run.id), 0) * 100) / 100 : null;
+  const delivered = changes.filter((entry) => entry.stage === "deployed" && product.some((run) => run.id === entry.source)).length;
+  const performance = { delivered, credits, recovered, validations: completed.length,
+    passed: completed.filter((check) => check.conclusion === "success").length };
+  return { tickets, changes: changes.slice(0, 12), checkpoints, performance,
+    duplicateCI: native.length < 1000 ? duplicateCI(native) : null, ...(last && { last }) };
 }

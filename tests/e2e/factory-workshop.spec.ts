@@ -178,6 +178,54 @@ test("maintenance explains an idle room, preserves the review boundary and withd
   await expect(panel.getByRole("link")).toHaveCount(0);
 });
 
+test("factory memory separates repeated briefs from checks, surfaces review outages and hides invalid observations", async ({ page }) => {
+  const entry = { id: 43, base: "a".repeat(40), intent: "improve", focus: "storage and reload", noChange: false,
+    probes: ["note/load/blocked gap"], next: "note/save/offline", prior: 42 };
+  const memory = { advisory: false, eligible: 4, recorded: 2, tagged: 2, sameBrief: 1, sameProbe: 0, noChange: 0,
+    repeatCredits: 0, recent: [entry, { ...entry, id: 42, prior: undefined, noChange: true, probes: ["note/open/desktop ok"], next: undefined }] };
+  const project = { ...portfolio, policy: { ...policy, jobLimit: 1000, detectionLimit: 100, autoMerge: true, parallel: true,
+    runtime: { calls: 250, agentMinutes: 45, jobMinutes: 60, reservation: 1170 } },
+    delivery: { number: 240, state: "review-failed", receipt: { id: 1234, at: now.toISOString() } },
+    backlog: [{ number: 240, kind: "pull", title: "Project descriptions" }], memory,
+    flow: { tickets: [{ number: 240, stage: "review", runId: 81, postCiMinutes: 19 }], checkpoints: [], duplicateCI: 0,
+      changes: [{ number: 238, stage: "deployed", deployment: 80, credits: 438.3, postCiMinutes: 313 }],
+      performance: { credits: 2500, delivered: 2, recovered: 1, validations: 3, passed: 2 } } };
+  const payload = { ...snapshot, projects: [project], maintenance: { enabled: true, rooms: [{ id: "portfolio",
+    state: "held", since: now.toISOString() }], lessons: [], attempts: [], unreviewed: [39],
+    handoffs: [{ source: 39, base: entry.base, digest: "c".repeat(64), expiresAt: new Date(+now + 3600000).toISOString() }],
+    noChange: { count: 1, minutes: 5, credits: 110 } } };
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  const room = await openPortfolio(page);
+  await expect(room).toContainText("313 min from both checks passing to live");
+  await expect(room).toContainText("19 min since both checks passed");
+  await expect(room).not.toContainText("Waiting for review of the current revision");
+  const panel = page.locator(".factory-maintenance");
+  await panel.locator("summary").click();
+  await expect(panel).toContainText("1 to check");
+  await expect(panel.getByRole("link", { name: "Inspect PR #240" })).toHaveAttribute("href", /\/pull\/240#issuecomment-1234$/);
+  await expect(panel).toContainText("0.80 deliveries per 1,000");
+  await expect(panel).toContainText("2 of 3 first draft validations passed");
+  await expect(panel).toContainText("Saved before review · not approved");
+  await expect(panel.getByRole("link", { name: "Original base aaaaaaa" })).toHaveAttribute("href", /\/commit\/a{40}$/);
+  await expect(panel).toContainText("c".repeat(64));
+  await expect(panel).toContainText("Observation only");
+  const search = panel.getByRole("searchbox");
+  await search.fill("blocked");
+  await expect(panel.getByRole("link", { name: "Run 42" })).toHaveCount(0);
+  await expect(panel.getByRole("link", { name: "Prior brief" })).toHaveAttribute("href", /\/runs\/42$/);
+  await expect(panel).toContainText("Suggested, not tested: note / save / offline");
+  await page.locator(".factory-details > summary").click();
+  await expect(page.locator(".factory-budget")).toContainText("250 pooled model calls");
+  await expect(page.locator(".factory-budget")).toContainText("Two disjoint teams need 2,340 credits");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  memory.recent[0].probes = ["not an observation"];
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel).toContainText("Unverified");
+  await expect(search).toHaveCount(0);
+  await expect(panel.getByRole("link")).toHaveCount(0);
+});
+
 test("a staged assignment counts once and lights only its own room while the agent actually runs", async ({ page }) => {
   const run = { ...activeRun, assignment: 233, event: "workflow_dispatch" };
   const payload = { ...snapshot, projects: [{ ...portfolio, runs: [run] }], contributionWatches: [

@@ -177,6 +177,10 @@ test("discovery needs one completed explorer's own assessment of all three phone
   const complete = explorer("primary", assessment);
   const check = (entries) => verifyVisitorJourney([claim, ...entries, { type: "session.shutdown" }]);
   await check(complete);
+  assert.deepEqual(await check([
+    ...explorer("partial", [assessment[0], "Probe: note/load/blocked gap"]),
+    ...explorer("complete", [...assessment, "Probe: projects/open/phone ok", "Do not copy this explanation."])
+  ]), ["Probe: projects/open/phone ok"]);
   const bold = assessment.map((line) => line.replace(/^(\w+:)/, "**$1**"));
   await check(explorer("formatted", bold));
   await assert.rejects(check(explorer("blank", [bold[0], "**Contribution:**  ", bold[2]])), /visitor journey/);
@@ -296,6 +300,12 @@ test("a failed review is not a code finding or approval, even when the app sets 
   const plan = () => deliveryPlan(github, [{ ...pr, pull_request: {} }]);
   Object.assign(review, { status: "failed", has_any_findings: true, has_unresolved_findings: true });
   assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" } });
+  const paginate = github.paginate;
+  github.paginate = (method) => paginate(method).map((entry) => entry.performed_via_github_app
+    ? { ...entry, id: 471, updated_at: "2026-12-20T07:14:37Z" } : entry);
+  review.receipt = { id: 123, at: "not a timestamp" };
+  assert.deepEqual((await plan()).status.receipt, { id: 471, at: "2026-12-20T07:14:37.000Z" });
+  github.paginate = paginate;
   review.status = "running";
   assert.equal((await plan()).status.state, "review");
   review.status = "completed";

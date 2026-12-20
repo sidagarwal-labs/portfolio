@@ -247,7 +247,7 @@ export async function reconcileReticle(github, context, now = Date.now(), forkEn
   if (request.inputs.approval && (!forkEnabled || context.actor !== bot || context.eventName !== "workflow_dispatch")) {
     return "Reticle: signed off; waiting for the configured fork publisher on the automatic heartbeat.";
   }
-  if (request.workflow_id !== checks && !await publishedBudgetReady(github, now)) return "Reticle: waiting for shared budget clearance.";
+  if (request.workflow_id !== checks && !await publishedBudgetReady(github, now, { project: "reticle" })) return "Reticle: waiting for shared budget clearance.";
   await github.rest.actions.createWorkflowDispatch({ ...controller, ...request, ref: "main" });
   return `Reticle: dispatched ${request.workflow_id} from ${status.state}.`;
 }

@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Wrench } from "lucide-react";
-import { contributionNames, factoryRepository, type ContributionWatch, type FactoryProjectSnapshot, type MaintenanceReport, type RoomHealth } from "./factoryData";
+import { contributionNames, factoryRepository, type ContributionWatch, type DiscoveryMemory, type FactoryProjectSnapshot, type MaintenanceReport, type RoomHealth } from "./factoryData";
 
 const states: Record<RoomHealth["state"], [string, string]> = {
   usage: ["Usage unknown", "Reconcile missing charges before starting another paid job."],
@@ -26,14 +27,48 @@ const evaluations = {
 };
 const run = (id: number, text: string) => <a href={`${factoryRepository}/actions/runs/${id}`}>{text}</a>;
 
+function DiscoveryHistory({ memory }: { memory: DiscoveryMemory }) {
+  const [filter, setFilter] = useState("");
+  const query = filter.trim().toLowerCase();
+  const matches = memory.recent.filter((entry) =>
+    [entry.id, entry.base, entry.intent, entry.focus, ...entry.probes, entry.next].join(" ").includes(query));
+  return (
+    <section className="factory-memory">
+      <h3>Discovery memory · {memory.advisory ? "Advisory" : "Observation only"}</h3>
+      <p>{memory.tagged} of {memory.eligible} completed investigations recorded specific checks.
+        {memory.advisory ? " Explorers can revisit recent checks on the same revision." : " These observations do not guide workers yet."}</p>
+      {memory.recorded > 0 && <>
+        <p>{memory.sameBrief} revisited the same brief after a no-change result on that revision. {memory.noChange} again
+          proposed no change ({memory.repeatCredits === null ? "cost unknown" : `${memory.repeatCredits.toLocaleString()} estimated credits`}).
+          {" "}{memory.sameProbe} revisited a specific check.</p>
+        <p className="factory-muted">Reports are not verified test results. A repeat can find a new issue. These costs are not projected savings.</p>
+        <label>Search the last {memory.recent.length} records
+          <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Topic, condition or run ID" />
+        </label>
+        {matches.length === 0 ? <p role="status">No matching records.</p> : <ul className="factory-project__list">
+          {matches.map((entry) => <li key={entry.id}>
+            {run(entry.id, `Run ${entry.id}`)} · {entry.intent === "repair" ? "Repair" : "Improve"} · {entry.focus}
+            {entry.noChange && " · No change"}{entry.prior && <> · {run(entry.prior, "Prior brief")}</>}
+            <p>{entry.probes.map((probe) => probe.replace(/\//g, " / ")).join(" · ") || "No specific check reported."}</p>
+            {entry.next && <small>Suggested, not tested: {entry.next.replace(/\//g, " / ")}</small>}
+          </li>)}
+        </ul>}
+      </>}
+    </section>
+  );
+}
+
 export default function FactoryMaintenance({ report, projects, watches = [], unverified }: {
   report: MaintenanceReport; projects: FactoryProjectSnapshot[]; watches?: ContributionWatch[]; unverified: boolean;
 }) {
   const name = (id: string) => projects.find((project) => project.id === id)?.name ?? "LLM research";
   const { noChange, slowest } = report;
+  const portfolio = projects.find((project) => project.id === "portfolio");
+  const performance = portfolio?.flow?.performance;
+  const failedReview = portfolio?.delivery?.state === "review-failed" ? portfolio.delivery : undefined;
   const attention = report.rooms.filter(({ state }) =>
     ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"].includes(state)).length +
-    watches.filter((watch) => watch.state === "unverified").length;
+    watches.filter((watch) => watch.state === "unverified").length + (failedReview ? 1 : 0);
   return (
     <details className="factory-maintenance live-card">
       <summary>
@@ -43,6 +78,12 @@ export default function FactoryMaintenance({ report, projects, watches = [], unv
       </summary>
       {unverified ? <p>Refresh factory data to verify room health.</p> : <>
         <p className="factory-muted">At the last snapshot. Normal waits do not start a repair. Automation changes need separate review.</p>
+        {failedReview && <p className="factory-decision">
+          <strong>Review unavailable</strong> · <a href={`${factoryRepository}/pull/${failedReview.number}${failedReview.receipt
+            ? `#issuecomment-${failedReview.receipt.id}` : ""}`}>Inspect PR #{failedReview.number}</a>
+          {failedReview.receipt && <> · Reported {new Date(failedReview.receipt.at).toLocaleString()}</>}.
+          {" "}A supervisor must check the reviewer. No verdict means no automatic repair or merge.
+        </p>}
         <ul className="factory-maintenance__rooms">
           {report.rooms.map((room) => <li key={room.id}>
             <strong>{name(room.id)}</strong> · {states[room.state][0]}
@@ -59,13 +100,30 @@ export default function FactoryMaintenance({ report, projects, watches = [], unv
           </li>)}
         </ul>
         <h3>Time and outcomes · last 7 days</h3>
+        {performance && <>
+          <p>Portfolio: {performance.delivered} verified deployments from automatic work · {performance.recovered} controller-delivered repairs.
+            {" "}{performance.credits === null ? "Cost unknown." : performance.credits === 0 ? "No recorded spend." :
+              `${(performance.delivered * 1000 / performance.credits).toFixed(2)} deliveries per 1,000 estimated credits.`}</p>
+          <p className="factory-muted">Includes completed automatic product runs, even unsuccessful ones. Excludes maintenance and owner assignments.
+            {" "}{performance.validations ? `${performance.passed} of ${performance.validations} first draft validations passed.` :
+              "No completed draft validations."} Passing CI is not review approval.</p>
+        </>}
         <p>Portfolio: {noChange.count} no-change runs · {noChange.minutes} min · {noChange.credits === null
           ? "cost unknown" : `${noChange.credits.toLocaleString()} estimated credits`}.
           {slowest && <> {run(slowest.runId, "Longest completed agent run")}: {slowest.minutes} min end to end.</>}
         </p>
-        {report.unreviewed.length > 0 && <p className="factory-decision">Saved before review · not approved for delivery:
-          {report.unreviewed.map((id) => <span key={id}> {run(id, `Run ${id}`)}</span>)}
-        </p>}
+        {report.unreviewed.length > 0 && <div className="factory-decision">
+          <strong>Saved before review · not approved for delivery</strong>
+          {report.unreviewed.map((id) => {
+            const handoff = report.handoffs?.find((item) => item.source === id);
+            return <p key={id}>{run(id, `Run ${id}`)} · {handoff ? <>
+              <a href={`${factoryRepository}/commit/${handoff.base}`}>Original base {handoff.base.slice(0, 7)}</a>
+              {" "}· Artifact expires {new Date(handoff.expiresAt).toLocaleString()}<br />
+              Patch SHA-256: <code>{handoff.digest}</code>
+            </> : "Retention unverified. Check the original evidence."}</p>;
+          })}
+          <a href={`${factoryRepository}/blob/main/docs/software-factory.md#inspecting-an-unreviewed-handoff`}>Supervisor inspection steps</a>
+        </div>}
         {report.attempts.map((item) => <p key={item.runId}>
           {run(item.source, causes[item.kind])} · {run(item.runId, item.notStarted ? "Not started; no inference" : evaluations[item.state])}
           {item.check && <> · {run(item.check, "Test results")}</>}
@@ -79,6 +137,7 @@ export default function FactoryMaintenance({ report, projects, watches = [], unv
           </li>)}</ol>
           <p className="factory-muted">A change of state is not proof of a fix. Check the linked runs.</p>
         </>}
+        {portfolio?.memory && <DiscoveryHistory memory={portfolio.memory} />}
       </>}
     </details>
   );

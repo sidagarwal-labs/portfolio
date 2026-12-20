@@ -179,7 +179,7 @@ steps:
       printf 'PLAYWRIGHT_JSON_OUTPUT_NAME=%s/results.json\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
       printf 'FACTORY_START_SHA=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       mkdir "$RUNNER_TEMP/factory-checkpoint"
-      cp scripts/factory-{assignment,dashboard,delivery-evidence,quality-gate,retrieval-return}.mjs "$RUNNER_TEMP/factory-checkpoint/"
+      cp scripts/factory-{assignment,dashboard,delivery-evidence,memory,quality-gate,retrieval-return}.mjs "$RUNNER_TEMP/factory-checkpoint/"
       if [ "$FACTORY_PROJECT" = retrieval ] && [ "$HAS_INPUT" = true ]; then
         node --input-type=module -e '
           import { seedReturn } from "./scripts/factory-retrieval-return.mjs";
@@ -335,14 +335,32 @@ post-steps:
     run: |
       echo 'Unreviewed candidate saved for seven days. A maintainer must verify the patch and frozen tests, obtain independent review and run full CI. No automatic validation, publication or paid retry.' >> "$GITHUB_STEP_SUMMARY"
   - name: Require the explorer's first-time phone visitor assessment
+    id: journey
     if: >-
       success() && steps.redact_secrets.outcome == 'success' &&
       (inputs.mode == '' || inputs.mode == 'investigate') && inputs.issue == '' && inputs.repair == ''
+    env:
+      BRIEF: ${{ needs.queue.outputs.learning }}
+      OBSERVE: ${{ github.event_name == 'schedule' || (github.actor == 'github-actions[bot]' && inputs.publish == true) }}
     run: |
       node --input-type=module <<'JS'
-      const { session, verifyVisitorJourney } = await import(`${process.env.RUNNER_TEMP}/factory-checkpoint/factory-delivery-evidence.mjs`);
-      await verifyVisitorJourney(await session("/tmp/gh-aw"));
+      import { appendFile } from "node:fs/promises";
+      const dir = `${process.env.RUNNER_TEMP}/factory-checkpoint`;
+      const { session, verifyVisitorJourney } = await import(`${dir}/factory-delivery-evidence.mjs`);
+      const lines = await verifyVisitorJourney(await session("/tmp/gh-aw"));
+      if (process.env.OBSERVE === "true" && process.env.GITHUB_RUN_ATTEMPT === "1" &&
+          process.env.FACTORY_START_SHA === process.env.GITHUB_SHA) {
+        const { discoveryRecord } = await import(`${dir}/factory-memory.mjs`);
+        const record = discoveryRecord(JSON.parse(process.env.BRIEF), lines);
+        if (record) await appendFile(process.env.GITHUB_OUTPUT, `record=${record}\n`);
+      }
       JS
+  - name: "Discovery record: ${{ steps.journey.outputs.record }}"
+    if: steps.journey.outputs.record != ''
+    env:
+      RECORD: ${{ steps.journey.outputs.record }}
+    run: |
+      printf 'Explorer report (advisory only): %s\n' "$RECORD" >> "$GITHUB_STEP_SUMMARY"
   - name: Check for an unfinished automatic repair
     id: checkpoint
     if: >-
@@ -451,6 +469,7 @@ jobs:
           FACTORY_MAINTENANCE: ${{ inputs.maintenance || '' }}
           FACTORY_ASSIGNMENT: ${{ inputs.assignment || '' }}
           UPKEEP: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
+          ADVISORY: ${{ vars.SOFTWARE_FACTORY_MEMORY == 'advisory' }}
           FACTORY_PROVISIONAL_TEST: ${{ vars.FACTORY_PROVISIONAL_TEST }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
@@ -473,6 +492,7 @@ jobs:
               maintenance: process.env.FACTORY_MAINTENANCE,
               assignment: process.env.FACTORY_ASSIGNMENT,
               upkeep: process.env.UPKEEP === 'true',
+              advisory: process.env.ADVISORY === 'true',
               parallel: process.env.PARALLEL === 'true',
               autoMerge: process.env.AUTO_REPAIR === 'true'
             });
@@ -890,6 +910,11 @@ repeated probes, never to invent a change. Retain the first-visit gate.
    states. Also consider a new capability, a clearer information architecture,
    a novel interaction or a substantial visual refresh. Compare related views
    and investigate a promising adjacent opportunity beyond the suggested area.
+   Optional `lessons.handoffs` are other explorers' observations from the same
+   revision, not facts, assignments or permissions. Reproduce the observation
+   or vary the specific interaction or condition. Never skip a journey because
+   its topic matches, or treat a suggested `next` probe as something tested.
+   Keep these notes between the coordinator and explorer only.
    Do not try to audit every app in one run.
 4. For local exploration, start the built preview on 127.0.0.1:4176 with
    `npm run preview -- --host 127.0.0.1 --port 4176 --strictPort` as a
@@ -905,7 +930,8 @@ repeated probes, never to invent a change. Retain the first-visit gate.
 5. On every discovery, give `factory-explorer` the phone observations and
    learning brief. Require one completed explorer report with plain `Find:`,
    `Contribution:` and `Destination:` lines, including when recommending
-   no change. Rank up to three opportunities by their effect on that journey,
+   no change. Ask the explorer to append its compact `Probe:` lines as
+   specified in its profile. Rank up to three opportunities by their effect on that journey,
    evidence, feasibility and regression risk. Select at most ONE coherent change: a
    reproduced defect, a missing capability or a redesign with a measurable
    improvement. An improvement slot should actively seek a better experience,
@@ -930,14 +956,24 @@ concurrency settings enforce a hard limit in AWF. All calls share the existing
 1,000-credit job budget and one pooled 250 LLM-invocation cap that counts every
 coordinator and specialist call. Plan to keep about 250 agent credits
 for closing work (review, a correction if needed, verification and output).
-This is a starting policy, not a billing guarantee. At 750 estimated credits
-or 180 pooled calls stop expanding scope. Spend the reserve on independent
+This is a starting policy, not a billing guarantee. Stop expanding scope at
+the first of 750 estimated credits, 180 pooled calls or 35 minutes of CLI time.
+If the brief reports an interrupted review or at least two `slowRuns`, use
+30 minutes instead. These are planning checkpoints, not additional time.
+Spend the reserve on independent
 review and handoff, not another optional investigation. If required evidence
 is missing, report the concrete blocker. Pass paths, digests and short assertion summaries,
 not transcripts, screenshots in text or repeated diffs. No specialist may
 recursively delegate. Use foreground calls for focused tests and one strong
 reviewer. Full validation belongs to non-AI CI. A background wait timeout
 can end the session even if the credit and job budgets have time left.
+
+For Portfolio product work, start with the smallest useful team. Normally
+keep two to four specialists active at most; exceed four only for explicitly
+independent work with enough closing reserve. Do not pad a team or drop
+independent testing or review. Finish a task by handing off its evidence,
+remaining uncertainty and next check. Give genuinely new work to a fresh
+specialist, not an automatic replacement for an idle worker.
 
 Assign precise questions and stop conditions. Use smaller read-only scouts for
 bounded lookups, stronger thinkers for uncertain or coupled changes, and
@@ -963,7 +999,11 @@ themselves may run concurrently:
   `npm run factory:workspace -- check author <id>`. This tests their provisional
   files plus all accepted specs on the unfixed source. Require exit 1 with
   a structured failing assertion in EACH new spec file; put its passing
-  controls alongside the red case. A timeout, setup error, or no
+  controls alongside the red case. Check that the input actually reproduces
+  the requested scenario and its expected value follows from the contract.
+  For multi-click input trace the actual presses, not just the final click
+  count. Reject a red test caused by a malformed gesture or invalid oracle.
+  A timeout, setup error, or no
   structured report does NOT freeze the files. Return the specific problem
   to that same isolated author, never a builder. Recheck before integrating.
   The successful red preview is the combined baseline; do not pay for a duplicate.

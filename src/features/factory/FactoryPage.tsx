@@ -231,6 +231,16 @@ function FactoryPage() {
             {!snapshot.budget.complete && <p>Coverage is incomplete: active runs, missing artifacts, unverified rerun totals, or a truncated window can hide additional usage. Missing does not mean zero.</p>}
             {snapshot.budget.nextEligibleAt && <p>Earliest projected budget opening: <strong>{time(snapshot.budget.nextEligibleAt)}</strong>, only if no additional usage occurs. This does not schedule a run.</p>}
             <p className="factory-muted">The {snapshot.policy.dailyLimit}-credit limit is an admission threshold, not a billing ceiling. Manual dispatch skips the upstream daily guard and requires an operator check. The ledger counts agent and detection charges separately, including verified detection-only runs. Agent allowance: {snapshot.policy.jobLimit}; separate detection allowance: {snapshot.policy.detectionLimit}. These are stop controls, not exact invoice caps. This excludes account-wide billing; refreshing this dashboard invokes no AI.</p>
+            {!unverified && projectSnapshots.some(({ policy }) => policy.runtime) && <>
+              <h3>Per-team limits</h3>
+              <ul className="factory-project__list">{projectSnapshots.map(({ id, name, policy }) => policy.runtime && <li key={id}>
+                <strong>{name}{policy.paused && " (paused)"}</strong> · {policy.jobLimit} agent + {policy.detectionLimit} detection
+                {" "}· {policy.runtime.reservation.toLocaleString()} credits reserved with margin · {policy.runtime.calls} pooled model calls
+                {" "}· {policy.runtime.agentMinutes} min agent / {policy.runtime.jobMinutes} min job
+                {policy.parallel && <> · Two disjoint teams need {(2 * policy.runtime.reservation).toLocaleString()} credits</>}
+              </li>)}</ul>
+              <a href={`${factoryRepository}/blob/main/docs/factory-limits.md`}>Scheduling, review and project limits</a>
+            </>}
           </section>
 
           <section className="live-card factory-review" aria-labelledby="factory-queue-title">

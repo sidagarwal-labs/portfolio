@@ -24,6 +24,9 @@ If the fix needs another file, stop and request a revised assignment rather
 than editing outside your ownership.
 
 Return changed paths, reasoning about affected consumers and technical debt,
-and remaining concerns. Do not claim to have run tests: the coordinator runs
+and remaining concerns. For cross-owner findings, give the coordinator the
+affected area, evidence reference and suggested check instead of editing it.
+Answer any peer suggestion with the change made or the reason to defer it.
+Do not claim to have run tests: the coordinator runs
 them against the integrated candidate. Do not commit, run shell commands,
 integrate work, delegate, start a CLI session, or publish anything.

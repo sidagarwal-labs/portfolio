@@ -8,9 +8,11 @@ type FactoryPolicy = {
   recurring: boolean;
   paused?: boolean;
   autoMerge?: boolean;
+  parallel?: boolean;
   dailyLimit: number;
   jobLimit: number;
   detectionLimit: number;
+  runtime?: { calls: number; agentMinutes: number; jobMinutes: number; reservation: number };
   roles: { role: string; model: string }[];
 };
 type FactoryBudget = {
@@ -27,6 +29,7 @@ export type DeliveryStatus = {
   state: typeof deliveryStates[number];
   runId?: number;
   check?: ActiveCheck;
+  receipt?: { id: number; at: string };
 };
 type RepairStatus = {
   reason: "ci" | "review" | "revise" | "tests" | "finding" | "checkpoint";
@@ -70,6 +73,26 @@ type LearningBrief = {
   intent?: "improve" | "repair";
   outcomes: { number: number; outcome: "merged" | "resolved" | "declined"; replacement?: number }[];
 };
+export type DiscoveryMemory = {
+  advisory: boolean;
+  eligible: number;
+  recorded: number;
+  tagged: number;
+  sameBrief: number;
+  sameProbe: number;
+  noChange: number;
+  repeatCredits: number | null;
+  recent: {
+    id: number;
+    base: string;
+    intent: "improve" | "repair";
+    focus: string;
+    probes: string[];
+    next?: string;
+    noChange: boolean;
+    prior?: number;
+  }[];
+};
 const flowStages = [
   "ready", "claimed", "inspect", "conflict", "supervised", "held", "finding", "awaiting-ci", "review",
   "sign-off", "stranded", "investigate", "incomplete", "no-op", "working", "idle", "not-started",
@@ -77,8 +100,9 @@ const flowStages = [
 ] as const;
 export type FlowStage = typeof flowStages[number];
 export type PortfolioFlow = {
-  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null }[];
+  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number }[];
   checkpoints: { source: number; stage: FlowStage; runId?: number }[];
+  performance?: { delivered: number; credits: number | null; recovered: number; validations: number; passed: number };
   changes: {
     number: number;
     stage: "deployed" | "deploy-failed" | "unconfirmed";
@@ -87,6 +111,7 @@ export type PortfolioFlow = {
     deployment?: number;
     claimMinutes?: number | null;
     deliveryMinutes?: number | null;
+    postCiMinutes?: number;
     credits?: number | null;
   }[];
   duplicateCI: number | null;
@@ -123,6 +148,7 @@ export type FactoryProjectSnapshot = {
   delivery?: DeliveryStatus;
   repair?: RepairStatus;
   learning?: LearningBrief;
+  memory?: DiscoveryMemory;
   flow?: PortfolioFlow;
   policy: FactoryPolicy;
   budget: FactoryBudget;
@@ -158,6 +184,7 @@ export type MaintenanceReport = {
   rooms: RoomHealth[];
   lessons: (RoomHealth & { until: string; next: RoomHealth["state"] })[];
   unreviewed: number[];
+  handoffs?: { source: number; base: string; digest: string; expiresAt: string }[];
   noChange: { count: number; minutes: number; credits: number | null };
   slowest?: { runId: number; minutes: number };
   attempts: {
@@ -185,7 +212,8 @@ export type FactorySnapshot = {
 
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 const numeric = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value) && value >= 0;
-const id = (value: unknown) => numeric(value) && Number.isSafeInteger(value) && value > 0;
+const count = (value: unknown): value is number => numeric(value) && Number.isSafeInteger(value);
+const id = (value: unknown): value is number => count(value) && value > 0;
 const date = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value));
 const charge = (value: unknown) => value === null || numeric(value);
 const nullableText = (value: unknown) => value === null || typeof value === "string";
@@ -201,6 +229,10 @@ function isPolicy(value: unknown): value is FactoryPolicy {
   return record(value) && typeof value.recurring === "boolean" &&
     (value.paused === undefined || value.paused === false || (value.paused === true && !value.recurring)) &&
     (value.autoMerge === undefined || typeof value.autoMerge === "boolean") &&
+    (value.parallel === undefined || typeof value.parallel === "boolean") &&
+    (value.runtime === undefined || (record(value.runtime) && id(value.runtime.calls) &&
+      id(value.runtime.agentMinutes) && id(value.runtime.jobMinutes) && value.runtime.jobMinutes >= value.runtime.agentMinutes &&
+      id(value.runtime.reservation))) &&
     numeric(value.dailyLimit) && value.dailyLimit > 0 && numeric(value.jobLimit) && numeric(value.detectionLimit) &&
     Array.isArray(value.roles) && value.roles.every((role: unknown) =>
       record(role) && typeof role.role === "string" && typeof role.model === "string");
@@ -251,21 +283,42 @@ function isLearningBrief(value: unknown): value is LearningBrief {
       (item.replacement === undefined || (item.outcome === "resolved" && id(item.replacement))));
 }
 
+function isMemory(value: unknown): value is DiscoveryMemory {
+  return record(value) && typeof value.advisory === "boolean" && count(value.eligible) && count(value.recorded) &&
+    value.recorded <= value.eligible && count(value.tagged) && value.tagged <= value.recorded &&
+    count(value.sameBrief) && value.sameBrief <= value.recorded && count(value.sameProbe) && value.sameProbe <= value.tagged &&
+    count(value.noChange) && value.noChange <= value.sameBrief && charge(value.repeatCredits) &&
+    Array.isArray(value.recent) && value.recent.length === Math.min(24, value.recorded) &&
+    new Set(value.recent.map((entry) => entry?.id)).size === value.recent.length &&
+    value.recent.every((entry: unknown) => record(entry) && id(entry.id) && typeof entry.noChange === "boolean" &&
+      typeof entry.base === "string" && /^[a-f0-9]{40}$/.test(entry.base) &&
+      (entry.intent === "improve" || entry.intent === "repair") && typeof entry.focus === "string" && /^[a-z ]{1,60}$/.test(entry.focus) &&
+      (entry.prior === undefined || (id(entry.prior) && entry.prior !== entry.id)) &&
+      Array.isArray(entry.probes) && entry.probes.length <= 3 && entry.probes.every((p: unknown) =>
+        typeof p === "string" && /^[a-z]{1,12}\/[a-z]{1,12}\/[a-z]{1,12} (ok|gap|unknown)$/.test(p)) &&
+      (entry.next === undefined || (entry.probes.length > 0 && typeof entry.next === "string" &&
+        /^[a-z]{1,12}\/[a-z]{1,12}\/[a-z]{1,12}$/.test(entry.next))));
+}
+
 function isFlow(value: unknown): value is PortfolioFlow {
   const stage = (input: unknown) => flowStages.some((name) => name === input);
   const optionalId = (input: unknown) => input === undefined || id(input);
   const duration = (input: unknown) => input === undefined || input === null || (numeric(input) && Number.isSafeInteger(input));
   return record(value) && (value.duplicateCI === null || (numeric(value.duplicateCI) && Number.isSafeInteger(value.duplicateCI))) &&
+    (value.performance === undefined || (record(value.performance) && count(value.performance.delivered) &&
+      charge(value.performance.credits) && count(value.performance.recovered) && value.performance.recovered <= value.performance.delivered &&
+      count(value.performance.validations) && count(value.performance.passed) && value.performance.passed <= value.performance.validations)) &&
     (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
     Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&
-      optionalId(item.runId) && duration(item.claimMinutes)) &&
+      optionalId(item.runId) && duration(item.claimMinutes) && (item.postCiMinutes === undefined || count(item.postCiMinutes))) &&
     Array.isArray(value.checkpoints) && value.checkpoints.every((item: unknown) => record(item) && id(item.source) &&
       stage(item.stage) && optionalId(item.runId)) &&
     Array.isArray(value.changes) && value.changes.length <= 12 && value.changes.every((item: unknown) =>
       record(item) && id(item.number) && optionalId(item.source) && optionalId(item.ticket) &&
       (item.stage === "deployed" ? id(item.deployment) && charge(item.credits)
         : (item.stage === "deploy-failed" || item.stage === "unconfirmed") && item.deployment === undefined) &&
-      duration(item.claimMinutes) && duration(item.deliveryMinutes));
+      duration(item.claimMinutes) && duration(item.deliveryMinutes) &&
+      (item.postCiMinutes === undefined || (item.stage === "deployed" && count(item.postCiMinutes))));
 }
 
 function isRepair(value: unknown): value is RepairStatus {
@@ -282,6 +335,8 @@ function isActiveCheck(value: unknown, runId: unknown): value is ActiveCheck {
 
 function isDelivery(value: unknown, backlog: FactoryBacklogItem[]): value is DeliveryStatus {
   return record(value) && deliveryStates.some((state) => state === value.state) &&
+    (value.receipt === undefined || (value.state === "review-failed" && record(value.receipt) &&
+      id(value.receipt.id) && date(value.receipt.at))) &&
     backlog.some((item) => item.kind === "pull" && item.number === value.number) &&
     ((value.state === "held" || value.state === "review-failed") && value.runId === undefined || id(value.runId)) &&
     (value.check === undefined ? value.state !== "validating"
@@ -330,6 +385,7 @@ function isProject(value: unknown): value is FactoryProjectSnapshot {
       value.upstream === "modelcontextprotocol/typescript-sdk" && isScout(value.scout) &&
       value.backlog.some((item) => item.kind === "issues" && item.number === 146))) &&
     (value.learning === undefined || (value.id === "portfolio" && isLearningBrief(value.learning))) &&
+    (value.memory === undefined || (value.id === "portfolio" && isMemory(value.memory))) &&
     (value.flow === undefined || (value.id === "portfolio" && isFlow(value.flow))) &&
     (value.repair === undefined || (value.id === "portfolio" && value.mode === "reviewed-repair" &&
       value.policy.recurring && value.policy.autoMerge === true && isRepair(value.repair))) &&
@@ -353,15 +409,19 @@ function isContributionWatch(value: unknown): value is ContributionWatch {
 function isMaintenance(value: unknown, projects: FactoryProjectSnapshot[], local: boolean): value is MaintenanceReport {
   const ids = new Set(projects.map((project) => project.id));
   if (local) ids.add("looped-compute-budget");
-  const count = (n: unknown) => numeric(n) && Number.isSafeInteger(n);
   const room = (entry: unknown): entry is RoomHealth => record(entry) && typeof entry.id === "string" && ids.has(entry.id) &&
     healthStates.some((state) => state === entry.state) && date(entry.since) &&
     (entry.runId === undefined || id(entry.runId)) && (entry.probe === undefined || id(entry.probe));
+  const held = record(value) && Array.isArray(value.unreviewed) ? value.unreviewed : null;
   return record(value) && typeof value.enabled === "boolean" && Array.isArray(value.rooms) &&
     value.rooms.length === ids.size && value.rooms.every(room) && new Set(value.rooms.map((r) => r.id)).size === ids.size &&
     Array.isArray(value.lessons) && value.lessons.length <= 12 && value.lessons.every((entry: unknown) =>
       record(entry) && date(entry.until) && healthStates.some((state) => state === entry.next) && room(entry)) &&
-    Array.isArray(value.unreviewed) && value.unreviewed.length <= 5 && value.unreviewed.every(id) &&
+    held !== null && held.length <= 5 && held.every(id) &&
+    (value.handoffs === undefined || (Array.isArray(value.handoffs) && value.handoffs.length <= held.length &&
+      new Set(value.handoffs.map((item) => item?.source)).size === value.handoffs.length &&
+      value.handoffs.every((item: unknown) => record(item) && id(item.source) && held.includes(item.source) && date(item.expiresAt) &&
+        typeof item.base === "string" && /^[a-f0-9]{40}$/.test(item.base) && typeof item.digest === "string" && /^[a-f0-9]{64}$/.test(item.digest)))) &&
     record(value.noChange) && count(value.noChange.count) && count(value.noChange.minutes) && charge(value.noChange.credits) &&
     (value.slowest === undefined || (record(value.slowest) && id(value.slowest.runId) && count(value.slowest.minutes))) &&
     Array.isArray(value.attempts) && value.attempts.length <= 7 && value.attempts.every((entry: unknown) =>

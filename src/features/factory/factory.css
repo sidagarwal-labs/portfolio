@@ -157,6 +157,10 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 .factory-maintenance__rooms li { padding: 12px; background: var(--cp-surface-soft); border-radius: 8px; }
 .factory-maintenance__rooms p { margin: 4px 0; }
 .factory-maintenance h3 { margin: 16px 0 6px; font-size: 16px; }
+.factory-memory label { display: block; margin: 12px 0; }
+.factory-memory input { display: block; width: min(100%, 28rem); box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--cp-surface); color: var(--ink); font: inherit; }
+.factory-memory ul { max-height: 22rem; overflow: auto; }
+.factory-memory li { padding: 4px 0; }
 .factory-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; margin-top: 20px; }
 .factory-columns .live-card { background: var(--cp-surface); }
 .factory-badge { display: inline-block; padding: 3px 9px; border-radius: 6px; background: var(--cp-surface-soft); color: var(--ink); font-size: 12px; font-weight: 600; overflow-wrap: anywhere; }

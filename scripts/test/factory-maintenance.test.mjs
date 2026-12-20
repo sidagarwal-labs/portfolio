@@ -77,6 +77,30 @@ test("review gaps outlive newer no-ops; compute time and cost only from observed
   assert.deepEqual(report.noChange, { count: 1, minutes: 20, credits: null });
 });
 
+test("unreviewed handoffs link only unique, unexpired metadata on the actual source and never download a patch", async () => {
+  const { github, add, artifacts, status, calls } = fixture();
+  delete status.localResearch;
+  const source = add(31, 20, "handoff");
+  github.rest.actions.getWorkflowRun = () => ({ data: { ...source, repository: { ...repo, id: 81 } } });
+  const digest = "e".repeat(64);
+  const job = { id: source.id, head_sha: base, head_branch: "main", repository_id: 81, head_repository_id: 81 };
+  const artifact = { name: `factory-unreviewed-${digest}`, workflow_run: job, expired: false, expires_at: time(-20) };
+  artifacts.push(artifact);
+  status.projects[0].runs.push({ id: source.id, unreviewed: true, createdAt: time(60), updatedAt: time(20),
+    status: "completed", conclusion: "failure", branch: "main", jobs: [] });
+  const read = async () => (await maintenanceReport(github, status, undefined, true, 101, now)).handoffs;
+  assert.deepEqual(await read(), [{ source: 31, base, digest, expiresAt: time(-20) }]);
+  artifacts.push(artifact);
+  assert.deepEqual(await read(), []);
+  artifacts.pop();
+  for (const change of [{ expired: true }, { expires_at: time(0) }, { workflow_run: { ...job, head_sha: "b".repeat(40) } },
+    { workflow_run: { ...job, head_repository_id: 82 } }, { name: "factory-pending-" + digest }]) {
+    artifacts[0] = { ...artifact, ...change };
+    assert.deepEqual(await read(), []);
+  }
+  assert.deepEqual(calls, []);
+});
+
 test("a queued cron that skips the builder does not buy a second probe of the same failed install", () => {
   const state = structuredClone(snapshot);
   const runs = state.projects[0].runs;
@@ -199,6 +223,35 @@ test("unproductive discovery backs off, but never for an isolated no-op or a hum
   cron.display_title = "Portfolio maintenance no-change-3";
   assert.equal((await maintenancePlan(github, now + 75 * 60_000)).cooldown, null);
   assert.equal((await maintenancePlan(github, now + 75 * 60_000)).key, undefined);
+});
+
+test("discovery handoffs are opt-in, same-base and bounded; they cannot change admission", async () => {
+  const { github, add, jobs, calls } = fixture();
+  for (let id = 1; id <= 7; id++) {
+    const run = add(id, 700 - id * 80, id === 7 ? "work" : "empty");
+    if (id === 5) run.actor = { login: "sidagarwal-labs" };
+    if (id === 6) {
+      run.head_sha = "b".repeat(40);
+      jobs.get(id).forEach((job) => { job.head_sha = run.head_sha; });
+    }
+    const agent = jobs.get(id)[0];
+    agent.run_id = id;
+    agent.steps.push({ name: "Require the explorer's first-time phone visitor assessment", conclusion: "success" },
+      { name: "Discovery record: improve storage and reload | note/load/blocked ok | note/save/blocked next", conclusion: "success" });
+  }
+  const current = add(8, 0, "work");
+  Object.assign(current, { event: "schedule", created_at: time(1), status: "in_progress" });
+  const ctx = { actor: "owner", eventName: "schedule", runId: 8, sha: base };
+  const options = { mode: "investigate", upkeep: true, autoMerge: true };
+  const shadow = await admitPortfolio(github, ctx, options, now);
+  assert.equal(shadow.allow, true);
+  assert.equal(shadow.lessons.handoffs, undefined);
+  const advisory = await admitPortfolio(github, ctx, { ...options, advisory: true }, now);
+  assert.deepEqual(advisory.lessons.handoffs?.map((entry) => entry.id), [4, 3, 2]);
+  assert.equal(advisory.lessons.handoffs[0].next, "note/save/blocked");
+  delete advisory.lessons.handoffs;
+  assert.deepEqual(advisory, shadow);
+  assert.deepEqual(calls, []);
 });
 
 test("a failed queue read defers one exact maintenance case only when both inference jobs provably skipped", async () => {

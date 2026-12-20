@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { portfolioReservation, repository } from "./factory-dashboard.mjs";
+import { repository, teamReservation } from "./factory-dashboard.mjs";
+import { readDiscovery } from "./factory-memory.mjs";
 import { finishedJob, firstAttempt, history, runJobs } from "./factory-repair.mjs";
 
 const [owner, repo] = repository.split("/");
@@ -30,7 +31,7 @@ export async function retryTransientRead(request, options, pause = sleep) {
 
 // Only ordinary, automatic main investigations can supply a maintenance case.
 // Never pass an issue body, a log, or an unreviewed product patch to this lane.
-async function observation(github, run) {
+async function observation(github, run, advisoryBase) {
   const jobs = await runJobs(github, run.id);
   const agent = finishedJob(jobs, "agent", run.head_sha, "success") ?? finishedJob(jobs, "agent", run.head_sha, "failure");
   const passed = (job, name) => job?.steps.some((s) => s.name === name && s.conclusion === "success");
@@ -52,10 +53,11 @@ async function observation(github, run) {
     passed(agent, "Preserve unreviewed candidate");
   // A failed CLI run is evidence only as a handoff; otherwise it stays out of slow and no-change streaks.
   if (failedCli && !handoff) return null;
+  const noChange = run.conclusion === "success" && passed(agent, "Record explicit no-op");
+  const note = noChange && run.head_sha === advisoryBase && agent.run_id === run.id && readDiscovery(agent);
   return {
     id: run.id, minutes: duration, finished: run.updated_at,
-    noChange: run.conclusion === "success" && passed(agent, "Record explicit no-op"),
-    handoff
+    noChange, handoff, ...(note && note.probes.length && { note })
   };
 }
 
@@ -71,7 +73,7 @@ async function unusedPreflight(github, run) {
 
 // Rebuild the same decision at dispatch and inside the serialized queue. A
 // maintenance run replaces discovery; it cannot become evidence for itself.
-export async function maintenancePlan(github, now, context, currentId = context?.runId) {
+export async function maintenancePlan(github, now, context, currentId = context?.runId, advisoryBase) {
   const runs = await history(github, workflow, new Date(now - 7 * day).toISOString());
   const attempts = runs.filter((r) => r.actor?.login === bot && r.event === "workflow_dispatch" &&
     r.display_title?.startsWith(prefix) && (!currentId || r.id < currentId));
@@ -81,7 +83,7 @@ export async function maintenancePlan(github, now, context, currentId = context?
     .sort((a, b) => b.id - a.id).slice(0, 12);
   const evidence = [];
   for (const run of recent) {
-    const record = await observation(github, run);
+    const record = await observation(github, run, advisoryBase);
     if (record) evidence.push(record);
   }
   const last = evidence[0];
@@ -94,13 +96,16 @@ export async function maintenancePlan(github, now, context, currentId = context?
   const cooldown = coolUntil > now ? new Date(coolUntil).toISOString() : null;
   const available = !runs.some((run) => run.status !== "completed" && (!currentId || run.id < currentId));
   const interrupted = evidence.filter((e) => e.handoff);
+  const slow = evidence.filter((e) => e.minutes >= 35);
   const problems = [
     ["handoff", interrupted, 1],
     ["setup", evidence.filter((e) => e.setup), 2],
-    ["slow", evidence.filter((e) => e.minutes >= 35), 2],
+    ["slow", slow, 2],
     ["no-change", streak, 3]
   ];
-  const lessons = { noChanges: streak.length, interruptedReviews: interrupted.length };
+  const lessons = { noChanges: streak.length, interruptedReviews: interrupted.length, slowRuns: slow.length };
+  const handoffs = evidence.filter((e) => e.note).slice(0, 3).map(({ id, note }) => ({ id, ...note }));
+  if (handoffs.length) lessons.handoffs = handoffs;
   const match = available && problems.find(([kind, rows, threshold]) => rows.length >= threshold &&
     !attempts.some((run) => run.display_title.startsWith(`${prefix}${kind}-`) && Date.parse(run.created_at) <= now - day));
   if (!match) return { cooldown, lessons };
@@ -184,7 +189,7 @@ function diagnose(project, snapshot, now) {
     return { state: "usage", runId: gap?.id };
   }
   if (snapshot.budget.state !== "below-limit" ||
-      (project.id === "portfolio" && snapshot.budget.knownCredits + portfolioReservation(project.policy) > snapshot.policy.dailyLimit)) {
+      snapshot.budget.knownCredits + teamReservation(project.policy) > snapshot.policy.dailyLimit) {
     return { state: "budget" };
   }
   if (project.id !== "portfolio") return { state: "watching" };
@@ -252,6 +257,22 @@ export function roomReport(snapshot, previous, signal, enabled, now = Date.now()
       credits: noChange.every((r) => Number.isFinite(r.credits)) ? Math.round(noChange.reduce((sum, r) => sum + r.credits, 0)) : null } };
 }
 
+// The dashboard locates a retained handoff but never downloads a candidate.
+async function handoffMetadata(github, source, now) {
+  const { data: run } = await github.rest.actions.getWorkflowRun({ owner, repo, run_id: source });
+  if (run.id !== source || !firstAttempt(run, workflow, run.head_sha) || !/^[a-f0-9]{40}$/.test(run.head_sha)) return null;
+  const { data } = await github.rest.actions.listWorkflowRunArtifacts({ owner, repo, run_id: source, per_page: 100 });
+  const entries = data.artifacts.filter((entry) => entry.name.startsWith("factory-unreviewed-"));
+  const [item] = entries;
+  const digest = /^factory-unreviewed-([a-f0-9]{64})$/.exec(item?.name)?.[1];
+  const origin = item?.workflow_run;
+  if (data.total_count !== data.artifacts.length || entries.length !== 1 || !digest || item.expired !== false ||
+      !(Date.parse(item.expires_at) > now) || origin?.id !== source || origin.head_sha !== run.head_sha ||
+      origin.head_branch !== "main" || !positive(run.repository.id) || origin.repository_id !== run.repository.id ||
+      origin.head_repository_id !== run.repository.id) return null;
+  return { source, base: run.head_sha, digest, expiresAt: item.expires_at };
+}
+
 export async function maintenanceReport(github, snapshot, previous, enabled, probeId, now = Date.now()) {
   let signal;
   if (snapshot.localResearch?.enabled) {
@@ -264,6 +285,14 @@ export async function maintenanceReport(github, snapshot, previous, enabled, pro
     }
   }
   const report = roomReport(snapshot, previous, signal, enabled, now, probeId);
+  if (report.unreviewed.length) {
+    const metadata = await Promise.allSettled(report.unreviewed.map((id) => handoffMetadata(github, id, now)));
+    report.handoffs = metadata.flatMap((result, index) => {
+      if (result.status === "fulfilled") return result.value ? [result.value] : [];
+      console.warn(`Cannot verify handoff ${report.unreviewed[index]} (${result.reason?.status ?? "metadata error"}).`);
+      return [];
+    });
+  }
   const recent = snapshot.projects.find((p) => p.id === "portfolio").runs.filter((run) =>
     maintenanceKey(run.maintenance) && Date.parse(run.createdAt) >= now - 7 * day).slice(0, 7);
   if (!recent.length) return report;

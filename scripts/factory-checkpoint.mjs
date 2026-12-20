@@ -1,7 +1,8 @@
 import { execFileSync } from "node:child_process";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 import { repository } from "./factory-dashboard.mjs";
-import { verifyCheckpoint } from "./factory-delivery-evidence.mjs";
+import { inspectHandoff, verifyCheckpoint } from "./factory-delivery-evidence.mjs";
 import { portfolioQueue, verifyTicket, withContracts } from "./factory-orders.mjs";
 import { OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { checkpointTitle, completedJobs, controllerCheck, firstAttempt, history, replacementParent } from "./factory-repair.mjs";
@@ -75,4 +76,14 @@ export async function loadCheckpoint(github, context, testedTree = null) {
     "-m", "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
   if (testedTree === null) git("switch", "--detach", head);
   return { tree: patch.tree, head };
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const [command, root, run, base, digest] = process.argv.slice(2);
+  if (command !== "inspect" || !root || !/^[1-9]\d*$/.test(run) || process.argv.length !== 7) {
+    throw new Error("Usage: node scripts/factory-checkpoint.mjs inspect <directory> <source-run> <base> <patch-sha256>");
+  }
+  const report = await inspectHandoff(root, { source: Number(run), base, digest });
+  console.log(JSON.stringify(report, null, 2));
+  console.warn("Unreviewed data only. Verify origin, assignment, frozen tests, independent review and current-tree CI before use.");
 }

@@ -45,5 +45,9 @@ evidence of Sid's work and the actual demo or repository destination, not just
 an accessible name. Intercept external navigation; do not rely on live services.
 
 Return the test files, intended assertions, assumptions, and cases not covered.
+Before handoff, spell out the input sequence and derive the expected result
+from the requirement. Account for event counts, renamed controls after state
+changes and score ties where relevant. Include a control that distinguishes
+the behavior from a broken fixture.
 Do not claim execution: the coordinator and independent CI execute the tests.
 Do not change source code, run shell commands, delegate, commit, or publish.

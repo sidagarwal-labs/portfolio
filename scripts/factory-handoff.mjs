@@ -60,7 +60,7 @@ export async function externalGate(github, target) {
   if (decisions.some((review) => review.state === "CHANGES_REQUESTED")) return { state: "held" };
   const [review] = reviews;
   // The app can set both finding flags when a quota error prevents any review.
-  if (review?.status === "failed") return { state: "review-failed" };
+  if (review?.status === "failed") return { state: "review-failed", receipt: review.receipt };
   if (review?.status === "completed" && (review.has_any_findings || review.has_unresolved_findings)) {
     return { state: "findings" };
   }
@@ -177,7 +177,7 @@ async function planProposal(github, items, item) {
     if (previous.length > 1 || !await movedDuringValidation(github, last, main.commit.sha)) return status("held", { runId: last.id });
   }
   const gate = await externalGate(github, { ...target, base: main.commit.sha, originalBase });
-  if (gate.state === "review-failed") return status(gate.state);
+  if (gate.state === "review-failed") return status(gate.state, gate.receipt ? { receipt: gate.receipt } : {});
   if (gate.state === "findings") return status("findings", { runId: initial.id });
   if (gate.state !== "clear") {
     const evidence = { runId: gate.native ?? initial.id, ...(gate.check ? { check: gate.check } : {}) };

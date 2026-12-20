@@ -7,6 +7,7 @@ import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJo
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-maintenance.mjs";
+import { topics } from "./factory-memory.mjs";
 import { admitAssignment, controlFeedback } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
 import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
@@ -162,7 +163,7 @@ async function activePartner(github, runs, items, now, currentId) {
   return { key, runId: run.id, base: run.head_sha, expiresAt, companion, scope: repair.ticket?.scope, number: repair.number };
 }
 
-export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep, assignment }, now = Date.now()) {
+export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep, assignment, advisory }, now = Date.now()) {
   if (mode === "assignment" || assignment) {
     const input = { mode, issue, publish, repair, order, peer, maintenance, assignment };
     const brief = await admitAssignment(github, context, input, await orderHistory(github, now));
@@ -216,7 +217,8 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
   if (automatic && upkeep && autoMerge && !issue && !order && (maintaining || mode === "investigate")) {
     if (maintaining && items.length) return { allow: false, reason: "Portfolio work arrived before maintenance." };
     if (!items.length) {
-      const plan = await maintenancePlan(github, now, maintaining ? context : undefined, context.runId);
+      const plan = await maintenancePlan(github, now, maintaining ? context : undefined, context.runId,
+        !maintaining && advisory === true ? context.sha : undefined);
       if (maintaining) {
         if (plan.key !== maintenance) throw new Error("No current matching idle-room evidence.");
         return { allow: true, mode, maintenance: plan.brief };
@@ -254,14 +256,6 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
 }
 
 const visitorGoal = "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?";
-const topics = [
-  ["keyboard and focus", /\b(keyboard|focus|tab|escape)\b/i],
-  ["navigation", /\b(nav|navigation|link|back|history|route)\b/i],
-  ["mobile layout", /\b(mobile|phone|narrow|overflow|touch)\b/i],
-  ["desktop layout", /\b(desktop|window|resize|layout)\b/i],
-  ["storage and reload", /\b(storage|persist|reload|restore|settings)\b/i],
-  ["loading and error states", /\b(load\w*|failure|error|unavailable|offline)\b/i]
-];
 
 export async function readLearningBrief(github, now = Date.now()) {
   const { data } = await github.rest.issues.listForRepo({
@@ -304,7 +298,7 @@ export async function readLearningBrief(github, now = Date.now()) {
 }
 
 async function dispatchWork(github, now, { ticket, repair, partner, maintenance }) {
-  if (!await publishedBudgetReady(github, now, { portfolio: true, peerId: partner?.runId })) {
+  if (!await publishedBudgetReady(github, now, { project: "portfolio", peerId: partner?.runId })) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
