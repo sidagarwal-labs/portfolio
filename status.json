@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-20T06:30:19.136Z",
+  "generatedAt": "2026-12-20T06:34:49.719Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,6 +46,23 @@
   },
   "backlog": [],
   "runs": [
+    {
+      "id": 50591702617,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-20T06:33:17Z",
+      "updatedAt": "2026-12-20T06:33:19Z",
+      "status": "pending",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": []
+    },
     {
       "id": 50589964621,
       "attempt": 1,
@@ -5982,6 +5999,23 @@
       },
       "backlog": [],
       "runs": [
+        {
+          "id": 50591702617,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-20T06:33:17Z",
+          "updatedAt": "2026-12-20T06:33:19Z",
+          "status": "pending",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": []
+        },
         {
           "id": 50589964621,
           "attempt": 1,
@@ -11975,7 +12009,7 @@
         "checkpoints": [],
         "duplicateCI": 1,
         "last": {
-          "runId": 50589964621,
+          "runId": 50591702617,
           "stage": "working"
         }
       }
@@ -12028,7 +12062,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-20T06:30:36.245Z",
+        "checkedAt": "2026-12-20T06:35:04.611Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12188,8 +12222,8 @@
       {
         "id": "portfolio",
         "state": "active",
-        "runId": 50589964621,
-        "since": "2026-12-20T06:30:41.822Z"
+        "runId": 50591702617,
+        "since": "2026-12-20T06:35:09.442Z"
       },
       {
         "id": "reticle",
