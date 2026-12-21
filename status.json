@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T06:12:10.428Z",
+  "generatedAt": "2026-12-21T06:27:30.187Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,40 +45,57 @@
     ]
   },
   "budget": {
-    "knownCredits": 1826.08063,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 2352.59174,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
-    "teams": [
-      {
-        "id": 50738921290,
-        "room": "portfolio",
-        "paired": false,
-        "extra": 1170
-      }
-    ],
     "forkCredits": {
       "232": 0,
       "233": 0
     }
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 248,
+      "title": "[factory] Phone home: first-screen \"Browse projects\" shortcut to the project guide",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 50738921290,
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T05:55:42Z",
-      "updatedAt": "2026-12-21T05:57:33Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-21T06:19:25Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 452.42705,
+      "detectionCredits": 74.08406,
+      "knownCredits": 526.51111,
+      "credits": 526.51111,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 88,
+          "credits": 407.71544000000006
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 3,
+          "credits": 74.08406000000001
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 21,
+          "credits": 44.71161
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156569378582,
@@ -97,11 +114,30 @@
         {
           "id": 156570054697,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156577959099,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156578630615,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156578805303,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -6497,36 +6533,53 @@
         "secondary": true
       },
       "budget": {
-        "knownCredits": 1826.08063,
-        "complete": false,
-        "state": "unknown",
-        "nextEligibleAt": null,
-        "teams": [
-          {
-            "id": 50738921290,
-            "room": "portfolio",
-            "paired": false,
-            "extra": 1170
-          }
-        ]
+        "knownCredits": 2352.59174,
+        "complete": true,
+        "state": "below-limit",
+        "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 248,
+          "title": "[factory] Phone home: first-screen \"Browse projects\" shortcut to the project guide",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 50738921290,
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T05:55:42Z",
-          "updatedAt": "2026-12-21T05:57:33Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-21T06:19:25Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 452.42705,
+          "detectionCredits": 74.08406,
+          "knownCredits": 526.51111,
+          "credits": 526.51111,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 88,
+              "credits": 407.71544000000006
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 3,
+              "credits": 74.08406000000001
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 21,
+              "credits": 44.71161
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156569378582,
@@ -6545,11 +6598,30 @@
             {
               "id": 156570054697,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156577959099,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156578630615,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156578805303,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -12885,14 +12957,23 @@
         }
       ],
       "memory": {
-        "eligible": 28,
-        "recorded": 0,
+        "eligible": 29,
+        "recorded": 1,
         "tagged": 0,
         "sameBrief": 0,
         "sameProbe": 0,
         "noChange": 0,
         "repeatCredits": 0,
-        "recent": [],
+        "recent": [
+          {
+            "id": 50738921290,
+            "base": "6c88e19f19a9cbf20b0f9f8785aab716266eda69",
+            "intent": "improve",
+            "focus": "mobile layout",
+            "probes": [],
+            "noChange": false
+          }
+        ],
         "stops": [
           {
             "runId": 50696591018,
@@ -12959,8 +13040,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "mobile layout",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 240,
@@ -13015,7 +13096,13 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 248,
+            "runId": 50742822077,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 245,
@@ -13109,7 +13196,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 8,
-          "credits": 22212.65,
+          "credits": 22739.16,
           "recovered": 1,
           "validations": 11,
           "passed": 8
@@ -13117,7 +13204,7 @@
         "duplicateCI": 1,
         "last": {
           "runId": 50738921290,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -13175,7 +13262,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T06:12:32.501Z",
+        "checkedAt": "2026-12-21T06:27:56.086Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13412,9 +13499,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50738921290,
-        "since": "2026-12-21T06:12:40.150Z"
+        "state": "held",
+        "since": "2026-12-21T06:28:04.810Z"
       },
       {
         "id": "reticle",
