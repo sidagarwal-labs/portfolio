@@ -195,19 +195,25 @@ export function reassessments(runs, number, source) {
     run.display_title?.startsWith(reassessmentTitle(number, source, "")));
 }
 
+export function completedReassessment(runs, source, number, head) {
+  const attempts = reassessments(runs, number, source.id);
+  const [review] = attempts;
+  if (attempts.length !== 1 || !positive(review.id) || review.id <= source.id ||
+      !sha.test(review.head_sha) || !firstAttempt(review, factory, review.head_sha) || review.conclusion !== "success" ||
+      !(Date.parse(review.created_at) >= Date.parse(source.updated_at)) ||
+      review.display_title !== reassessmentTitle(number, source.id, head)) return null;
+  return review;
+}
+
 // An ordinary failed run is never a successful origin. A separate, unique
 // staged review can complete its proof; attest replays both sessions.
 export async function publicationProof(github, run, item, runs) {
   if (automaticOrigin(run, item, run.head_sha)) return {};
   if (run.conclusion !== "failure" || !automaticPublication(run, item, run.head_sha) ||
       publishedBy(item) !== run.id || (!item.head && !item.pull_request)) return null;
-  const attempts = reassessments(runs ?? await history(github, factory, run.created_at), item.number, run.id);
-  const [review] = attempts;
-  if (attempts.length !== 1 || !positive(review.id) || review.id <= run.id ||
-      !sha.test(review.head_sha) || !firstAttempt(review, factory, review.head_sha) || review.conclusion !== "success" ||
-      !(Date.parse(review.created_at) >= Date.parse(run.updated_at))) return null;
   const pr = item.head ? item : (await github.rest.pulls.get({ ...repo, pull_number: item.number })).data;
-  if (review.display_title !== reassessmentTitle(pr.number, run.id, pr.head.sha) || !await reviewGap(github, run, pr)) return null;
+  const review = completedReassessment(runs ?? await history(github, factory, run.created_at), run, pr.number, pr.head.sha);
+  if (!review || !await reviewGap(github, run, pr)) return null;
   const jobs = await runJobs(github, review.id);
   const queue = finishedJob(jobs, "queue", review.head_sha);
   const agent = finishedJob(jobs, "agent", review.head_sha);

@@ -262,6 +262,7 @@ jobs:
         id: origin
         if: inputs.factory_run != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:

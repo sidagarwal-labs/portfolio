@@ -789,6 +789,43 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.equal((await report()).performance.passed, 0, "a later green does not turn an earlier failure into a first pass");
 });
 
+test("delivery credits include an ancestor's verified reassessment, never a different head or an unverified charge", async () => {
+  const { github } = client();
+  const repo = { full_name: repository };
+  const at = (id) => new Date(now + (id - 100) * 60000).toISOString();
+  const head = "a".repeat(40);
+  const origin = { id: 41, actor: bot, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
+    run_attempt: 1, head_sha: "b".repeat(40), head_branch: "main", head_repository: repo, repository: repo,
+    display_title: "Portfolio software factory", created_at: at(41), updated_at: at(45), status: "completed", conclusion: "failure" };
+  const supplement = { ...origin, id: 51, created_at: at(51), updated_at: at(55), conclusion: "success",
+    display_title: `Portfolio reassess 240-41-${head}` };
+  const rejected = { ...supplement, id: 61, path: ".github/workflows/test-portfolio.yml", created_at: at(61),
+    display_title: `Validate factory draft 240 at ${head}`, conclusion: "failure" };
+  const fix = { ...supplement, id: 71, created_at: at(71), updated_at: at(79), display_title: `Portfolio repair ci-240-41-61-${head}` };
+  const pr = { number: 245, user: bot, merged: true, head: { ref: "factory/fix", sha: "c".repeat(40) },
+    base: { ref: "main" }, created_at: at(78), merged_at: at(90), merge_commit_sha: "d".repeat(40),
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: "71", run_attempt: "1" })} -->` };
+  const deploy = { ...fix, id: 94, path: ".github/workflows/deploy.yml", head_sha: pr.merge_commit_sha, updated_at: at(95) };
+  github.rest.pulls.get = ({ pull_number }) => ({ data: pull_number === 245 ? pr : { merged: false } });
+  github.rest.issues.get = () => ({ data: { pull_request: {} } });
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const rows = workflow_id === "deploy.yml" ? [deploy] : workflow_id === "test-portfolio.yml" ? [rejected] : [fix, supplement, origin];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: 1, jobs: [{ name: "deploy",
+    head_sha: deploy.head_sha, conclusion: "success", completed_at: at(95), steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] }] } });
+  const runs = [fix, supplement, origin].map(({ id }) => ({ id, status: "completed", attempt: 1, credits: id === 51 ? 30 : 100 }));
+  const report = () => portfolioFlow(github, { runs }, [], [{ number: 245, outcome: "merged" }], now);
+  const flow = await report();
+  assert.equal(flow.changes[0].credits, 230);
+  assert.equal(flow.performance.credits, 230);
+  supplement.display_title = `Portfolio reassess 240-41-${pr.head.sha}`;
+  assert.equal((await report()).changes[0].credits, null);
+  supplement.display_title = `Portfolio reassess 240-41-${head}`;
+  runs[1].credits = null;
+  assert.equal((await report()).changes[0].credits, null);
+});
+
 test("reviewed outcomes shift the next focus without importing arbitrary text or excluding an area forever", async () => {
   const item = { number: 41, state: "closed", labels: [], user: owner, title: "Keyboard focus: DO_NOT_COPY" };
   const results = [

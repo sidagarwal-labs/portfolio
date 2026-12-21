@@ -1,7 +1,7 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, reassessments, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -59,10 +59,8 @@ export async function supersededBy(github, item) {
 // Reporting only. Do not credit a failed builder on the strength of a later
 // review alone; require the controller's final delivery check for that head.
 async function deliveredReassessment(github, pr, source, runs, checks) {
-  const attempts = reassessments(runs ?? await history(github, factory, source.created_at), pr.number, source.id);
-  const [review] = attempts;
-  if (attempts.length !== 1 || !firstAttempt(review, factory, review.head_sha) || review.conclusion !== "success" ||
-      review.display_title !== `Portfolio reassess ${pr.number}-${source.id}-${pr.head.sha}`) return null;
+  const review = completedReassessment(runs ?? await history(github, factory, source.created_at), source, pr.number, pr.head.sha);
+  if (!review) return null;
   const validations = checks ?? await history(github, validation, pr.created_at);
   return validations.some((check) => controllerCheck(check) && check.conclusion === "success" &&
     check.display_title === deliveryTitle(pr.number, pr.head.sha)) ? review : null;
@@ -141,15 +139,27 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
     }
   }
   const ids = [source.id];
+  const assessments = review ? [review.id] : [];
   let previous = correction;
   while (previous) {
     const id = Number(previous[2]);
     if (!positive(id) || id >= ids.at(-1)) return result;
-    ids.push(id);
     const prior = runs.find((run) => run.id === id);
+    // The root ticket can differ from the PR that failed this leg. Bind
+    // the supplemental cost to the evaluation's actual PR and revision.
+    const link = /^Portfolio repair (?:ci|review)-\d+-\d+-(\d+)-([a-f0-9]{40})$/.exec(previous.input);
+    if (prior?.conclusion === "failure" && link) {
+      const check = checks.find((entry) => entry.id === Number(link[1]) && entry.id < ids.at(-1));
+      const match = /^(?:Validate factory draft|Resume factory delivery) ([1-9]\d*) at ([a-f0-9]{40})$/.exec(check?.display_title);
+      if (!match || match[2] !== link[2]) return result;
+      const assessment = completedReassessment(runs, prior, Number(match[1]), match[2]);
+      if (!assessment || assessment.id >= check.id) return result;
+      assessments.push(assessment.id);
+    }
+    ids.push(id);
     previous = correctionTitle.exec(prior?.display_title);
   }
-  if (review) ids.push(review.id);
+  ids.push(...assessments);
   const charges = ids.map((id) => costs.find((row) => row.id === id && row.attempt === 1 && row.status === "completed")?.credits);
   if (ids.every((id) => runs.some((run) => run.id === id && firstAttempt(run, factory, run.head_sha))) && charges.every(Number.isFinite)) {
     result.credits = Math.round(charges.reduce((sum, amount) => sum + amount, 0) * 100) / 100;
