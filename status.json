@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T05:11:16.095Z",
+  "generatedAt": "2026-12-21T05:26:40.826Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -54,18 +54,7 @@
       "233": 0
     }
   },
-  "backlog": [
-    {
-      "number": 245,
-      "title": "[factory] Phone home project guide with readable Light/Modern contrast (revises #240)",
-      "kind": "pull"
-    },
-    {
-      "number": 240,
-      "title": "[factory] Show project descriptions on the Lab OS phone home",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 50722104687,
@@ -6117,56 +6106,13 @@
       "status": "completed",
       "conclusion": "skipped",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 151414910948,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 151414911482,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 151414911826,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 151414912611,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 151414913181,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 151414913881,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 49073181550,
@@ -6507,18 +6453,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 245,
-          "title": "[factory] Phone home project guide with readable Light/Modern contrast (revises #240)",
-          "kind": "pull"
-        },
-        {
-          "number": 240,
-          "title": "[factory] Show project descriptions on the Lab OS phone home",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 50722104687,
@@ -12570,56 +12505,13 @@
           "status": "completed",
           "conclusion": "skipped",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 151414910948,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 151414911482,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 151414911826,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 151414912611,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 151414913181,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 151414913881,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 49073181550,
@@ -12967,18 +12859,20 @@
         ],
         "advisory": false
       },
-      "repair": {
-        "reason": "review",
-        "evaluation": 50593921871,
-        "round": 1,
-        "state": "proposed",
-        "attempt": 50696591018
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
+        "focus": "mobile layout",
         "intent": "improve",
         "outcomes": [
+          {
+            "number": 240,
+            "outcome": "resolved",
+            "replacement": 245
+          },
+          {
+            "number": 245,
+            "outcome": "merged"
+          },
           {
             "number": 238,
             "outcome": "merged"
@@ -13019,33 +12913,22 @@
           {
             "number": 209,
             "outcome": "resolved"
-          },
-          {
-            "number": 210,
-            "outcome": "resolved"
-          },
-          {
-            "number": 211,
-            "outcome": "merged"
           }
         ]
       },
       "flow": {
-        "tickets": [
+        "tickets": [],
+        "changes": [
           {
             "number": 245,
-            "runId": 50725437395,
-            "postCiMinutes": 54,
-            "stage": "review"
+            "stage": "deployed",
+            "deployment": 50733396986,
+            "claimMinutes": null,
+            "deliveryMinutes": 327,
+            "credits": 1826.08,
+            "source": 50696591018,
+            "postCiMinutes": 56
           },
-          {
-            "number": 240,
-            "runId": 50593921871,
-            "postCiMinutes": 1304,
-            "stage": "review"
-          }
-        ],
-        "changes": [
           {
             "number": 238,
             "stage": "deployed",
@@ -13127,9 +13010,9 @@
         ],
         "checkpoints": [],
         "performance": {
-          "delivered": 7,
+          "delivered": 8,
           "credits": 22212.65,
-          "recovered": 0,
+          "recovered": 1,
           "validations": 11,
           "passed": 8
         },
@@ -13194,7 +13077,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T05:11:54.161Z",
+        "checkedAt": "2026-12-21T05:27:03.632Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13431,8 +13314,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-21T04:06:54.304Z"
+        "state": "watching",
+        "since": "2026-12-21T05:27:11.231Z"
       },
       {
         "id": "reticle",
