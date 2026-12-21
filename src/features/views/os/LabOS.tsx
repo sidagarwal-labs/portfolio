@@ -20,6 +20,7 @@ import DesktopIcons from "./DesktopIcons";
 import { iconAreaWidth } from "./desktopLayout";
 import StartMenuApps, { appSections, systemSections } from "./StartMenuApps";
 import PhoneHomeApps from "./PhoneHomeApps";
+import PhoneProjectGuide from "./PhoneProjectGuide";
 import { FolderOrganizationProvider, isFolder, isRecycled, useFolderOrganization, type EntryId, type FolderId } from "./folderOrganization";
 import { FolderDragLayer, FolderDragProvider } from "./FolderDrag";
 import { FolderActionLayer, FolderActionsProvider } from "./FolderActions";
@@ -644,6 +645,7 @@ function DesktopShell() {
               <p className="os-home__date"><time dateTime={now.toISOString()}>{dayFormat.format(now)}</time></p>
               <SignalStatus open={open} />
               <PhoneHomeApps open={openEntry} organization={folderState.organization} />
+              <PhoneProjectGuide open={openEntry} organization={folderState.organization} />
               <div className="os-home__footer">
                 <button type="button" className="os-button" onClick={() => changeStyle(retro ? "modern" : "retro")}>
                   <Palette size={15} strokeWidth={2} aria-hidden="true" />
