@@ -1,4 +1,4 @@
-import { useId, type CSSProperties } from "react";
+import { useId, type CSSProperties, type RefObject } from "react";
 import { ExternalLink } from "lucide-react";
 import { apps, type AppId } from "./apps";
 import { isRecycled, type EntryId, type FolderOrganization } from "./folderOrganization";
@@ -9,13 +9,18 @@ function hostOf(href: string) {
   return new URL(href).hostname.replace(/^www\./, "");
 }
 
+/* One source of truth for whether the guide renders, so the home can offer a way to reach it. */
+export function hasProjectGuide(organization: FolderOrganization) {
+  return guided.some((id) => !isRecycled(organization, id));
+}
+
 /* Phone home: the existing app descriptions, visible before opening anything. Opens through the home icons' path. */
-function PhoneProjectGuide({ open, organization }: { open: (id: EntryId) => void; organization: FolderOrganization }) {
+function PhoneProjectGuide({ open, organization, sectionRef }: { open: (id: EntryId) => void; organization: FolderOrganization; sectionRef?: RefObject<HTMLElement> }) {
   const headingId = useId();
   const shown = guided.filter((id) => !isRecycled(organization, id));
   if (!shown.length) return null;
   return (
-    <section className="os-home__guide" aria-labelledby={headingId}>
+    <section ref={sectionRef} className="os-home__guide" aria-labelledby={headingId} tabIndex={-1}>
       <h2 id={headingId}>Start with a project</h2>
       <ul aria-label="Project guide">
         {shown.map((id) => {

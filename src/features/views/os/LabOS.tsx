@@ -20,7 +20,7 @@ import DesktopIcons from "./DesktopIcons";
 import { iconAreaWidth } from "./desktopLayout";
 import StartMenuApps, { appSections, systemSections } from "./StartMenuApps";
 import PhoneHomeApps from "./PhoneHomeApps";
-import PhoneProjectGuide from "./PhoneProjectGuide";
+import PhoneProjectGuide, { hasProjectGuide } from "./PhoneProjectGuide";
 import { FolderOrganizationProvider, isFolder, isRecycled, useFolderOrganization, type EntryId, type FolderId } from "./folderOrganization";
 import { FolderDragLayer, FolderDragProvider } from "./FolderDrag";
 import { FolderActionLayer, FolderActionsProvider } from "./FolderActions";
@@ -151,6 +151,13 @@ function DesktopShell() {
   const rootRef = useRef<HTMLDivElement>(null);
   const deskRef = useRef<HTMLDivElement>(null);
   const homeRef = useRef<HTMLDivElement>(null);
+  const guideRef = useRef<HTMLElement>(null);
+  const showGuide = () => {
+    const guide = guideRef.current;
+    if (!guide) return;
+    guide.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    guide.focus({ preventScroll: true });
+  };
   const startRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const clockRef = useRef<HTMLButtonElement>(null);
@@ -642,10 +649,15 @@ function DesktopShell() {
                 </div>
               </section>
               {settings.note && <WelcomeNote note={welcome} style={style} phone desk={desk} onHide={hideNote} />}
-              <p className="os-home__date"><time dateTime={now.toISOString()}>{dayFormat.format(now)}</time></p>
+              <div className="os-home__date-row">
+                <p className="os-home__date"><time dateTime={now.toISOString()}>{dayFormat.format(now)}</time></p>
+                {hasProjectGuide(folderState.organization) && (
+                  <button type="button" className="os-button" onClick={showGuide}>Browse projects</button>
+                )}
+              </div>
               <SignalStatus open={open} />
               <PhoneHomeApps open={openEntry} organization={folderState.organization} />
-              <PhoneProjectGuide open={openEntry} organization={folderState.organization} />
+              <PhoneProjectGuide open={openEntry} organization={folderState.organization} sectionRef={guideRef} />
               <div className="os-home__footer">
                 <button type="button" className="os-button" onClick={() => changeStyle(retro ? "modern" : "retro")}>
                   <Palette size={15} strokeWidth={2} aria-hidden="true" />

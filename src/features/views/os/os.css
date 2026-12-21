@@ -55,6 +55,12 @@ html[data-os-style="retro"] {
 
 .os--phone .os-desktop { top: calc(30px + env(safe-area-inset-top)); bottom: 0; }
 .os-home__date { margin: 0; color: inherit; font-size: 13px; text-align: center; }
+/* Date and the guide cue share one line. The 24px button's -4px block margins keep the row as tall as the date alone. */
+.os-home__date-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.os-home__date-row .os-home__date { flex: 1 1 auto; min-width: 0; text-align: left; }
+.os-home .os-home__date-row .os-button, .os--retro .os-home .os-home__date-row .os-button { flex: none; height: 24px; margin: -4px 0; padding: 0 10px; font-size: 12.5px; }
+.os-home__guide:focus { outline: none; }
+.os-home__guide:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 
 .os-desktop.is-dragging { -webkit-user-select: none; user-select: none; }
 
