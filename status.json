@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T08:13:41.828Z",
+  "generatedAt": "2026-12-21T08:28:56.986Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -13174,15 +13174,15 @@
       },
       "repair": {
         "reason": "review",
-        "evaluation": 50742822077,
-        "round": 1,
-        "state": "proposed",
-        "attempt": 50749108430
+        "evaluation": 50753401253,
+        "round": 2,
+        "state": "stopped",
+        "attempt": 50760235852
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "desktop layout",
-        "intent": "repair",
+        "focus": "storage and reload",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 240,
@@ -13241,13 +13241,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5,
+            "postCiMinutes": 20,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 81,
+            "postCiMinutes": 96,
             "stage": "review"
           }
         ],
@@ -13344,7 +13344,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 8,
-          "credits": 23096.62,
+          "credits": null,
           "recovered": 1,
           "validations": 13,
           "passed": 10
@@ -13410,7 +13410,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T08:14:23.891Z",
+        "checkedAt": "2026-12-21T08:29:39.803Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13647,8 +13647,10 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-21T07:43:55.195Z"
+        "state": "check-failed",
+        "runId": 50760235852,
+        "since": "2026-12-21T08:29:48.458Z",
+        "probe": 50760123612
       },
       {
         "id": "reticle",
