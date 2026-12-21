@@ -1,7 +1,7 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -17,7 +17,7 @@ const minutes = (start, end) => {
 async function changes(github, number) {
   const files = await github.paginate(github.rest.pulls.listFiles, { ...repo, pull_number: number, per_page: 100 });
   if (!files.length || files.length > 24 || files.some((file) => !file.filename || !/^[a-f0-9]{40}$/.test(file.sha))) return null;
-  return JSON.stringify(files.map((file) => [file.filename, file.status, file.sha, file.previous_filename]).sort());
+  return files.map((file) => [file.filename, file.status, file.sha, file.previous_filename]).sort();
 }
 
 export async function supersededBy(github, item) {
@@ -25,20 +25,45 @@ export async function supersededBy(github, item) {
   const links = comments.filter((comment) => comment.created_at === comment.updated_at &&
     ((comment.user?.login === repo.owner && comment.author_association === "OWNER") ||
      (comment.user?.login === bot && comment.user.type === "Bot")))
-    .map((comment) => /^Superseded by #([1-9]\d*),/.exec(comment.body)).filter(Boolean);
+    .map((comment) => ({ comment, number: Number(/^Superseded by #([1-9]\d*),/.exec(comment.body)?.[1]) }))
+    .filter((entry) => positive(entry.number));
   if (links.length !== 1) return null;
-  const number = Number(links[0][1]);
-  if (!positive(number) || number <= item.number) return null;
+  const { number, comment } = links[0];
+  if (number <= item.number) return null;
   const { data: next } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (next.number !== number || next.base.ref !== "main" || next.base.repo.full_name !== repository || !next.merged ||
       ![bot, repo.owner].includes(next.user.login) || !(Date.parse(next.merged_at) >= Date.parse(item.created_at))) return null;
   if (next.user.login === bot && publishedBy(next)) {
     const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: publishedBy(next) });
-    if (automaticOrigin(run, next, run.head_sha) && run.id === publishedBy(next) &&
-        new RegExp(`^Portfolio repair (ci|review)-${item.number}-${publishedBy(item)}-`).test(run.display_title)) return number;
+    if (run.id === publishedBy(next) && new RegExp(`^Portfolio repair (ci|review)-${item.number}-${publishedBy(item)}-`).test(run.display_title) &&
+        (automaticOrigin(run, next, run.head_sha) || (next.merged_by?.login === bot && comment.user.login === bot &&
+          run.conclusion === "failure" && firstAttempt(run, factory, run.head_sha) &&
+          await deliveredReassessment(github, next, run)))) return number;
   }
   const previous = await changes(github, item.number);
-  return previous && previous === await changes(github, number) ? number : null;
+  const replacement = await changes(github, number);
+  if (!previous || !replacement) return null;
+  if (JSON.stringify(previous) === JSON.stringify(replacement)) return number;
+  // A supervised correction can add tests and change source. Require the
+  // owner's reciprocal, merge-pinned link and the original frozen test blobs.
+  if (comment.user.login !== repo.owner || next.user.login !== repo.owner || next.author_association !== "OWNER" ||
+      next.head?.repo?.full_name !== repository || !/^[0-9a-f]{40}$/.test(next.merge_commit_sha) ||
+      !comment.body.includes(next.merge_commit_sha) || Date.parse(comment.created_at) < Date.parse(next.merged_at) ||
+      !new RegExp(`^Supersedes #${item.number}\\s*$`, "m").test(next.body)) return null;
+  const tests = previous.filter(([file]) => file.startsWith("tests/e2e/"));
+  if (!tests.some(([file]) => file.endsWith(".spec.ts")) || tests.some(([file, status, sha]) =>
+    status !== "added" || !replacement.some(([path, change, id]) => file === path && change === "added" && sha === id))) return null;
+  return previous.some(([file]) => file.startsWith("src/") && replacement.some(([path]) => path === file)) ? number : null;
+}
+
+// Reporting only. Do not credit a failed builder on the strength of a later
+// review alone; require the controller's final delivery check for that head.
+async function deliveredReassessment(github, pr, source, runs, checks) {
+  const review = completedReassessment(runs ?? await history(github, factory, source.created_at), source, pr.number, pr.head.sha);
+  if (!review) return null;
+  const validations = checks ?? await history(github, validation, pr.created_at);
+  return validations.some((check) => controllerCheck(check) && check.conclusion === "success" &&
+    check.display_title === deliveryTitle(pr.number, pr.head.sha)) ? review : null;
 }
 
 export function duplicateCI(runs) {
@@ -88,7 +113,7 @@ function afterChecks(pr, checks, native, end) {
   return { postCiMinutes: minutes(new Date(latest).toISOString(), end) };
 }
 
-async function deployedChange(github, pr, source, runs, costs, deployments, checks, native) {
+async function deployedChange(github, pr, source, runs, costs, deployments, checks, native, review) {
   const matching = deployments.filter((run) => run.head_sha === pr.merge_commit_sha && run.path === ".github/workflows/deploy.yml" &&
     run.repository?.full_name === repository && Date.parse(run.updated_at) >= Date.parse(pr.merged_at));
   const deployment = matching.filter((run) => run.conclusion === "success").sort((a, b) => a.id - b.id)[0];
@@ -114,14 +139,27 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
     }
   }
   const ids = [source.id];
+  const assessments = review ? [review.id] : [];
   let previous = correction;
   while (previous) {
     const id = Number(previous[2]);
     if (!positive(id) || id >= ids.at(-1)) return result;
-    ids.push(id);
     const prior = runs.find((run) => run.id === id);
+    // The root ticket can differ from the PR that failed this leg. Bind
+    // the supplemental cost to the evaluation's actual PR and revision.
+    const link = /^Portfolio repair (?:ci|review)-\d+-\d+-(\d+)-([a-f0-9]{40})$/.exec(previous.input);
+    if (prior?.conclusion === "failure" && link) {
+      const check = checks.find((entry) => entry.id === Number(link[1]) && entry.id < ids.at(-1));
+      const match = /^(?:Validate factory draft|Resume factory delivery) ([1-9]\d*) at ([a-f0-9]{40})$/.exec(check?.display_title);
+      if (!match || match[2] !== link[2]) return result;
+      const assessment = completedReassessment(runs, prior, Number(match[1]), match[2]);
+      if (!assessment || assessment.id >= check.id) return result;
+      assessments.push(assessment.id);
+    }
+    ids.push(id);
     previous = correctionTitle.exec(prior?.display_title);
   }
+  ids.push(...assessments);
   const charges = ids.map((id) => costs.find((row) => row.id === id && row.attempt === 1 && row.status === "completed")?.credits);
   if (ids.every((id) => runs.some((run) => run.id === id && firstAttempt(run, factory, run.head_sha))) && charges.every(Number.isFinite)) {
     result.credits = Math.round(charges.reduce((sum, amount) => sum + amount, 0) * 100) / 100;
@@ -209,9 +247,12 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     if (!pr.merged || pr.base.ref !== "main" || Date.parse(pr.merged_at) < Date.parse(since)) continue;
     const prior = outcomes.find((entry) => entry.replacement === pr.number);
     const proposal = prior && pr.user.login !== bot ? (await github.rest.pulls.get({ ...repo, pull_number: prior.number })).data : pr;
-    const source = proposal.user.login === bot && runs.find((run) => run.id === publishedBy(proposal) && automaticOrigin(run, proposal, run.head_sha));
+    const original = proposal.user.login === bot && runs.find((run) => run.id === publishedBy(proposal));
+    const review = original?.conclusion === "failure" && pr.merged_by?.login === bot && firstAttempt(original, factory, original.head_sha)
+      ? await deliveredReassessment(github, pr, original, runs, checks) : null;
+    const source = original && (review || automaticOrigin(original, proposal, original.head_sha)) ? original : null;
     if (source) published.add(source.id);
-    const change = await deployedChange(github, pr, source, runs, portfolio.runs, deployments, checks, native);
+    const change = await deployedChange(github, pr, source, runs, portfolio.runs, deployments, checks, native, review);
     changes.push(change);
     if (change.stage === "deployed" && source && correctionTitle.test(source.display_title) &&
         pr.merged_by?.login === bot && checks.some((c) => c.conclusion === "success" &&
@@ -226,12 +267,13 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     if (run.saved && !published.has(run.id)) checkpoints.push({ source: run.id, stage, ...(evidence[0] && { runId: evidence[0].id }) });
     if (!last && stage !== "not-started") {
       const change = changes.find((entry) => entry.source === run.id);
-      last = { runId: run.id, stage: change?.stage ?? (published.has(run.id) ? "idle" : stage) };
+      last = { runId: run.id, stage: change?.stage ?? (published.has(run.id) && run.conclusion === "success" ? "idle" : stage) };
     }
   }
   const completed = [...first.values()].filter((check) => check.status === "completed");
   const product = runs.filter((run) => firstAttempt(run, factory, run.head_sha) &&
-    (run.display_title === "Portfolio software factory" || correctionTitle.test(run.display_title) || ticketForRun(run)));
+    (run.display_title === "Portfolio software factory" || correctionTitle.test(run.display_title) || ticketForRun(run) ||
+      /^Portfolio reassess [1-9]\d*-[1-9]\d*-[a-f0-9]{40}$/.test(run.display_title)));
   const costs = new Map(portfolio.runs.filter((run) => run.attempt === 1 && run.status === "completed")
     .map((run) => [run.id, run.credits]));
   const credits = product.every((run) => Number.isFinite(costs.get(run.id)))

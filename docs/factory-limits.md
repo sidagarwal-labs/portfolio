@@ -98,7 +98,8 @@ midnight reset or three separate budgets. All times here are minutes.
 | --- | --- |
 | [Heartbeat](../.github/workflows/factory-dashboard-heartbeat.yml) | 15-minute environment wait; stop if queued for under 10 minutes. One running and one pending beat. Up to three dispatch attempts with 15-second incremental backoff. Best-effort revival at minute 41 every six hours. Beat and each controller job: five minutes. |
 | [Portfolio slot](../scripts/factory-cycle.mjs) | Hourly at :21 UTC, up to 24 primary slots/day, **not** 24 guaranteed paid jobs. Cron has 30 minutes before missed discovery recovery. Keyed work need not wait. An earlier attempt consumes the slot; reclaim a single cron for keyed work only on verified pre-inference skip. |
-| Queue order | Verified returns, then eligible owner orders, then maintenance or discovery. Any non-parked Portfolio factory item stops discovery. Unknown evidence stops scheduling. Unrelated CI does not reserve a product contract. |
+| Queue order | Verified returns, then an eligible read-only reassessment, owner orders, then maintenance or discovery. Any non-parked Portfolio factory item stops discovery. Unknown evidence stops scheduling. Unrelated CI does not reserve a product contract. |
+| [Ordered reassessment](software-factory.md#recovering-an-out-of-order-review) | Recurring AI + automatic delivery + maintenance. One staged bot assignment per published source and PR, bound to its head. Requires a verified late assessment before inference. Uses one normal slot and 1,170-credit reservation. No writers, republishing or waiver of release checks. |
 | [Owner order](../scripts/factory-orders.mjs) | One scope: `factory`, `robotics`, `writing`, or staged `research-reporter` sharing the factory contract. Owner-authored, open, unlocked, no assignees/comments/holds. Owner adds `factory-ready` last. Claim before six days; one keyed run, 90-minute lease. History: seven days. A lease expiring is not a retry grant. |
 | Pairing | One eligible disjoint order beside a funded primary order or compatible repair. Check the new primary up to eight times at 15 seconds, then wait for the heartbeat. Same revision, live job, reserved companion and non-conflicting scopes must still agree. |
 | Repair | One funded attempt per verified rejected revision, not one forever per ticket. A distinct, independently rejected digest with complete history may earn another. No unchanged retries, edits to the rejected branch or weakening frozen tests. A proven admission-only failure can defer that key. |
@@ -159,6 +160,10 @@ midnight reset or three separate budgets. All times here are minutes.
   eligible decisions from the latest 50 closed items. Six rotating topics,
   two improvement then two repair slots; alternate coverage gaps and a full
   rotation. A declined item weighs three instead of one in focus selection.
+- Portfolio stop lessons: up to 12 failed, cancelled or timed-out first
+  attempts from seven days. Up to three job-backed causes, recovery checks
+  and run IDs go to an automatic product team with maintenance enabled.
+  These are not permission to retry or a substitute for original evidence.
 - [Discovery memory](../scripts/factory-memory.mjs): up to three reported
   checks and one distinct next suggestion; allowlisted vocabulary, 220-character
   payload. Seven-day replay, latest 24 records searchable. Advisory mode passes

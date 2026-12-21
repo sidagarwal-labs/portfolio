@@ -7,6 +7,47 @@ export const topics = [
   ["loading and error states", /\b(load\w*|failure|error|unavailable|offline)\b/i]
 ];
 
+const remedies = {
+  admission: "Recheck complete usage and the reservation. Do not replay paid work.",
+  setup: "Reproduce the install or browser failure on the unchanged baseline before editing the product.",
+  proof: "Count carried files. Finish the required impact assessment before starting a fresh reviewer on the final digest.",
+  reassessment: "Inspect the independent verdict. Do not retry the same reassessment or treat it as approval.",
+  execution: "Check the last completed step and retained work. Reserve time for review and a terminal result.",
+  detection: "Inspect the detector verdict separately from product CI. Missing evidence is not approval.",
+  publication: "Verify the exact publication receipt and revision before proposing any replacement.",
+  incomplete: "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+};
+
+export function recentStops(metadata, now = Date.now()) {
+  return metadata.filter((run) => run.head_branch === "main" && run.run_attempt === 1 && run.status === "completed" &&
+    ["failure", "cancelled", "timed_out"].includes(run.conclusion) && /^[a-f0-9]{40}$/.test(run.head_sha) &&
+    run.path === ".github/workflows/portfolio-factory.lock.yml" && Number.isSafeInteger(run.id) && run.id > 0 &&
+    (run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor === "github-actions[bot]")) &&
+    (run.display_title === "Portfolio software factory" || /^Portfolio (repair|order|reassess) /.test(run.display_title)) &&
+    Date.parse(run.updated_at) <= now && Date.parse(run.updated_at) > now - 7 * 86400000)
+    .sort((a, b) => b.id - a.id).slice(0, 12);
+}
+
+// Job/step names select fixed advice. Neither logs nor the public dashboard
+// supply instructions, verdicts or permission to retry a failed assignment.
+export function stopLessons(stops, jobsByRun) {
+  const lessons = [];
+  for (const run of stops) {
+    const jobs = (jobsByRun.get(run.id) ?? []).filter((job) => job.run_id === run.id && job.head_sha === run.head_sha &&
+      job.run_attempt === 1 && job.status === "completed" && ["failure", "cancelled", "timed_out"].includes(job.conclusion));
+    const failed = (name) => jobs.find((job) => job.name === name);
+    const agent = failed("agent");
+    const at = (name) => agent?.steps?.some((step) => step.name === name && step.conclusion === "failure");
+    const cause = failed("queue") ? "admission" : failed("detection") ? "detection"
+      : at("Separate approved and unreviewed work before teardown") ? "proof"
+      : at("Verify ordered read-only review") ? "reassessment"
+      : at("Install locked dependencies") || at("Install the test suite's Chromium") ? "setup"
+      : agent ? "execution" : failed("safe_outputs") ? "publication" : failed("conclusion") ? "incomplete" : null;
+    if (cause) lessons.push({ runId: run.id, cause, remedy: remedies[cause] });
+  }
+  return lessons;
+}
+
 // A successful host step is an index into the run, not proof of the explorer's claim.
 const prefix = "Discovery record: ";
 const surface = "home|projects|project|window|folder|note|search|article|factory|settings|menu|image|profile";

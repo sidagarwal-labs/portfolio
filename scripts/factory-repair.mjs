@@ -15,6 +15,7 @@ const validation = "test-portfolio.yml";
 export const validationTitle = (number, head) => `Validate factory draft ${number} at ${head}`;
 export const deliveryTitle = (number, head) => `Resume factory delivery ${number} at ${head}`;
 export const checkpointTitle = (source, digest) => `Validate checkpoint ${source} at ${digest}`;
+export const reassessmentTitle = (number, source, head) => `Portfolio reassess ${number}-${source}-${head}`;
 const normalTitle = "Portfolio software factory";
 const prefix = "Portfolio repair ";
 const allowedLabels = (item) => item.labels.some(({ name }) => name === "software-factory") &&
@@ -48,7 +49,11 @@ export function controllerCheck(run) {
 }
 
 export function automaticOrigin(run, pr, base) {
-  return firstAttempt(run, factory, base) && run.conclusion === "success" &&
+  return run.conclusion === "success" && automaticPublication(run, pr, base);
+}
+
+function automaticPublication(run, pr, base) {
+  return firstAttempt(run, factory, base) &&
     Date.parse(pr.created_at) >= Date.parse(run.created_at) && Date.parse(pr.created_at) <= Date.parse(run.updated_at);
 }
 
@@ -165,6 +170,58 @@ export function publishedBy(item) {
 const human = (comment) => comment.user?.type !== "Bot";
 const step = (job, name, conclusion = "success") =>
   Array.isArray(job?.steps) && job.steps.some((s) => s.name === name && s.conclusion === conclusion);
+
+// Only a postflight failure with a confirmed publication can enter the
+// read-only queue. The queue must still prove the exact ordering error.
+export async function reviewGap(github, run, pr) {
+  const receipt = publication(pr);
+  if (run.conclusion !== "failure" || !sha.test(run.head_sha) || !automaticPublication(run, pr, run.head_sha) ||
+      !(run.display_title === normalTitle || run.display_title?.startsWith(prefix) || ticketForRun(run)) ||
+      Number(receipt?.run_id) !== run.id || receipt.publishing_job?.key !== "safe_outputs" ||
+      !factoryProposal(pr) || !allowedLabels(pr) || pr.locked !== false || pr.commits !== 1) return false;
+  const jobs = await runJobs(github, run.id);
+  const agent = finishedJob(jobs, "agent", run.head_sha, "failure");
+  const published = finishedJob(jobs, "safe_outputs", run.head_sha);
+  return Boolean(published && positive(published.id) && String(published.id) === receipt.publishing_job.check_run_id &&
+    Date.parse(published.started_at) <= Date.parse(pr.created_at) && Date.parse(pr.created_at) <= Date.parse(published.completed_at) &&
+    ["queue", "detection", "conclusion"].every((name) => finishedJob(jobs, name, run.head_sha)) &&
+    step(agent, "Execute GitHub Copilot CLI") && step(agent, "Redact secrets in logs") &&
+    step(agent, "Separate approved and unreviewed work before teardown", "failure") &&
+    agent.steps.filter((s) => s.conclusion === "failure").length === 1);
+}
+
+export function reassessments(runs, number, source) {
+  return runs.filter((run) => run.event === "workflow_dispatch" && run.actor?.login === bot &&
+    run.display_title?.startsWith(reassessmentTitle(number, source, "")));
+}
+
+export function completedReassessment(runs, source, number, head) {
+  const attempts = reassessments(runs, number, source.id);
+  const [review] = attempts;
+  if (attempts.length !== 1 || !positive(review.id) || review.id <= source.id ||
+      !sha.test(review.head_sha) || !firstAttempt(review, factory, review.head_sha) || review.conclusion !== "success" ||
+      !(Date.parse(review.created_at) >= Date.parse(source.updated_at)) ||
+      review.display_title !== reassessmentTitle(number, source.id, head)) return null;
+  return review;
+}
+
+// An ordinary failed run is never a successful origin. A separate, unique
+// staged review can complete its proof; attest replays both sessions.
+export async function publicationProof(github, run, item, runs) {
+  if (automaticOrigin(run, item, run.head_sha)) return {};
+  if (run.conclusion !== "failure" || !automaticPublication(run, item, run.head_sha) ||
+      publishedBy(item) !== run.id || (!item.head && !item.pull_request)) return null;
+  const pr = item.head ? item : (await github.rest.pulls.get({ ...repo, pull_number: item.number })).data;
+  const review = completedReassessment(runs ?? await history(github, factory, run.created_at), run, pr.number, pr.head.sha);
+  if (!review || !await reviewGap(github, run, pr)) return null;
+  const jobs = await runJobs(github, review.id);
+  const queue = finishedJob(jobs, "queue", review.head_sha);
+  const agent = finishedJob(jobs, "agent", review.head_sha);
+  if (!step(queue, "Check the factory backlog") || !step(queue, "Enforce shared paid admission") ||
+      !step(agent, "Execute GitHub Copilot CLI") || !step(agent, "Verify ordered read-only review") ||
+      !["detection", "safe_outputs", "conclusion"].every((name) => finishedJob(jobs, name, review.head_sha))) return null;
+  return { reassessment: { id: review.id, head_sha: review.head_sha } };
+}
 
 export function humanHold(comment) {
   return human(comment) && !(comment.user?.login === repo.owner && comment.user.type === "User" &&
@@ -429,7 +486,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
   const run = item ? runs.find((candidate) => candidate.id === source) : unpublished;
   if (!run || (run.display_title !== normalTitle && !ticketForRun(run)) || !sha.test(run.head_sha)) return null;
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
-  if (item ? !automaticOrigin(run, item, run.head_sha) : !firstAttempt(run, factory, base)) return null;
+  if (item ? !await publicationProof(github, run, item, runs) : !firstAttempt(run, factory, base)) return null;
   const ticket = await verifyTicket(github, run, items, now);
   if (ticket?.reporter) return null;
   const root = item?.number ?? 0;
@@ -478,7 +535,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     if (proposals.length === 1) {
       const [proposal] = proposals;
       if (!allowedLabels(proposal) || proposal.locked || proposal.state !== "open" ||
-          !automaticOrigin(attempt, proposal, attempt.head_sha)) return last;
+          !await publicationProof(github, attempt, proposal, runs)) return last;
       item = proposal;
     } else if (!proposals.length && attempt.conclusion === "failure") {
       const agent = finishedJob(await runJobs(github, attempt.id), "agent", attempt.head_sha);
@@ -520,7 +577,8 @@ export async function repairStatus(github, items, now = Date.now()) {
   if (!factoryProposal(pr)) return null;
   const checks = (await history(github, validation, pr.created_at))
     .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha));
-  const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success");
+  const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success") ||
+    (!checks.length && stopped && (await github.rest.actions.getWorkflowRun({ ...repo, run_id: attempt })).data.conclusion !== "success");
   return { ...status, state: failed ? "stopped" : "proposed", attempt };
 }
 

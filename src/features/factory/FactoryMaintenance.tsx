@@ -21,6 +21,10 @@ const states: Record<RoomHealth["state"], [string, string]> = {
   local: ["Report observed", "See the research room for the latest local phase."]
 };
 const causes = { handoff: "Interrupted review", setup: "Repeated setup failures", slow: "Slow runs", "no-change": "Repeated no-change runs" };
+const stopLabels = {
+  admission: "Queue or budget", setup: "Setup", proof: "Review evidence", reassessment: "Fresh review",
+  execution: "Worker execution", detection: "Detector", publication: "Publication", incomplete: "Incomplete result"
+};
 const evaluations = {
   running: "Investigation in progress", staged: "Proposal saved; awaiting checks", "no-proposal": "No proposal",
   checking: "Testing proposal", "sign-off": "Checks passed; supervisor review required", stopped: "Stopped; inspect evidence"
@@ -139,6 +143,14 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
             {lesson.probe && <> · {run(lesson.probe, "Checks")}</>}
           </li>)}</ol>
           <p className="factory-muted">A change of state is not proof of a fix. Check the linked runs.</p>
+        </>}
+        {!!portfolio?.memory?.stops?.length && <>
+          <h3>Portfolio stop lessons</h3>
+          <p className="factory-muted">Failure stage and next check, not proof of a fix. {report.enabled
+            ? "The next product team gets up to three recent lessons." : "Worker feedback is paused."}</p>
+          <ul className="factory-project__list">{portfolio.memory.stops.map((stop) => <li key={stop.runId}>
+            {run(stop.runId, `${stopLabels[stop.cause]} · ${stop.runId}`)} · {stop.remedy}
+          </li>)}</ul>
         </>}
         {portfolio?.memory && <DiscoveryHistory memory={portfolio.memory} />}
       </>}

@@ -170,6 +170,19 @@ Compare matching tasks at equal budgets: track verified deployments per
 1,000 combined credits, first validation passes, controller-delivered repairs,
 post-CI minutes and any missed regressions. Do not enable automatic suppression.
 
+**Stop lessons are separate from discovery observations.** With maintenance
+enabled, the paid queue sends up to three recent automatic Portfolio stops
+to the next product team in `/tmp/gh-aw/portfolio-stops.json`. The dashboard
+shows up to twelve from seven days. The [collector](../scripts/factory-memory.mjs)
+matches first-attempt job IDs and revisions and maps failed steps to fixed
+causes and remedies, with the run as evidence. It never copies logs, model
+messages or PR text into these lessons. The team checks whether the advice
+applies. It cannot change a test, authorize a retry or infer that a stop
+was resolved. A supervised correction can count as superseding rather than
+declining a prior proposal when the owner pins the actual merge in the
+closure, the replacement links back and keeps all the original regression
+blobs while addressing the same source.
+
 ### Factory maintenance
 
 Open **Factory maintenance** below the rooms on the [dashboard](https://agarwal-labs.com/factory).
@@ -623,6 +636,33 @@ parent again and includes its head in the atomic ref check. A finding closes
 via the replacement merge. A failed PR remains available until the replacement
 deploys, then the controller links and closes it as superseded.
 
+### Recovering an out-of-order review
+
+GitHub can publish a draft even if the worker's final evidence check fails.
+An approval followed by an explorer assessment is **not** valid, even if
+the diff stays unchanged. The workspace reports `requiresExplorer` on the
+whole patch, including carried tests. Wait for the assessment before
+starting a reviewer; if it was late, obtain a fresh verdict in the same run.
+
+If that did not happen, with recurring AI, automatic delivery and maintenance
+enabled the [controller](../scripts/factory-reassessment.mjs) can request one
+bot-only `mode=reassess` in a normal Portfolio slot. It checks the specific
+failed post-step, confirmed first-attempt bot publication, unheld draft,
+prior repair family, budget and seven-day attempt history. Before inference,
+the queue verifies the detector, original writers, exact digest, original
+approval, late assessment, frozen tests and byte-identical replay on current
+main. A failure elsewhere, early interruption, missing explorer, rejected
+patch, changed head or missing evidence is not permission to spend.
+
+The staged team reads the diff as data. It runs no candidate code, writes
+nothing and cannot publish. A fresh explorer must finish **before** a new
+reviewer starts. Only a staged no-op and exact independent approval can
+request ordinary CI on the original head. Attestation replays both sessions
+and both detectors. The original run stays failed; no failed check is
+converted to a pass. A second attempt, new objection or incomplete evidence
+stays held for inspection. Final external review, native CI, current-tree
+validation and atomic branch checks still apply.
+
 ### Automatic Portfolio delivery
 
 Set both repository Actions variables `SOFTWARE_FACTORY_ENABLED=true` and
@@ -637,7 +677,7 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    suites. This is the only job that runs candidate code.
 2. **attest** uses a fresh read-only runner, including for classification of
    candidate failures with a report. It verifies successful first-attempt
-   source jobs, the publication base on current main history, the confirmed safe-output PR number and commit,
+   source jobs (or the two-part ordered review proof above), the publication base on current main history, the confirmed safe-output PR number and commit,
    the builder and test-author completions, and the independent reviewer's final
    `FACTORY_REVIEW APPROVE <sha256>` line. It recomputes the digest from Git
    without checking out the proposed branch. Automatic scope is TS/TSX/CSS
@@ -934,7 +974,7 @@ detached Git worktrees under the run's temporary directory:
 - Review checks accepted regression hashes and combined scope (Portfolio:
   24 files / 256 KiB; Reticle: six files / 64 KiB), then writes a patch plus
   digest for independent reviewers. Above six files or 64 KiB, Portfolio
-  attestation also requires explorer completion before independent approval.
+  attestation also requires explorer completion before the reviewer starts.
 - A follow-up builder gets the latest candidate. Preparation/integration are
   serial operations; the reasoning and isolated editing may run concurrently.
 - The coordinator awaits writers before cleanup; a trusted post-step also

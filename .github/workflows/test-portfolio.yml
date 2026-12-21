@@ -262,16 +262,23 @@ jobs:
         id: origin
         if: inputs.factory_run != ''
         env:
+          GH_TOKEN: ${{ github.token }}
           FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         with:
           script: |
             const { deliveryTarget, verifyOrigin } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            const { parent, originalBase } = await verifyOrigin(github, deliveryTarget(context));
+            const { run, parent, originalBase, reassessment } = await verifyOrigin(github, deliveryTarget(context));
             core.setOutput('base', originalBase);
             if (parent) core.setOutput('parent', JSON.stringify(parent));
+            if (reassessment) {
+              const { downloadReviewEvidence } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-reassessment.mjs`);
+              await downloadReviewEvidence(`${process.env.RUNNER_TEMP}/factory-proof`, run, reassessment);
+              core.setOutput('reassessment', reassessment.id);
+              core.setOutput('discovery', String(run.display_title === 'Portfolio software factory'));
+            }
       - name: Download the source run's publication and reviewer evidence
-        if: inputs.factory_run != ''
+        if: inputs.factory_run != '' && steps.origin.outputs.reassessment == ''
         env:
           GH_TOKEN: ${{ github.token }}
           SOURCE_RUN: ${{ inputs.factory_run }}
@@ -286,6 +293,8 @@ jobs:
           TESTED_TREE: ${{ needs.test.outputs.tested_tree }}
           ORIGINAL_BASE: ${{ steps.origin.outputs.base }}
           PARENT: ${{ steps.origin.outputs.parent }}
+          REASSESSMENT: ${{ steps.origin.outputs.reassessment }}
+          DISCOVERY: ${{ steps.origin.outputs.discovery }}
           FACTORY_PROVISIONAL_TEST: ${{ vars.FACTORY_PROVISIONAL_TEST }}
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -300,7 +309,8 @@ jobs:
           const parent = process.env.PARENT && JSON.parse(process.env.PARENT);
           const priorTree = parent && parent.reason !== "finding" ? await prepareReturn(parent, root) : null;
           const digest = await verifyDeliveryEvidence(root, {
-            number: Number(process.env.PR), head, base: process.env.ORIGINAL_BASE, priorTree, integration
+            number: Number(process.env.PR), head, base: process.env.ORIGINAL_BASE, priorTree, integration,
+            reassessment: process.env.REASSESSMENT, discovery: process.env.DISCOVERY === "true"
           });
           if (integration) {
             const proof = integrationProof(integration, process.env.TESTED_TREE);

@@ -1,5 +1,5 @@
 import { setTimeout as sleep } from "node:timers/promises";
-import { automaticOrigin, completedJobs, eligibleProposal, replacementParent, requiredSteps } from "./factory-repair.mjs";
+import { completedJobs, eligibleProposal, publicationProof, replacementParent, requiredSteps } from "./factory-repair.mjs";
 import { externalGate, verifyHandoff } from "./factory-handoff.mjs";
 import { portfolioLimits } from "./factory-quality-gate.mjs";
 import { repository } from "./factory-dashboard.mjs";
@@ -33,17 +33,18 @@ export async function verifyOrigin(github, target) {
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: target.source });
   const originalBase = await publicationBase(github, target.head, run.head_sha, target.base);
   const pr = await proposal(github, { ...target, originalBase }, !target.resume);
-  if (!sha.test(run.head_sha) || !sha.test(originalBase) || run.id !== target.source || !automaticOrigin(run, pr, run.head_sha)) {
+  const proof = await publicationProof(github, run, pr);
+  if (!sha.test(run.head_sha) || !sha.test(originalBase) || run.id !== target.source || !proof) {
     throw new Error("No successful automatic Portfolio investigation on this base.");
   }
-  await completedJobs(github, target.source, ["queue", "agent", "detection", "safe_outputs", "conclusion"], run.head_sha);
+  if (!proof.reassessment) await completedJobs(github, target.source, ["queue", "agent", "detection", "safe_outputs", "conclusion"], run.head_sha);
   if (target.resume) await verifyHandoff(github, { ...target, originalBase });
   const parent = await replacementParent(github, run, { ...target, base: run.head_sha });
   const ticket = await verifyProposalScope(github, run, pr, parent);
   if (parent?.finding && !new RegExp(`^Closes #${parent.finding}\\s*$`, "m").test(pr.body)) {
     throw new Error("A returned finding must be closed by the verified merge.");
   }
-  return { nodeId: pr.node_id, run, parent, originalBase, ticket };
+  return { nodeId: pr.node_id, run, parent, originalBase, ticket, ...proof };
 }
 
 async function verifyValidation(github, target) {

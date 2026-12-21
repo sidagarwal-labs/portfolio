@@ -76,8 +76,10 @@ type LearningBrief = {
   intent?: "improve" | "repair";
   outcomes: { number: number; outcome: "merged" | "resolved" | "declined"; replacement?: number }[];
 };
+const stopCauses = ["admission", "setup", "proof", "reassessment", "execution", "detection", "publication", "incomplete"] as const;
 export type DiscoveryMemory = {
   advisory: boolean;
+  stops?: { runId: number; cause: typeof stopCauses[number]; remedy: string }[];
   eligible: number;
   recorded: number;
   tagged: number;
@@ -348,6 +350,9 @@ function isLearningBrief(value: unknown): value is LearningBrief {
 
 function isMemory(value: unknown): value is DiscoveryMemory {
   return record(value) && typeof value.advisory === "boolean" && count(value.eligible) && count(value.recorded) &&
+    (value.stops === undefined || (Array.isArray(value.stops) && value.stops.length <= 12 &&
+      value.stops.every((stop: unknown) => record(stop) && id(stop.runId) && stopCauses.some((cause) => cause === stop.cause) &&
+        typeof stop.remedy === "string" && stop.remedy.length > 0 && stop.remedy.length <= 200))) &&
     value.recorded <= value.eligible && count(value.tagged) && value.tagged <= value.recorded &&
     count(value.sameBrief) && value.sameBrief <= value.recorded && count(value.sameProbe) && value.sameProbe <= value.tagged &&
     count(value.noChange) && value.noChange <= value.sameBrief && charge(value.repeatCredits) &&

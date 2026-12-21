@@ -17,14 +17,18 @@ export function requireCleanAssessment(info, verdict, run) {
   return cleanAssessment(info, verdict, run, "sidagarwal-labs");
 }
 
-function cleanAssessment(info, verdict, run, actor) {
+export function verifyRunDetector(dir, run, actor, staged) {
+  cleanAssessment(read(dir, "aw_info.json"), read(dir, "detection/detection_result.json"), run, actor, staged);
+}
+
+function cleanAssessment(info, verdict, run, actor, staged = true) {
   if (info.run_id !== run.id || info.run_attempt !== "1" || info.repository !== repository ||
-      info.actor !== actor || info.staged !== true || info.dry_run !== false ||
+      !actor || info.actor !== actor || info.staged !== staged || info.dry_run !== false ||
       info.sha !== run.head_sha || info.ref !== "refs/heads/main" ||
       info.workflow_id !== `${repository}/.github/workflows/portfolio-factory.lock.yml@refs/heads/main` ||
       verdict.job_result !== "success" || verdict.conclusion !== "success" || verdict.reason !== "" ||
       verdict.prompt_injection !== false || verdict.malicious_patch !== false || verdict.secret_leak !== false) {
-    throw new Error("Missing clean detector verdict for this exact staged run.");
+    throw new Error("Missing clean detector verdict for this exact run.");
   }
 }
 
@@ -37,7 +41,7 @@ export async function prepareFork(github, context, phase) {
     const artifact = `factory-fork-${task.ticket}-${digest}`;
     execFileSync("gh", ["run", "download", String(run.id), "--repo", repository, "-n", "agent", "-n", "usage",
       "-n", artifact, "--dir", dir]);
-    cleanAssessment(read(dir, "aw_info.json"), read(dir, "detection/detection_result.json"), run, "github-actions[bot]");
+    verifyRunDetector(dir, run, "github-actions[bot]", true);
     const agent = path.join(dir, "agent");
     if (await terminalOutcome(agent) !== "noop") throw new Error("Fork proposal has no staged result.");
     await verifySpecialists(await session(agent), digest);

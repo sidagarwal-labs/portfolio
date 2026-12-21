@@ -89,7 +89,7 @@ jobs:
     if: >-
       github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       github.run_attempt == 1 &&
-      ((github.event_name == 'workflow_run' && github.event.workflow_run.name == 'Portfolio software factory' &&
+      ((github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/portfolio-factory.lock.yml' &&
         (github.event.workflow_run.conclusion == 'success' ||
          (github.event.workflow_run.conclusion == 'failure' && vars.SOFTWARE_FACTORY_ENABLED == 'true' &&
           vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'))) ||

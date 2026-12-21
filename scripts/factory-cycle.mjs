@@ -5,7 +5,8 @@ import { admitFork, checkFork, forkPlans } from "./factory-forks.mjs";
 import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
+import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
+import { nextReassessment } from "./factory-reassessment.mjs";
 import { deliveryPlan } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
 import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-maintenance.mjs";
@@ -166,6 +167,26 @@ async function activePartner(github, runs, items, now, currentId) {
 }
 
 export async function admitPortfolio(github, context, { mode, issue, publish, repair, autoMerge, order, peer, parallel, maintenance, upkeep, assignment, advisory }, now = Date.now()) {
+  if (mode === "reassess") {
+    if (!autoMerge || !upkeep || context.eventName !== "workflow_dispatch" || context.actor !== bot ||
+        context.ref !== "refs/heads/main" || context.payload.repository.full_name !== repository || !positive(context.runId) ||
+        publish !== false || repair || order || peer || maintenance || !await automaticSlot(github, context.runId, now, true)) {
+      throw new Error("Only a fresh controller slot may request a staged reassessment.");
+    }
+    const runs = await orderHistory(github, now);
+    const current = runs.find((run) => run.id === context.runId);
+    if (current?.status !== "in_progress" || current.run_attempt !== 1 || current.head_sha !== context.sha ||
+        current.head_branch !== "main" || current.event !== context.eventName || current.actor?.login !== bot ||
+        current.path !== `.github/workflows/${workflow}` || current.repository?.full_name !== repository ||
+        current.head_repository?.full_name !== repository || current.display_title !== `Portfolio reassess ${issue}-${assignment}`) {
+      throw new Error("Unverified reassessment dispatch.");
+    }
+    const reassessment = await nextReassessment(github, await portfolioQueue(github), runs, current);
+    if (!reassessment || String(reassessment.number) !== issue || reassessment.assignment !== assignment) {
+      throw new Error("Changed, held or already attempted reassessment.");
+    }
+    return { allow: true, mode, reassessment };
+  }
   if (mode === "fork") {
     return admitFork(github, context, { mode, issue, publish, repair, order, peer, maintenance, assignment }, now);
   }
@@ -302,13 +323,15 @@ export async function readLearningBrief(github, now = Date.now()) {
   return { goal: visitorGoal, intent, focus, outcomes };
 }
 
-async function dispatchWork(github, now, controls, { ticket, repair, partner, maintenance }) {
+async function dispatchWork(github, now, controls, { ticket, repair, partner, maintenance, reassessment }) {
   if (!await publishedBudgetReady(github, now, { project: "portfolio", peerId: partner?.runId, controls })) {
     return "Recovery paused: disabled, active, stale, or insufficient budget evidence.";
   }
   // The actual workflow rechecks this slot, the queue and all paid admission evidence.
   await github.rest.actions.createWorkflowDispatch({
-    ...repo, workflow_id: workflow, ref: "main", inputs: {
+    ...repo, workflow_id: workflow, ref: "main", inputs: reassessment ? {
+      mode: "reassess", issue: String(reassessment.number), assignment: reassessment.assignment, publish: "false"
+    } : {
       mode: maintenance ? "maintenance" : ticket?.reporter ? "reporter" : "investigate",
       publish: String(!maintenance && !ticket?.reporter), ...(maintenance && { maintenance }), ...(repair && { repair }),
       ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
@@ -388,6 +411,13 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   if (!free && !reclaim && !partner) return await other() ?? "No missed Portfolio slot.";
   const pending = autoMerge && !partner && await findRepair(github, items, { now });
   const repair = pending && !pending.attempt ? pending.key : null;
+  if (!repair && !partner && autoMerge && upkeep && items.some((item) => item.pull_request && item.user?.login === bot)) {
+    const reassessment = await nextReassessment(github, items, tickets ? runs : await orderHistory(github, now));
+    if (reassessment) {
+      const hold = await dispatchWork(github, now, controls, { reassessment });
+      return hold ?? `Requested one ordered read-only review of #${reassessment.number} at ${reassessment.head}.`;
+    }
+  }
   const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now) : [];
   const ticket = !repair && available.find((entry) => !partner || disjoint(entry, partner));
   if (!repair && !ticket) {
@@ -428,6 +458,17 @@ async function openDrafts(github) {
 
 export async function reconcileSource(github, run, autoMerge, drafts, upkeep = false) {
   if (forkRun(run)) return checkFork(github, run);
+  if (run.display_title?.startsWith("Portfolio reassess ")) {
+    if (!autoMerge || run.conclusion !== "success") return "Reassessment not approved for validation.";
+    const [, number, source, head] = /^Portfolio reassess ([1-9]\d*)-([1-9]\d*)-([a-f0-9]{40})$/.exec(run.display_title) ?? [];
+    if (!positive(Number(number)) || !positive(Number(source)) || run.actor?.login !== bot ||
+        (drafts && !drafts.some((pr) => pr.number === Number(number)))) return "No matching reassessment draft.";
+    const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: Number(number) });
+    const { data: original } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: Number(source) });
+    if (!factoryDraft(pr) || pr.head.sha !== head || original.id !== Number(source) ||
+        (await publicationProof(github, original, pr))?.reassessment?.id !== run.id) return "Unverified reassessment.";
+    return dispatchDraftCheck(github, original, pr);
+  }
   if (run.display_title?.startsWith("Portfolio maintenance ")) {
     return upkeep && autoMerge ? checkMaintenance(github, run) : "Automatic maintenance disabled.";
   }
@@ -473,7 +514,10 @@ export async function checkNewDraft(github, run, proposals) {
     Date.parse(pr.created_at) <= Date.parse(run.updated_at) && source.test(pr.body));
   if (!drafts.length) return "No new factory draft.";
   if (drafts.length !== 1) throw new Error("Ambiguous factory proposals.");
-  const [pr] = drafts;
+  return dispatchDraftCheck(github, run, drafts[0]);
+}
+
+async function dispatchDraftCheck(github, run, pr) {
   const { data: checks } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: "test-portfolio.yml", branch: "main", event: "workflow_dispatch",
     created: `>=${pr.created_at}`, per_page: 100

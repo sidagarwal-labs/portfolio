@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { deliveryTarget, deliverPortfolio, promotePortfolio } from "../factory-delivery.mjs";
-import { verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
-import { checkNewDraft, admitPortfolio, reconcilePortfolio, requestMissedSlot } from "../factory-cycle.mjs";
+import { deliveryTarget, deliverPortfolio, promotePortfolio, verifyOrigin } from "../factory-delivery.mjs";
+import { verifyReassessment, verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
+import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, requestMissedSlot } from "../factory-cycle.mjs";
 import { deliveryPlan, externalGate, requestHandoff } from "../factory-handoff.mjs";
 import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
 
@@ -223,6 +223,33 @@ test("a coordinator claim, a different digest or a revise verdict never counts a
   await assert.rejects(verifySpecialists([...approved.slice(0, 4), ...revise, ...approved.slice(4)], digest), /Incomplete/);
   const fix = approved.slice(2, 4).map((event) => ({ ...event, agentId: "followup" }));
   await verifySpecialists([...approved.slice(0, 4), ...revise, ...fix, ...approved.slice(4)], digest);
+});
+
+test("a large patch needs a reviewer started after the impact assessment, including on a read-only reassessment", async () => {
+  const digest = "e".repeat(64);
+  const role = (agentId, name) => {
+    const data = { agentName: `factory-${name}`, toolCallId: agentId };
+    return [{ type: "subagent.started", agentId, data }, { type: "subagent.completed", agentId, data }];
+  };
+  const reviewer = (agentId) => {
+    const [start, end] = role(agentId, "reviewer");
+    return [start, { type: "assistant.message", agentId, data: { content: `FACTORY_REVIEW APPROVE ${digest}` } }, end];
+  };
+  const writers = [...role("source", "builder"), ...role("tests", "test-author")];
+  const explorer = role("impact", "explorer");
+  const first = reviewer("first");
+  const fresh = reviewer("fresh");
+  const end = { type: "session.shutdown" };
+  const large = (events) => verifySpecialists([...writers, ...events, end], digest, "factory-", true);
+  const check = (events) => verifyReassessment([...events, end], digest, true);
+  const overlap = [explorer[0], first[0], explorer[1], ...first.slice(1)];
+  await assert.rejects(large(overlap), /explorer/);
+  await assert.rejects(large([...first, ...explorer]), /explorer/);
+  await large([...first, ...explorer, ...fresh]);
+  await check([...explorer, ...fresh]);
+  for (const invalid of [overlap, first, [...first, ...explorer], [...writers, ...explorer, ...fresh]]) {
+    await assert.rejects(check(invalid));
+  }
 });
 
 test("verified controller promotes once, makes a pinned regular merge and verifies the matching deployment", async () => {
@@ -720,6 +747,94 @@ test("each red draft or exact review finding gets one dispatch and a fresh head 
     await release(github, () => {});
     assert.deepEqual(calls.map(([action]) => action), ["ready", "prepare", "merge", "deploy", "comment", "close"]);
     assert.equal(calls.at(-1)[1].pull_number, 10);
+  }
+});
+
+function reviewGapFixture() {
+  const f = returnedProposal();
+  f.start();
+  const { source, pr, github, origin, ledger } = f;
+  const now = Date.parse("2026-12-14T14:00:00Z");
+  ledger.generatedAt = new Date(now).toISOString();
+  source.conclusion = "failure";
+  const publisher = JSON.stringify({ key: "safe_outputs", check_run_id: "77" });
+  pr.body = pr.body.replace('"run_attempt":"1"', `"run_attempt":"1","publishing_job":${publisher}`);
+  Object.assign(pr, { comments: 0, review_comments: 0, locked: false, pull_request: {} });
+  f.queue.push(pr);
+  const reviewJobs = structuredClone(origin);
+  const pass = (name) => ({ name, conclusion: "success" });
+  reviewJobs[0].steps = [pass("Check the factory backlog"), pass("Enforce shared paid admission")];
+  reviewJobs[1].steps = [pass("Execute GitHub Copilot CLI"), pass("Verify ordered read-only review")];
+  Object.assign(origin[1], { conclusion: "failure", steps: [pass("Execute GitHub Copilot CLI"), pass("Redact secrets in logs"),
+    { name: "Separate approved and unreviewed work before teardown", conclusion: "failure" }] });
+  Object.assign(origin[3], { id: 77, started_at: source.created_at, completed_at: source.updated_at });
+  const worker = { ...source, id: 22, created_at: ledger.generatedAt, status: "in_progress", conclusion: null,
+    display_title: `Portfolio reassess 21-19-${head}` };
+  const jobs = github.rest.actions.listJobsForWorkflowRun;
+  github.rest.actions.listJobsForWorkflowRun = (args) => args.run_id === worker.id
+    ? { data: { jobs: reviewJobs, total_count: reviewJobs.length } } : jobs(args);
+  const schedule = (upkeep = true) => requestMissedSlot(github, now, true, false, undefined, upkeep);
+  return { ...f, worker, now, schedule, reviewJobs };
+}
+
+test("one read-only recovery reconnects a postflight-failed replacement to normal CI, handoff and pinned delivery", async (t) => {
+  const { schedule, dispatches, worker, github, runs, now, pr, queue, calls, checks, reviewJobs } = reviewGapFixture();
+  t.mock.method(Date, "now", () => now);
+  assert.equal((await repairStatus(github, queue, now)).state, "stopped", "an unverified draft is not progressing through CI");
+  await schedule(false);
+  assert.equal(dispatches.length, 0);
+  await schedule();
+  const inputs = { mode: "reassess", issue: "21", assignment: `19-${head}`, publish: "false" };
+  assert.deepEqual(dispatches.map((d) => d.inputs), [inputs]);
+  runs.push(worker);
+  const admit = (change) => admitPortfolio(github, { ...context, runId: worker.id },
+    { ...inputs, publish: false, autoMerge: true, upkeep: true, ...change }, now);
+  const { reassessment } = await admit();
+  assert.equal(reassessment.parent.number, 10);
+  assert.equal(reassessment.nativeCI, 88);
+  for (const change of [{ publish: true }, { autoMerge: false }, { upkeep: false }, { assignment: `19-${base}` }, { peer: "3" }]) {
+    await assert.rejects(admit(change));
+  }
+  worker.actor = { login: "other" };
+  await assert.rejects(admit(), /Unverified/);
+  worker.actor = { login: bot };
+  await assert.rejects(verifyOrigin(github, target), /successful automatic/);
+  Object.assign(worker, { status: "completed", conclusion: "success" });
+  await reconcileSource(github, worker, true, [pr]);
+  assert.deepEqual(dispatches[1].inputs, context.payload.inputs);
+  checks.push({ ...worker, id: 33, path: ".github/workflows/test-portfolio.yml", display_title: `Validate factory draft 21 at ${head}` });
+  assert.equal((await repairStatus(github, queue, now)).state, "proposed");
+  await reconcileSource(github, worker, true, [pr]);
+  assert.equal(dispatches.length, 2);
+  assert.equal((await verifyOrigin(github, target)).reassessment.id, worker.id);
+  for (const record of [worker, reviewJobs[1].steps[1], reviewJobs[2]]) {
+    record.conclusion = "failure";
+    await assert.rejects(verifyOrigin(github, target), /successful automatic/);
+    record.conclusion = "success";
+  }
+  runs.push({ ...worker, id: 23 });
+  await assert.rejects(verifyOrigin(github, target), /successful automatic/);
+  runs.pop();
+  await promotePortfolio(github, target);
+  assert.equal((await deliveryPlan(github, queue)).request.inputs.factory_run, "19");
+  await deliverPortfolio(github, { ...recovery, proof: { preview, tree } }, () => {});
+  assert.deepEqual(calls.map(([action]) => action), ["ready", "prepare", "merge", "deploy", "comment", "close"]);
+});
+
+test("reassessment cannot purchase a retry for a changed, held, unverified or previously attempted proposal", async () => {
+  for (const change of [
+    (f) => { f.pr.comments++; }, (f) => { f.pr.draft = false; }, (f) => { f.pr.labels.push({ name: "factory-hold" }); },
+    (f) => { f.pr.locked = true; }, (f) => { f.origin[3].id++; }, (f) => { f.origin[2].conclusion = "failure"; },
+    (f) => { f.native.conclusion = "failure"; },
+    (f) => { f.origin[1].steps[0].conclusion = "failure"; }, (f) => { f.origin[1].steps.pop(); },
+    (f) => { f.source.run_attempt++; }, (f) => { f.source.path = ".github/workflows/other.yml"; },
+    (f) => { f.ledger.budget.complete = false; }, (f) => { f.ledger.budget.knownCredits = 9999; },
+    (f) => { f.runs.push({ ...f.worker, status: "completed", conclusion: "failure", created_at: f.source.updated_at }); }
+  ]) {
+    const f = reviewGapFixture();
+    change(f);
+    await f.schedule();
+    assert.deepEqual(f.dispatches, [], String(change));
   }
 });
 
