@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T00:02:58.672Z",
+  "generatedAt": "2026-12-21T00:17:59.014Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,24 +45,21 @@
     ]
   },
   "budget": {
-    "knownCredits": 1369.41424,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 1426.77105,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
-    "teams": [
-      {
-        "id": 50696591018,
-        "room": "portfolio",
-        "paired": false,
-        "extra": 1170
-      }
-    ],
     "forkCredits": {
       "232": 0,
       "233": 0
     }
   },
   "backlog": [
+    {
+      "number": 245,
+      "title": "[factory] Phone home project guide with readable Light/Modern contrast (revises #240)",
+      "kind": "pull"
+    },
     {
       "number": 240,
       "title": "[factory] Show project descriptions on the Lab OS phone home",
@@ -75,16 +72,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-20T23:46:04Z",
-      "updatedAt": "2026-12-20T23:47:47Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-21T00:13:09Z",
+      "status": "completed",
+      "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 415.66885,
+      "detectionCredits": 79.99274,
+      "knownCredits": 495.66159,
+      "credits": 495.66159,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 60,
+          "credits": 370.81946
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 79.99274
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 24,
+          "credits": 44.84939000000001
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156435691969,
@@ -103,11 +119,30 @@
         {
           "id": 156436197466,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 156443539360,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156444085220,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156444263743,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -580,12 +615,31 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 195.78188,
+      "detectionCredits": 58.9461,
+      "knownCredits": 254.72798,
+      "credits": 254.72798,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 37,
+          "credits": 173.47432000000003
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.9461
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 10,
+          "credits": 22.30756
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155982802217,
@@ -700,12 +754,31 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 664.92612,
+      "detectionCredits": 58.98316,
+      "knownCredits": 723.90928,
+      "credits": 723.90928,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 71,
+          "credits": 584.1126800000001
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.98316
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 30,
+          "credits": 80.81344
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155941923594,
@@ -761,12 +834,31 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 200.03589,
+      "detectionCredits": 58.95808,
+      "knownCredits": 258.99397,
+      "credits": 258.99397,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 38,
+          "credits": 191.19294
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 58.958079999999995
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 6,
+          "credits": 8.84295
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155936497825,
@@ -822,12 +914,25 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 230.18254,
+      "detectionCredits": 65.47594,
+      "knownCredits": 295.65848,
+      "credits": 295.65848,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 50,
+          "credits": 230.18253999999996
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 65.47594
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155915724366,
@@ -883,12 +988,25 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 248.11204,
+      "detectionCredits": 68.30966,
+      "knownCredits": 316.4217,
+      "credits": 316.4217,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 25,
+          "credits": 248.11204
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 68.30966000000001
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 155908634062,
@@ -6245,20 +6363,17 @@
         "secondary": true
       },
       "budget": {
-        "knownCredits": 1369.41424,
-        "complete": false,
-        "state": "unknown",
-        "nextEligibleAt": null,
-        "teams": [
-          {
-            "id": 50696591018,
-            "room": "portfolio",
-            "paired": false,
-            "extra": 1170
-          }
-        ]
+        "knownCredits": 1426.77105,
+        "complete": true,
+        "state": "below-limit",
+        "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 245,
+          "title": "[factory] Phone home project guide with readable Light/Modern contrast (revises #240)",
+          "kind": "pull"
+        },
         {
           "number": 240,
           "title": "[factory] Show project descriptions on the Lab OS phone home",
@@ -6271,16 +6386,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-20T23:46:04Z",
-          "updatedAt": "2026-12-20T23:47:47Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-21T00:13:09Z",
+          "status": "completed",
+          "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 415.66885,
+          "detectionCredits": 79.99274,
+          "knownCredits": 495.66159,
+          "credits": 495.66159,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 60,
+              "credits": 370.81946
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 79.99274
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 24,
+              "credits": 44.84939000000001
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156435691969,
@@ -6299,11 +6433,30 @@
             {
               "id": 156436197466,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 156443539360,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156444085220,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156444263743,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -6776,12 +6929,31 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 195.78188,
+          "detectionCredits": 58.9461,
+          "knownCredits": 254.72798,
+          "credits": 254.72798,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 37,
+              "credits": 173.47432000000003
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.9461
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 10,
+              "credits": 22.30756
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155982802217,
@@ -6896,12 +7068,31 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 664.92612,
+          "detectionCredits": 58.98316,
+          "knownCredits": 723.90928,
+          "credits": 723.90928,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 71,
+              "credits": 584.1126800000001
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.98316
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 30,
+              "credits": 80.81344
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155941923594,
@@ -6957,12 +7148,31 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 200.03589,
+          "detectionCredits": 58.95808,
+          "knownCredits": 258.99397,
+          "credits": 258.99397,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 38,
+              "credits": 191.19294
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 58.958079999999995
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 6,
+              "credits": 8.84295
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155936497825,
@@ -7018,12 +7228,25 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 230.18254,
+          "detectionCredits": 65.47594,
+          "knownCredits": 295.65848,
+          "credits": 295.65848,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 50,
+              "credits": 230.18253999999996
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 65.47594
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155915724366,
@@ -7079,12 +7302,25 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 248.11204,
+          "detectionCredits": 68.30966,
+          "knownCredits": 316.4217,
+          "credits": 316.4217,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 25,
+              "credits": 248.11204
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 68.30966000000001
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 155908634062,
@@ -12395,7 +12631,7 @@
         "reason": "review",
         "evaluation": 50593921871,
         "round": 1,
-        "state": "requested",
+        "state": "proposed",
         "attempt": 50696591018
       },
       "learning": {
@@ -12456,9 +12692,14 @@
       "flow": {
         "tickets": [
           {
+            "number": 245,
+            "stage": "investigate",
+            "runId": 50696591018
+          },
+          {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 995,
+            "postCiMinutes": 1010,
             "stage": "review"
           }
         ],
@@ -12543,7 +12784,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 6,
-          "credits": 21317.68,
+          "credits": 21813.34,
           "recovered": 0,
           "validations": 10,
           "passed": 7
@@ -12551,7 +12792,7 @@
         "duplicateCI": 1,
         "last": {
           "runId": 50696591018,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -12609,7 +12850,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T00:03:26.113Z",
+        "checkedAt": "2026-12-21T00:18:26.467Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -12773,7 +13014,7 @@
     {
       "id": "spec-kit",
       "assignments": 1,
-      "credits": null,
+      "credits": 295.66,
       "activity": {
         "open": 1,
         "pulls": [
@@ -12803,7 +13044,7 @@
     {
       "id": "sentence-transformers",
       "assignments": 2,
-      "credits": null,
+      "credits": 623.29,
       "activity": {
         "open": 1,
         "pulls": [
@@ -12846,9 +13087,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50696591018,
-        "since": "2026-12-20T23:49:49.609Z"
+        "state": "held",
+        "since": "2026-12-21T00:18:34.244Z"
       },
       {
         "id": "reticle",
