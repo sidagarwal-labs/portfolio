@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T03:23:14.069Z",
+  "generatedAt": "2026-12-21T03:25:33.970Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -12745,13 +12745,75 @@
         "noChange": 0,
         "repeatCredits": 0,
         "recent": [],
+        "stops": [
+          {
+            "runId": 50696591018,
+            "cause": "proof",
+            "remedy": "Count carried files. Finish the required impact assessment before starting a fresh reviewer on the final digest."
+          },
+          {
+            "runId": 50430660456,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
+          {
+            "runId": 50429830395,
+            "cause": "incomplete",
+            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+          },
+          {
+            "runId": 50405341558,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
+          {
+            "runId": 50310380507,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
+          {
+            "runId": 50283416783,
+            "cause": "setup",
+            "remedy": "Reproduce the install or browser failure on the unchanged baseline before editing the product."
+          },
+          {
+            "runId": 50206631705,
+            "cause": "incomplete",
+            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+          },
+          {
+            "runId": 50117408873,
+            "cause": "incomplete",
+            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+          },
+          {
+            "runId": 50095075585,
+            "cause": "incomplete",
+            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+          },
+          {
+            "runId": 49915295671,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
+          {
+            "runId": 49906094670,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
+          {
+            "runId": 49848820374,
+            "cause": "incomplete",
+            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
+          }
+        ],
         "advisory": false
       },
       "repair": {
         "reason": "review",
         "evaluation": 50593921871,
         "round": 1,
-        "state": "proposed",
+        "state": "stopped",
         "attempt": 50696591018
       },
       "learning": {
@@ -12765,7 +12827,8 @@
           },
           {
             "number": 230,
-            "outcome": "declined"
+            "outcome": "resolved",
+            "replacement": 237
           },
           {
             "number": 237,
@@ -12819,7 +12882,7 @@
           {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 1196,
+            "postCiMinutes": 1198,
             "stage": "review"
           }
         ],
@@ -12838,9 +12901,11 @@
             "number": 237,
             "stage": "deployed",
             "deployment": 50550923576,
-            "claimMinutes": null,
-            "deliveryMinutes": 68,
-            "credits": null
+            "claimMinutes": 16,
+            "deliveryMinutes": 1039,
+            "credits": 1317,
+            "source": 50451574399,
+            "ticket": 229
           },
           {
             "number": 228,
@@ -12903,7 +12968,7 @@
         ],
         "checkpoints": [],
         "performance": {
-          "delivered": 6,
+          "delivered": 7,
           "credits": 21813.34,
           "recovered": 0,
           "validations": 10,
@@ -12912,7 +12977,7 @@
         "duplicateCI": 1,
         "last": {
           "runId": 50696591018,
-          "stage": "idle"
+          "stage": "investigate"
         }
       }
     },
@@ -12970,7 +13035,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T03:23:43.494Z",
+        "checkedAt": "2026-12-21T03:25:59.845Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13207,8 +13272,10 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "held",
-        "since": "2026-12-21T02:22:34.633Z"
+        "state": "check-failed",
+        "runId": 50696591018,
+        "since": "2026-12-21T03:26:07.566Z",
+        "probe": 50720829670
       },
       {
         "id": "reticle",
