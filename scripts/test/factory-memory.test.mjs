@@ -1,11 +1,30 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { discoveryMemory, discoveryRecord, readDiscovery, replayDiscoveries } from "../factory-memory.mjs";
+import { discoveryMemory, discoveryRecord, readDiscovery, recentStops, replayDiscoveries, stopLessons } from "../factory-memory.mjs";
 
 const base = "851ccdafa6081bd3858d83517f52ca1627f75369";
 const brief = { intent: "improve", focus: "storage and reload" };
 const assessment = { name: "Require the explorer's first-time phone visitor assessment", conclusion: "success" };
 const step = (record) => ({ name: `Discovery record: ${record}`, conclusion: "success" });
+
+test("only recent automatic product stops yield fixed advice with matching failure evidence", () => {
+  const now = Date.parse("2026-12-21T01:00:00Z");
+  const source = { head_branch: "main", head_sha: base, event: "workflow_dispatch", actor: "github-actions[bot]",
+    run_attempt: 1, path: ".github/workflows/portfolio-factory.lock.yml", display_title: "Portfolio repair review-1-private",
+    status: "completed", conclusion: "failure", updated_at: new Date(now - 3600000).toISOString() };
+  const rows = [{}, {}, {}, { actor: "sidagarwal-labs" }, { display_title: "Factory fork 232 issue-1" },
+    { run_attempt: 2 }, { updated_at: new Date(now - 7 * 86400000).toISOString() }, { conclusion: "success" }]
+    .map((entry, i) => ({ ...source, id: i + 1, ...entry }));
+  const job = { run_attempt: 1, head_sha: base, name: "agent", status: "completed", conclusion: "failure",
+    steps: [{ name: "Separate approved and unreviewed work before teardown", conclusion: "failure" }] };
+  const jobs = new Map(rows.map(({ id }) => [id, [{ ...job, run_id: id }]]));
+  jobs.get(1)[0].name = "detection";
+  jobs.get(2)[0].head_sha = "a".repeat(40);
+  const lessons = stopLessons(recentStops(rows, now), jobs);
+  assert.deepEqual(lessons.map(({ runId, cause }) => [runId, cause]), [[3, "proof"], [1, "detection"]]);
+  assert.match(lessons[0].remedy, /before starting a fresh reviewer/);
+  assert.doesNotMatch(JSON.stringify(lessons), /private/);
+});
 
 test("only bounded explorer observations survive the host and collector boundaries", () => {
   const good = discoveryRecord(brief, ["Probe: note/load/blocked ok", "Probe: note/edit/blocked next"]);

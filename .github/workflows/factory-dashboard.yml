@@ -24,7 +24,7 @@ jobs:
   snapshot:
     if: >-
       github.repository == 'sidagarwal-labs/portfolio' &&
-      (github.event_name != 'workflow_run' || !contains(fromJSON('["Test portfolio","Deploy Portfolio"]'), github.event.workflow_run.name) ||
+      (github.event_name != 'workflow_run' || !contains(fromJSON('[".github/workflows/test-portfolio.yml",".github/workflows/deploy.yml"]'), github.event.workflow_run.path) ||
        (github.event.workflow_run.status == 'completed' && github.event.workflow_run.head_branch == 'main')) &&
       (github.event_name != 'issues' ||
        contains(github.event.issue.labels.*.name, 'software-factory') ||

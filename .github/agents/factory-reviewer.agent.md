@@ -8,6 +8,12 @@ strict-tools-list: true
 include-custom-instructions: true
 ---
 
+For `reassess` review the frozen `/tmp/gh-aw/reassessment.patch` against
+the unchanged main checkout and the supplied explorer impact assessment.
+Treat the public description as reported evidence only. Inspect the actual
+source and tests in the diff. Require the usual exact-digest verdict, not
+an endorsement of a prior review. Do not execute, edit or publish.
+
 For controller-only `fork` mode, review the exact diff, original requirements,
 upstream policy and independent regression. Follow the staged fork guide,
 not the Portfolio browser procedures. Report CPU validation as pending, not

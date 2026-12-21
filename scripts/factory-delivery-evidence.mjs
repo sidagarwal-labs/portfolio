@@ -6,7 +6,7 @@ import os from "node:os";
 import { createInterface } from "node:readline";
 import path from "node:path";
 import { repository } from "./factory-dashboard.mjs";
-import { compactLimits, inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
+import { inspectFactoryPatch, inspectMaintenancePatch, inspectReporterPatch, inspectReturnPatch, portfolioLimits, requireAutomaticScope, requiresExplorer, verifyContract, verifyRegressionResults, verifyReplacement } from "./factory-quality-gate.mjs";
 
 async function* records(file) {
   const stat = await lstat(file);
@@ -111,13 +111,18 @@ export async function verifySpecialists(events, digest, prefix, requireExplorer 
 }
 
 // A new assessment of a frozen patch is not a replacement writer receipt.
-export async function verifyReassessment(events, digest) {
+export async function verifyReassessment(events, digest, requireExplorer = false) {
   let reviewed = false;
+  let assessment;
   for await (const result of specialistResults(events)) {
     if (result.interrupted || ["factory-builder", "factory-test-author"].includes(result.role)) {
       throw new Error("Interrupted or writable reassessment.");
     }
+    if (result.role === "factory-explorer") assessment = result.end;
     if (result.role === "factory-reviewer") {
+      if (requireExplorer && (reviewed || !(assessment < result.start))) {
+        throw new Error("One fresh reviewer must start after the explorer has completed.");
+      }
       if (result.verdict !== "APPROVE" || result.digest !== digest) throw new Error("Held revision not approved.");
       reviewed = true;
     }
@@ -125,15 +130,28 @@ export async function verifyReassessment(events, digest) {
   if (!reviewed) throw new Error("Missing independent reassessment.");
 }
 
+export async function verifyOrderedReview(root, digest) {
+  if (await terminalOutcome(root) !== "noop") throw new Error("Reassessment must be a staged no-op.");
+  await verifyReassessment(await session(root), digest, true);
+}
+
+class LateAssessment extends Error {}
+
 async function verifyOrder(events, digest, { prefix, requireExplorer, recovery, addedTests }) {
   const completed = new Set();
-  let approved = false;
+  let approved;
+  let assessment;
+  let writer;
   let revision;
   for await (const result of specialistResults(events, prefix)) {
-    if (result.terminal && recovery && approved) continue;
+    if (result.terminal && recovery && approved && (!requireExplorer || assessment < approved.start)) continue;
     if (result.interrupted) throw new Error("Interrupted specialist session.");
     completed.add(result.role);
-    if (result.role === "factory-builder" || result.role === "factory-test-author") approved = false;
+    if (result.role === "factory-explorer") assessment ??= result.end;
+    if (result.role === "factory-builder" || result.role === "factory-test-author") {
+      writer = result.end;
+      approved = undefined;
+    }
     if (result.role === "factory-builder") revision = undefined;
     if (result.role === "factory-test-author" && revision && result.start > revision.end) revision.author = result.end;
     if (result.role !== "factory-reviewer") continue;
@@ -145,11 +163,14 @@ async function verifyOrder(events, digest, { prefix, requireExplorer, recovery, 
         ? { digest: result.digest, end: result.end } : undefined;
       completed.delete("factory-builder");
     }
-    approved = result.digest === digest && completed.has("factory-test-author") &&
-      (completed.has("factory-builder") || Boolean(revision?.author && result.start > revision.author && addedTests(revision.digest))) &&
-      (!requireExplorer || completed.has("factory-explorer"));
+    approved = result.digest === digest && completed.has("factory-test-author") && writer < result.start &&
+      (completed.has("factory-builder") || Boolean(revision?.author && result.start > revision.author && addedTests(revision.digest)))
+      ? result : undefined;
   }
-  if (!approved) throw new Error("Incomplete independent approval for this exact patch.");
+  if (!approved || (requireExplorer && !assessment)) throw new Error("Incomplete independent approval for this exact patch.");
+  if (requireExplorer && assessment >= approved.start) {
+    throw new LateAssessment("Incomplete independent approval: the explorer must finish before the reviewer starts.");
+  }
 }
 
 function frozenFiles(checkout, patch) {
@@ -159,9 +180,8 @@ function frozenFiles(checkout, patch) {
 }
 
 async function attestReview(root, patch, discovery, recovery) {
-  const large = patch.changedFiles.length > compactLimits.files || patch.patchBytes > compactLimits.bytes;
   if (discovery) await verifyVisitorJourney(await session(root));
-  await verifySpecialists(await session(root), patch.patchDigest, "factory-", large, recovery);
+  await verifySpecialists(await session(root), patch.patchDigest, "factory-", requiresExplorer(patch), recovery);
 }
 
 async function saveCheckpoint(destination, file, receipt) {
@@ -666,7 +686,7 @@ export function integrationProof({ base, merge, preview, staleBase }, testedTree
   return { preview, staleBase, tree, entries };
 }
 
-export async function verifyDeliveryEvidence(root, { number, head, base, priorTree, integration }, checkout = process.cwd()) {
+async function publishedPatch(root, { number, head, base, priorTree, integration }, checkout) {
   const item = await publication(root, "safe-output-items.jsonl");
   const execution = await publication(root, "safe-output-executions.jsonl");
   const url = `https://github.com/${repository}/pull/${number}`;
@@ -686,7 +706,33 @@ export async function verifyDeliveryEvidence(root, { number, head, base, priorTr
     if (merged.patchDigest !== patch.patchDigest) throw new Error("The latest merge no longer contains the exact reviewed patch.");
   }
   if (priorTree) verifyReplacement(checkout, priorTree, head);
-  const large = patch.changedFiles.length > compactLimits.files || patch.patchBytes > compactLimits.bytes;
-  await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest, "factory-", large);
+  return patch;
+}
+
+// This proves an ordering failure, never approval. Both the paid queue and the
+// independent attester replay the original immutable publication and session.
+export async function verifyLateAssessment(root, target, checkout = process.cwd()) {
+  const patch = await publishedPatch(root, target, checkout);
+  const agent = path.join(root, "agent");
+  if (!requiresExplorer(patch) || await terminalOutcome(agent) !== "create_pull_request" ||
+      await lastPreparation(agent) !== patch.patchDigest) throw new Error("Missing the exact prepared large proposal.");
+  if (target.discovery) await verifyVisitorJourney(await session(agent));
+  try {
+    await verifySpecialists(await session(agent), patch.patchDigest, "factory-", true);
+  } catch (error) {
+    if (error instanceof LateAssessment) return patch;
+    throw error;
+  }
+  throw new Error("This proposal already had an ordered approval.");
+}
+
+export async function verifyDeliveryEvidence(root, target, checkout = process.cwd()) {
+  if (target.reassessment) {
+    const patch = await verifyLateAssessment(root, target, checkout);
+    await verifyOrderedReview(path.join(root, "reassessment", "agent"), patch.patchDigest);
+    return patch.patchDigest;
+  }
+  const patch = await publishedPatch(root, target, checkout);
+  await verifySpecialists(await session(path.join(root, "agent")), patch.patchDigest, "factory-", requiresExplorer(patch));
   return patch.patchDigest;
 }

@@ -619,6 +619,32 @@ test("supersession requires authoritative linkage and an actual matching merged 
   assert.equal((await result()).outcome, "declined");
 });
 
+test("a corrected owner replacement needs the merge-pinned link and every frozen regression", async () => {
+  const previous = { number: 230, state: "closed", user: bot, labels: [], title: "Desktop", pull_request: { merged_at: null },
+    created_at: "2026-12-19T12:00:00Z", comments: 1 };
+  const { github } = client({ items: [previous] });
+  const sha = "b".repeat(40);
+  const next = { number: 237, body: "Supersedes #230\r\n", merged: true, merge_commit_sha: sha, merged_at: "2026-12-19T16:00:00Z",
+    user: owner, author_association: "OWNER", head: { repo: { full_name: repository } }, base: { ref: "main", repo: { full_name: repository } } };
+  const comment = { user: owner, author_association: "OWNER", body: `Superseded by #237, merged as ${sha}.`,
+    created_at: "2026-12-19T16:05:00Z", updated_at: "2026-12-19T16:05:00Z" };
+  const source = { filename: "src/app.tsx", status: "modified", sha: "e".repeat(40) };
+  const spec = { filename: "tests/e2e/first.spec.ts", status: "added", sha: "a".repeat(40) };
+  const replacement = [{ ...source, sha }, { ...spec }, { ...spec, filename: "tests/e2e/extra.spec.ts" }];
+  github.rest.pulls.get = () => ({ data: next });
+  github.rest.issues.listComments = () => {};
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method, args) => method === github.rest.issues.listComments ? [comment]
+    : args.pull_number === 230 ? [source, spec] : replacement;
+  const read = async () => (await readLearningBrief(github, now)).outcomes[0];
+  assert.equal((await read()).replacement, 237);
+  next.body = "";
+  assert.equal((await read()).outcome, "declined");
+  next.body = "Supersedes #230";
+  replacement[1].sha = sha;
+  assert.equal((await read()).outcome, "declined");
+});
+
 test("interrupted approvals request one read-only CI run; no-op and infrastructure holds remain distinct", async () => {
   const { github, calls } = client();
   const digest = "a".repeat(64);

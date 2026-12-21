@@ -3,7 +3,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { constants, copyFileSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { compactLimits, focusedCheck, forkRole, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
+import { compactLimits, focusedCheck, forkRole, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, requiresExplorer, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
 const forkProjects = ["spec-kit", "sentence-transformers"];
@@ -249,7 +249,8 @@ export function createReviewPatch(repository, workRoot) {
     if (!changed.length || changed.some((file) => !accepted.has(file))) throw new Error("The candidate contains missing or unowned changes.");
     const patch = git(state.repository, "diff", "--binary", "--full-index", "--no-renames", state.base, "--");
     const { files, bytes } = limits(state);
-    if (changed.length > files || Buffer.byteLength(patch) > bytes) throw new Error(`The integrated candidate exceeds ${files} files / ${bytes / 1024} KiB.`);
+    const patchBytes = Buffer.byteLength(patch);
+    if (changed.length > files || patchBytes > bytes) throw new Error(`The integrated candidate exceeds ${files} files / ${bytes / 1024} KiB.`);
     const patchPath = path.join(workRoot, "review.patch");
     const patchDigest = digest(patch);
     if (state.project !== "reticle") {
@@ -258,7 +259,12 @@ export function createReviewPatch(repository, workRoot) {
       if (!existsSync(retained)) writeFileSync(retained, patch, { flag: "wx" });
     }
     writeFileSync(patchPath, patch);
-    return { patchPath, patchDigest, changedFiles: changed };
+    const result = { patchPath, patchDigest, changedFiles: changed };
+    if (state.project !== "portfolio") return result;
+    const impact = requiresExplorer({ ...result, patchBytes });
+    return { ...result, patchBytes, requiresExplorer: impact, ...(impact && {
+      reviewOrder: "Wait for factory-explorer to finish before starting factory-reviewer. Replace any earlier approval with a fresh review."
+    }) };
   });
 }
 

@@ -257,6 +257,7 @@ test("factory memory separates repeated briefs from checks, surfaces review outa
   const entry = { id: 43, base: "a".repeat(40), intent: "improve", focus: "storage and reload", noChange: false,
     probes: ["note/load/blocked gap"], next: "note/save/offline", prior: 42 };
   const memory = { advisory: false, eligible: 4, recorded: 2, tagged: 2, sameBrief: 1, sameProbe: 0, noChange: 0,
+    stops: [{ runId: 79, cause: "proof", remedy: "Complete the assessment before starting a fresh reviewer." }],
     repeatCredits: 0, recent: [entry, { ...entry, id: 42, prior: undefined, noChange: true, probes: ["note/open/desktop ok"], next: undefined }] };
   const project = { ...portfolio, policy: { ...policy, jobLimit: 1000, detectionLimit: 100, autoMerge: true, parallel: true,
     runtime: { calls: 250, agentMinutes: 45, jobMinutes: 60, reservation: 1170 } },
@@ -285,6 +286,8 @@ test("factory memory separates repeated briefs from checks, surfaces review outa
   await expect(panel.getByRole("link", { name: "Original base aaaaaaa" })).toHaveAttribute("href", /\/commit\/a{40}$/);
   await expect(panel).toContainText("c".repeat(64));
   await expect(panel).toContainText("Observation only");
+  await expect(panel.getByRole("link", { name: "Review evidence · 79" })).toHaveAttribute("href", /\/runs\/79$/);
+  await expect(panel).toContainText("Complete the assessment before starting a fresh reviewer.");
   const search = panel.getByRole("searchbox");
   await search.fill("blocked");
   await expect(panel.getByRole("link", { name: "Run 42" })).toHaveCount(0);

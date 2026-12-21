@@ -8,6 +8,9 @@ outputs:
   paired:
     description: The primary reserved both Portfolio allowances
     value: ${{ steps.admit.outputs.paired }}
+  stops:
+    description: Bounded advice from verified Portfolio job outcomes
+    value: ${{ steps.admit.outputs.stops }}
 runs:
   using: composite
   steps:

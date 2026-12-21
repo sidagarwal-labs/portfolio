@@ -179,6 +179,7 @@ function diagnose(project, snapshot, now) {
     if (!project.scout || project.scout.state === "unavailable") return { state: "unverified" };
     return { state: ["watching", "validating"].includes(project.scout.state) ? "watching" : "held" };
   }
+  if (project.repair?.state === "stopped") return { state: "check-failed", runId: project.repair.attempt };
   if (project.delivery || project.flow?.tickets.some((item) => ["held", "supervised", "sign-off", "review", "awaiting-ci"].includes(item.stage))) {
     return { state: "held" };
   }
@@ -193,7 +194,6 @@ function diagnose(project, snapshot, now) {
     return { state: "budget" };
   }
   if (project.id !== "portfolio") return { state: "watching" };
-  if (project.repair?.state === "stopped") return { state: "check-failed", runId: project.repair.attempt };
   if (project.repair || project.flow?.tickets.some((item) => item.stage === "ready")) return { state: "scheduled" };
   if (project.backlog.length) return { state: "held" };
   const last = project.runs.find((run) => !run.assignment && run.branch === "main" && run.jobs.some((job) => job.name === "agent" && job.conclusion !== "skipped"));

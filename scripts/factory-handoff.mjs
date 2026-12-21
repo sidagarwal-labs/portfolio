@@ -2,7 +2,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, automaticOrigin, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
+  appReviews, publicationProof, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
   publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
@@ -18,7 +18,7 @@ const needsApproval = (run) => run.actor?.login === bot && run.run_attempt === 1
 
 // A PR event and the trusted dispatch are different workflow runs. The
 // former may be waiting for GitHub approval with no check runs at all.
-async function nativeCheck(github, { number, head, originalBase, base }) {
+export async function nativeCheck(github, { number, head, originalBase, base }) {
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, event: "pull_request", head_sha: head, per_page: 100
   });
@@ -175,7 +175,7 @@ async function planProposal(github, items, item) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: item.number });
   if (pr.draft !== false) return null;
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source });
-  if (!sha.test(run.head_sha) || !automaticOrigin(run, pr, run.head_sha) || run.id !== source ||
+  if (!sha.test(run.head_sha) || run.id !== source || !await publicationProof(github, run, pr) ||
       (run.display_title !== "Portfolio software factory" && !run.display_title?.startsWith("Portfolio repair ") && !ticketForRun(run))) return null;
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
   const originalBase = await publicationBase(github, pr.head.sha, run.head_sha, main.commit.sha);

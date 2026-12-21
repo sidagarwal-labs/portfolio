@@ -7,7 +7,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWorkspace, integrateWorkspace, prepareWorkspace, resumeWorkspace } from "../factory-workspace.mjs";
-import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyContinuation, verifyDeliveryEvidence } from "../factory-delivery-evidence.mjs";
+import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyContinuation, verifyDeliveryEvidence, verifyLateAssessment } from "../factory-delivery-evidence.mjs";
 import { inspectFactoryPatch, inspectForkPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 import { materializeFork } from "../factory-assignment-check.mjs";
@@ -192,6 +192,78 @@ test("fork checks reject a mismatched review or checkout before overwriting loca
   const moved = checkout("moved");
   moved.git("commit", "--allow-empty", "-qm", "Move checkout\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
   assert.throws(() => moved.prepare("candidate"), /clean fork/);
+});
+
+test("review preparation counts carried files and full patch bytes before assigning a reviewer", (t) => {
+  const f = fixture(t);
+  const files = Array.from({ length: 5 }, (_, i) => `tests/e2e/test${i}.spec.ts`);
+  const author = f.prepare("tests", "test-author", files);
+  for (const file of files) f.write(author.directory, file, "// carried test\n");
+  f.integrate("tests");
+  const writer = f.prepare("source", "builder", ["src/one.ts"]);
+  f.write(writer.directory, "src/one.ts", "export const one = 10;\n");
+  f.integrate("source");
+  const review = () => createReviewPatch(f.repository, f.workRoot);
+  const prior = review();
+  assert.equal(prior.requiresExplorer, false);
+  const next = fixture(t);
+  const base = next.git("rev-parse", "HEAD").trim();
+  next.write(next.workRoot, "candidate.patch", readFileSync(prior.patchPath));
+  next.write(next.workRoot, "repair.json", JSON.stringify({ base, digest: prior.patchDigest }));
+  resumeWorkspace(next.repository, next.workRoot);
+  const builder = next.prepare("fix", "builder", ["src/one.ts"]);
+  next.write(builder.directory, "src/one.ts", "export const one = 11;\n");
+  next.integrate("fix");
+  const more = next.prepare("extra", "test-author", ["tests/e2e/more.spec.ts"]);
+  next.write(more.directory, "tests/e2e/more.spec.ts", "// new case\n");
+  next.integrate("extra");
+  assert.equal(createReviewPatch(next.repository, next.workRoot).requiresExplorer, true);
+  const big = f.prepare("large", "builder", ["src/one.ts"]);
+  f.write(big.directory, "src/one.ts", `export const one = "${"x".repeat(65536)}";\n`);
+  f.integrate("large");
+  assert.equal(review().requiresExplorer, true);
+});
+
+test("a published late assessment needs the original receipts and an ordered second session for the same Git diff", async (t) => {
+  const f = fixture(t);
+  const base = f.git("rev-parse", "HEAD").trim();
+  f.write(f.repository, "src/one.ts", "export const one = 2;\n");
+  for (let i = 0; i < 6; i++) f.write(f.repository, `tests/e2e/test${i}.spec.ts`, "// frozen\n");
+  f.git("add", ".");
+  f.git("commit", "-qm", "Test publication\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  const head = f.git("rev-parse", "HEAD").trim();
+  const { patchDigest } = inspectFactoryPatch({ repository: f.repository, base, head });
+  const repo = "sidagarwal-labs/portfolio";
+  const publication = { type: "create_pull_request", status: "success", url: `https://github.com/${repo}/pull/245` };
+  const item = { ...publication, provider: "github", repo, head_repo: repo, number: 245, head_sha: head, commit_sha: head, revision_status: "confirmed" };
+  f.write(f.workRoot, "safe-outputs-items/safe-output-items.jsonl", JSON.stringify(item));
+  f.write(f.workRoot, "safe-outputs-items/safe-output-executions.jsonl", JSON.stringify({ ...publication, staged: false }));
+  const role = (agentId, verdict = `APPROVE ${patchDigest}`) => {
+    const data = { agentName: `factory-${agentId}`, toolCallId: agentId };
+    return [{ type: "subagent.started", agentId, data },
+      { type: "assistant.message", agentId, data: { content: `FACTORY_REVIEW ${verdict}` } },
+      { type: "subagent.completed", agentId, data }];
+  };
+  const emit = (prefix, events, output) => {
+    const stream = [...events, { type: "tool.execution_start", data: { toolName: `safeoutputs-${output}`, toolCallId: "end" } },
+      { type: "tool.execution_complete", data: { toolCallId: "end", success: true } }, { type: "session.shutdown" }];
+    f.write(f.workRoot, `${prefix}agent/sandbox/agent/logs/copilot-session-state/run/events.jsonl`, stream.map((e) => JSON.stringify(e)).join("\n"));
+  };
+  const original = (verdict) => emit("", [...role("test-author"), ...role("builder"),
+    { type: "tool.execution_start", data: { toolName: "bash", toolCallId: "prep", arguments: { command: "npm run factory:workspace -- review" } } },
+    { type: "tool.execution_complete", data: { toolCallId: "prep", success: true, result: { content: JSON.stringify({ patchDigest }) } } },
+    ...role("reviewer", verdict), ...role("explorer")], "create_pull_request");
+  const target = { number: 245, base, head };
+  const check = () => verifyDeliveryEvidence(f.workRoot, { ...target, reassessment: 42 }, f.repository);
+  original();
+  await assert.rejects(verifyDeliveryEvidence(f.workRoot, target, f.repository), /explorer/);
+  assert.equal((await verifyLateAssessment(f.workRoot, target, f.repository)).patchDigest, patchDigest);
+  emit("reassessment/", [...role("explorer"), ...role("reviewer", `APPROVE ${"b".repeat(64)}`)], "noop");
+  await assert.rejects(check(), /not approved/);
+  emit("reassessment/", [...role("explorer"), ...role("reviewer")], "noop");
+  assert.equal(await check(), patchDigest);
+  original(`REVISE ${patchDigest}`);
+  await assert.rejects(check(), /blocked/);
 });
 
 test("a timed-out author preview can be corrected in isolation; only the exact red version is frozen", (t) => {

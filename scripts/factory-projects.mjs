@@ -4,7 +4,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildSnapshot, calculateBudget, collectRunMetadata, detectorOverrun, parallelEnabled, readModels, readPolicy, repository, roomBudget, roomReservation, runMetadataQuery, teamReservation } from "./factory-dashboard.mjs";
 import { pilotIssue, scoutRecord } from "./factory-pilot.mjs";
-import { discoveryMemory } from "./factory-memory.mjs";
+import { discoveryMemory, recentStops, stopLessons } from "./factory-memory.mjs";
 
 const day = 86_400_000;
 const notStartedJobStatuses = new Set(["queued", "pending", "requested", "waiting"]);
@@ -337,6 +337,8 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
     }
     // An empty history is zero only after a successful authoritative metadata query.
     const deliveryWindow = !admissionProject && project.id === "portfolio";
+    const stops = project.id === "portfolio" ? recentStops(metadata.workflow_runs) : [];
+    const briefStops = admissionProject === "portfolio" && process.env.FACTORY_ROOM === "portfolio" ? stops.slice(0, 3) : [];
     const report = metadata.total_count === 0 ? { runs: [] } : parse(execFileSync("gh", [
       "aw", "logs", project.workflow.replace(/\.lock\.yml$/, ""), "--repo", repository,
       "--start-date=-7d", "--count", deliveryWindow ? "1000" : "100", "--artifacts", "usage", "--output", directory, "--json"
@@ -349,7 +351,8 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       if (report.runs.some((entry) => entry.run_id === run.id && Number(entry.run_attempt) === run.run_attempt)) {
         modelsByRun.set(run.id, await readModels(path.join(directory, `run-${run.id}`)));
       }
-      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (deliveryWindow ? 7 : 1) * day) {
+      if (run.status !== "completed" || Date.parse(run.updated_at) > Date.now() - (deliveryWindow ? 7 : 1) * day ||
+          briefStops.includes(run)) {
         const pages = api("--paginate", "--slurp", `repos/${repository}/actions/runs/${run.id}/jobs?filter=latest&per_page=100`);
         const jobs = pages.flatMap((page) => page.jobs);
         if (pages.some((page) => !Number.isSafeInteger(page.total_count) || page.total_count !== jobs.length)) {
@@ -380,7 +383,13 @@ export async function collectProjects(outputRoot, { admissionProject = null, cur
       policy: await readPolicy(`.github/workflows/${project.workflow.replace(/\.lock\.yml$/, ".md")}`, project.roles),
       runLimit: Infinity
     }));
-    if (deliveryWindow) memory = discoveryMemory(snapshots.at(-1).runs, metadata.workflow_runs, jobsByRun);
+    if (deliveryWindow) {
+      memory = discoveryMemory(snapshots.at(-1).runs, metadata.workflow_runs, jobsByRun);
+      memory.stops = stopLessons(stops, jobsByRun);
+    }
+    if (briefStops.length) {
+      await appendFile(process.env.GITHUB_OUTPUT, `stops=${JSON.stringify(stopLessons(briefStops, jobsByRun))}\n`);
+    }
   }
   if (admissionProject && !currentFound) throw new Error("The current admission run was absent from authoritative metadata.");
   const snapshot = sharedSnapshot({ catalog, snapshots, items });

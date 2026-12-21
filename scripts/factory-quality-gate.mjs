@@ -11,6 +11,10 @@ const fields = (buffer) => buffer.toString("utf8").split("\0").filter(Boolean);
 export const compactLimits = { files: 6, bytes: 64 * 1024 };
 export const portfolioLimits = { files: 24, bytes: 256 * 1024 };
 
+export function requiresExplorer({ changedFiles, patchBytes }) {
+  return changedFiles.length > compactLimits.files || patchBytes > compactLimits.bytes;
+}
+
 export function retrievalRole(file) {
   if (file === "examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py") return "builder";
   if (file === "tests/sparse_encoder/test_weighted_rrf_example.py") return "test-author";
