@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T09:11:40.710Z",
+  "generatedAt": "2026-12-21T09:14:27.641Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 1778.94663,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
@@ -72,16 +72,16 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-21T09:09:49Z",
-      "updatedAt": "2026-12-21T09:09:58Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-21T09:10:55Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156659795980,
@@ -6687,8 +6687,8 @@
       },
       "budget": {
         "knownCredits": 1778.94663,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -6709,16 +6709,16 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-21T09:09:49Z",
-          "updatedAt": "2026-12-21T09:09:58Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-21T09:10:55Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156659795980,
@@ -13413,13 +13413,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 63,
+            "postCiMinutes": 66,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 139,
+            "postCiMinutes": 142,
             "stage": "review"
           }
         ],
@@ -13516,15 +13516,15 @@
         "checkpoints": [],
         "performance": {
           "delivered": 8,
-          "credits": null,
+          "credits": 23096.62,
           "recovered": 1,
           "validations": 13,
           "passed": 10
         },
         "duplicateCI": 1,
         "last": {
-          "runId": 50766909443,
-          "stage": "working"
+          "runId": 50749108430,
+          "stage": "idle"
         }
       }
     },
@@ -13582,7 +13582,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T09:12:20.231Z",
+        "checkedAt": "2026-12-21T09:15:08.963Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13819,9 +13819,10 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50766909443,
-        "since": "2026-12-21T09:12:28.559Z"
+        "state": "check-failed",
+        "runId": 50760235852,
+        "since": "2026-12-21T08:29:48.458Z",
+        "probe": 50760123612
       },
       {
         "id": "reticle",
@@ -13840,15 +13841,6 @@
       }
     ],
     "lessons": [
-      {
-        "id": "portfolio",
-        "state": "check-failed",
-        "since": "2026-12-21T08:29:48.458Z",
-        "until": "2026-12-21T09:12:28.559Z",
-        "next": "active",
-        "runId": 50760235852,
-        "probe": 50760123612
-      },
       {
         "id": "portfolio",
         "state": "overdue",
