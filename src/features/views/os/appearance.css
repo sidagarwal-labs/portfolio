@@ -17,7 +17,7 @@
 
 :root[data-theme="dark"] .os :is(
   .os-win__bar, .os-toolbar, .os-address, .os-set, .os-set__specs > div, .os-folder-window, .os-recycle-bin,
-  .os-pdf__fallback, .os-widget, .os-home .os-button, .os-taskbar, .os-menu, .os-calendar, .os-status,
+  .os-pdf__fallback, .os-widget, .os-home__guide, .os-home .os-button, .os-taskbar, .os-menu, .os-calendar, .os-status,
   .os-desktop-notice, .os-welcome-notice, .os-folder-notice, .os-entry-drag__label
 ) { background: var(--cp-bg-elevated); color: var(--cp-text); border-color: var(--cp-border); }
 
@@ -30,7 +30,7 @@
 :root[data-theme="dark"] .os :is(
   .os-icon__blurb, .os-loading, .os-note__links, .os-set__hint, .os-set-wall__suits, .os-set-view__about, .os-set__specs dt,
   .os-folder-manager__hint, .os-folder-empty, .os-folder__desc, .os-folder__host, .os-folder-menu kbd, .os-recycle-bin small, .os-menu__who span,
-  .os-menu__where, .os-widget__who span, .os-fb__label span, .os-fb__count, .os-fb__hint
+  .os-menu__where, .os-widget__who span, .os-home__guide-desc, .os-home__guide-host, .os-fb__label span, .os-fb__count, .os-fb__hint
 ) { color: var(--cp-text-soft); }
 
 :root[data-theme="dark"] .os :is(
@@ -41,6 +41,7 @@
 :root[data-theme="dark"] .os :is(.os-button--primary, .os-button--primary:hover, .os-home .os-button--primary) {
   border-color: var(--cp-link); background: var(--cp-link); color: var(--cp-accent-fg);
 }
+:root[data-theme="dark"] .os .os-home__guide button:hover { background: var(--theme-selected); color: var(--cp-text); }
 :root[data-theme="dark"] .os :is(.os-note a, .os-note__link, .os-fb__thanks a, .os-fb__error a) { color: var(--cp-link); }
 :root[data-theme="dark"] .os :is(.os-set-choice input, .os-fb input) { accent-color: var(--cp-link); }
 :root[data-theme="dark"] .os :is(input, textarea)::placeholder { color: var(--cp-text-soft); opacity: 1; }
