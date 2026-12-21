@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T08:28:56.986Z",
+  "generatedAt": "2026-12-21T08:44:10.547Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -67,6 +67,66 @@
     }
   ],
   "runs": [
+    {
+      "id": 50760235852,
+      "attempt": 1,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-21T08:27:45Z",
+      "updatedAt": "2026-12-21T08:28:35Z",
+      "status": "completed",
+      "conclusion": "failure",
+      "branch": "main",
+      "agentCredits": 0,
+      "detectionCredits": 0,
+      "knownCredits": 0,
+      "credits": 0,
+      "models": [],
+      "modelsComplete": true,
+      "jobs": [
+        {
+          "id": 156637575756,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156637791693,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 156638004464,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156638005260,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156638005328,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 156638005914,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        }
+      ]
+    },
     {
       "id": 50749108430,
       "attempt": 1,
@@ -6520,23 +6580,6 @@
       "models": [],
       "modelsComplete": false,
       "jobs": []
-    },
-    {
-      "id": 48165010926,
-      "attempt": 1,
-      "event": "workflow_dispatch",
-      "createdAt": "2026-12-08T21:25:24Z",
-      "updatedAt": "2026-12-08T21:37:50Z",
-      "status": "completed",
-      "conclusion": "success",
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
     }
   ],
   "localResearch": {
@@ -6618,6 +6661,66 @@
         }
       ],
       "runs": [
+        {
+          "id": 50760235852,
+          "attempt": 1,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-21T08:27:45Z",
+          "updatedAt": "2026-12-21T08:28:35Z",
+          "status": "completed",
+          "conclusion": "failure",
+          "branch": "main",
+          "agentCredits": 0,
+          "detectionCredits": 0,
+          "knownCredits": 0,
+          "credits": 0,
+          "models": [],
+          "modelsComplete": true,
+          "jobs": [
+            {
+              "id": 156637575756,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156637791693,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 156638004464,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156638005260,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156638005328,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 156638005914,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            }
+          ]
+        },
         {
           "id": 50749108430,
           "attempt": 1,
@@ -13071,23 +13174,6 @@
           "models": [],
           "modelsComplete": false,
           "jobs": []
-        },
-        {
-          "id": 48165010926,
-          "attempt": 1,
-          "event": "workflow_dispatch",
-          "createdAt": "2026-12-08T21:25:24Z",
-          "updatedAt": "2026-12-08T21:37:50Z",
-          "status": "completed",
-          "conclusion": "success",
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
         }
       ],
       "memory": {
@@ -13109,6 +13195,11 @@
           }
         ],
         "stops": [
+          {
+            "runId": 50760235852,
+            "cause": "admission",
+            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+          },
           {
             "runId": 50696591018,
             "cause": "proof",
@@ -13163,11 +13254,6 @@
             "runId": 49906094670,
             "cause": "admission",
             "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
-          },
-          {
-            "runId": 49848820374,
-            "cause": "incomplete",
-            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
           }
         ],
         "advisory": false
@@ -13241,13 +13327,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 20,
+            "postCiMinutes": 35,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 96,
+            "postCiMinutes": 111,
             "stage": "review"
           }
         ],
@@ -13344,7 +13430,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 8,
-          "credits": null,
+          "credits": 23096.62,
           "recovered": 1,
           "validations": 13,
           "passed": 10
@@ -13410,7 +13496,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T08:29:39.803Z",
+        "checkedAt": "2026-12-21T08:44:54.118Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
