@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-21T03:50:54.343Z",
+  "generatedAt": "2026-12-21T04:06:15.154Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -45,18 +45,10 @@
     ]
   },
   "budget": {
-    "knownCredits": 1426.77105,
-    "complete": false,
-    "state": "unknown",
+    "knownCredits": 1826.08063,
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
-    "teams": [
-      {
-        "id": 50722104687,
-        "room": "portfolio",
-        "paired": false,
-        "extra": 1170
-      }
-    ],
     "forkCredits": {
       "232": 0,
       "233": 0
@@ -80,16 +72,35 @@
       "attempt": 1,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T03:34:36Z",
-      "updatedAt": "2026-12-21T03:36:28Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-21T03:54:47Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
+      "agentCredits": 336.21826,
+      "detectionCredits": 63.09132,
+      "knownCredits": 399.30958,
+      "credits": 399.30958,
+      "models": [
+        {
+          "model": "claude-opus-5.5",
+          "phase": "agent",
+          "requests": 37,
+          "credits": 315.2444
+        },
+        {
+          "model": "claude-opus-5.5",
+          "phase": "detection",
+          "requests": 2,
+          "credits": 63.09132
+        },
+        {
+          "model": "claude-sonnet-5.5",
+          "phase": "agent",
+          "requests": 9,
+          "credits": 20.973860000000002
+        }
+      ],
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 156516518418,
@@ -108,11 +119,30 @@
         {
           "id": 156517182161,
           "name": "agent",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Execute GitHub Copilot CLI"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156522807127,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156523390915,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 156523500627,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
         }
       ]
     },
@@ -6472,18 +6502,10 @@
         "secondary": true
       },
       "budget": {
-        "knownCredits": 1426.77105,
-        "complete": false,
-        "state": "unknown",
-        "nextEligibleAt": null,
-        "teams": [
-          {
-            "id": 50722104687,
-            "room": "portfolio",
-            "paired": false,
-            "extra": 1170
-          }
-        ]
+        "knownCredits": 1826.08063,
+        "complete": true,
+        "state": "below-limit",
+        "nextEligibleAt": null
       },
       "backlog": [
         {
@@ -6503,16 +6525,35 @@
           "attempt": 1,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T03:34:36Z",
-          "updatedAt": "2026-12-21T03:36:28Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-21T03:54:47Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
+          "agentCredits": 336.21826,
+          "detectionCredits": 63.09132,
+          "knownCredits": 399.30958,
+          "credits": 399.30958,
+          "models": [
+            {
+              "model": "claude-opus-5.5",
+              "phase": "agent",
+              "requests": 37,
+              "credits": 315.2444
+            },
+            {
+              "model": "claude-opus-5.5",
+              "phase": "detection",
+              "requests": 2,
+              "credits": 63.09132
+            },
+            {
+              "model": "claude-sonnet-5.5",
+              "phase": "agent",
+              "requests": 9,
+              "credits": 20.973860000000002
+            }
+          ],
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 156516518418,
@@ -6531,11 +6572,30 @@
             {
               "id": 156517182161,
               "name": "agent",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Execute GitHub Copilot CLI"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156522807127,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156523390915,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 156523500627,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
             }
           ]
         },
@@ -12911,7 +12971,7 @@
         "reason": "review",
         "evaluation": 50593921871,
         "round": 1,
-        "state": "stopped",
+        "state": "proposed",
         "attempt": 50696591018
       },
       "learning": {
@@ -12974,13 +13034,13 @@
         "tickets": [
           {
             "number": 245,
-            "stage": "investigate",
-            "runId": 50696591018
+            "runId": 50725437395,
+            "stage": "awaiting-ci"
           },
           {
             "number": 240,
             "runId": 50593921871,
-            "postCiMinutes": 1223,
+            "postCiMinutes": 1239,
             "stage": "review"
           }
         ],
@@ -13067,7 +13127,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 7,
-          "credits": 21813.34,
+          "credits": 22212.65,
           "recovered": 0,
           "validations": 10,
           "passed": 7
@@ -13075,7 +13135,7 @@
         "duplicateCI": 1,
         "last": {
           "runId": 50722104687,
-          "stage": "working"
+          "stage": "idle"
         }
       }
     },
@@ -13133,7 +13193,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-21T03:51:22.414Z",
+        "checkedAt": "2026-12-21T04:06:46.062Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -13370,9 +13430,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 50722104687,
-        "since": "2026-12-21T03:51:30.451Z"
+        "state": "held",
+        "since": "2026-12-21T04:06:54.304Z"
       },
       {
         "id": "reticle",
