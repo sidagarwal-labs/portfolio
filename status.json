@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-23T22:00:12.291Z",
+  "generatedAt": "2026-12-23T22:15:11.632Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -5030,56 +5030,13 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 153839267735,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 153839508180,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "failure",
-          "currentSteps": []
-        },
-        {
-          "id": 153840306876,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 153840308166,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 153840310945,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 153840313614,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 49906094670,
@@ -10617,56 +10574,13 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 153839267735,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 153839508180,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "failure",
-              "currentSteps": []
-            },
-            {
-              "id": 153840306876,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 153840308166,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 153840310945,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 153840313614,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 49906094670,
@@ -11230,11 +11144,6 @@
             "runId": 50095075585,
             "cause": "incomplete",
             "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
-          },
-          {
-            "runId": 49915295671,
-            "cause": "admission",
-            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
           }
         ],
         "advisory": false
@@ -11308,13 +11217,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 3711,
+            "postCiMinutes": 3726,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 3787,
+            "postCiMinutes": 3802,
             "stage": "review"
           }
         ],
@@ -11458,7 +11367,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-23T22:00:50.411Z",
+        "checkedAt": "2026-12-23T22:15:45.030Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
