@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-24T04:34:39.946Z",
+  "generatedAt": "2026-12-24T04:50:03.482Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -5017,50 +5017,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 154041254250,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154041492387,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154041866535,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154049837829,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154050336341,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154050549295,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 49953938018,
@@ -10585,50 +10542,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 154041254250,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154041492387,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154041866535,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154049837829,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154050336341,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154050549295,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 49953938018,
@@ -11265,13 +11179,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 4106,
+            "postCiMinutes": 4121,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 4182,
+            "postCiMinutes": 4197,
             "stage": "review"
           }
         ],
@@ -11333,14 +11247,6 @@
             "claimMinutes": null,
             "deliveryMinutes": 224,
             "credits": null
-          },
-          {
-            "number": 211,
-            "stage": "deployed",
-            "deployment": 49982525171,
-            "claimMinutes": null,
-            "deliveryMinutes": 38,
-            "credits": null
           }
         ],
         "checkpoints": [],
@@ -11348,8 +11254,8 @@
           "delivered": 5,
           "credits": 11982.1,
           "recovered": 1,
-          "validations": 9,
-          "passed": 8
+          "validations": 8,
+          "passed": 7
         },
         "duplicateCI": 0,
         "last": {
@@ -11412,7 +11318,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-24T04:35:12.660Z",
+        "checkedAt": "2026-12-24T04:50:41.300Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
