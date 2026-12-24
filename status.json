@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-24T03:29:53.782Z",
+  "generatedAt": "2026-12-24T03:34:05.570Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -11303,13 +11303,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 4041,
+            "postCiMinutes": 4045,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 4117,
+            "postCiMinutes": 4121,
             "stage": "review"
           }
         ],
@@ -11453,7 +11453,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-24T03:30:30.994Z",
+        "checkedAt": "2026-12-24T03:34:42.034Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
