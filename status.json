@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-24T20:16:09.210Z",
+  "generatedAt": "2026-12-24T20:31:29.338Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -4616,31 +4616,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 642.3215,
-      "detectionCredits": 57.00984,
-      "knownCredits": 699.33134,
-      "credits": 699.33134,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 90,
-          "credits": 508.3771400000001
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 57.00984
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 44,
-          "credits": 133.94436
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 154642973489,
@@ -9893,31 +9874,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 642.3215,
-          "detectionCredits": 57.00984,
-          "knownCredits": 699.33134,
-          "credits": 699.33134,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 90,
-              "credits": 508.3771400000001
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 57.00984
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 44,
-              "credits": 133.94436
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 154642973489,
@@ -10613,8 +10575,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "desktop layout",
-        "intent": "repair",
+        "focus": "storage and reload",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 240,
@@ -10673,13 +10635,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5047,
+            "postCiMinutes": 5063,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 5123,
+            "postCiMinutes": 5139,
             "stage": "review"
           }
         ],
@@ -10812,7 +10774,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-24T20:16:39.669Z",
+        "checkedAt": "2026-12-24T20:32:03.040Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
