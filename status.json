@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-25T06:08:27.810Z",
+  "generatedAt": "2026-12-25T06:23:20.863Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -3892,7 +3892,6 @@
     {
       "id": 50235686149,
       "attempt": 1,
-      "noChange": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T05:53:44Z",
       "updatedAt": "2026-12-18T06:10:14Z",
@@ -3905,50 +3904,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 154936023785,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154936147204,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154936648998,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154941940193,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154942472495,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154942691697,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 50227962615,
@@ -8586,7 +8542,6 @@
         {
           "id": 50235686149,
           "attempt": 1,
-          "noChange": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T05:53:44Z",
           "updatedAt": "2026-12-18T06:10:14Z",
@@ -8599,50 +8554,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 154936023785,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154936147204,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154936648998,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154941940193,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154942472495,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154942691697,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 50227962615,
@@ -9442,8 +9354,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "mobile layout",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 240,
@@ -9502,13 +9414,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5640,
+            "postCiMinutes": 5655,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 5716,
+            "postCiMinutes": 5731,
             "stage": "review"
           }
         ],
@@ -9567,7 +9479,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 5,
-          "credits": 7788.64,
+          "credits": null,
           "recovered": 1,
           "validations": 8,
           "passed": 7
@@ -9633,7 +9545,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-25T06:08:59.414Z",
+        "checkedAt": "2026-12-25T06:23:51.811Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10016,9 +9928,9 @@
       "minutes": 48
     },
     "noChange": {
-      "count": 7,
-      "minutes": 105,
-      "credits": null
+      "count": 6,
+      "minutes": 88,
+      "credits": 1662
     }
   }
 }
