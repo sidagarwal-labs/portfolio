@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-25T09:55:56.532Z",
+  "generatedAt": "2026-12-25T10:11:06.727Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -3639,31 +3639,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 338.71185,
-      "detectionCredits": 60.53234,
-      "knownCredits": 399.24419,
-      "credits": 399.24419,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 79,
-          "credits": 318.98038000000014
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 60.532340000000005
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 12,
-          "credits": 19.73147
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 155053446376,
@@ -8143,31 +8124,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 338.71185,
-          "detectionCredits": 60.53234,
-          "knownCredits": 399.24419,
-          "credits": 399.24419,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 79,
-              "credits": 318.98038000000014
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 60.532340000000005
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 12,
-              "credits": 19.73147
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 155053446376,
@@ -8997,7 +8959,7 @@
         }
       ],
       "memory": {
-        "eligible": 9,
+        "eligible": 8,
         "recorded": 1,
         "tagged": 0,
         "sameBrief": 0,
@@ -9122,13 +9084,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5867,
+            "postCiMinutes": 5882,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 5943,
+            "postCiMinutes": 5958,
             "stage": "review"
           }
         ],
@@ -9178,16 +9140,14 @@
             "stage": "deployed",
             "deployment": 50283235682,
             "claimMinutes": null,
-            "deliveryMinutes": 76,
-            "credits": 399.24,
-            "source": 50271110418,
-            "postCiMinutes": 19
+            "deliveryMinutes": 58,
+            "credits": null
           }
         ],
         "checkpoints": [],
         "performance": {
-          "delivered": 5,
-          "credits": 6919.43,
+          "delivered": 4,
+          "credits": 6520.19,
           "recovered": 1,
           "validations": 8,
           "passed": 7
@@ -9253,7 +9213,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-25T09:56:24.024Z",
+        "checkedAt": "2026-12-25T10:11:33.989Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
