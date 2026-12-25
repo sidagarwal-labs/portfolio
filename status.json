@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-25T06:53:46.649Z",
+  "generatedAt": "2026-12-25T07:08:53.792Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -3872,7 +3872,6 @@
     {
       "id": 50242328173,
       "attempt": 1,
-      "noChange": true,
       "event": "schedule",
       "createdAt": "2026-12-18T06:43:55Z",
       "updatedAt": "2026-12-18T06:59:15Z",
@@ -3885,50 +3884,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 154957621855,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154957899610,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154958373841,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154963341581,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154963939647,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154964061025,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 50235686149,
@@ -8546,7 +8502,6 @@
         {
           "id": 50242328173,
           "attempt": 1,
-          "noChange": true,
           "event": "schedule",
           "createdAt": "2026-12-18T06:43:55Z",
           "updatedAt": "2026-12-18T06:59:15Z",
@@ -8559,50 +8514,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 154957621855,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154957899610,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154958373841,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154963341581,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154963939647,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154964061025,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 50235686149,
@@ -9462,13 +9374,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5685,
+            "postCiMinutes": 5700,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 5761,
+            "postCiMinutes": 5776,
             "stage": "review"
           }
         ],
@@ -9593,7 +9505,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-25T06:54:15.704Z",
+        "checkedAt": "2026-12-25T07:09:21.657Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -9774,7 +9686,7 @@
           {
             "number": 5951,
             "invited": false,
-            "comments": 0
+            "comments": 1
           },
           {
             "number": 5769,
@@ -9976,9 +9888,9 @@
       "minutes": 48
     },
     "noChange": {
-      "count": 6,
-      "minutes": 88,
-      "credits": null
+      "count": 5,
+      "minutes": 73,
+      "credits": 1346
     }
   }
 }
