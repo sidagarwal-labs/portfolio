@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-25T22:49:57.373Z",
+  "generatedAt": "2026-12-25T23:05:06.112Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -3148,56 +3148,13 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 155519058681,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 155519379331,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 155519439250,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519439364,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519440201,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519441324,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 50405341558,
@@ -3208,56 +3165,13 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 155517955762,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 155518420936,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "failure",
-          "currentSteps": []
-        },
-        {
-          "id": 155519054562,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519054695,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519056375,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 155519057237,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 50395865162,
@@ -7308,56 +7222,13 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 155519058681,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 155519379331,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 155519439250,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519439364,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519440201,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519441324,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 50405341558,
@@ -7368,56 +7239,13 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 155517955762,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 155518420936,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "failure",
-              "currentSteps": []
-            },
-            {
-              "id": 155519054562,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519054695,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519056375,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 155519057237,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 50395865162,
@@ -8346,11 +8174,6 @@
             "runId": 50429830395,
             "cause": "incomplete",
             "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
-          },
-          {
-            "runId": 50405341558,
-            "cause": "admission",
-            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
           }
         ],
         "advisory": false
@@ -8424,13 +8247,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 6641,
+            "postCiMinutes": 6656,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 6717,
+            "postCiMinutes": 6732,
             "stage": "review"
           }
         ],
@@ -8545,7 +8368,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-25T22:50:29.477Z",
+        "checkedAt": "2026-12-25T23:05:36.615Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
