@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-25T02:35:40.825Z",
+  "generatedAt": "2026-12-25T02:50:59.706Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -4212,7 +4212,6 @@
     {
       "id": 50206631705,
       "attempt": 1,
-      "unreviewed": true,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-18T02:06:13Z",
       "updatedAt": "2026-12-18T02:50:18Z",
@@ -4225,50 +4224,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 154840602495,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154840885349,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154841385845,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154858975944,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154859706365,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 154859845271,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "failure",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 50195131659,
@@ -9158,7 +9114,6 @@
         {
           "id": 50206631705,
           "attempt": 1,
-          "unreviewed": true,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-18T02:06:13Z",
           "updatedAt": "2026-12-18T02:50:18Z",
@@ -9171,50 +9126,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 154840602495,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154840885349,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154841385845,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154858975944,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154859706365,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 154859845271,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "failure",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 50195131659,
@@ -9933,11 +9845,6 @@
             "runId": 50283416783,
             "cause": "setup",
             "remedy": "Reproduce the install or browser failure on the unchanged baseline before editing the product."
-          },
-          {
-            "runId": 50206631705,
-            "cause": "incomplete",
-            "remedy": "Check the saved checkpoint and remaining verification. An unfinished run is not a no-change result."
           }
         ],
         "advisory": false
@@ -10011,13 +9918,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 5427,
+            "postCiMinutes": 5442,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 5503,
+            "postCiMinutes": 5518,
             "stage": "review"
           }
         ],
@@ -10142,7 +10049,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-25T02:36:13.181Z",
+        "checkedAt": "2026-12-25T02:51:32.908Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10497,9 +10404,7 @@
         "probe": 50377929689
       }
     ],
-    "unreviewed": [
-      50206631705
-    ],
+    "unreviewed": [],
     "attempts": [
       {
         "runId": 50551946728,
@@ -10530,14 +10435,6 @@
       "count": 10,
       "minutes": 144,
       "credits": 2758
-    },
-    "handoffs": [
-      {
-        "source": 50206631705,
-        "base": "851ccdafa6081bd3858d83517f52ca1627f75369",
-        "digest": "ce528dc8ae2e307ba8b901fca7af7d900e880bba54bbbb3953c8f5ed8f1e9eda",
-        "expiresAt": "2026-12-25T02:47:23Z"
-      }
-    ]
+    }
   }
 }
