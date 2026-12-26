@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-26T02:07:11.221Z",
+  "generatedAt": "2026-12-26T02:22:20.276Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -3049,31 +3049,12 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 723.65883,
-      "detectionCredits": 58.2366,
-      "knownCredits": 781.89543,
-      "credits": 781.89543,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 75,
-          "credits": 642.8068199999999
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 58.236599999999996
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 33,
-          "credits": 80.85201
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 155600273221,
@@ -7103,31 +7084,12 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 723.65883,
-          "detectionCredits": 58.2366,
-          "knownCredits": 781.89543,
-          "credits": 781.89543,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 75,
-              "credits": 642.8068199999999
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 58.236599999999996
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 33,
-              "credits": 80.85201
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 155600273221,
@@ -8147,8 +8109,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "keyboard and focus",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 240,
@@ -8207,13 +8169,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 6838,
+            "postCiMinutes": 6854,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 6914,
+            "postCiMinutes": 6930,
             "stage": "review"
           }
         ],
@@ -8262,7 +8224,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 4,
-          "credits": 5671.48,
+          "credits": 4889.58,
           "recovered": 1,
           "validations": 7,
           "passed": 6
@@ -8328,7 +8290,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-26T02:07:40.434Z",
+        "checkedAt": "2026-12-26T02:22:48.843Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -8663,15 +8625,6 @@
         "until": "2026-12-19T02:41:44.535Z",
         "next": "local",
         "probe": 50431399254
-      },
-      {
-        "id": "portfolio",
-        "state": "overdue",
-        "since": "2026-12-19T02:11:08.869Z",
-        "until": "2026-12-19T02:19:04.240Z",
-        "next": "active",
-        "runId": 50413766695,
-        "probe": 50429776579
       }
     ],
     "unreviewed": [],
