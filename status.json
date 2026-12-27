@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T22:34:34.065Z",
+  "generatedAt": "2026-12-27T22:37:50.471Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -73,7 +73,7 @@
       "assignment": 233,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-27T22:29:18Z",
-      "updatedAt": "2026-12-27T22:30:17Z",
+      "updatedAt": "2026-12-27T22:37:18Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -101,10 +101,17 @@
         {
           "id": 161359680942,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161362303842,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Download container images"
           ]
         }
       ]
@@ -3297,7 +3304,7 @@
           "assignment": 233,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-27T22:29:18Z",
-          "updatedAt": "2026-12-27T22:30:17Z",
+          "updatedAt": "2026-12-27T22:37:18Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3325,10 +3332,17 @@
             {
               "id": 161359680942,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161362303842,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Download container images"
               ]
             }
           ]
@@ -6537,13 +6551,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 9506,
+            "postCiMinutes": 9509,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9582,
+            "postCiMinutes": 9585,
             "stage": "review"
           }
         ],
@@ -6628,7 +6642,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T22:35:04.296Z",
+        "checkedAt": "2026-12-27T22:38:19.892Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
