@@ -1,7 +1,7 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -268,15 +268,16 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
       return supervisedStatus(pr, native);
     }
     if (pr.user.login !== bot) return { number, stage: "held" };
-    if (!check && source?.status === "completed" && source.conclusion !== "success") {
-      return { number, stage: "investigate", runId: source.id };
-    }
     const ticket = { number };
     if (sourceId && publishedBy(pr) === sourceId && pr.head?.ref?.startsWith("factory/")) {
-      if (source && automaticOrigin(source, pr, source.head_sha)) {
-        const until = Date.parse(source.created_at) + repairHistoryMs;
-        if (until <= now + day) ticket.historyUntil = new Date(until).toISOString();
-      } else if (!source) ticket.historyUntil = null;
+      const until = Date.parse(source?.created_at) + repairHistoryMs;
+      if (!source) ticket.historyUntil = null;
+      else if (until <= now + day && await publicationProof(github, source, pr, runs)) {
+        ticket.historyUntil = new Date(until).toISOString();
+      }
+    }
+    if (!check && source?.status === "completed" && source.conclusion !== "success") {
+      return { ...ticket, stage: "investigate", runId: source.id };
     }
     if (!check) return { ...ticket, stage: pr.draft ? "awaiting-ci" : "review" };
     return { ...ticket, runId: check.id, ...afterChecks(pr, checks, native, new Date(now).toISOString()),

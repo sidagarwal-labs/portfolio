@@ -5,6 +5,7 @@ import { verifyReassessment, verifySpecialists, verifyVisitorJourney } from "../
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, requestMissedSlot } from "../factory-cycle.mjs";
 import { deliveryPlan, externalGate, requestHandoff } from "../factory-handoff.mjs";
 import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
+import { portfolioFlow } from "../factory-flow.mjs";
 
 const name = "sidagarwal-labs/portfolio";
 const bot = "github-actions[bot]";
@@ -811,6 +812,23 @@ function reviewGapFixture() {
   const schedule = (upkeep = true) => requestMissedSlot(github, now, true, false, undefined, upkeep);
   return { ...f, worker, now, schedule, reviewJobs };
 }
+
+test("a verified reassessment warns on day six of the original source, not the later review", async () => {
+  const { github, pr, worker, source, validation, reviewJobs } = reviewGapFixture();
+  Object.assign(worker, { status: "completed", conclusion: "success" });
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const rows = workflow_id === "portfolio-factory.lock.yml" ? [worker, source]
+      : workflow_id === "test-portfolio.yml" ? [validation] : [];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method) => method === github.rest.pulls.listFiles ? [{ filename: "src/app.ts" }] : [];
+  const start = Date.parse(source.created_at), day = 86400000;
+  const lookup = async () => (await portfolioFlow(github, { runs: [] }, [pr], [], start + 6 * day)).tickets[0];
+  assert.equal((await lookup()).historyUntil, new Date(start + 7 * day).toISOString());
+  reviewJobs[1].steps[1].conclusion = "failure";
+  assert.equal((await lookup()).historyUntil, undefined);
+});
 
 test("one read-only recovery reconnects a postflight-failed replacement to normal CI, handoff and pinned delivery", async (t) => {
   const { schedule, dispatches, worker, github, runs, now, pr, queue, calls, checks, reviewJobs } = reviewGapFixture();
