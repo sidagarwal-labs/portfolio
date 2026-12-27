@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T22:30:48.748Z",
+  "generatedAt": "2026-12-27T22:32:08.074Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -104,7 +104,7 @@
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Checkout repository (gh-aw default)"
+            "Execute GitHub Copilot CLI"
           ]
         }
       ]
@@ -3371,7 +3371,7 @@
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Checkout repository (gh-aw default)"
+                "Execute GitHub Copilot CLI"
               ]
             }
           ]
@@ -6623,13 +6623,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 9502,
+            "postCiMinutes": 9503,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9578,
+            "postCiMinutes": 9579,
             "stage": "review"
           }
         ],
@@ -6714,7 +6714,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T22:31:16.747Z",
+        "checkedAt": "2026-12-27T22:32:36.753Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
