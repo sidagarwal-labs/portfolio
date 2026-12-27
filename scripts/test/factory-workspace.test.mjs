@@ -10,7 +10,7 @@ import { cleanupWorkspaces, createReviewPatch, initializeWorkspaces, inspectWork
 import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHandoff, integrationProof, prepareIntegration, recoverProvisionalTest, stageMaintenance, stageProposal, terminalOutcome, verifyCheckpoint, verifyContinuation, verifyDeliveryEvidence, verifyLateAssessment } from "../factory-delivery-evidence.mjs";
 import { inspectFactoryPatch, inspectForkPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
-import { materializeFork } from "../factory-assignment-check.mjs";
+import { materializeFork, materializeSplade } from "../factory-assignment-check.mjs";
 
 function fixture(t, project) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -41,6 +41,13 @@ function fixture(t, project) {
       mkdirSync(path.join(repository, folder), { recursive: true });
       writeFileSync(path.join(repository, folder, "existing.py"), "# upstream\n");
     }
+  }
+  if (project === "splade") {
+    const folder = path.join(repository, "examples/sparse_encoder/training/nli");
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(path.join(folder, "train_splade_nli.py"), 'train = "pair-score"\ndev = "pair-score"\n');
+    writeFileSync(path.join(folder, "README.md"), "Original\n");
+    mkdirSync(path.join(repository, "tests/sparse_encoder"));
   }
   if (project === "spec-kit" || project === "sentence-transformers") {
     const folder = project === "spec-kit" ? "src/specify_cli" : "sentence_transformers";
@@ -110,6 +117,42 @@ test("retrieval writers own only the separate new example and its independent te
   assert.throws(() => inspectReturnPatch(input), /cannot modify/);
   f.write(f.repository, testFile, "replaced\n");
   assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
+});
+
+test("SPLADE verification authenticates both writers but exports only the two recipe files", (t) => {
+  const f = fixture(t, "splade");
+  const script = "examples/sparse_encoder/training/nli/train_splade_nli.py";
+  const readme = "examples/sparse_encoder/training/nli/README.md";
+  const probe = "tests/sparse_encoder/check_splade_nli.py";
+  const base = f.git("rev-parse", "HEAD").trim();
+  assert.throws(() => f.prepare("bad", "builder", [probe]), /Outside/);
+  assert.throws(() => f.prepare("bad", "test-author", ["tests/test_other.py"]), /Outside/);
+  const author = f.prepare("check", "test-author", [probe]);
+  const writer = f.prepare("recipe", "builder", [script, readme]);
+  f.write(author.directory, probe, "independent check\n");
+  f.write(writer.directory, script, 'train = "pair"\ndev = "pair"\n');
+  f.write(writer.directory, readme, "Corrected\n");
+  f.integrate("check");
+  f.integrate("recipe");
+  const prepare = (name) => {
+    const { patchDigest: digest, patchPath: file } = createReviewPatch(f.repository, f.workRoot);
+    const repository = path.join(f.workRoot, name);
+    f.git("worktree", "add", "-q", "--detach", repository, base);
+    const input = { repository, base, file, digest };
+    assert.throws(() => inspectForkPatch(input, "sentence-transformers"), /scope/);
+    materializeSplade(input, f.workRoot);
+    return repository;
+  };
+  const target = prepare("verified");
+  assert.equal(readFileSync(path.join(f.workRoot, "check_nli.py"), "utf8"), "independent check\n");
+  assert.equal(readFileSync(path.join(f.workRoot, "baseline.py"), "utf8"), f.git("show", `${base}:${script}`));
+  assert.equal(f.git("-C", target, "diff", "--cached", "--name-only"), `${readme}\n${script}\n`);
+  assert.equal(readFileSync(path.join(f.workRoot, "splade-nli.patch"), "utf8"),
+    f.git("diff", "--cached", "--binary", "--full-index", "--no-renames", base, "--", readme, script));
+  const extra = f.prepare("more", "builder", [script]);
+  f.write(extra.directory, script, 'train = "pair"\ndev = "pair"\nsteps = 9\n');
+  f.integrate("more");
+  assert.throws(() => prepare("extra"), /outside the two/);
 });
 
 for (const [project, folder] of [["spec-kit", "src/specify_cli"], ["sentence-transformers", "sentence_transformers"]]) {

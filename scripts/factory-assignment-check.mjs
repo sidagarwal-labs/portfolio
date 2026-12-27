@@ -1,8 +1,8 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { approved, checkoutFork, checkoutRetrieval, requireHeldDraft, reviewed } from "./factory-assignment.mjs";
+import { approved, checkoutFork, checkoutRetrieval, requireHeldDraft, reviewed, spladePin, verifyPublicMain } from "./factory-assignment.mjs";
 import { repository } from "./factory-dashboard.mjs";
 import { session, terminalOutcome, verifyReassessment, verifySpecialists } from "./factory-delivery-evidence.mjs";
 import { inspectForkPatch, inspectRetrievalPatch } from "./factory-quality-gate.mjs";
@@ -74,7 +74,7 @@ export function materializeFork(input, project, phase) {
   return { project, tests: patch.regressionFiles, python: patch.changedFiles.filter((file) => file.endsWith(".py")) };
 }
 
-async function evidence(github, context, ticket, source, extra) {
+async function evidence(github, context, ticket, source, extra, key = approved[ticket].pin) {
   const id = Number(source);
   if (context.actor !== "sidagarwal-labs" || context.ref !== "refs/heads/main" || context.eventName !== "workflow_dispatch" ||
       context.payload.repository.full_name !== repository || git(".", "rev-parse", "HEAD") !== context.sha ||
@@ -84,7 +84,7 @@ async function evidence(github, context, ticket, source, extra) {
       run.event !== "workflow_dispatch" || run.run_attempt !== 1 || run.status !== "completed" || run.conclusion !== "success" ||
       run.repository.full_name !== repository || run.head_repository.full_name !== repository ||
       run.path !== ".github/workflows/portfolio-factory.lock.yml" ||
-      run.display_title !== `Factory assignment ${ticket} at ${ticket === 233 ? rejection : approved[ticket].pin}`) throw new Error("Wrong assignment source.");
+      run.display_title !== `Factory assignment ${ticket} at ${key}`) throw new Error("Wrong assignment source.");
   const [, agent] = await completedJobs(github, id, ["queue", "agent", "detection", "safe_outputs", "conclusion"], context.sha);
   const passed = (name) => agent.steps.some((step) => step.name === name && step.conclusion === "success");
   if (!passed("Verify the owner assignment") || (extra && !passed("Retain reviewed retrieval example"))) {
@@ -98,24 +98,47 @@ async function evidence(github, context, ticket, source, extra) {
 }
 
 export async function prepareRetrieval(github, context) {
-  const { source, digest } = context.payload.inputs;
+  const { source, digest, splade } = context.payload.inputs;
+  const pin = splade === "true" ? spladePin : approved[233].pin;
   if (!/^[0-9a-f]{64}$/.test(digest)) throw new Error("Invalid retrieval digest.");
   const artifact = `factory-retrieval-${digest}`;
-  const dir = await evidence(github, context, 233, source, artifact);
+  const dir = await evidence(github, context, 233, source, artifact, pin === spladePin ? pin : rejection);
   const agent = path.join(dir, "agent");
   if (await terminalOutcome(agent) !== "noop") throw new Error("No completed staging report.");
   await verifySpecialists(await session(agent), digest);
-  checkoutRetrieval();
-  const file = path.join(dir, artifact, "candidate.patch");
-  const { tree, changedFiles, regressionFiles } = inspectRetrievalPatch({
-    repository: "factory-target", base: approved[233].pin, file, digest
-  });
+  if (pin === spladePin) {
+    await verifyPublicMain(github, "huggingface", "sentence-transformers", pin);
+    await verifyPublicMain(github, "sidagarwal-labs", "sentence-transformers", pin, "huggingface/sentence-transformers");
+  }
+  checkoutRetrieval(pin);
+  const input = { repository: "factory-target", base: pin, file: path.join(dir, artifact, "candidate.patch"), digest };
+  if (pin === spladePin) return materializeSplade(input, process.env.RUNNER_TEMP);
+  const { tree, changedFiles, regressionFiles } = inspectRetrievalPatch(input);
   git("factory-target", "restore", `--source=${tree}`, "--staged", "--worktree", "--", ...changedFiles);
   verifyTestRevision(readFileSync(path.join("factory-target", regressionFiles[0]), "utf8"));
   if (git("factory-target", "write-tree") !== tree || git("factory-target", "diff", "--name-only")) {
     throw new Error("Retrieval integration changed.");
   }
   console.log(`Verified ${digest} on ${approved[233].pin}; tested input tree ${tree}.`);
+}
+
+export function materializeSplade(input, output) {
+  const { repository: cwd, base } = input;
+  const { tests: [check] } = materializeFork(input, "splade", "candidate");
+  const script = "examples/sparse_encoder/training/nli/train_splade_nli.py";
+  const before = execFileSync("git", ["show", `${base}:${script}`], { cwd, encoding: "utf8" });
+  if (readFileSync(path.join(cwd, script), "utf8") !== before.replaceAll('"pair-score"', '"pair"') ||
+      git(cwd, "diff", "--cached", "--summary", base, "--", "examples")) {
+    throw new Error("Unexpected changes outside the two AllNLI subset selections.");
+  }
+  // The reviewer signed both writers' files. Keep the probe outside the two-file contribution.
+  writeFileSync(path.join(output, "baseline.py"), before, { flag: "wx" });
+  writeFileSync(path.join(output, "check_nli.py"), readFileSync(path.join(cwd, check)), { flag: "wx" });
+  git(cwd, "restore", "--source=HEAD", "--staged", "--worktree", "--", check);
+  const tree = git(cwd, "write-tree");
+  const patch = execFileSync("git", ["diff", "--binary", "--full-index", "--no-renames", base, tree, "--"], { cwd });
+  writeFileSync(path.join(output, "splade-nli.patch"), patch, { flag: "wx" });
+  console.log(`SPLADE contribution tree ${tree}, SHA-256 ${createHash("sha256").update(patch).digest("hex")}.`);
 }
 
 // Test only. An operator must independently check the original publication

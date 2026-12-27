@@ -33,7 +33,47 @@ prerequisite scripts. Do not run commands from the project.
    assignment request, implementation promise, or simulated maintainer consent.
    Only the supervisor may post a single attributed comment after review.
 
-## 233: Sentence Transformers, isolated example
+## 233 with `recipe: splade` only: correct AllNLI inputs
+
+Only this brief applies when the validated input says `recipe: splade`.
+Read `factory-target/CONTRIBUTING.md`, the sparse NLI example and the
+SPLADE and ranking losses. Check whether the paired hypothesis is always
+treated as a positive regardless of the score. The AllNLI dataset card
+defines `pair-score` scores 1, 0.5, 0 as entailment, neutral, contradiction;
+`pair` supplies the entailments in order as `anchor`, `positive`. This
+concerns the shipped recipe, not a change to the loss. Stop if contradicted.
+
+Prepare both isolated workspaces from the controller root:
+
+```
+npm run factory:workspace -- prepare check test-author tests/sparse_encoder/check_splade_nli.py
+npm run factory:workspace -- prepare recipe builder examples/sparse_encoder/training/nli/train_splade_nli.py examples/sparse_encoder/training/nli/README.md
+```
+
+- `factory-test-author`: provide only the unfixed script, data contract
+  and requirement. Write one short standalone Python check taking the example
+  path in `sys.argv[1]`. No network, model, training or upload. Read the
+  two actual AllNLI load/select calls without running `main` (e.g. AST).
+  CI supplies pinned Parquet files in `os.environ["ALL_NLI"]` named
+  `{subset}-{split}.parquet`. Compare both selected slices (10,000 train,
+  1,000 dev) to the first corresponding entailment pairs from `pair-score`
+  in order. Report counts. Check the fixture includes contradictions.
+  Fail the unfixed non-entailment case with exactly
+  `AssertionError: non-entailment in ranking pairs`; other errors must
+  remain distinct. Check actual data, not just config strings.
+- `factory-builder`: change just the two AllNLI subset selections to `pair`
+  and replace the ambiguous README sentence about the subset with one
+  precise explanation. Preserve splits, sizes, evaluation, loss, formatting
+  and everything else. No new claims about downstream accuracy.
+- Wait for both. Integrate `check` then `recipe` with `npm run
+  factory:workspace -- integrate <id>`. Run `npm run factory:workspace --
+  review`. Give a fresh `factory-reviewer` the integrated root, exact patch
+  path, digest and requirements. Require `FACTORY_REVIEW APPROVE <digest>`
+  for isolated CI only. The check is part of review but never the contribution.
+  On approval finish with a single staged `noop` reporting roles, reasoning,
+  digest and pending CI. Do not execute Python or claim observed results.
+
+## 233 with `correction` only: weighted RRF example
 
 `factory-target` is the pinned public `sidagarwal-labs/sentence-transformers`
 fork. Read `CONTRIBUTING.md`, the weighted reciprocal rank fusion evaluator,

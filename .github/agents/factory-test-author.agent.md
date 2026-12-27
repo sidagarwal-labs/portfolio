@@ -19,7 +19,11 @@ fork. Follow the fork team guide. Exercise a public interface without network,
 secrets, model downloads or GPU. Include a passing control. Never inspect the
 builder's files, execute code, edit existing tests or claim execution.
 
-For the owner-staged Sentence Transformers assignment only, author one NEW
+For the owner-staged `recipe: splade` assignment, instead of a browser spec
+write only the standalone, CI-only AllNLI probe specified in the SPLADE
+brief. Use the unfixed script. Never run it or inspect another writer.
+
+For the owner-staged Sentence Transformers RRF correction only, author one NEW
 `tests/sparse_encoder/test_weighted_rrf_example.py` in the supplied fork
 workspace instead of a browser spec. This is a new example, not a bug fix.
 Check its observable public contract with independently derived expectations,

@@ -12,6 +12,10 @@ on:
         description: Independent review SHA-256
         type: string
         required: true
+      splade:
+        description: Verify the pinned SPLADE NLI assignment instead of the RRF correction
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -61,6 +65,7 @@ jobs:
           uv pip install '.[train,merge]' --group test --excludes "$RUNNER_TEMP/excludes.txt" --system
           uv pip install model2vec ruff==0.15.6 --system
       - name: Run the example and independent checks
+        if: ${{ !inputs.splade }}
         id: focused
         working-directory: factory-target
         run: |
@@ -68,7 +73,38 @@ jobs:
           python -m pytest -q tests/sparse_encoder/test_weighted_rrf_example.py tests/sparse_encoder/test_reciprocal_rank_fusion.py
           ruff check --no-fix examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
           ruff format --check examples/sparse_encoder/applications/retrieve_rerank/weighted_rrf.py tests/sparse_encoder/test_weighted_rrf_example.py
+      - name: Reproduce the non-entailments and verify the corrected recipe
+        if: inputs.splade
+        id: splade
+        working-directory: factory-target
+        env:
+          ALL_NLI: ${{ runner.temp }}/all-nli
+        run: |
+          data=https://huggingface.co/datasets/sentence-transformers/all-nli/resolve/d482672c8e74ce18da116f430137434ba2e52fab
+          mkdir "$ALL_NLI"
+          for subset in pair-score pair; do
+            for split in train dev; do
+              curl -fsSL --retry 2 "$data/$subset/$split-00000-of-00001.parquet" -o "$ALL_NLI/$subset-$split.parquet"
+            done
+          done
+          script=examples/sparse_encoder/training/nli/train_splade_nli.py
+          status=0
+          python "$RUNNER_TEMP/check_nli.py" "$RUNNER_TEMP/baseline.py" > "$RUNNER_TEMP/baseline.log" 2>&1 || status=$?
+          cat "$RUNNER_TEMP/baseline.log"
+          test "$status" = 1
+          grep -Fx 'AssertionError: non-entailment in ranking pairs' "$RUNNER_TEMP/baseline.log"
+          python "$RUNNER_TEMP/check_nli.py" "$script"
+          ruff check --no-fix "$script"
+          ruff format --check "$script"
       - name: Run the full upstream default suite
-        if: "!cancelled() && (steps.focused.outcome == 'success' || steps.focused.outcome == 'failure')"
+        if: "!cancelled() && (steps.focused.outcome == 'success' || steps.focused.outcome == 'failure' || steps.splade.outcome == 'success')"
         working-directory: factory-target
         run: python -m pytest --durations 20 --tb=short -q tests/
+      - name: Retain just the validated recipe and documentation
+        if: inputs.splade
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: splade-nli-${{ inputs.source }}
+          path: ${{ runner.temp }}/splade-nli.patch
+          if-no-files-found: error
+          retention-days: 7

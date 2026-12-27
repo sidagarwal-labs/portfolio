@@ -14,6 +14,8 @@ export const approved = {
   232: { id: "spec-kit", pin: "ef49c03881f773da55019f50bc41156a6334ec43" },
   233: { id: "sentence-transformers", pin: "4144e499e9225d5b81a8c9033ce7301bba554f95" }
 };
+// This owner assignment neither re-pins automatic work nor reopens the retired RRF example.
+export const spladePin = "127d1dea0ffe09097fcb08c57f71541c637e4e76";
 const original = "e588d1976dead0bd3de7cc7057fa1edf87fc218e";
 export const reviewed = "8107a286cb805934358720b9d41d7d4b8c727b747e2028517f6f8ae04872ed33";
 const sha = (input) => createHash("sha256").update(input).digest("hex");
@@ -21,6 +23,7 @@ const git = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" 
 const target = "factory-target";
 
 function grant(issue, pin) {
+  if (String(issue) === "233" && pin === spladePin) return { id: approved[233].id, pin };
   if (!Object.hasOwn(approved, issue) || approved[issue].pin !== pin) throw new Error("Unapproved assignment or pin.");
   return approved[issue];
 }
@@ -82,7 +85,11 @@ export async function verifyPublicMain(github, owner, repo, pin, parent) {
 export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {
   const correction = issue === "233" && assignment === rejection;
   const { id, pin } = grant(issue, correction ? approved[233].pin : assignment);
-  if (id === "sentence-transformers" && !correction) throw new Error("The original retrieval pin is retired.");
+  const splade = pin === spladePin;
+  if (id === "sentence-transformers" && !correction && !splade) throw new Error("The original retrieval pin is retired.");
+  if (splade && (process.env.FACTORY_COORDINATED !== "true" || process.env.FACTORY_SENTENCE_TRANSFORMERS !== "true")) {
+    throw new Error("Sentence Transformers team is not enabled.");
+  }
   const name = `Factory assignment ${issue} at ${assignment}`;
   const current = runs.find((run) => run.id === context.runId);
   if (mode !== "assignment" || publish !== false || order || peer || repair || maintenance ||
@@ -109,8 +116,9 @@ export async function admitAssignment(github, context, { issue, assignment, mode
   const spec = id === "spec-kit";
   const owner = spec ? "github" : "huggingface";
   await verifyPublicMain(github, owner, id, pin);
+  const query = splade ? "in:title SPLADE NLI" : `in:title,body "${spec ? "#5909" : "dense_weight"}"`;
   const { data: search } = await github.rest.search.issuesAndPullRequests({
-    q: `repo:${owner}/${id} is:pr is:open in:title,body "${spec ? "#5909" : "dense_weight"}"`, per_page: 1
+    q: `repo:${owner}/${id} is:pr is:open ${query}`, per_page: 1
   });
   if (search.incomplete_results !== false || search.total_count !== 0) throw new Error("Recheck competing work.");
   if (spec) {
@@ -126,15 +134,17 @@ export async function admitAssignment(github, context, { issue, assignment, mode
     }
     return { id, pin, number, body: data.body };
   }
+  await verifyPublicMain(github, controller.owner, id, pin, `${owner}/${id}`);
+  if (splade) return { id, pin, number, recipe: "splade" };
   if (!runs.some((run) => run.id === rejectedRun && run.id < current.id && run.run_attempt === 1 &&
       run.status === "completed" && run.conclusion === "failure" && run.actor?.login === controller.owner &&
       run.display_title === `Factory assignment 233 at ${pin}`)) throw new Error("Missing original retrieval rejection in recent history.");
-  await verifyPublicMain(github, controller.owner, id, pin, `${owner}/${id}`);
   return { id, pin, number, correction: rejection };
 }
 
-export function checkoutRetrieval() {
-  checkout("sidagarwal-labs/sentence-transformers", approved[233].pin);
+export function checkoutRetrieval(pin) {
+  grant(233, pin);
+  checkout("sidagarwal-labs/sentence-transformers", pin);
 }
 
 export function checkoutFork({ ticket, pin, id }) {
@@ -167,7 +177,7 @@ function prepare({ number, pin }) {
     return;
   }
   if (id === "spec-kit") checkout("github/spec-kit", pin);
-  else checkoutRetrieval();
+  else checkoutRetrieval(pin);
   appendFileSync(".git/info/exclude", "\n/factory-target/\n");
 }
 
@@ -206,10 +216,13 @@ export async function retainAssignment({ number, pin, correction }, root, work, 
     const file = path.join(work, "review.patch");
     const patch = readFileSync(file);
     const digest = sha(patch);
-    const checked = inspectRetrievalPatch({ repository: target, base: pin, file, digest });
+    const input = { repository: target, base: pin, file, digest };
+    const checked = pin === spladePin ? inspectForkPatch(input, "splade") : inspectRetrievalPatch(input);
     if (git(target, "write-tree") !== checked.tree || git(target, "diff", "--name-only")) throw new Error("Review input changed.");
-    if (correction !== rejection) throw new Error("Missing pinned retrieval rejection.");
-    verifyTestRevision(readFileSync(path.join(target, checked.regressionFiles[0]), "utf8"));
+    if (pin !== spladePin) {
+      if (correction !== rejection) throw new Error("Missing pinned retrieval rejection.");
+      verifyTestRevision(readFileSync(path.join(target, checked.regressionFiles[0]), "utf8"));
+    }
     await verifySpecialists(await session(root), digest);
     writeFileSync(path.join(output, "candidate.patch"), patch, { flag: "wx" });
     return `factory-retrieval-${digest}`;

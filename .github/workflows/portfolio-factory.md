@@ -200,7 +200,7 @@ steps:
     id: factory-workspaces
     env:
       HAS_INPUT: ${{ needs.queue.outputs.has_candidate }}
-      FACTORY_PROJECT: ${{ inputs.mode == 'fork' && (inputs.issue == '232' && 'spec-kit' || 'sentence-transformers') || inputs.mode == 'assignment' && inputs.issue == '233' && 'retrieval' || inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
+      FACTORY_PROJECT: ${{ inputs.mode == 'fork' && (inputs.issue == '232' && 'spec-kit' || 'sentence-transformers') || inputs.mode == 'assignment' && inputs.issue == '233' && (fromJSON(needs.queue.outputs.learning).recipe == 'splade' && 'splade' || 'retrieval') || inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
     run: |
       export FACTORY_WORK_ROOT="$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)"
       printf 'FACTORY_WORK_ROOT=%s\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
@@ -561,7 +561,9 @@ jobs:
               autoMerge: process.env.AUTO_REPAIR === 'true'
             });
             core.setOutput('bounds', JSON.stringify(result.bounds ?? {}));
-            if (result.allow && (context.eventName === 'schedule' || context.actor === 'github-actions[bot]')) {
+            if (result.assignment?.recipe === 'splade') {
+              core.setOutput('room', '233');
+            } else if (result.allow && (context.eventName === 'schedule' || context.actor === 'github-actions[bot]')) {
               core.setOutput('room', result.mode === 'fork' ? String(result.assignment.ticket) : 'portfolio');
             }
             core.setOutput('pair', String(result.pair === true));

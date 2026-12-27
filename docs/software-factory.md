@@ -1489,8 +1489,8 @@ authorizing further work.
 The watches alone cannot start a job. After the manual budget check, an
 owner may explicitly dispatch the existing Portfolio workflow on `main` with
 `mode=assignment`, `publish=false`, `issue` set to the exact Portfolio
-number and `assignment` set to the reviewed pin (for #233, the rejection
-digest below, **not** the checkout SHA). Leave all
+number and `assignment` set to the reviewed pin (for a rejected RRF
+correction only, use the rejection digest instead). Leave all
 other inputs empty. The same shared reservation and ledger apply. One
 first-attempt dispatch per ticket and pin in seven days; no automatic retries.
 Do not use the parallel lane. Each assignment is a staged preview. The
@@ -1501,7 +1501,16 @@ Do not use the parallel lane. Each assignment is a staged preview. The
   current commands. No code changes or automatic comments. The supervisor
   must recheck discussion, disclose all AI involvement and obtain upstream
   design agreement before any implementation.
-- **#233**: `sidagarwal-labs/sentence-transformers` at
+- **#233, SPLADE NLI**: with the coordinated Sentence Transformers team
+  enabled, use `127d1dea0ffe09097fcb08c57f71541c637e4e76` on both public
+  mains after checking open PR files for overlaps. This separate owner
+  assignment reserves the #233 allowance without changing automatic grants.
+  Dispatch **Check retrieval example** with its `source`, reviewed `digest`
+  and `splade=true` on the same controller revision. CI runs the same
+  independent check against both recipes on pinned [AllNLI](https://huggingface.co/datasets/sentence-transformers/all-nli/tree/d482672c8e74ce18da116f430137434ba2e52fab)
+  data and runs the default CPU suite. Only the script and README belong
+  in `splade-nli-<source>`; the check stays in the reviewed evidence.
+- **#233, weighted RRF**: `sidagarwal-labs/sentence-transformers` at
   `4144e499e9225d5b81a8c9033ce7301bba554f95`. The fork must still match
   the public upstream. An isolated builder and separate test author own
   one new example and one new test. A fresh reviewer decides whether the
