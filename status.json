@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T06:11:32.426Z",
+  "generatedAt": "2026-12-27T06:26:37.722Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -2132,31 +2132,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 857.602,
-      "detectionCredits": 73.50746,
-      "knownCredits": 931.10946,
-      "credits": 931.10946,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 157,
-          "credits": 774.4507800000001
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 73.50746
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 37,
-          "credits": 83.15122
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 156101544026,
@@ -5479,31 +5460,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 857.602,
-          "detectionCredits": 73.50746,
-          "knownCredits": 931.10946,
-          "credits": 931.10946,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 157,
-              "credits": 774.4507800000001
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 73.50746
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 37,
-              "credits": 83.15122
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 156101544026,
@@ -6683,7 +6645,7 @@
         }
       ],
       "memory": {
-        "eligible": 2,
+        "eligible": 1,
         "recorded": 1,
         "tagged": 0,
         "sameBrief": 0,
@@ -6723,8 +6685,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "mobile layout",
-        "intent": "improve",
+        "focus": "storage and reload",
+        "intent": "repair",
         "outcomes": [
           {
             "number": 240,
@@ -6783,13 +6745,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 8523,
+            "postCiMinutes": 8538,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 8599,
+            "postCiMinutes": 8614,
             "stage": "review"
           }
         ],
@@ -6800,7 +6762,7 @@
             "deployment": 50733396986,
             "claimMinutes": null,
             "deliveryMinutes": 327,
-            "credits": 1826.08,
+            "credits": null,
             "source": 50696591018,
             "postCiMinutes": 56
           }
@@ -6808,7 +6770,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 1,
-          "credits": 2710.06,
+          "credits": 1778.95,
           "recovered": 1,
           "validations": 4,
           "passed": 4
@@ -6874,7 +6836,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T06:12:00.003Z",
+        "checkedAt": "2026-12-27T06:27:04.855Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
