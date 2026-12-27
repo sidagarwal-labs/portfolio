@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T12:15:33.687Z",
+  "generatedAt": "2026-12-27T12:30:47.256Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6513,8 +6513,8 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "loading and error states",
-        "intent": "repair",
+        "focus": "keyboard and focus",
+        "intent": "improve",
         "outcomes": [
           {
             "number": 240,
@@ -6573,13 +6573,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 8887,
+            "postCiMinutes": 8902,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 8963,
+            "postCiMinutes": 8978,
             "stage": "review"
           }
         ],
@@ -6664,7 +6664,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T12:15:57.914Z",
+        "checkedAt": "2026-12-27T12:31:13.988Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
