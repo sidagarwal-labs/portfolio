@@ -36,6 +36,12 @@ function Outcome({ row }: { row: FactoryCase }) {
       {" "}Evidence deadline: {row.deadline ? time(row.deadline) : "unknown"}.</p>}
     <small>{row.manual} observed interventions · Attribution: {row.attribution} · Comparison: {row.comparison}
       {row.comparison === "difference" && row.legacyAction && ` (current route: ${row.legacyAction})`}</small>
+    {row.receipts?.map((r) => {
+      const target = r.kind === "deployment" || r.kind === "check" ? `actions/runs/${r.id}` :
+        `pull/${r.number}` + (r.kind === "comment" ? `#issuecomment-${r.id}` :
+          r.kind === "inline" ? `#discussion_r${r.id}` : r.kind === "review" ? `#pullrequestreview-${r.id}` : "");
+      return <small key={`${r.kind}-${r.id}`}> · <a href={`${factoryRepository}/${target}`}>{r.kind} ({r.actor})</a></small>;
+    })}
   </li>;
 }
 

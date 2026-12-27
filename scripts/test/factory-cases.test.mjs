@@ -6,6 +6,7 @@ import { repository, buildSnapshot } from "../factory-dashboard.mjs";
 import { notices, notifyOperations } from "../factory-watchdog.mjs";
 import { dispatchTrial, trialContract, verifyTrialRun } from "../factory-trial.mjs";
 import { approvedTicket, availableTickets } from "../factory-orders.mjs";
+import { admitPortfolio, requestMissedSlot, runTrial } from "../factory-cycle.mjs";
 
 const day = 86400000;
 const now = Date.parse("2026-12-27T22:40:27Z");
@@ -106,7 +107,9 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   Object.assign(after, { merged: true, merged_at: ago(572950), merged_by: bot });
   input.changes = [{ number: after.number, source: first.id, stage: "deployed", deployment: 50733396986, deployedAt: ago(572900) }];
   input.repairs.add(after.number);
-  input.deployments = [{ id: 50733396986, created_at: ago(572950) }];
+  input.deployments = [{ ...origin, id: 50733396986, created_at: ago(572950) }];
+  input.checks.push({ ...origin, id: 61, display_title: `Resume factory delivery ${after.number} at ${after.head.sha}`,
+    created_at: ago(572980), updated_at: ago(572960) });
   const observe = () => observePortfolio(github, input, null, now);
   const green = await observe();
   assert.equal(green.metrics.unattendedPercent, 100);
@@ -121,12 +124,27 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   after.merged_by = owner;
   const assisted = await observe();
   assert.equal(assisted.metrics.interventionsPerDelivery, 1);
+  assert.deepEqual(assisted.cases[0].receipts, [{ kind: "merge", actor: "human", number: 249, id: 249 }]);
   assert.equal(assisted.metrics.unattended, 0);
   input.changes[0] = { number: after.number, source: first.id, stage: "deploy-failed", deploymentRun: 50733396986 };
   const red = await observe();
   assert.equal(red.cases[0].reason, "incident");
   assert.equal(red.metrics.recovered, 0);
   assert.equal(red.releases.failures, 1);
+});
+
+test("rolling history keeps expired open predecessors linked without turning a leftover #245 reassessment into a new case", async () => {
+  const { input, github, root, first, stop } = replay();
+  input.runs = [{ ...origin, id: 50722104687, created_at: ago(30),
+    display_title: `Portfolio reassess 245-50696591018-${base}` }];
+  input.portfolio.runs = [];
+  input.portfolio.repair = null;
+  github.rest.actions.getWorkflowRun = ({ run_id }) => ({ data: [root, first, stop].find((run) => run.id === run_id) });
+  const report = await observePortfolio(github, input, null, now + day);
+  assert.equal(report.cases.length, 1);
+  assert.deepEqual([report.cases[0].root, report.cases[0].item, report.cases[0].reason], [248, 249, "expired"]);
+  assert.equal(report.metrics.admitted, 0);
+  assert.equal(input.runs.length, 1);
 });
 
 test("a readiness recommendation never overrides holds, incomplete evidence, quota outages or spent revisions", () => {
@@ -186,7 +204,7 @@ test("the watchdog posts once per episode to the owner operations issue only, in
 });
 
 async function trialFixture() {
-  const commits = [{ author: owner, commit: { verification: { verified: true } } }];
+  const commits = [{ author: owner, commit: { verification: { verified: true }, committer: { date: ago(0) } } }];
   const issue = { number: 201, title: "Writing navigation", state: "open", author_association: "OWNER", user: owner,
     labels: [{ name: "software-factory" }, { name: "factory-ready" }], comments: 0, assignees: [], locked: false,
     updated_at: ago(100), body: "Factory scope: case-writing\nFactory outcome: Make the archive reachable\nFactory check: writing-journey\nFactory depends: none" };
@@ -198,7 +216,8 @@ async function trialFixture() {
   const github = { paginate: () => events, rest: {
     issues: { listEvents() {} },
     repos: {
-      getBranch: () => ({ data: { protected: true } }), listCommits: () => ({ data: commits }),
+      getBranch: () => ({ data: { protected: true, commit: { sha: base } } }),
+      listCommits: ({ path }) => ({ data: path.endsWith("approval.json") ? commits : [] }),
       getContent: ({ path }) => {
         if (path.endsWith("approval.json")) return file("d".repeat(40), reviewed);
         if (!effect) throw Object.assign(new Error("absent"), { status: 404 });
@@ -212,7 +231,8 @@ async function trialFixture() {
       }
     },
     actions: {
-      getWorkflowRun: ({ run_id }) => ({ data: { ...origin, id: run_id, path: ".github/workflows/factory-dashboard.yml" } }),
+      getWorkflowRun: ({ run_id }) => ({ data: { ...origin, id: run_id, created_at: ago(120),
+        path: run_id === 999 ? ".github/workflows/factory-cycle.yml" : ".github/workflows/factory-dashboard.yml" } }),
       listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: 1, jobs: [{ name: "snapshot", run_id,
         run_attempt: 1, head_sha: base, conclusion: "success", completed_at: ago((8 - run_id) * 86400 + 1),
         steps: [{ name: "Record read-only controller comparison", conclusion: "success" }] }] } })
@@ -252,9 +272,57 @@ test("lost dispatch response only reconciles a unique matching run, never sends 
   assert.equal(sends.length, 1);
 });
 
+test("heartbeat selection hands off one case instead of paying the legacy controller, then rechecks the receipt at admission", async (t) => {
+  t.mock.method(Date, "now", () => now);
+  const old = process.env.GITHUB_RUN_ATTEMPT;
+  process.env.GITHUB_RUN_ATTEMPT = "1";
+  t.after(() => {
+    if (old === undefined) delete process.env.GITHUB_RUN_ATTEMPT;
+    else process.env.GITHUB_RUN_ATTEMPT = old;
+  });
+  const { github, issue, ticket, run, sends } = await trialFixture();
+  const { actions, repos, issues } = github.rest;
+  issues.listForRepo = () => {};
+  const events = github.paginate;
+  github.paginate = (method) => method === issues.listForRepo ? [issue] : events();
+  const runs = [];
+  actions.listWorkflowRuns = () => ({ data: { total_count: runs.length, workflow_runs: runs } });
+  actions.createWorkflowDispatch = () => assert.fail("legacy path must not dispatch this case");
+  const get = repos.getContent;
+  const budget = { repository, version: 1, generatedAt: ago(0), policy,
+    budget: { complete: true, state: "below-limit", knownCredits: 100 },
+    projects: ["portfolio", "reticle", "mcp-typescript-sdk"].map((id) => ({ id, runs: [] })) };
+  repos.getContent = (args) => args.path === "status.json"
+    ? { data: { content: Buffer.from(JSON.stringify(budget)).toString("base64") } } : get(args);
+  const branch = repos.getBranch;
+  repos.getBranch = (args) => args.branch === "main" ? { data: { protected: false, commit: { sha: base } } } : branch(args);
+  const chosen = [];
+  const select = (number) => requestMissedSlot(github, now, true, true, undefined, true,
+    { number, select: (ticket) => chosen.push(ticket.key) });
+  await select(999);
+  assert.deepEqual(chosen, []);
+  await select(201);
+  assert.deepEqual(chosen, [ticket.key]);
+  const context = { ref: "refs/heads/main", actor: bot.login, eventName: "workflow_dispatch", sha: base, runId: 999, payload: { repository: repo } };
+  await runTrial(github, context, 201, chosen[0]);
+  assert.equal(sends.length, 1);
+  const active = { ...run, status: "in_progress", conclusion: null };
+  runs.push(active);
+  const inputs = { ...sends[0].request.inputs, publish: true, autoMerge: true, parallel: true };
+  const admit = () => admitPortfolio(github, { ...context, runId: active.id }, inputs, now + 2000);
+  assert.equal((await admit()).pair, false);
+  await runTrial(github, context, 201, "");
+  assert.equal(sends.length, 1);
+  issue.locked = true;
+  assert.equal((await admit()).allow, false, "a new human hold withdraws even a recorded assignment");
+});
+
 test("no approval, incomplete observation week, stale acceptance or incomplete budget cannot start a trial", async () => {
   for (const change of [
     (f) => { f.commits[0].commit.verification.verified = false; },
+    (f) => { f.commits[0].commit.committer.date = ago(3600); },
+    (f) => { f.github.rest.repos.getBranch = () => ({ data: { protected: false } }); },
+    (f) => { f.github.rest.repos.listCommits = () => ({ data: f.commits }); },
     (f) => { f.reviewed.observations.pop(); }, (f) => { f.reviewed.observations.reverse(); },
     (f) => { f.reviewed.order = "changed"; }, (f) => { f.facts.funded = false; },
     (f) => { f.facts.held = true; }, (f) => { f.facts.verified = false; }

@@ -373,13 +373,24 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const performance = { delivered: delivered.length, credits, recovered: delivered.filter((d) => d.recovered).length, validations: completed.length,
     passed: completed.filter((check) => check.conclusion === "success").length };
   const metrics = improvementMetrics(tickets, delivered, performance);
-  const controller = observation && await observePortfolio(github, {
-    portfolio, items: queue, tickets, pulls, checks, native, deployments, changes, repairs,
-    runs: allRuns,
-    budget: observation.budget, nextSlot: observation.nextSlot
-  }, observation.previous, now);
+  let controller, observationUnavailableSince;
+  if (observation) {
+    // An unavailable advisory source must not take the independent spend
+    // ledger offline. Omit the report and do not issue a trial-day receipt.
+    const [result] = await Promise.allSettled([observePortfolio(github, {
+      portfolio, items: queue, tickets, pulls, checks, native, deployments, changes, repairs,
+      runs: allRuns, budget: observation.budget, nextSlot: observation.nextSlot
+    }, observation.previous, now)]);
+    if (result.status === "fulfilled") controller = result.value;
+    else {
+      console.warn(`Portfolio case observation unavailable (${result.reason?.status ?? "incomplete evidence"}).`);
+      const from = Date.parse(observation.unavailableSince);
+      observationUnavailableSince = new Date(from <= now ? from : now).toISOString();
+    }
+  }
   return { tickets, changes: changes.slice(0, 12), checkpoints, performance, metrics,
     ...(controller && { controller }),
+    ...(observationUnavailableSince && { observationUnavailableSince }),
     progress: rolloutProgress(previousProgress, now, delivered, performance, metrics),
     duplicateCI: native.length < 1000 ? duplicateCI(native) : null, ...(last && { last }) };
 }

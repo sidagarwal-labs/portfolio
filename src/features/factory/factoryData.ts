@@ -132,6 +132,7 @@ export type FactoryCase = {
   deployedAt: string | null;
   manual: number;
   attribution: "unknown" | "human" | "service";
+  receipts?: { kind: "comment" | "inline" | "review" | "merge" | "check" | "deployment"; number: number; id: number; actor: "human" | "unknown" }[];
   rejected: boolean;
   recovered: boolean;
   incident: boolean;
@@ -171,6 +172,7 @@ export type RolloutProgress = {
 };
 export type PortfolioFlow = {
   controller?: CaseReport;
+  observationUnavailableSince?: string;
   tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number; historyUntil?: string | null }[];
   checkpoints: { source: number; stage: FlowStage; runId?: number }[];
   progress?: RolloutProgress;
@@ -491,6 +493,10 @@ function isCaseReport(value: unknown): value is CaseReport {
     ["alert", "urgent", "rejected", "recovered", "incident"].every((key) => typeof row[key] === "boolean") &&
     when(row.admittedAt) && when(row.deployedAt) && (row.admittedAt === null ? row.clock === null : clock(row.clock)) &&
     (row.attribution === "human" || row.attribution === "unknown" || (row.attribution === "service" && row.manual === 0)) &&
+    (row.receipts === undefined || (Array.isArray(row.receipts) && row.receipts.length <= 12 &&
+      row.receipts.every((receipt: unknown) => record(receipt) && id(receipt.number) && id(receipt.id) &&
+        (receipt.actor === "human" || receipt.actor === "unknown") && typeof receipt.kind === "string" &&
+        ["comment", "inline", "review", "merge", "check", "deployment"].includes(receipt.kind)))) &&
     (row.comparison === "match" || row.comparison === "difference" || row.comparison === "unknown")) &&
     new Set(cases.map((row) => row.id)).size === cases.length &&
     ["admitted", "mature", "unknown", "unattended", "interventions", "measuredDeliveries", "rejected", "recovered",
@@ -523,6 +529,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
       charge(value.metrics.creditsPerDelivery) && charge(value.metrics.firstPassPercent) &&
       (value.metrics.firstPassPercent === null || value.metrics.firstPassPercent <= 100))) &&
     (value.progress === undefined || (value.performance !== undefined && value.metrics !== undefined && isProgress(value.progress))) &&
+    (value.observationUnavailableSince === undefined || (value.controller === undefined && date(value.observationUnavailableSince))) &&
     (value.controller === undefined || isCaseReport(value.controller)) &&
     (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
     Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&

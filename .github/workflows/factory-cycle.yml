@@ -3,7 +3,7 @@ name: Factory cycle
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory"]
+    workflows: ["Portfolio software factory", "MCP SDK factory pilot", "Reticle fork checks", "Reticle software factory", "Test portfolio"]
     types: [completed]
     branches: [main]
   issue_comment:
@@ -95,6 +95,10 @@ jobs:
         (github.event.workflow_run.conclusion == 'success' ||
          (github.event.workflow_run.conclusion == 'failure' && vars.SOFTWARE_FACTORY_ENABLED == 'true' &&
           vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true'))) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.path == '.github/workflows/test-portfolio.yml' &&
+        github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.actor.login == 'github-actions[bot]' &&
+        github.event.workflow_run.conclusion == 'success' && startsWith(github.event.workflow_run.display_title, 'Validate factory draft ') &&
+        vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true') ||
        (github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' &&
         vars.SOFTWARE_FACTORY_ENABLED == 'true'))
     concurrency: factory-portfolio-cycle
@@ -120,7 +124,7 @@ jobs:
         with:
           script: |
             const root = require('node:url').pathToFileURL(process.cwd());
-            const { reconcilePortfolio, reconcileSource } = await import(`${root}/scripts/factory-cycle.mjs`);
+            const { reconcilePortfolio, reconcileSource, reconcileValidation } = await import(`${root}/scripts/factory-cycle.mjs`);
             const run = context.payload.workflow_run;
             const upkeep = process.env.MAINTENANCE === 'true';
             if (upkeep) {
@@ -130,7 +134,8 @@ jobs:
             const trial = /^[1-9]\d*$/.test(process.env.CASE_TRIAL) && {
               number: Number(process.env.CASE_TRIAL), select: (ticket) => core.setOutput('trial', ticket.key)
             };
-            const result = run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true', undefined, upkeep)
+            const result = run?.path === '.github/workflows/test-portfolio.yml' ? await reconcileValidation(github, run)
+              : run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true', undefined, upkeep)
               : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true', upkeep, trial);
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);

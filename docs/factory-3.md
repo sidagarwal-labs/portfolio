@@ -11,31 +11,34 @@ evidence. The [operating limits](factory-limits.md) still govern every run.
 
 ## Milestones
 
-Last reviewed **2026-12-27**, after the independent SPLADE check. Update a row
-when the evidence changes. **Local** means implemented on the recovery branch,
-not running on `main`. Attach the exact check, Pages run or observation when
+Last reviewed **2026-12-27**, after the independent bridge review. Update a row
+when the evidence changes. **Implemented** is not a claim that code is live.
+Attach the exact check, Pages run or observation when
 marking an item verified. Keep the remaining steps open if a predecessor fails.
 
 | ID | State | Next owner and completion evidence |
 | --- | --- | --- |
 | 01. Stabilize the controller revision | Verified | [#250](https://github.com/sidagarwal-labs/portfolio/pull/250) landed. [SPLADE assignment](https://github.com/sidagarwal-labs/portfolio/actions/runs/52181347557) and [independent validation](https://github.com/sidagarwal-labs/portfolio/actions/runs/52182685305) passed on `2740bb5a`. The data reproduction and default suite ran. This is not upstream submission approval. |
-| 02. Recover before paid work | Local | [Feedback and attempt checks](../scripts/factory-repair.mjs) distinguish publication timestamps from edits and can defer one verified unpaid preparation stop. [Regression cases](../scripts/test/factory-delivery.test.mjs) must still reject a changed review, changed head and second preparation failure. |
-| 03. Review and release separately | Pending | Maintainer: review `factory/recovery-metrics` independently of #250. Require a clean hosted suite on the exact patch, including the workspace fixture that encountered Windows `ENOTEMPTY`. Coordinate the main revision with any in-flight pinned assignment. Record PR, checks and deployment here. |
-| 04. Publish the scorecard | Local | After 03, verify both a fresh [published snapshot](https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json) with `flow.progress` and the visible **Factory maintenance** panel on Pages. Check the next UTC day is selectable. A local build is not deployment. |
+| 02. Recover before paid work | Verified in CI | [Feedback and attempt checks](../scripts/factory-repair.mjs) distinguish publication timestamps from edits and can defer one verified unpaid preparation stop. The [regressions](../scripts/test/factory-delivery.test.mjs) cover edits, changed heads, repeated stops and reassessment expiry. |
+| 03. Review and release separately | Maintainer decision | [#251](https://github.com/sidagarwal-labs/portfolio/pull/251) passed [hosted CI on 60119719](https://github.com/sidagarwal-labs/portfolio/actions/runs/52188193171). The [second review](https://github.com/sidagarwal-labs/portfolio/pull/251#pullrequestreview-6524432056) resolved the finding but requested maintainer verification. Inspect the [exact-tree and family evidence](https://github.com/sidagarwal-labs/portfolio/pull/251#issuecomment-8133436965). This is not automatic approval. |
+| 04. Publish the scorecard | Implemented; needs 03 | Verify both a fresh [published snapshot](https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json) with `flow.progress` and the visible **Factory maintenance** panel on Pages. Check the next UTC day is selectable. |
 | 05. Prove a live return | Blocked on 03 and fresh evidence | Controller: one eligible rejection, one bounded correction, new source with all frozen tests, independent review, matching CI and attestation, current-tree revalidation, merge, verified Pages and predecessor closure. Link the entire chain. Historical #245 does not prove the new recovery path. |
 | 06. Compare ten deliveries | Waiting for 04 | Operator: examine the ten distinct deployment receipts in the tracker, not the sum of weekly snapshots. Record sample size, exceptions, quality and cost before changing goals or capacity. |
-| 07. Surface blocked work | Partial, local | The dashboard flags the last day of the source lookup and missing source history. Next: controller reports a reason, responsible actor, next action, earliest eligibility and earliest evidence deadline per case. Send one deduplicated notice per episode, including when telemetry itself stops. No external alerts are enabled by this patch. |
-| 08. Track autonomy | Proposed | Reporting: add case IDs, intervention receipts, phase durations, recovery outcomes and expiries using the definitions below. Replay the same event twice and verify unchanged results. |
-| 09. Run the new controller in observation mode | Proposed | Maintainer: compare proposed actions against the current controller for a week and the failure cases below. No dispatch or write rights. Explain every disagreement before a one-case trial. |
-| 10. Verify a safer, faster release path | Proposed | Test owner: add an independent product scenario matrix and post-deploy checks. Measure CI stages before optimizing. No replacement of full release validation. |
-| 11. Restore fork readiness | Needs owner review | Review the two automatic base pins below. A newer revision needs a new reviewed grant, not a moving reference. Confirm both branches, authorization and an eligible task before dispatch. |
+| 07. Surface blocked work | Implemented; alerts opt-in | [Exceptions](../src/features/factory/FactoryCases.tsx) include actor, action, earliest known eligibility and deadline. [Watchdog](../scripts/factory-watchdog.mjs) deduplicates case and missing-telemetry notices. Operator: provision the separate thread below and verify the first real episode. |
+| 08. Track autonomy | Implemented; needs live samples | [Observation](../scripts/factory-case-observer.mjs) groups attempts and publishes intervention receipts, non-overlapping phase durations, CI timings, incident and recovery counts. [Replays](../scripts/test/factory-cases.test.mjs) test duplicate and missing evidence. |
+| 09. Compare before trial | Implemented; week pending | [Read-only comparison](../.github/workflows/factory-dashboard.yml) runs on refresh. Examine differences for a week before considering the disabled [one-order trial](../scripts/factory-trial.mjs). No second dispatcher for eligible production orders. |
+| 10. Verify release behavior | Implemented; Pages check pending | [Independent matrix](../tests/e2e/factory-journey.spec.ts) and [revision-bound production check](../.github/workflows/deploy.yml). Record the first matching live result. Never replace full CI or automatically retry failed deployment. |
+| 11. Restore fork readiness | Diagnostics implemented; grants held | [Fork readiness](../scripts/factory-forks.mjs) reports both tips independently of the automatic pin. Owner: review the differences below, synchronize only the owned fork if appropriate and submit a separate reviewed pin change. |
 | 12. Decide whether to scale | Deferred | After 05, 06 and 08, measure eligible work delayed solely by occupied lanes. Increase one limit at a time only if queue time falls without more escapes, interventions or spend per delivery. |
 
-**Local verification, 2026-12-27:** 256 script tests passed on Node 24,
-including the previously failing Windows cleanup case. The test-mode build
-and 63 Factory Chromium tests passed. The frozen snapshot loaded with and
-without the new metrics, with unchanged admission and research enrollment.
-This does not establish a hosted result, a live return or unattended delivery.
+**Bridge verification:** 56 proxy, 257 script and 845 browser tests passed on
+the hosted merge preview, including the Windows fixture's Linux counterpart.
+The failed-source deadline regression was observed failing before its fix.
+Read-only replay with actual GitHub evidence connected #248 and #249 as one
+outcome with three attempts and the original deadline. Reconstructed both
+patch digests and all carried test blobs on the current and proposed trees.
+The public seven-day window later dropped the source of the #245 reassessment;
+that assessment no longer appears as a new independent case.
 
 ## Baseline and the first live trial
 
@@ -110,7 +113,7 @@ shares funded capacity, not permissions. At this review:
   reproducibility and GPU-hours locally. Keep the [two-field public signal](factory-projects/looped-compute-budget.md)
   separate. Never count training as a hosted deployment.
 
-## Proposed redesign: one durable case per outcome
+## Case design: one durable case per outcome
 
 Today the [cycle](../scripts/factory-cycle.mjs) asks the
 [repair selector](../scripts/factory-repair.mjs) to reconstruct a family from
@@ -208,7 +211,7 @@ flowchart LR
   non-conflicting item with budget waited solely for a lane. Review throughput,
   cost and escape rate together. A permanent runner cannot fix a stale pin.
 
-### Measurements still to instrument
+### Measurement contract
 
 | Measure | Counting rule |
 | --- | --- |
@@ -217,6 +220,117 @@ flowchart LR
 | Time by stage | Timestamp preparation, inference, CI, reviewer wait, decision wait, capacity wait and deployment. Attribute elapsed time once per case; concurrent job minutes are a separate cost measure. |
 | Recovery and expiry | Among eligible rejected roots, count those subsequently verified live, still open, held and expired. Track time to a next action or explicit escalation and any unannounced expiry. |
 | Stability | Track post-release incidents, rollbacks, unplanned corrections and recovery time. A pre-merge correction is not a production failure. |
+
+## Operations
+
+### Inspect without dispatch
+
+The [collector](../.github/workflows/factory-dashboard.yml) has read-only
+repository access. It joins trusted run IDs and PR receipts before trimming
+the display, not by title similarity. An isolated writer publishes only that
+run's JSON to `factory-status`. The case projection and comparisons are
+advisory; they cannot admit work. A failure to obtain supplemental evidence
+withdraws the comparison instead of inventing zero spend or blocking the
+independent usage ledger. A failed refresh withdraws current claims.
+
+- **Portfolio outcomes** shows one row per case. The clock starts at observed
+  paid admission. Phase overlap is counted once; uncovered time stays unknown.
+  A capacity wait requires consecutive observations at most 30 minutes apart,
+  not simply an empty room. Timings cover at most the newest 20 completed
+  first-attempt draft checks. Missing stage data is not a zero-duration CI run.
+- Compare the proposed next action with the current controller's case-level
+  route. This is not proof a dispatch happened. The latest comparison for up to
+  28 UTC days is shown. Use the individual refresh logs and `factory-status`
+  history when investigating intermediate differences. Do not add overlapping
+  weekly totals. An older source may be read again for display only.
+- The unattended percentage is a **verified lower bound**. Missing actor
+  evidence, an owner request indistinguishable from delegated handoff, or a
+  secondary reviewer with unknown requester cannot increase the numerator.
+  Up to 12 intervention/uncertain references per case are linked; no comment
+  text, raw job logs or identity credentials are stored in the dashboard.
+- To report a production incident, the owner uses a separate `factory-incident`
+  issue, **not** a product ticket. Use one line `Factory incident: rollback
+  123` with the affected deployment run ID; supported types are `incident`,
+  `rollback`, `correction`. Close it with `Factory incident: rollback 123
+  recovered by 456` only after checking a later successful, revision-verified
+  deployment. Both deployments must be observable in the window. This measures
+  time from the affected deployment's completion, not an inferred detection time.
+
+### Enable notices separately
+
+Create one owner-authored, open, unlocked issue titled exactly
+`Factory 3.0: operations` with only the `factory-alerts` label. Subscribe to it.
+Set `SOFTWARE_FACTORY_ALERT_ISSUE` to its number, with recurring work and
+maintenance enabled. [The watchdog](../.github/workflows/factory-watchdog.yml)
+checks completed refreshes and has an independent best-effort cron at :13/:43.
+It posts at most five new episode markers per pass, never to a product PR or
+an upstream repository. It flags explicit stops, evidence due within 24 hours,
+two-hour waits, or missing/stale telemetry. GitHub outages can delay both
+paths. Unset the variable to stop notices. This does not turn off the factory.
+
+### One writing order, after a reviewed week
+
+This is **off by default**. Keep the normal hourly scheduler, credit ledger
+and CI/release checks. A separate `case-writing` contract cannot use a normal
+order, peer or manual publishing path. No permission comes from the public
+snapshot. Do not start a trial to generate measurements.
+
+1. First complete the replay cases and examine a week of observations. Choose
+   eight successful, first-attempt `main` dashboard dispatches by Actions in
+   ascending time order. The comparison step must have run. Cover at least
+   seven days, at most 36 hours between observations, with the latest no more
+   than a day old. Account for every discrepancy before signing.
+2. Prepare a **new** open owner issue, unassigned and without comments, covering
+   only the writing product boundary. Use the usual `software-factory` label
+   and apply `factory-ready` **last**. Add these four separate lines to the
+   body, with the actual measurable outcome. Dependencies are `none` or up to
+   three comma-space separated owned PRs, such as `#20, #21`, merged to main.
+
+   ```text
+   Factory scope: case-writing
+   Factory outcome: Readers can reach the notes archive by keyboard.
+   Factory check: writing-journey
+   Factory depends: none
+   ```
+
+3. With an authorized GitHub CLI, `node scripts/factory-trial.mjs 201` prints a
+   **non-authorizing** template for issue 201. Substitute the actual issue.
+   Review its order digest and `main` SHA. In a separately protected
+   `factory-journal` branch, restrict updates to the owner for approvals and
+   the trusted controller for claims; disallow deletion and force updates.
+   If the repository cannot enforce these controls, **do not enable**.
+   The owner makes a single signed, GitHub-verified commit to
+   `cases/201/approval.json` with the eight run IDs in `observations` and
+   `reviewedDifferences: true`. Never edit or recycle a previous receipt.
+4. Only after that sign-off, set `SOFTWARE_FACTORY_CASE_TRIAL` to the issue
+   number. Recurring, auto-delivery and maintenance must also be enabled.
+   The serialized controller rechecks eligibility, base, dependencies,
+   competing work, slot and budget. It conditionally creates
+   `cases/201/dispatch.json` **before** making the versioned request and
+   records its run ID with the expected blob SHA. The paid queue verifies the
+   grant and exact recorded run again. One primary, no peer. The original
+   90-minute lease applies. `writing-journey` is a fixed test, not a command.
+5. A missing response leaves a claim, not permission to retry. Reconciliation
+   requires exactly one matching first-attempt bot dispatch. A missing or
+   conflicting receipt, failed test, changed head or human hold stops work.
+   Unset the trial variable to stop new selection. Withdraw `factory-ready`
+   or hold the ticket and cancel running work separately if necessary.
+   Inspect all claims before returning to normal routing. Never delete a
+   claim to obtain another funded attempt.
+
+### Verification and release
+
+Run `node --test scripts/test/factory-cases.test.mjs` for the deterministic
+replays and `npm run test:e2e -- factory-` for the browser flows. The phone
+matrix covers 320 and 390 px, both styles and appearances, Tiles, Daylight
+and a solid wallpaper, tap and keyboard. It verifies the guide before the
+shortcut ships and requires the shortcut when its frozen spec is present.
+The negative control measures rendered pixels, including the missed hover.
+
+The release build embeds the exact SHA in the HTML. After Pages deployment a
+separate read-only job waits for that revision, then checks phone navigation,
+project links and the writing archive once. It does not follow external links,
+merge code or redeploy. A wrong revision or failed behavior fails the workflow.
 
 ## Research behind the choice
 

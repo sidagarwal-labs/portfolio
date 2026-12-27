@@ -5,18 +5,17 @@ const live = process.env.FACTORY_LIVE_SHA;
 const hasShortcutContract = existsSync("tests/e2e/phone-home-guide-shortcut.spec.ts");
 
 async function visit(page: Page, path = "./") {
-  const origin = live ? "https://agarwal-labs.com" : `http://127.0.0.1:${process.env.PLAYWRIGHT_PORT || 4175}`;
+  const baseURL = test.info().project.use.baseURL;
+  if (!baseURL) throw new Error("Missing journey target.");
+  const { origin } = new URL(baseURL);
   await page.route((url) => url.origin !== origin, (route) => route.abort());
   if (live) {
     // Wait only for propagation. Never rerun a failed behavior check.
-    const url = new URL(path, `${origin}/`);
+    const url = new URL(path, baseURL);
     url.searchParams.set("factory-revision", live);
     await expect.poll(async () => {
       await page.goto(url.href, { waitUntil: "domcontentloaded" });
-      return page.locator('meta[name="portfolio-revision"]').getAttribute("content", { timeout: 2500 }).catch((error) => {
-        if (error.name !== "TimeoutError") throw error;
-        return null;
-      });
+      return page.evaluate(() => document.querySelector<HTMLMetaElement>('meta[name="portfolio-revision"]')?.content);
     }, { timeout: 60000, intervals: [5000, 10000], message: "Pages must serve the exact deployed HTML" }).toBe(live);
   } else await page.goto(path);
 }

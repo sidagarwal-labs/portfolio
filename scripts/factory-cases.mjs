@@ -75,7 +75,7 @@ export function observeCase(facts, previous, now) {
     attempts: facts.attempts, scope: facts.scope, asOf: iso(now), since, deadline, ...step,
     alert, urgent, capacitySeconds, clock,
     admittedAt: measured ? iso(admission) : null, deployedAt: facts.deployedAt ?? null,
-    manual: facts.manual, attribution: facts.attribution, rejected: facts.rejected === true,
+    manual: facts.manual, receipts: facts.receipts, attribution: facts.attribution, rejected: facts.rejected === true,
     recovered: facts.recovered === true, incident: facts.incident === true,
     legacyAction: facts.legacy ?? null,
     comparison: facts.legacy == null ? "unknown" : facts.legacy === step.action ? "match" : "difference"

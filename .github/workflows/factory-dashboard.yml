@@ -119,10 +119,11 @@ jobs:
             const now = Date.parse(snapshot.generatedAt);
             const nextSlot = await automaticSlot(github, null, now, true) ? now : slotStart(now) + 3600000;
             portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes, now, lastPortfolio?.flow?.progress,
-              { budget: snapshot.budget, nextSlot, previous: lastPortfolio?.flow?.controller });
-            const observation = portfolio.flow.controller.comparisons[0];
-            core.info(`Read-only case comparison: ${JSON.stringify(observation)}`);
-            core.setOutput('comparison', JSON.stringify(observation));
+              { budget: snapshot.budget, nextSlot, previous: lastPortfolio?.flow?.controller,
+                unavailableSince: lastPortfolio?.flow?.observationUnavailableSince });
+            const observation = portfolio.flow.controller?.comparisons[0];
+            if (observation) core.setOutput('comparison', JSON.stringify(observation));
+            else core.warning('Controller evidence unavailable. No shadow comparison or trial credit.');
             const receipt = portfolio.delivery?.receipt;
             if (portfolio.delivery?.state === 'review-failed' && receipt &&
                 (prior?.receipt?.id !== receipt.id || prior.receipt.at !== receipt.at)) {
@@ -137,6 +138,7 @@ jobs:
             if (existing) core.setOutput('previous', existing.sha);
             fs.writeFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, `${JSON.stringify(snapshot, null, 2)}\n`);
       - name: Record read-only controller comparison
+        if: steps.publish.outputs.comparison != ''
         env:
           RESULT: ${{ steps.publish.outputs.comparison }}
         run: |

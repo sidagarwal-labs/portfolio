@@ -816,6 +816,13 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.equal(flow.changes[0].postCiMinutes, 313);
   const observed = await portfolioFlow(github, { runs }, [], [], now + 60_000, flow.progress);
   assert.deepEqual(observed.progress.deliveries, [{ number: 238, deployment: 74, deployedAt: at(0), recovered: false }]);
+  github.rest.issues.listForRepo = () => { throw Object.assign(new Error("Incident history unavailable"), { status: 503 }); };
+  const unavailable = await portfolioFlow(github, { runs }, [], [], now, flow.progress, {
+    budget: snapshot.budget, previous: null, unavailableSince: at(-30)
+  });
+  assert.equal(unavailable.controller, undefined, "missing case APIs cannot create a healthy comparison");
+  assert.equal(unavailable.observationUnavailableSince, at(-30));
+  assert.deepEqual(unavailable.performance, flow.performance);
   native.conclusion = "failure";
   runs[1].credits = null;
   const missing = await report();

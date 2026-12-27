@@ -2,7 +2,7 @@ import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs"
 import { repository, teamReservation } from "./factory-dashboard.mjs";
 import { ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, deliveryTitle, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -21,7 +21,7 @@ function automatic(run) {
 
 // Rebuild links from first-attempt run identities, not PR titles or the
 // public dashboard. Missing ancestors may be displayed, never authorized.
-export function caseFamilies({ runs, portfolio, pulls, items, changes }) {
+export function caseFamilies({ runs, portfolio, pulls, items, changes }, reassessed = new Set(), archived = new Set()) {
   const families = new Map(), byRun = new Map(), byItem = new Map();
   const charges = new Map(portfolio.runs.map((row) => [row.id, row]));
   function family(id, root = null) {
@@ -35,12 +35,14 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes }) {
     const repair = correction.exec(run.display_title);
     const review = reassessment.exec(run.display_title);
     if (row?.assignment || row?.maintenance || (!order && !repair && !review &&
-        (run.display_title !== "Portfolio software factory" || !row?.timing))) continue;
+        (run.display_title !== "Portfolio software factory" || (!row?.timing && !archived.has(run.id))))) continue;
     const parent = Number((repair ?? review)?.[2]);
+    // An assessment without its original run is not a new work item.
+    if (review && !byRun.has(parent)) continue;
     const root = order?.number ?? (Number(repair?.[1]) || null);
     const group = byRun.get(parent) ?? (root && byItem.get(root)) ??
       family(order ? `item-${root}` : `run-${parent || run.id}`, root);
-    if (parent && (!byRun.has(parent) || parent >= run.id)) group.incomplete = true;
+    if (archived.has(run.id) || (parent && (!byRun.has(parent) || parent >= run.id))) group.incomplete = true;
     if (root && byItem.has(root) && byItem.get(root) !== group) group.incomplete = true;
     if (order) group.scope = order.scope;
     if (repair) group.rejected = true;
@@ -55,7 +57,7 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes }) {
     if (!group) continue;
     const run = group.attempts.find((a) => a.run.id === source).run;
     const delivered = changes.find((change) => change.source === source && change.number === pr.number);
-    if ((!automaticOrigin(run, pr, run.head_sha) && !delivered) || pr.base?.repo?.full_name !== repository ||
+    if ((!automaticOrigin(run, pr, run.head_sha) && !delivered && !reassessed.has(pr.number)) || pr.base?.repo?.full_name !== repository ||
         pr.base.ref !== "main" || pr.head?.repo?.full_name !== repository || !pr.head.ref?.startsWith("factory/")) {
       group.incomplete = true;
       continue;
@@ -85,34 +87,58 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes }) {
 
 // Delegated workflow approvals and owner review requests look human in the
 // API. Without a service receipt they cannot count as unattended or manual.
-async function attribution(github, group, native, checks) {
-  const decisions = new Set();
+async function attribution(github, group, { native, checks, deployments }) {
+  const decisions = new Map();
   let unknown = group.incomplete || !group.pulls.length || native.length >= 1000;
+  const record = (kind, number, id, actor) => {
+    if (actor === "unknown") unknown = true;
+    if (!positive(id)) { unknown = true; return; }
+    decisions.set(`${kind}-${id}`, { kind, number, id, actor });
+  };
   for (const pr of group.pulls) {
     const number = pr.number;
     const matches = native.filter((r) => r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
       r.event === "pull_request" && r.repository?.full_name === repository && r.head_repository?.full_name === repository);
-    if (!matches.length || matches.some((r) => r.run_attempt !== 1 || r.actor?.login !== bot ||
-      (r.triggering_actor && r.triggering_actor.login !== bot))) unknown = true;
+    if (!matches.length) unknown = true;
+    for (const r of matches) {
+      if (r.run_attempt !== 1 || r.actor?.login !== bot || (r.triggering_actor && r.triggering_actor.login !== bot)) {
+        record("check", number, r.id, r.triggering_actor?.type === "User" &&
+          r.triggering_actor.login !== repo.owner ? "human" : "unknown");
+      }
+    }
     if (!checks.some((c) => c.display_title === validationTitle(number, pr.head.sha))) unknown = true;
     if (pr.commits !== 1) unknown = true;
-    if (pr.merged && pr.merged_by?.type === "User") decisions.add(`merge-${number}`);
+    if (pr.merged && pr.merged_by?.type === "User") record("merge", number, number, "human");
     else if (pr.merged && pr.merged_by?.login !== bot) unknown = true;
+    if (pr.merged && !checks.some((c) => c.display_title === deliveryTitle(number, pr.head.sha) && c.conclusion === "success")) {
+      unknown = true;
+    }
     const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
     const reviews = await github.paginate(github.rest.pulls.listReviews, { ...repo, pull_number: number, per_page: 100 });
+    const lines = pr.review_comments ? await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: number, per_page: 100 }) : [];
+    if (pr.review_comments && lines.length !== pr.review_comments) unknown = true;
     if (pr.comments !== comments.length || !reviews.length && !comments.some((c) =>
       c.user?.type === "Bot" && c.performed_via_github_app?.slug === "chatgpt-codex-connector")) unknown = true;
-    for (const entry of [...comments, ...reviews]) {
+    for (const entry of [...comments, ...reviews, ...lines.filter((l) => !reviews.some((r) => r.id === l.pull_request_review_id))]) {
+      const kind = entry.submitted_at ? "review" : entry.pull_request_review_id ? "inline" : "comment";
       if (entry.user?.type === "Bot") {
-        if (entry.is_copilot_code_review === true) unknown = true;
+        if (entry.is_copilot_code_review === true) record(kind, number, entry.id, "unknown");
         continue;
       }
-      if (entry.user?.type !== "User" || !positive(entry.id) ||
-          (entry.user.login === repo.owner && entry.body?.trim() === "@codex review")) unknown = true;
-      else decisions.add(`${entry.submitted_at ? "review" : "comment"}-${entry.id}`);
+      const uncertain = entry.user?.type !== "User" || (entry.user.login === repo.owner && entry.body?.trim() === "@codex review");
+      record(kind, number, entry.id, uncertain ? "unknown" : "human");
     }
   }
-  return { manual: decisions.size, attribution: unknown ? "unknown" : decisions.size ? "human" : "service" };
+  if (group.change?.deployment) {
+    const release = deployments.find((r) => r.id === group.change.deployment);
+    if (release?.actor?.login !== bot || release.run_attempt !== 1 || release.event !== "workflow_dispatch") {
+      record("deployment", group.change.number, group.change.deployment, release?.event === "workflow_dispatch" &&
+        release.actor?.type === "User" ? "human" : "unknown");
+    }
+  }
+  const receipts = [...decisions.values()];
+  const manual = receipts.filter((r) => r.actor === "human").length;
+  return { manual, receipts: receipts.slice(0, 12), attribution: unknown ? "unknown" : manual ? "human" : "service" };
 }
 
 function timing(group, checks, native, deployments, now) {
@@ -210,7 +236,7 @@ async function earliestEvidence(github, group, deadline) {
       if (!/^(agent|safe-outputs-items|factory-(?:approved|return-(?:tests|revise)|pending|continuation)-[a-f0-9]{64})$/.test(file.name)) continue;
       if (file.workflow_run?.id !== run.id || file.workflow_run.head_sha !== run.head_sha ||
           !Number.isFinite(Date.parse(file.expires_at))) throw new Error("Unverified case artifact identity.");
-      earliest = Math.min(earliest, Date.parse(file.expires_at), file.expired === true ? Date.parse(run.updated_at) : Infinity);
+      earliest = Math.min(earliest, Date.parse(file.expires_at));
     }
   }
   return iso(earliest);
@@ -269,11 +295,31 @@ export async function stability(github, deployments, changes) {
 }
 
 export async function observePortfolio(github, input, previous, now) {
-  const families = caseFamilies(input);
+  const reassessed = new Set();
+  const archived = new Map();
+  for (const pr of input.pulls.values()) {
+    if (pr.state !== "open" || pr.user?.login !== bot) continue;
+    const id = publishedBy(pr);
+    if (!id) continue;
+    const source = input.runs.find((r) => r.id === id);
+    // Keep expired predecessors linked for display, never in admission history.
+    if (!source) {
+      try {
+        const { data } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: id });
+        if (data.id === id && Date.parse(data.created_at) < now - repairHistoryMs && automatic(data) &&
+            automaticOrigin(data, pr, data.head_sha)) archived.set(id, data);
+      } catch (error) {
+        if (![404, 410].includes(error.status)) throw error;
+        console.warn(`Published source ${id} is no longer available for reporting.`);
+      }
+    }
+    if (source?.conclusion === "failure" && await publicationProof(github, source, pr, input.runs)) reassessed.add(pr.number);
+  }
+  const families = caseFamilies({ ...input, runs: [...archived.values(), ...input.runs] }, reassessed, archived);
   const rows = [];
   for (const group of families) {
     const facts = currentFacts(group, input, now);
-    const actors = await attribution(github, group, input.native, input.checks);
+    const actors = await attribution(github, group, input);
     facts.deadline = await earliestEvidence(github, group, facts.deadline);
     const old = Array.isArray(previous?.cases) && previous.cases.find((c) => c?.id === group.id);
     if (group.incomplete && !facts.deployed && Date.parse(old?.deadline) <= now) {

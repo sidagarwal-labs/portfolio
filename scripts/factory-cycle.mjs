@@ -543,6 +543,24 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
   return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial);
 }
 
+// A CI completion can wake the handoff early, never start a paid job. The
+// heartbeat remains responsible for missed events and later review changes.
+export async function reconcileValidation(github, run) {
+  const match = /^Validate factory draft ([1-9]\d*) at ([a-f0-9]{40})$/.exec(run.display_title);
+  if (!controllerCheck(run) || run.status !== "completed" || run.conclusion !== "success" || !match) {
+    return "No trusted draft completion.";
+  }
+  const items = await portfolioQueue(github);
+  const result = await deliveryPlan(github, items);
+  if (!result || result.status.number !== Number(match[1]) ||
+      (result.handoff && result.handoff.head !== match[2]) ||
+      (result.request && (result.request.inputs.factory_head !== match[2] || result.request.inputs.factory_resume !== String(run.id)))) {
+    return "No matching current delivery.";
+  }
+  if (result.request) await github.rest.actions.createWorkflowDispatch(result.request);
+  return { status: result.status, handoff: result.handoff };
+}
+
 export async function checkNewDraft(github, run, proposals) {
   if (run.head_branch !== "main" || run.conclusion !== "success" || !positive(run.id)) return "No successful main run.";
   const prs = proposals ?? await openDrafts(github);

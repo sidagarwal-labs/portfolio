@@ -34,6 +34,8 @@ Actions > Variables** before changing policy.
 | `SOFTWARE_FACTORY_SPEC_KIT=true` / `SOFTWARE_FACTORY_SENTENCE_TRANSFORMERS=true` | Independent staged fork grants, requiring coordination and the exact open owner ticket. No submission rights. |
 | `SOFTWARE_FACTORY_CONTINUATIONS=true` | One exact, deliberate pre-review checkpoint continuation on the same main, with fresh budget and all original gates. |
 | `SOFTWARE_FACTORY_SECONDARY_REVIEW=copilot` | [Secondary Portfolio review](software-factory.md#secondary-review-after-an-execution-failure) only after a verified primary execution failure. |
+| `SOFTWARE_FACTORY_ALERT_ISSUE` | Optional [owner operations thread](factory-3.md#enable-notices-separately). At most five new notices per check. Not a worker or work order. |
+| `SOFTWARE_FACTORY_CASE_TRIAL` | Optional [single writing order](factory-3.md#one-writing-order-after-a-reviewed-week) by issue number after a verified observation week and explicit signed grant. No extra paid lane or retry. |
 | `FACTORY_PROVISIONAL_TEST` | Normally absent. One [supervisor-verified provisional test correction](software-factory.md#recovering-a-prematurely-frozen-provisional-spec), bound to the original source and exact digests. Not permission to change accepted tests. |
 
 Stopping new work is not cancellation. For a full stop follow the
@@ -183,6 +185,10 @@ midnight reset or three separate budgets. All times here are minutes.
   days plus ten distinct post-start deployment receipts. A source lookup
   warning in its last 24 hours does not extend the seven-day repair history.
   The historical series is never used for admission or release.
+- The advisory case reader measures up to 20 recent draft checks and links
+  up to 12 intervention receipts per case. Unknown attribution does not count
+  as unattended. The isolated publisher rejects stale data and JSON over
+  1,000,000 bytes. The separate live check has a six-minute job timeout.
 - Usage metadata: up to 100 pages of 100, usage reports up to 100 for
   admission/forks or 1,000 for Portfolio reporting. Controller history:
   10 pages of 100. Single-page job/artifact and reconciliation checks require

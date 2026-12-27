@@ -6,8 +6,8 @@ API subscription. The website itself is unchanged by installing the factory.
 
 For the first 2.0 rollout, see the [operating limits and changes](factory-limits.md),
 [discovery memory](#discovery-memory) and [supervisor handoff](#inspecting-an-unreviewed-handoff).
-Follow the [3.0 rollout tracker](factory-3.md) for milestones, evidence and the
-proposed case-based controller. The tracker does not authorize work.
+Follow the [3.0 rollout tracker](factory-3.md) for evidence, read-only case
+observations and the separately gated writing trial. The tracker does not authorize work.
 
 ## The loop
 
@@ -82,7 +82,9 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   event was missed. Incomplete history stops recovery. The draft check runs
   once per head. Ready PRs are reconciled separately on every heartbeat,
   even after that day or outside an hourly discovery slot. The test job
-  never gets merge credentials.
+  never gets merge credentials. A trusted first-attempt draft check can
+  also wake the current handoff early. That event never requests paid work;
+  duplicated events and blocked reviews still go through the existing gates.
 - **GitHub Spec Kit and Hugging Face Sentence Transformers:** the
   [contribution watches](#contribution-watches) check public metadata on
   dashboard refresh. Only a separate [fork team grant](factory-projects/fork-teams.md)
@@ -306,6 +308,11 @@ For the bounded product pilot:
    In `views`, reserve the exact owning directory, not every view. A phone
    test reserves its file, not all phone tests. Shared behavioral contracts
    still require coordination. A held checkpoint cannot block other families.
+
+The [single-case trial](factory-3.md#one-writing-order-after-a-reviewed-week)
+uses its own `case-writing` scope marker, fixed acceptance check, signed
+approval and conditional claim. It cannot fall through to this normal route
+or pair with another order, even if the trial variable is removed.
 
 One paid team can run while independent CI handles a different candidate.
 Only after that lane is working, `SOFTWARE_FACTORY_PARALLEL=true` permits
@@ -853,8 +860,10 @@ Review these initial targets after ten verified deliveries. No deliveries,
 missing cost coverage or no validation samples produce **unknown**, not zero.
 Open items without a verified post-CI interval are counted separately; they are
 not assumed healthy. Metrics use all collected changes before the twelve-row
-display limit. The dashboard does not measure human intervention or local GPU
-research outcomes yet.
+display limit. The separate [case report](factory-3.md#inspect-without-dispatch)
+records observed interventions, uncertain attribution, phase costs, verified
+24-hour completion and production stability. It never treats GPU studies as
+hosted product work.
 
 **Factory 3.0 progress** keeps the latest seven-day observation per UTC date
 for 28 calendar days, using the previous public snapshot. The date picker
@@ -906,7 +915,9 @@ scheduled/dispatch triggers, outcomes, current job steps, factory issue/PR title
 scout status and counts, decision IDs, topic guidance and
 observed per-model request/credit aggregates. It never publishes prompts, tool
 arguments, transcripts, account-wide billing, or raw artifacts. Only sanitized
-`status.json` is committed to the separate `factory-status` branch. That branch
+`status.json` is committed to the separate `factory-status` branch. The
+collector is read-only. A separate publisher receives only the same run's
+one-day snapshot artifact and never executes it. That branch
 does not deploy the site or trigger factory inference. The workflow always runs
 code from `main`, never a run's untrusted head revision or downloaded agent code.
 Failures leave the old snapshot to become visibly stale; they do not publish

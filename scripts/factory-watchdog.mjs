@@ -8,10 +8,12 @@ const reasons = new Set(["incident", "expired", "failed", "hold", "approval", "u
 
 export function notices(snapshot, now) {
   const time = Date.parse(snapshot?.generatedAt);
-  const report = Array.isArray(snapshot?.projects) && snapshot.projects.find((p) => p?.id === "portfolio")?.flow?.controller;
+  const flow = Array.isArray(snapshot?.projects) && snapshot.projects.find((p) => p?.id === "portfolio")?.flow;
+  const report = flow?.controller;
   if (snapshot?.repository !== repository || snapshot.version !== 1 || !(now >= time && now - time <= 1800000) ||
       !Array.isArray(report?.cases) || report.mode !== "observe" || report.at !== snapshot.generatedAt) {
-    return [{ key: `telemetry-${Number.isFinite(time) && time <= now ? time : 0}`,
+    const last = Date.parse(flow?.observationUnavailableSince);
+    return [{ key: `telemetry-${last <= time ? last : Number.isFinite(time) && time <= now ? time : 0}`,
       body: "Factory telemetry is stale or unavailable. Check the dashboard publisher and heartbeat. Do not infer idle workers or zero spend." }];
   }
   const result = [];
@@ -25,7 +27,7 @@ export function notices(snapshot, now) {
     }
     const deadline = Date.parse(row.deadline);
     result.push({
-      key: `${row.id}-${row.reason}-${since}`,
+      key: row.urgent && Number.isFinite(deadline) ? `${row.id}-deadline-${deadline}` : `${row.id}-${row.reason}-${since}`,
       body: `Portfolio ${row.id}: **${row.reason}**. Next actor: ${row.actor}. ` +
         (row.item ? `[Inspect #${row.item}](https://github.com/${repository}/issues/${row.item}). ` : "") +
         (Number.isFinite(deadline) ? `Evidence deadline: ${new Date(deadline).toISOString()}. ` : "") +

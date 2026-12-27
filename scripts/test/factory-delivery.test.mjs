@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deliveryTarget, deliverPortfolio, promotePortfolio, verifyOrigin } from "../factory-delivery.mjs";
 import { verifyReassessment, verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
-import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, requestMissedSlot } from "../factory-cycle.mjs";
+import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, reconcileValidation, requestMissedSlot } from "../factory-cycle.mjs";
 import { deliveryPlan, externalGate, requestHandoff } from "../factory-handoff.mjs";
 import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
@@ -285,6 +285,20 @@ test("untrusted or altered provenance and missing validation stop before even ma
     await assert.rejects(promotePortfolio(f.github, target));
     assert.deepEqual(f.calls, []);
   }
+});
+
+test("a trusted draft completion wakes only its verified handoff; duplicate, foreign and stale events never buy a worker", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  const wake = (overrides) => reconcileValidation(f.github, { ...f.validation, ...overrides });
+  for (const change of [{ actor: { login: "someone" } }, { run_attempt: 2 }, { id: 41 },
+    { conclusion: "failure" }, { display_title: `Validate factory draft 21 at ${base}` }]) await wake(change);
+  assert.deepEqual(f.calls, []);
+  assert.equal((await wake()).status.state, "ready");
+  assert.equal(f.calls[0][1].workflow_id, "test-portfolio.yml");
+  f.history.push({ ...f.validation, id: 34, status: "in_progress", conclusion: null, display_title: `Resume factory delivery 21 at ${head}` });
+  await wake();
+  assert.equal(f.calls.length, 1);
 });
 
 test("an approval-required PR gets one notice and one explicit review request, then a late verdict resumes outside discovery slots", async () => {
