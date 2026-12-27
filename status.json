@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T13:31:40.858Z",
+  "generatedAt": "2026-12-27T13:35:07.243Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 0,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
@@ -67,6 +67,33 @@
     }
   ],
   "runs": [
+    {
+      "id": 52116346637,
+      "attempt": 1,
+      "event": "schedule",
+      "createdAt": "2026-12-27T13:34:19Z",
+      "updatedAt": "2026-12-27T13:34:23Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 161150725594,
+          "name": "activation",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Inventory installed skills"
+          ]
+        }
+      ]
+    },
     {
       "id": 52065729567,
       "attempt": 1,
@@ -3168,23 +3195,6 @@
       "models": [],
       "modelsComplete": false,
       "jobs": []
-    },
-    {
-      "id": 49739830373,
-      "attempt": 1,
-      "event": "workflow_dispatch",
-      "createdAt": "2026-12-16T07:00:45Z",
-      "updatedAt": "2026-12-16T07:14:50Z",
-      "status": "completed",
-      "conclusion": "success",
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
     }
   ],
   "localResearch": {
@@ -3249,8 +3259,8 @@
       },
       "budget": {
         "knownCredits": 0,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -3266,6 +3276,33 @@
         }
       ],
       "runs": [
+        {
+          "id": 52116346637,
+          "attempt": 1,
+          "event": "schedule",
+          "createdAt": "2026-12-27T13:34:19Z",
+          "updatedAt": "2026-12-27T13:34:23Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 161150725594,
+              "name": "activation",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Inventory installed skills"
+              ]
+            }
+          ]
+        },
         {
           "id": 52065729567,
           "attempt": 1,
@@ -6367,23 +6404,6 @@
           "models": [],
           "modelsComplete": false,
           "jobs": []
-        },
-        {
-          "id": 49739830373,
-          "attempt": 1,
-          "event": "workflow_dispatch",
-          "createdAt": "2026-12-16T07:00:45Z",
-          "updatedAt": "2026-12-16T07:14:50Z",
-          "status": "completed",
-          "conclusion": "success",
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
         }
       ],
       "memory": {
@@ -6487,13 +6507,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 8963,
+            "postCiMinutes": 8966,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9039,
+            "postCiMinutes": 9042,
             "stage": "review"
           }
         ],
@@ -6512,15 +6532,15 @@
         "checkpoints": [],
         "performance": {
           "delivered": 1,
-          "credits": 1778.95,
+          "credits": null,
           "recovered": 1,
           "validations": 3,
           "passed": 3
         },
         "duplicateCI": 0,
         "last": {
-          "runId": 50749108430,
-          "stage": "idle"
+          "runId": 52116346637,
+          "stage": "working"
         }
       }
     },
@@ -6578,7 +6598,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T13:32:09.655Z",
+        "checkedAt": "2026-12-27T13:35:35.719Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -6824,10 +6844,9 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "check-failed",
-        "runId": 50760235852,
-        "since": "2026-12-21T08:29:48.458Z",
-        "probe": 50760123612
+        "state": "active",
+        "runId": 52116346637,
+        "since": "2026-12-27T13:35:44.618Z"
       },
       {
         "id": "reticle",
@@ -6847,6 +6866,15 @@
       }
     ],
     "lessons": [
+      {
+        "id": "portfolio",
+        "state": "check-failed",
+        "since": "2026-12-21T08:29:48.458Z",
+        "until": "2026-12-27T13:35:44.618Z",
+        "next": "active",
+        "runId": 50760235852,
+        "probe": 50760123612
+      },
       {
         "id": "portfolio",
         "state": "overdue",
