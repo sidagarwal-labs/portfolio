@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T22:29:32.838Z",
+  "generatedAt": "2026-12-27T22:30:48.748Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,12 +46,12 @@
   },
   "budget": {
     "knownCredits": 0,
-    "complete": true,
-    "state": "below-limit",
+    "complete": false,
+    "state": "unknown",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
-      "233": 0
+      "233": null
     }
   },
   "backlog": [
@@ -67,6 +67,48 @@
     }
   ],
   "runs": [
+    {
+      "id": 52181347557,
+      "attempt": 1,
+      "assignment": 233,
+      "event": "workflow_dispatch",
+      "createdAt": "2026-12-27T22:29:18Z",
+      "updatedAt": "2026-12-27T22:30:17Z",
+      "status": "in_progress",
+      "conclusion": null,
+      "branch": "main",
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
+      "jobs": [
+        {
+          "id": 161359354027,
+          "name": "activation",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161359486043,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161359680942,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Checkout repository (gh-aw default)"
+          ]
+        }
+      ]
+    },
     {
       "id": 52155813802,
       "attempt": 1,
@@ -3211,23 +3253,6 @@
       "models": [],
       "modelsComplete": false,
       "jobs": []
-    },
-    {
-      "id": 49759498725,
-      "attempt": 1,
-      "event": "workflow_dispatch",
-      "createdAt": "2026-12-16T09:02:52Z",
-      "updatedAt": "2026-12-16T09:22:17Z",
-      "status": "completed",
-      "conclusion": "failure",
-      "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
-      "knownCredits": 0,
-      "credits": null,
-      "models": [],
-      "modelsComplete": false,
-      "jobs": []
     }
   ],
   "localResearch": {
@@ -3292,8 +3317,8 @@
       },
       "budget": {
         "knownCredits": 0,
-        "complete": true,
-        "state": "below-limit",
+        "complete": false,
+        "state": "unknown",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -3309,6 +3334,48 @@
         }
       ],
       "runs": [
+        {
+          "id": 52181347557,
+          "attempt": 1,
+          "assignment": 233,
+          "event": "workflow_dispatch",
+          "createdAt": "2026-12-27T22:29:18Z",
+          "updatedAt": "2026-12-27T22:30:17Z",
+          "status": "in_progress",
+          "conclusion": null,
+          "branch": "main",
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
+          "jobs": [
+            {
+              "id": 161359354027,
+              "name": "activation",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161359486043,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161359680942,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Checkout repository (gh-aw default)"
+              ]
+            }
+          ]
+        },
         {
           "id": 52155813802,
           "attempt": 1,
@@ -6453,23 +6520,6 @@
           "models": [],
           "modelsComplete": false,
           "jobs": []
-        },
-        {
-          "id": 49759498725,
-          "attempt": 1,
-          "event": "workflow_dispatch",
-          "createdAt": "2026-12-16T09:02:52Z",
-          "updatedAt": "2026-12-16T09:22:17Z",
-          "status": "completed",
-          "conclusion": "failure",
-          "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
-          "knownCredits": 0,
-          "credits": null,
-          "models": [],
-          "modelsComplete": false,
-          "jobs": []
         }
       ],
       "memory": {
@@ -6573,13 +6623,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 9501,
+            "postCiMinutes": 9502,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9577,
+            "postCiMinutes": 9578,
             "stage": "review"
           }
         ],
@@ -6664,7 +6714,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T22:29:59.032Z",
+        "checkedAt": "2026-12-27T22:31:16.747Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
