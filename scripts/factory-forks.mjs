@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { approved, verifyPublicMain } from "./factory-assignment.mjs";
+import { approved, publicMain } from "./factory-assignment.mjs";
 import { readContribution } from "./factory-contributions.mjs";
 import { forkRun, repository, teamReservation } from "./factory-dashboard.mjs";
 import { observationOrder, projectCatalog } from "./factory-projects.mjs";
@@ -10,6 +10,9 @@ const workflow = "portfolio-factory.lock.yml";
 const checks = "factory-fork-checks.yml";
 const bot = "github-actions[bot]";
 const day = 86_400_000;
+// Automatic grants change only by review. Owner-only recipe exceptions are
+// not a way to advance either room's approved base.
+export const automaticBases = { 232: approved[232].pin, 233: approved[233].pin };
 const positive = (n) => Number.isSafeInteger(n) && n > 0;
 const maintainer = (record) => record.user?.type === "User" && record.user.login !== controller.owner &&
   ["OWNER", "MEMBER", "COLLABORATOR"].includes(record.author_association);
@@ -20,15 +23,22 @@ export function forkEnabled(id) {
     (id === "sentence-transformers" && process.env.FACTORY_SENTENCE_TRANSFORMERS === "true"));
 }
 
-async function enrolled(github, watch) {
-  if (!forkEnabled(watch.id)) return false;
+export async function forkReadiness(github, watch) {
+  const pin = automaticBases[watch.ticket];
+  if (!pin || approved[watch.ticket].id !== watch.id) throw new Error("Unknown fork enrollment.");
+  if (!forkEnabled(watch.id)) return { state: "off", pin };
   const { data } = await github.rest.issues.get({ ...controller, issue_number: watch.ticket });
-  if (!observationOrder(watch, [data], true).enabled) return false;
+  if (!observationOrder(watch, [data], true).enabled) return { state: "held", pin };
   const [owner, repo] = watch.repository.split("/");
-  const { pin } = approved[watch.ticket];
-  await verifyPublicMain(github, owner, repo, pin);
-  await verifyPublicMain(github, controller.owner, repo, pin, watch.repository);
-  return true;
+  const upstream = await publicMain(github, owner, repo);
+  const fork = await publicMain(github, controller.owner, repo, watch.repository);
+  return { state: fork !== upstream ? "out-of-sync" : upstream !== pin ? "review-base" : "current", pin, upstream, fork };
+}
+
+async function enrolled(github, watch) {
+  const { state } = await forkReadiness(github, watch);
+  if (state === "out-of-sync" || state === "review-base") console.warn(`Holding ${watch.id} fork: ${state}.`);
+  return state === "current";
 }
 
 // Neither a dashboard lead nor arbitrary issue text grants work. Limit new
@@ -102,7 +112,7 @@ async function roomPlan(github, watch, runs, now) {
   }
   if (recent.some((r) => forkRun(r).kind === "issue") ||
       (watch.id === "spec-kit" ? activity.open >= 3 : activity.pulls.filter((pr) => !pr.draft).length >= 2)) return null;
-  const { pin } = approved[watch.ticket];
+  const pin = automaticBases[watch.ticket];
   for (const lead of activity.leads) {
     if (!lead.invited || lead.comments || used("issue", lead.number, pin)) continue;
     const candidate = order(watch, "issue", lead.number, pin, await invitedBug(github, watch, lead.number));
@@ -197,6 +207,12 @@ export async function describeForkTeams(github, snapshot, portfolio) {
     const watch = snapshot.contributionWatches.find((w) => w.id === row.id);
     row.team = { enabled: forkEnabled(row.id), limit: 2 * teamReservation(portfolio.policy),
       used: snapshot.budget.forkCredits[watch.ticket] };
+    const [readiness] = await Promise.allSettled([forkReadiness(github, watch)]);
+    if (readiness.status === "fulfilled") row.team.base = readiness.value;
+    else {
+      console.warn(`Could not verify ${row.id} base (${readiness.reason?.status ?? "metadata error"}).`);
+      row.team.base = { state: "unknown", pin: automaticBases[watch.ticket] };
+    }
     const staged = portfolio.runs.find((r) => r.assignment === watch.ticket && r.fork?.staged &&
       r.conclusion === "success" && Date.parse(r.createdAt) > Date.parse(snapshot.generatedAt) - 7 * day);
     if (staged) {
@@ -236,7 +252,7 @@ export async function verifyForkSource(github, context) {
   const watch = (await projectCatalog()).contributionWatches.find((w) => w.ticket === task.ticket);
   if (!await enrolled(github, watch)) throw new Error("Fork team no longer enrolled.");
   const evidence = task.kind === "feedback" ? await feedback(github, watch, task.number, task.pin) :
-    task.pin === approved[task.ticket].pin && await invitedBug(github, watch, task.number);
+    task.pin === automaticBases[task.ticket] && await invitedBug(github, watch, task.number);
   if (order(watch, task.kind, task.number, task.pin, evidence)?.key !== task.key) throw new Error("Staged fork scope changed.");
   const attempts = (await history(github, checks, run.created_at)).filter((r) => r.display_title === forkCheckTitle(run.id, digest));
   if (attempts.length !== 1 || attempts[0].id !== context.runId || attempts[0].run_attempt !== 1 ||

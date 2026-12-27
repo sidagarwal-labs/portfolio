@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { FactoryProjectSnapshot, FactorySnapshot } from "../../src/features/factory/factoryData";
+import { isFactorySnapshot, type CaseReport, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 const now = new Date("2026-12-13T06:00:00Z");
 const roles = [
@@ -215,10 +215,59 @@ test("a funded fork shows its own limits, live agent and independent sign-off wi
   await expect(details).toContainText("312 / 2,340");
   await expect(details.getByRole("link", { name: "Independent fork checks" })).toHaveAttribute("href", /runs\/505$/);
   await expect(details).toContainText("Read the patch before any submission");
+  Object.assign(team, { check: undefined, base: { state: "out-of-sync", pin: "a".repeat(40),
+    upstream: "b".repeat(40), fork: "a".repeat(40) } });
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(details).toContainText("Fork out of sync");
+  await expect(details.getByRole("link", { name: "Compare for review" })).toHaveAttribute("href", /github\/spec-kit\/compare\/a{40}\.\.\.b{40}$/);
+  Object.assign(team, { base: { state: "review-base", pin: "a".repeat(40), upstream: "b".repeat(40), fork: "b".repeat(40) } });
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(details).toContainText("A new automatic grant requires review");
   await page.locator(".factory-details > summary").click();
   await expect(page.locator(".factory-budget")).toContainText("Shared scheduler: on");
   await expect(page.locator(".factory-budget")).toContainText("Backup review: Copilot");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("the case panel counts a replacement once and withdraws the exception list on invalid evidence", async ({ page }) => {
+  const at = now.toISOString();
+  const seconds = { inference: 90, ci: 200, deployment: 0, decision: 0, blocked: 3600, review: 45,
+    capacity: 0, preparation: 12, unknown: 110 };
+  const controller: CaseReport = {
+    mode: "observe", at,
+    cases: [{ id: "run-50", root: 248, item: 249, run: 55, attempts: 3, scope: "portfolio",
+      asOf: at, since: at, deadline: at, reason: "expired", action: "inspect", actor: "owner",
+      eligibleAt: null, alert: true, urgent: true, admittedAt: new Date(+now - 86400000).toISOString(),
+      deployedAt: null, manual: 0, attribution: "unknown", rejected: true, recovered: false,
+      comparison: "difference", capacitySeconds: 0, clock: seconds, incident: false }],
+    metrics: { admitted: 1, mature: 1, unknown: 1, unattended: 0, unattendedPercent: 0, interventions: 0,
+      interventionsPerDelivery: null, measuredDeliveries: 0, recovered: 0, rejected: 1, recoveryPercent: 0,
+      held: 0, expired: 1, incidents: 0, capacitySeconds: 0, seconds },
+    ci: { completed: 1, samples: [{ run: 84, baseline: 42, suite: 610, total: 720 }] },
+    releases: { failures: 0, incidents: 0, recovered: 0, recoverySeconds: 0, rollbacks: 0, corrections: 0, incomplete: true },
+    comparisons: [{ at, matched: 0, different: 1, unknown: 0 }]
+  };
+  const payload = { ...snapshot, projects: [{ ...portfolio, flow: { controller, tickets: [], checkpoints: [], changes: [], duplicateCI: 0 } }] };
+  expect(isFactorySnapshot(payload)).toBe(true);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const panel = page.getByRole("region", { name: "Portfolio outcomes" });
+  await expect(panel).toContainText("Observation only");
+  await expect(panel).toContainText("of 1 observed cases");
+  await expect(panel).toContainText("Evidence expired");
+  await expect(panel.getByRole("link", { name: "#249" })).toHaveAttribute("href", /\/issues\/249$/);
+  await expect(panel.getByRole("button")).toHaveCount(0);
+  await panel.locator("summary").click();
+  await expect(panel).toContainText("1 differed");
+  await expect(panel).toContainText("Incident coverage incomplete");
+  await expect(panel.getByRole("table")).toContainText("42s");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  controller.metrics.unattended = 1;
+  expect(isFactorySnapshot(payload)).toBe(false);
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(panel).toHaveCount(0);
 });
 
 test("maintenance explains an idle room, preserves the review boundary and withdraws stale claims", async ({ page }) => {

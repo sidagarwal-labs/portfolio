@@ -104,6 +104,55 @@ const flowStages = [
   "deployed", "deploy-failed", "unconfirmed"
 ] as const;
 export type FlowStage = typeof flowStages[number];
+export const casePhases = ["preparation", "inference", "ci", "review", "decision", "blocked", "capacity", "deployment", "unknown"] as const;
+const caseReasons = ["incident", "deployed", "no-change", "hold", "expired", "unverified", "running", "testing",
+  "failed", "review-unavailable", "approval", "ready", "review", "spent", "budget", "conflict", "slot", "capacity", "eligible"] as const;
+const caseActions = ["inspect", "done", "wait", "revalidate", "repair", "build"] as const;
+const caseActors = ["owner", "controller", "worker", "ci", "reviewer", "none"] as const;
+type CaseClock = Record<typeof casePhases[number], number>;
+export type FactoryCase = {
+  id: string;
+  root: number | null;
+  item: number | null;
+  run: number | null;
+  attempts: number;
+  scope: string;
+  asOf: string;
+  since: string;
+  deadline: string | null;
+  action: typeof caseActions[number];
+  actor: typeof caseActors[number];
+  reason: typeof caseReasons[number];
+  eligibleAt: string | null;
+  alert: boolean;
+  urgent: boolean;
+  capacitySeconds: number;
+  clock: CaseClock | null;
+  admittedAt: string | null;
+  deployedAt: string | null;
+  manual: number;
+  attribution: "unknown" | "human" | "service";
+  rejected: boolean;
+  recovered: boolean;
+  incident: boolean;
+  legacyAction?: typeof caseActions[number] | null;
+  comparison: "match" | "difference" | "unknown";
+};
+export type CaseReport = {
+  mode: "observe";
+  at: string;
+  cases: FactoryCase[];
+  comparisons: { at: string; matched: number; different: number; unknown: number }[];
+  metrics: {
+    admitted: number; mature: number; unknown: number; unattended: number; unattendedPercent: number | null;
+    interventions: number; measuredDeliveries: number; interventionsPerDelivery: number | null;
+    rejected: number; recovered: number; recoveryPercent: number | null; expired: number; held: number;
+    incidents: number; capacitySeconds: number; seconds: CaseClock;
+  };
+  ci: { completed: number; samples: { run: number; total: number; baseline: number; suite: number }[] };
+  releases: { failures: number; incidents: number; recovered: number; recoverySeconds: number; rollbacks: number;
+    corrections: number; incomplete: boolean };
+};
 export type RolloutProgress = {
   since: string;
   deliveries: { number: number; deployment: number; deployedAt: string; recovered: boolean }[];
@@ -121,6 +170,7 @@ export type RolloutProgress = {
   }[];
 };
 export type PortfolioFlow = {
+  controller?: CaseReport;
   tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number; historyUntil?: string | null }[];
   checkpoints: { source: number; stage: FlowStage; runId?: number }[];
   progress?: RolloutProgress;
@@ -141,6 +191,8 @@ export type PortfolioFlow = {
     source?: number;
     ticket?: number;
     deployment?: number;
+    deploymentRun?: number;
+    smoke?: "passed" | "failed";
     deployedAt?: string;
     claimMinutes?: number | null;
     deliveryMinutes?: number | null;
@@ -218,6 +270,7 @@ export type ContributionProgress = {
     enabled: boolean;
     limit: number;
     used: number | null;
+    base?: { state: "off" | "unknown" | "held" | "current" | "review-base" | "out-of-sync"; pin: string; upstream?: string; fork?: string };
     check?: { source: number; run: number; state: "checking" | "sign-off" | "inspect" };
   };
   activity: {
@@ -237,6 +290,10 @@ export function contributionStep(progress: ContributionProgress) {
   if (progress.team?.check?.state === "sign-off") return check("Fork proposal", "Independent checks passed. Read the patch before any submission.");
   if (progress.team?.check?.state === "inspect") return check("Check failed", "Inspect the isolated fork checks. Nothing was published.");
   if (progress.team?.check?.state === "checking") return wait("Fork CI", "Separate runners are checking the baseline and candidate.");
+  if (progress.team?.base?.state === "unknown") return check("Base unverified", "Recheck both repositories. Missing evidence blocks new fork work.");
+  if (progress.team?.base?.state === "out-of-sync") return check("Fork out of sync", "Owner: compare the fork and upstream main before reviewing a new base.");
+  if (progress.team?.base?.state === "review-base") return check("Review base", "Owner: both branches moved. A new automatic grant requires review.");
+  if (progress.team?.base?.state === "held") return check("Grant held", "Check the owner ticket and labels. No automatic work is authorized.");
   if (pulls.some((pr) => pr.review === "feedback" || pr.review === "discussion")) {
     return check("Feedback", "Read the latest discussion before deciding whether the patch needs work.");
   }
@@ -415,6 +472,42 @@ function isProgress(value: unknown): value is RolloutProgress {
       count(row.unmeasuredTickets) && charge(row.medianDeliveryMinutes) && charge(row.creditsPerDelivery));
 }
 
+function isCaseReport(value: unknown): value is CaseReport {
+  const clock = (input: unknown) => record(input) && casePhases.every((key) => count(input[key]));
+  const when = (input: unknown) => input === null || date(input);
+  const optionalId = (input: unknown) => input === null || id(input);
+  const rate = (input: unknown) => input === null || (numeric(input) && input <= 100);
+  if (!record(value) || value.mode !== "observe" || typeof value.at !== "string" || !date(value.at) ||
+      !Array.isArray(value.cases) || !Array.isArray(value.comparisons) || !record(value.metrics) ||
+      !record(value.ci) || !record(value.releases)) return false;
+  const { at, cases, metrics, comparisons, ci, releases } = value;
+  return cases.every((row: unknown) => record(row) && typeof row.id === "string" && /^(run|item)-[1-9]\d*$/.test(row.id) &&
+    optionalId(row.root) && optionalId(row.item) && optionalId(row.run) && count(row.attempts) && row.asOf === at &&
+    typeof row.scope === "string" && ["portfolio", "writing", "factory", "robotics"].includes(row.scope) &&
+    typeof row.since === "string" && Date.parse(row.since) <= Date.parse(at) && when(row.deadline) && when(row.eligibleAt) &&
+    caseActions.some((action) => action === row.action) && caseActors.some((actor) => actor === row.actor) &&
+    (row.legacyAction == null || caseActions.some((action) => action === row.legacyAction)) &&
+    caseReasons.some((reason) => reason === row.reason) && count(row.manual) && count(row.capacitySeconds) &&
+    ["alert", "urgent", "rejected", "recovered", "incident"].every((key) => typeof row[key] === "boolean") &&
+    when(row.admittedAt) && when(row.deployedAt) && (row.admittedAt === null ? row.clock === null : clock(row.clock)) &&
+    (row.attribution === "human" || row.attribution === "unknown" || (row.attribution === "service" && row.manual === 0)) &&
+    (row.comparison === "match" || row.comparison === "difference" || row.comparison === "unknown")) &&
+    new Set(cases.map((row) => row.id)).size === cases.length &&
+    ["admitted", "mature", "unknown", "unattended", "interventions", "measuredDeliveries", "rejected", "recovered",
+      "expired", "held", "incidents", "capacitySeconds"].every((key) => count(metrics[key])) &&
+    count(metrics.admitted) && metrics.admitted <= cases.length && count(metrics.mature) && metrics.mature <= metrics.admitted &&
+    count(metrics.unattended) && count(metrics.unknown) && metrics.unattended + metrics.unknown <= metrics.mature &&
+    count(metrics.recovered) && count(metrics.rejected) && metrics.recovered <= metrics.rejected &&
+    rate(metrics.unattendedPercent) && rate(metrics.recoveryPercent) && charge(metrics.interventionsPerDelivery) &&
+    clock(metrics.seconds) && comparisons.length <= 28 && comparisons[0]?.at === at &&
+    comparisons.every((row: unknown) => record(row) && date(row.at) && count(row.matched) && count(row.different) && count(row.unknown)) &&
+    count(ci.completed) && Array.isArray(ci.samples) && ci.samples.length <= Math.min(20, ci.completed) &&
+    ci.samples.every((s: unknown) => record(s) && id(s.run) && numeric(s.total) && numeric(s.baseline) && numeric(s.suite) &&
+      s.baseline + s.suite <= s.total) &&
+    ["failures", "incidents", "rollbacks", "corrections", "recovered"].every((key) => count(releases[key])) &&
+    numeric(releases.recoverySeconds) && typeof releases.incomplete === "boolean";
+}
+
 function isFlow(value: unknown): value is PortfolioFlow {
   const stage = (input: unknown) => flowStages.some((name) => name === input);
   const optionalId = (input: unknown) => input === undefined || id(input);
@@ -430,6 +523,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
       charge(value.metrics.creditsPerDelivery) && charge(value.metrics.firstPassPercent) &&
       (value.metrics.firstPassPercent === null || value.metrics.firstPassPercent <= 100))) &&
     (value.progress === undefined || (value.performance !== undefined && value.metrics !== undefined && isProgress(value.progress))) &&
+    (value.controller === undefined || isCaseReport(value.controller)) &&
     (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
     Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&
       optionalId(item.runId) && duration(item.claimMinutes) && (item.postCiMinutes === undefined || count(item.postCiMinutes)) &&
@@ -441,6 +535,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
       (item.stage === "deployed" ? id(item.deployment) && charge(item.credits)
         : (item.stage === "deploy-failed" || item.stage === "unconfirmed") && item.deployment === undefined) &&
       (item.deployedAt === undefined || (item.stage === "deployed" && date(item.deployedAt))) &&
+      optionalId(item.deploymentRun) && (item.smoke === undefined || item.smoke === "passed" || item.smoke === "failed") &&
       duration(item.claimMinutes) && duration(item.deliveryMinutes) &&
       (item.postCiMinutes === undefined || (item.stage === "deployed" && count(item.postCiMinutes))));
 }
@@ -534,6 +629,15 @@ function isContributionProgress(value: unknown): value is ContributionProgress {
   if (!record(value) || !count(value.assignments) || !charge(value.credits) ||
       (value.id !== "spec-kit" && value.id !== "sentence-transformers")) return false;
   const team = value.team;
+  if (record(team) && team.base !== undefined) {
+    const base = team.base;
+    const revision = (sha: unknown) => typeof sha === "string" && /^[a-f0-9]{40}$/.test(sha);
+    if (!record(base) || !revision(base.pin)) return false;
+    if (base.state === "held" || base.state === "off" || base.state === "unknown") {
+      if (base.fork !== undefined || base.upstream !== undefined) return false;
+    } else if (!revision(base.fork) || !revision(base.upstream) ||
+        base.state !== (base.fork !== base.upstream ? "out-of-sync" : base.fork !== base.pin ? "review-base" : "current")) return false;
+  }
   if (team !== undefined && (!record(team) || typeof team.enabled !== "boolean" || !id(team.limit) || !charge(team.used) ||
       (team.check !== undefined && (!record(team.check) || !id(team.check.source) || !id(team.check.run) ||
         (team.check.state !== "checking" && team.check.state !== "sign-off" && team.check.state !== "inspect"))))) return false;
@@ -591,6 +695,7 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (!isProjectList(value.projects)) return false;
   const projects = value.projects;
   if (projects.some((p) => p.flow?.progress && p.flow.progress.daily[0].at !== value.generatedAt)) return false;
+  if (projects.some((p) => p.flow?.controller && p.flow.controller.at !== value.generatedAt)) return false;
   if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||
       new Set(watches.map((w) => w.id)).size !== watches.length ||
       watches.some((w) => projects.some((p) => p.id === w.id)) ||

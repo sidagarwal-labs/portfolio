@@ -68,6 +68,19 @@ jobs:
           # GitHub rejects variable names starting with GITHUB_, hence GH_PROXY_URL.
           VITE_GITHUB_PROXY_URL: ${{ vars.GH_PROXY_URL }}
 
+      - name: Mark the HTML served by this deployment
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const sha = process.env.GITHUB_SHA;
+          const file = "dist/index.html";
+          const html = readFileSync(file, "utf8");
+          if (!/^[a-f0-9]{40}$/.test(sha) || html.split("<head>").length !== 2 || html.includes("portfolio-revision")) {
+            throw new Error("Cannot identify the build.");
+          }
+          writeFileSync(file, html.replace("<head>", `<head><meta name="portfolio-revision" content="${sha}">`));
+          JS
+
       - name: Setup Pages
         uses: actions/configure-pages@v5
 
@@ -86,3 +99,26 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+  verify-live:
+    needs: deploy
+    if: github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --legacy-peer-deps --ignore-scripts
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Verify the deployed revision and visitor journey
+        env:
+          FACTORY_LIVE_SHA: ${{ github.sha }}
+        run: npx --no-install playwright test --config playwright.live.config.ts

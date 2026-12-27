@@ -410,6 +410,28 @@ test("coordinator prefers human maintainer feedback, still funds another invited
   assert.equal(f.calls[1].inputs.assignment, plans[1].key);
 });
 
+test("fork health distinguishes sync from owner review without advancing the grant or spending", async (t) => {
+  const f = forkFixture(t);
+  const snapshot = { ...f.status, contributionWatches: catalog.contributionWatches,
+    contributionProgress: [{ id: "spec-kit" }, { id: "sentence-transformers" }] };
+  const actual = "a".repeat(40);
+  const branch = f.github.rest.repos.getBranch;
+  f.github.rest.repos.getBranch = (args) => args.owner === "sidagarwal-labs" && args.repo === "spec-kit"
+    ? branch(args) : { data: { commit: { sha: actual } } };
+  const room = { policy: f.status.policy, runs: [] };
+  await describeForkTeams(f.github, snapshot, room);
+  const [spec, hf] = snapshot.contributionProgress;
+  assert.equal(spec.team.base.state, "out-of-sync");
+  assert.equal(hf.team.base.state, "review-base");
+  assert.equal(hf.team.base.pin, approved[233].pin);
+  assert.deepEqual(await forkPlans(f.github, now), []);
+  f.github.rest.repos.getBranch = () => { throw Object.assign(new Error("unavailable"), { status: 503 }); };
+  await describeForkTeams(f.github, snapshot, room);
+  assert.equal(spec.team.base.state, "unknown");
+  assert.equal(spec.team.base.upstream, undefined);
+  assert.deepEqual(f.calls, []);
+});
+
 test("a watch, comment, competing PR, held grant or incomplete timeline cannot purchase a fork issue", async (t) => {
   const f = forkFixture(t);
   f.review.state = "COMMENTED";

@@ -74,12 +74,17 @@ export function verifiedControlFeedback(pr) {
   return note.body;
 }
 
-export async function verifyPublicMain(github, owner, repo, pin, parent) {
+export async function publicMain(github, owner, repo, parent) {
   const { data: project } = await github.rest.repos.get({ owner, repo });
   const { data: branch } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
   if (project.full_name !== `${owner}/${repo}` || project.private !== false || project.archived !== false ||
       project.disabled !== false || project.default_branch !== "main" || project.fork !== Boolean(parent) ||
-      project.parent?.full_name !== parent || branch.commit.sha !== pin) throw new Error("Project, fork or main revision changed.");
+      project.parent?.full_name !== parent || !/^[a-f0-9]{40}$/.test(branch.commit?.sha)) throw new Error("Project, fork or main revision changed.");
+  return branch.commit.sha;
+}
+
+export async function verifyPublicMain(github, owner, repo, pin, parent) {
+  if (await publicMain(github, owner, repo, parent) !== pin) throw new Error("Project, fork or main revision changed.");
 }
 
 export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {

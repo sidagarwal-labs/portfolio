@@ -157,6 +157,20 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 .factory-maintenance__rooms li { padding: 12px; background: var(--cp-surface-soft); border-radius: 8px; }
 .factory-maintenance__rooms p { margin: 4px 0; }
 .factory-maintenance h3 { margin: 16px 0 6px; font-size: 16px; }
+.factory-cases.live-card { margin-top: 20px; padding: 16px; font-size: 14px; overflow-wrap: anywhere; }
+.factory-cases summary { cursor: pointer; font-weight: 650; padding: 8px 0; }
+.factory-cases h3 { font-size: 16px; margin: 16px 0 6px; }
+.factory-cases p { margin: 6px 0; }
+.factory-cases .factory-stats { gap: 10px; margin: 14px 0; }
+.factory-cases .factory-stats > div { padding: 12px; }
+.factory-outcomes { padding: 0; margin: 12px 0; list-style: none; }
+.factory-outcomes li { padding: 12px; border-left: 3px solid var(--line); background: var(--cp-surface-soft); margin-top: 8px; border-radius: 6px; }
+.factory-outcomes li[data-attention="true"] { border-left-color: var(--cp-warning); }
+.factory-outcomes small { color: var(--muted); }
+.factory-phases { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; margin: 14px 0; }
+.factory-phases > div { padding: 8px 10px; border-radius: 6px; background: var(--cp-surface-soft); }
+.factory-phases dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+.factory-cases .factory-table th:first-child { width: 32%; }
 .factory-rollout { border-block: 1px solid var(--line); padding-bottom: 10px; }
 .factory-rollout progress { display: block; width: min(100%, 28rem); margin-top: 6px; accent-color: var(--link); }
 .factory-rollout label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

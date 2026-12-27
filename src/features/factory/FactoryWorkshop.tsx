@@ -405,6 +405,11 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
           {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}.</p>}
         {team && <p>Fork team: {team.enabled ? "enabled" : "off"} · {team.used == null ? "Unknown usage" : team.used.toLocaleString()}
           {" / "}{team.limit.toLocaleString()} credits over 24 hours, within the shared limit.</p>}
+        {team?.base && <p>Automatic base: <a href={`${url}/commit/${team.base.pin}`}>{team.base.pin.slice(0, 8)}</a>
+          {team.base.upstream && team.base.fork && <> · upstream <a href={`${url}/commit/${team.base.upstream}`}>{team.base.upstream.slice(0, 8)}</a>
+            {" "}· owned fork <a href={`https://github.com/sidagarwal-labs/${watch.id}/commit/${team.base.fork}`}>{team.base.fork.slice(0, 8)}</a>
+            {team.base.pin !== team.base.upstream && <> · <a href={`${url}/compare/${team.base.pin}...${team.base.upstream}`}>Compare for review</a></>}</>}.
+          {" "}An owner assignment does not advance this grant.</p>}
         {team?.check && <p><a href={`${factoryRepository}/actions/runs/${team.check.source}`}>Staged proposal</a> ·
           {" "}<a href={`${factoryRepository}/actions/runs/${team.check.run}`}>Independent fork checks</a></p>}
         <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
