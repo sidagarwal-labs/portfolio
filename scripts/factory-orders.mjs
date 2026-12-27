@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { projectItems } from "./factory-projects.mjs";
+import { trialContract, verifyTrialRun } from "./factory-trial.mjs";
 import { decideFactoryAdmission, fileContract, OrderHold, portfolioConflicts, portfolioRoute, ticketScopes, verifyContract } from "./factory-quality-gate.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -50,11 +51,14 @@ export async function approvedTicket(github, item, now, { claiming = false } = {
   const approved = Date.parse(last.created_at);
   if (!Number.isFinite(approved) || approved > now || (claiming && (now - approved >= 6 * 24 * hour ||
       Date.parse(item.updated_at) !== approved))) return null;
+  const contract = route.trial && trialContract(item);
+  if (route.trial && !contract) return null;
   const digest = createHash("sha256").update(JSON.stringify([item.number, last.id, item.title, item.body])).digest("hex");
-  return { number: item.number, scope: route.scope, key: `${item.number}-${route.scope}-${digest}`, ...(route.reporter && { reporter: true }) };
+  return { number: item.number, scope: route.scope, key: `${item.number}-${route.scope}-${digest}`,
+    ...(route.reporter && { reporter: true }), ...(contract && { contract }) };
 }
 
-export async function availableTickets(github, items, runs, now, currentId = null) {
+export async function availableTickets(github, items, runs, now, currentId = null, trialNumber = null) {
   const claimed = runs.filter((run) => !currentId || run.id < currentId)
     .map((run) => ({ claim: ticketForRun(run), finished: run.status === "completed" }))
     .filter(({ claim, finished }) => claim && (!finished || items.some((item) => item.number === claim.number)))
@@ -62,7 +66,7 @@ export async function availableTickets(github, items, runs, now, currentId = nul
   const ready = [];
   for (const item of [...items].sort((a, b) => a.number - b.number)) {
     const ticket = await approvedTicket(github, item, now, { claiming: true });
-    if (!ticket || claimed.some((claim) => claim.key === ticket.key ||
+    if (!ticket || (ticket.contract && ticket.number !== trialNumber) || claimed.some((claim) => claim.key === ticket.key ||
         (claim.expiresAt > now && (claim.scope === ticket.scope || claim.number === ticket.number)))) continue;
     if (decideFactoryAdmission({ mode: "investigate", issue: String(item.number), publish: true, items }).allow) ready.push(ticket);
   }
@@ -88,6 +92,7 @@ export async function verifyTicket(github, run, items, now = Date.now()) {
   if (current?.key !== order.key || run.run_attempt !== 1 || !(Date.parse(run.updated_at) <= order.expiresAt)) {
     throw new OrderHold("Portfolio ticket approval, scope, lease or hold changed.");
   }
+  if (current.contract) await verifyTrialRun(github, current, run);
   return current;
 }
 

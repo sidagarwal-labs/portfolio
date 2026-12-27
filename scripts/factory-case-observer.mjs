@@ -1,0 +1,292 @@
+import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs";
+import { repository, teamReservation } from "./factory-dashboard.mjs";
+import { ticketForRun } from "./factory-orders.mjs";
+import { portfolioRoute } from "./factory-quality-gate.mjs";
+import { automaticOrigin, deliveryTitle, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+
+const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
+const bot = "github-actions[bot]";
+const product = "portfolio-factory.lock.yml";
+const correction = /^Portfolio repair (?:review|ci|tests|revise|continue|checkpoint|finding)-(\d+)-([1-9]\d*)-([1-9]\d*)-([a-f0-9]{40}|[a-f0-9]{64})$/;
+const reassessment = /^Portfolio reassess ([1-9]\d*)-([1-9]\d*)-[a-f0-9]{40}$/;
+const positive = (n) => Number.isSafeInteger(n) && n > 0;
+const iso = (time) => new Date(time).toISOString();
+
+function automatic(run) {
+  return run.repository?.full_name === repository && run.head_repository?.full_name === repository &&
+    run.path === `.github/workflows/${product}` && run.run_attempt === 1 && run.head_branch === "main" &&
+    /^[a-f0-9]{40}$/.test(run.head_sha) && (run.event === "schedule" ||
+      (run.event === "workflow_dispatch" && run.actor?.login === bot));
+}
+
+// Rebuild links from first-attempt run identities, not PR titles or the
+// public dashboard. Missing ancestors may be displayed, never authorized.
+export function caseFamilies({ runs, portfolio, pulls, items, changes }) {
+  const families = new Map(), byRun = new Map(), byItem = new Map();
+  const charges = new Map(portfolio.runs.map((row) => [row.id, row]));
+  function family(id, root = null) {
+    if (!families.has(id)) families.set(id, { id, root, attempts: [], pulls: [], items: [], scope: "portfolio" });
+    return families.get(id);
+  }
+  for (const run of [...runs].sort((a, b) => a.id - b.id)) {
+    if (!automatic(run)) continue;
+    const row = charges.get(run.id);
+    const order = ticketForRun(run);
+    const repair = correction.exec(run.display_title);
+    const review = reassessment.exec(run.display_title);
+    if (row?.assignment || row?.maintenance || (!order && !repair && !review &&
+        (run.display_title !== "Portfolio software factory" || !row?.timing))) continue;
+    const parent = Number((repair ?? review)?.[2]);
+    const root = order?.number ?? (Number(repair?.[1]) || null);
+    const group = byRun.get(parent) ?? (root && byItem.get(root)) ??
+      family(order ? `item-${root}` : `run-${parent || run.id}`, root);
+    if (parent && (!byRun.has(parent) || parent >= run.id)) group.incomplete = true;
+    if (root && byItem.has(root) && byItem.get(root) !== group) group.incomplete = true;
+    if (order) group.scope = order.scope;
+    if (repair) group.rejected = true;
+    if (root && !group.root) group.root = root;
+    if (root) byItem.set(root, group);
+    group.attempts.push({ run, row });
+    byRun.set(run.id, group);
+  }
+  for (const pr of [...pulls.values()].sort((a, b) => a.number - b.number)) {
+    const source = pr.user?.login === bot && publishedBy(pr);
+    const group = byRun.get(source);
+    if (!group) continue;
+    const run = group.attempts.find((a) => a.run.id === source).run;
+    const delivered = changes.find((change) => change.source === source && change.number === pr.number);
+    if ((!automaticOrigin(run, pr, run.head_sha) && !delivered) || pr.base?.repo?.full_name !== repository ||
+        pr.base.ref !== "main" || pr.head?.repo?.full_name !== repository || !pr.head.ref?.startsWith("factory/")) {
+      group.incomplete = true;
+      continue;
+    }
+    group.root ??= pr.number;
+    group.pulls.push(pr);
+    byItem.set(pr.number, group);
+  }
+  for (const item of items) {
+    const published = item.user?.login === bot && publishedBy(item);
+    const group = byItem.get(item.number) ?? byRun.get(published) ??
+      family(published ? `run-${published}` : `item-${item.number}`, item.number);
+    group.items.push(item);
+    group.root ??= item.number;
+    if (published && !byRun.has(published)) group.incomplete = true;
+    const route = portfolioRoute(item);
+    if (route.scope) group.scope = route.scope;
+    if (route.reporter) group.staged = true;
+    if (route.trial && !group.attempts.length) group.needsGrant = true;
+  }
+  for (const change of changes) {
+    const group = byRun.get(change.source);
+    if (group) group.change = change;
+  }
+  return [...families.values()].filter((group) => !group.staged);
+}
+
+// Delegated workflow approvals and owner review requests look human in the
+// API. Without a service receipt they cannot count as unattended or manual.
+async function attribution(github, group, native, checks) {
+  const decisions = new Set();
+  let unknown = group.incomplete || !group.pulls.length || native.length >= 1000;
+  for (const pr of group.pulls) {
+    const number = pr.number;
+    const matches = native.filter((r) => r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
+      r.event === "pull_request" && r.repository?.full_name === repository && r.head_repository?.full_name === repository);
+    if (!matches.length || matches.some((r) => r.run_attempt !== 1 || r.actor?.login !== bot ||
+      (r.triggering_actor && r.triggering_actor.login !== bot))) unknown = true;
+    if (!checks.some((c) => c.display_title === validationTitle(number, pr.head.sha))) unknown = true;
+    if (pr.commits !== 1) unknown = true;
+    if (pr.merged && pr.merged_by?.type === "User") decisions.add(`merge-${number}`);
+    else if (pr.merged && pr.merged_by?.login !== bot) unknown = true;
+    const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
+    const reviews = await github.paginate(github.rest.pulls.listReviews, { ...repo, pull_number: number, per_page: 100 });
+    if (pr.comments !== comments.length || !reviews.length && !comments.some((c) =>
+      c.user?.type === "Bot" && c.performed_via_github_app?.slug === "chatgpt-codex-connector")) unknown = true;
+    for (const entry of [...comments, ...reviews]) {
+      if (entry.user?.type === "Bot") {
+        if (entry.is_copilot_code_review === true) unknown = true;
+        continue;
+      }
+      if (entry.user?.type !== "User" || !positive(entry.id) ||
+          (entry.user.login === repo.owner && entry.body?.trim() === "@codex review")) unknown = true;
+      else decisions.add(`${entry.submitted_at ? "review" : "comment"}-${entry.id}`);
+    }
+  }
+  return { manual: decisions.size, attribution: unknown ? "unknown" : decisions.size ? "human" : "service" };
+}
+
+function timing(group, checks, native, deployments, now) {
+  const spans = [];
+  let deadline = Infinity;
+  const add = (stage, start, end) => spans.push([stage, Date.parse(start), end ? Date.parse(end) : now]);
+  for (const [index, { run, row }] of group.attempts.entries()) {
+    deadline = Math.min(deadline, Date.parse(run.created_at) + repairHistoryMs);
+    if (run.conclusion === "failure" && row?.jobs.some((j) => j.name === "queue" && j.conclusion === "failure") &&
+        ["agent", "detection"].every((name) => row.jobs.some((j) => j.name === name && j.conclusion === "skipped"))) {
+      add("blocked", run.updated_at, group.attempts[index + 1]?.run.created_at);
+    }
+    const timing = row?.timing;
+    if (!timing) continue;
+    add("preparation", timing.admittedAt, timing.startedAt ?? run.updated_at);
+    if (timing.startedAt) add("inference", timing.startedAt, timing.endedAt ?? (run.status === "completed" ? run.updated_at : null));
+  }
+  for (const pr of group.pulls) {
+    const draft = checks.filter((c) => c.display_title === validationTitle(pr.number, pr.head.sha));
+    const release = checks.filter((c) => c.display_title === deliveryTitle(pr.number, pr.head.sha));
+    const visible = native.filter((r) => r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
+      r.repository?.full_name === repository && r.head_repository?.full_name === repository);
+    for (const c of [...draft, ...release, ...visible]) {
+      add("ci", c.run_started_at ?? c.created_at, c.status === "completed" ? c.updated_at : null);
+    }
+    if (draft.length === 1 && draft[0].conclusion === "success" && visible.length && visible.every((c) => c.conclusion === "success")) {
+      const from = Math.max(...[...draft, ...visible].map((r) => Date.parse(r.updated_at)));
+      const next = group.attempts.find(({ run }) => Number(correction.exec(run.display_title)?.[3]) === draft[0].id);
+      const to = Math.min(now, ...release.map((r) => Date.parse(r.created_at)),
+        ...[next?.run.created_at, pr.merged_at, pr.closed_at].filter(Boolean).map(Date.parse));
+      spans.push(["review", from, to]);
+    }
+  }
+  const deployment = deployments.find((d) => d.id === group.change?.deployment);
+  if (deployment) add("deployment", deployment.created_at, group.change.deployedAt);
+  return { spans, deadline: Number.isFinite(deadline) ? iso(deadline) : null };
+}
+
+function currentFacts(group, input, now) {
+  const { portfolio, tickets, budget, checks, deployments, native, nextSlot } = input;
+  const last = group.attempts.at(-1);
+  const latest = group.pulls.at(-1);
+  const change = group.change;
+  const item = latest?.number ?? group.items[0]?.number ?? group.root;
+  const statuses = tickets.filter((t) => group.items.some((i) => i.number === t.number));
+  const ticket = statuses.find((t) => t.number === item);
+  const repair = portfolio.repair && (statuses.some((t) => t.runId === portfolio.repair.evaluation) ||
+    group.attempts.some(({ run }) => run.id === portfolio.repair.attempt || run.id === portfolio.repair.evaluation))
+    ? portfolio.repair : null;
+  const gate = portfolio.delivery?.number === item ? portfolio.delivery.state : null;
+  const running = last && last.run.status !== "completed";
+  const deployed = change?.stage === "deployed" && !!change.deployedAt;
+  const order = ticket?.stage === "ready" || ticket?.stage === "conflict";
+  const stage = ticket?.stage;
+  const busy = portfolio.runs.some((row) => row.status !== "completed" && row.id !== last?.run.id);
+  const needed = teamReservation(portfolio.policy);
+  const occupied = portfolio.runs.filter((row) => row.status !== "completed");
+  const reserved = busy && budget.teams?.length === occupied.length && occupied.every((run) =>
+    budget.teams.filter((t) => t.id === run.id && Number.isFinite(t.extra) && t.extra >= 0).length === 1);
+  const funded = (budget.complete && budget.state === "below-limit" || reserved) &&
+    budget.knownCredits + needed + (reserved ? budget.teams.reduce((sum, t) => sum + t.extra, 0) : 0) <= portfolio.policy.dailyLimit;
+  const noChange = last?.row?.noChange && last.run.conclusion === "success" && !group.items.length && !group.pulls.length;
+  const legacy = deployed || noChange ? "done" : running ? "wait" : repair?.state === "queued" ? "repair"
+    : repair?.state === "stopped" ? "inspect" : gate === "ready" ? "revalidate" : stage === "ready" ? "build"
+    : ["claimed", "awaiting-ci", "review", "conflict"].includes(stage) ? "wait" : "inspect";
+  const activeReturn = repair?.state === "queued";
+  return {
+    id: group.id, root: group.root, item, scope: group.scope, run: last?.run.id,
+    attempts: group.attempts.length, admittedAt: group.incomplete ? null : group.attempts[0]?.row?.timing?.admittedAt,
+    ...timing(group, checks, native, deployments, now),
+    deployed, deployedAt: deployed ? change.deployedAt : null, noChange, finishedAt: noChange ? last.run.updated_at : null,
+    incident: change?.stage === "deploy-failed" || change?.smoke === "failed",
+    rejected: group.rejected || !!repair || gate === "findings", recovered: deployed && input.repairs.has(change.number),
+    held: !portfolio.policy.autoMerge || group.needsGrant || statuses.some((t) => ["held", "supervised", "sign-off"].includes(t.stage)) ||
+      gate === "held" || group.items.some((entry) => entry.locked),
+    verified: !group.incomplete && (order || !!last),
+    running, testing: gate === "validating" || gate === "checks" || stage === "awaiting-ci",
+    failed: !activeReturn && (stage === "investigate" || (!latest && last?.run.conclusion === "failure")),
+    reviewFailed: gate === "review-failed", approval: gate === "approval", revalidate: gate === "ready",
+    review: !activeReturn && repair?.state !== "stopped" && stage === "review" && gate !== "findings",
+    repair: activeReturn, spent: repair?.state === "stopped" || gate === "findings" && !activeReturn,
+    order, conflict: stage === "conflict", slotAt: nextSlot, busy,
+    funded, budgetAt: budget.nextEligibleAt, legacy
+  };
+}
+
+async function earliestEvidence(github, group, deadline) {
+  if (!deadline || !group.items.length) return deadline;
+  let earliest = Date.parse(deadline);
+  for (const { run, row } of group.attempts) {
+    if (run.status !== "completed" || !row?.timing) continue;
+    const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
+    if (data.total_count !== data.artifacts.length) throw new Error("Incomplete case artifact metadata.");
+    for (const file of data.artifacts) {
+      if (!/^(agent|safe-outputs-items|factory-(?:approved|return-(?:tests|revise)|pending|continuation)-[a-f0-9]{64})$/.test(file.name)) continue;
+      if (file.workflow_run?.id !== run.id || file.workflow_run.head_sha !== run.head_sha ||
+          !Number.isFinite(Date.parse(file.expires_at))) throw new Error("Unverified case artifact identity.");
+      earliest = Math.min(earliest, Date.parse(file.expires_at), file.expired === true ? Date.parse(run.updated_at) : Infinity);
+    }
+  }
+  return iso(earliest);
+}
+
+async function ciMeasurements(github, checks) {
+  const completed = checks.filter((c) => c.status === "completed" && c.display_title.startsWith("Validate factory draft "))
+    .sort((a, b) => b.id - a.id);
+  const samples = [];
+  for (const check of completed.slice(0, 20)) {
+    const jobs = await runJobs(github, check.id);
+    const job = jobs.find((j) => j.run_id === check.id && j.head_sha === check.head_sha && j.run_attempt === 1 && j.name === "test");
+    if (!job) continue;
+    const seconds = (name) => {
+      const step = job.steps.find((s) => s.name === name);
+      return step && ["success", "failure"].includes(step.conclusion)
+        ? (Date.parse(step.completed_at) - Date.parse(step.started_at)) / 1000 : NaN;
+    };
+    const baseline = seconds("Independently reproduce new factory regressions on unfixed source");
+    const suite = seconds("Build and test portfolio");
+    const total = (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;
+    if ([baseline, suite, total].every((n) => Number.isFinite(n) && n >= 0) && total >= baseline + suite) {
+      samples.push({ run: check.id, baseline, suite, total });
+    }
+  }
+  return { completed: completed.length, samples };
+}
+
+// Classify incidents only from the deployment result or an explicit owner
+// receipt. Titles, commit messages and a later successful build do not prove recovery.
+export async function stability(github, deployments, changes) {
+  const { data: issues } = await github.rest.issues.listForRepo({ ...repo, labels: "factory-incident", state: "all", per_page: 100 });
+  const incidents = new Set(changes.filter((c) => c.stage === "deploy-failed" && c.deploymentRun).map((c) => c.deploymentRun));
+  const failures = new Set(incidents);
+  const recovery = new Map();
+  let rollbacks = 0, corrections = 0, unknown = 0;
+  for (const issue of issues) {
+    if (issue.pull_request || issue.user?.login !== repo.owner || issue.author_association !== "OWNER") continue;
+    const match = /^Factory incident: (incident|rollback|correction) ([1-9]\d*)(?: recovered by ([1-9]\d*))?$/m.exec(issue.body);
+    const source = Number(match?.[2]), fix = Number(match?.[3]);
+    if (!match) { unknown++; continue; }
+    if (!changes.some((row) => row.deployment === source || row.deploymentRun === source)) continue;
+    incidents.add(source);
+    if (match[1] === "rollback") rollbacks++;
+    if (match[1] === "correction") corrections++;
+    if (!fix) continue;
+    const from = deployments.find((run) => run.id === source);
+    const to = changes.find((row) => row.deployment === fix && row.smoke === "passed");
+    const elapsed = (Date.parse(to?.deployedAt) - Date.parse(from?.updated_at)) / 1000;
+    if (issue.state !== "closed" || source === fix || !(elapsed > 0)) { unknown++; continue; }
+    recovery.set(source, Math.min(elapsed, recovery.get(source) ?? Infinity));
+  }
+  return { failures: failures.size, incidents: incidents.size, rollbacks, corrections,
+    recovered: recovery.size, recoverySeconds: [...recovery.values()].reduce((a, b) => a + b, 0),
+    incomplete: issues.length >= 100 || unknown > 0 };
+}
+
+export async function observePortfolio(github, input, previous, now) {
+  const families = caseFamilies(input);
+  const rows = [];
+  for (const group of families) {
+    const facts = currentFacts(group, input, now);
+    const actors = await attribution(github, group, input.native, input.checks);
+    facts.deadline = await earliestEvidence(github, group, facts.deadline);
+    const old = Array.isArray(previous?.cases) && previous.cases.find((c) => c?.id === group.id);
+    if (group.incomplete && !facts.deployed && Date.parse(old?.deadline) <= now) {
+      facts.deadline = iso(Date.parse(old.deadline));
+    }
+    if (old?.reason === "hold" && facts.held && Date.parse(old.since) <= now) {
+      facts.spans.push(["decision", Date.parse(old.since), now]);
+    }
+    rows.push(observeCase({ ...facts, ...actors }, old, now));
+  }
+  rows.sort((a, b) => Number(b.alert) - Number(a.alert) || a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
+  const ci = await ciMeasurements(github, input.checks);
+  const releases = await stability(github, input.deployments, input.changes);
+  return { mode: "observe", at: iso(now), cases: rows, metrics: caseMetrics(rows, now), ci, releases,
+    comparisons: compareDecisions(rows, previous?.comparisons, now) };
+}

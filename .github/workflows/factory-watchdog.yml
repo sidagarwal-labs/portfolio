@@ -1,0 +1,41 @@
+name: Factory exception notices
+
+on:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Refresh factory dashboard"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: "13,43 * * * *"
+
+permissions: {}
+concurrency:
+  group: factory-exception-notices
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.run_attempt == 1 && vars.SOFTWARE_FACTORY_ENABLED == 'true' &&
+      vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' && vars.SOFTWARE_FACTORY_ALERT_ISSUE != ''
+    permissions:
+      contents: read
+      issues: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          OPERATIONS: ${{ vars.SOFTWARE_FACTORY_ALERT_ISSUE }}
+        with:
+          script: |
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { notifyOperations } = await import(`${root}/scripts/factory-watchdog.mjs`);
+            const count = await notifyOperations(github, Number(process.env.OPERATIONS));
+            core.info(`New exception notices: ${count}`);

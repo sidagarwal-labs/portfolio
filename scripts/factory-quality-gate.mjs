@@ -51,7 +51,8 @@ export function portfolioRoute(item) {
   const requested = matches.length === 1 ? matches[0][1] : null;
   // Reporter proposals share the Factory room's files, but never its publication authority.
   const reporter = requested === "research-reporter";
-  const scope = reporter ? "factory" : ticketScopes.includes(requested) ? requested : null;
+  const trial = requested === "case-writing";
+  const scope = reporter ? "factory" : trial ? "writing" : ticketScopes.includes(requested) ? requested : null;
   if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };
   if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
     return { state: "held", scope };
@@ -60,7 +61,8 @@ export function portfolioRoute(item) {
     ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement", "bug"].includes(label))) {
     return { state: "supervised", scope };
   }
-  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope, ...(reporter && { reporter }) };
+  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope,
+    ...(reporter && { reporter }), ...(trial && { trial }) };
 }
 
 export function fileContract(file) {

@@ -11,7 +11,7 @@ on:
     types: [opened, closed, reopened, labeled, unlabeled]
 
 permissions:
-  contents: write
+  contents: read
   actions: read
   issues: read
   pull-requests: read
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   snapshot:
     if: >-
-      github.repository == 'sidagarwal-labs/portfolio' &&
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
       (github.event_name != 'workflow_run' || !contains(fromJSON('[".github/workflows/test-portfolio.yml",".github/workflows/deploy.yml"]'), github.event.workflow_run.path) ||
        (github.event.workflow_run.status == 'completed' && github.event.workflow_run.head_branch == 'main')) &&
       (github.event_name != 'issues' ||
@@ -33,6 +33,7 @@ jobs:
     timeout-minutes: 10
     outputs:
       probe: ${{ steps.publish.outputs.probe }}
+      previous: ${{ steps.publish.outputs.previous }}
     env:
       GH_TOKEN: ${{ github.token }}
       FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && 'true' || 'false' }}
@@ -59,7 +60,7 @@ jobs:
       - name: Collect usage without running inference
         run: |
           node scripts/factory-projects.mjs collect "$RUNNER_TEMP/factory-usage"
-      - name: Publish only sanitized metrics on the data branch
+      - name: Observe cases without write or dispatch permissions
         id: publish
         uses: actions/github-script@v7
         with:
@@ -70,7 +71,7 @@ jobs:
               throw new Error('Unexpected public snapshot identity');
             }
             const root = require('node:url').pathToFileURL(process.cwd());
-            const { portfolioQueue, readLearningBrief } = await import(`${root}/scripts/factory-cycle.mjs`);
+            const { portfolioQueue, readLearningBrief, automaticSlot, slotStart } = await import(`${root}/scripts/factory-cycle.mjs`);
             const { portfolioFlow } = await import(`${root}/scripts/factory-flow.mjs`);
             const { goal, focus, intent, outcomes } = await readLearningBrief(github);
             const portfolio = snapshot.projects.find(project => project.id === 'portfolio');
@@ -105,7 +106,6 @@ jobs:
             const { describeForkTeams } = await import(`${root}/scripts/factory-forks.mjs`);
             await describeForkTeams(github, snapshot, portfolio);
             const branch = 'factory-status';
-            const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
             let existing;
             try {
               existing = (await github.rest.repos.getContent({ ...context.repo, path: 'status.json', ref: branch })).data;
@@ -116,8 +116,13 @@ jobs:
             const lastPortfolio = previous?.version === snapshot.version && previous.repository === snapshot.repository
               ? previous.projects?.find(project => project.id === 'portfolio') : undefined;
             const prior = lastPortfolio?.delivery;
-            portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes, Date.parse(snapshot.generatedAt),
-              lastPortfolio?.flow?.progress);
+            const now = Date.parse(snapshot.generatedAt);
+            const nextSlot = await automaticSlot(github, null, now, true) ? now : slotStart(now) + 3600000;
+            portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes, now, lastPortfolio?.flow?.progress,
+              { budget: snapshot.budget, nextSlot, previous: lastPortfolio?.flow?.controller });
+            const observation = portfolio.flow.controller.comparisons[0];
+            core.info(`Read-only case comparison: ${JSON.stringify(observation)}`);
+            core.setOutput('comparison', JSON.stringify(observation));
             const receipt = portfolio.delivery?.receipt;
             if (portfolio.delivery?.state === 'review-failed' && receipt &&
                 (prior?.receipt?.id !== receipt.id || prior.receipt.at !== receipt.at)) {
@@ -129,7 +134,47 @@ jobs:
               process.env.UPKEEP === 'true' && portfolio.policy.autoMerge, context.runId);
             if (snapshot.maintenance.rooms.some(room => room.probe === context.runId)) core.setOutput('probe', 'true');
             portfolio.runs = portfolio.runs.slice(0, 100);
-            const content = `${JSON.stringify(snapshot, null, 2)}\n`;
+            if (existing) core.setOutput('previous', existing.sha);
+            fs.writeFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, `${JSON.stringify(snapshot, null, 2)}\n`);
+      - name: Record read-only controller comparison
+        env:
+          RESULT: ${{ steps.publish.outputs.comparison }}
+        run: |
+          node -e 'const result = JSON.parse(process.env.RESULT); console.log(result)'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: public-snapshot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/factory-usage/status.json
+          retention-days: 1
+          if-no-files-found: error
+
+  publish:
+    needs: snapshot
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: public-snapshot-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/snapshot
+      - name: Publish only this run's data without executing downloaded code
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          PREVIOUS: ${{ needs.snapshot.outputs.previous }}
+        with:
+          script: |
+            const content = require('node:fs').readFileSync(`${process.env.RUNNER_TEMP}/snapshot/status.json`, 'utf8');
+            const snapshot = JSON.parse(content);
+            const age = Date.now() - Date.parse(snapshot.generatedAt);
+            if (snapshot.version !== 1 || snapshot.repository !== process.env.GITHUB_REPOSITORY ||
+                !(age >= 0 && age <= 1800000) || Buffer.byteLength(content) > 1000000) {
+              throw new Error('Unexpected, oversized or stale snapshot.');
+            }
+            const branch = 'factory-status';
+            const message = 'Refresh public factory metrics\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>';
+            const existing = process.env.PREVIOUS && { sha: process.env.PREVIOUS };
             if (!existing) {
               let branchExists = true;
               try {
@@ -161,7 +206,6 @@ jobs:
               core.info('Data branch advanced without changing the snapshot. Retrying the same conditional write once.');
               await publish();
             }
-
   diagnose:
     needs: snapshot
     if: needs.snapshot.outputs.probe == 'true' && github.ref == 'refs/heads/main'

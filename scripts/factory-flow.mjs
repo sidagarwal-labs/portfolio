@@ -1,7 +1,8 @@
 import { repository } from "./factory-dashboard.mjs";
+import { observePortfolio } from "./factory-case-observer.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, paidAttempts, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -183,12 +184,19 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
   const matching = deployments.filter((run) => run.head_sha === pr.merge_commit_sha && run.path === ".github/workflows/deploy.yml" &&
     run.repository?.full_name === repository && Date.parse(run.updated_at) >= Date.parse(pr.merged_at));
   const deployment = matching.filter((run) => run.conclusion === "success").sort((a, b) => a.id - b.id)[0];
-  const entry = { number: pr.number, stage: matching[0]?.conclusion === "failure" ? "deploy-failed" : "unconfirmed" };
+  const entry = { number: pr.number, stage: matching[0]?.conclusion === "failure" ? "deploy-failed" : "unconfirmed",
+    ...(matching[0] && { deploymentRun: matching[0].id }), ...(source && { source: source.id }) };
   if (!deployment) return entry;
-  const job = (await runJobs(github, deployment.id)).find((job) => job.name === "deploy" && job.conclusion === "success" &&
+  const jobs = await runJobs(github, deployment.id);
+  const job = jobs.find((job) => job.name === "deploy" && job.conclusion === "success" &&
     job.head_sha === pr.merge_commit_sha && job.steps.some((step) => step.name === "Deploy to GitHub Pages" && step.conclusion === "success"));
   if (!job) return entry;
+  const smokes = jobs.filter((item) => item.name === "verify-live");
+  if (smokes.length && (smokes.length !== 1 || smokes[0].conclusion !== "success" ||
+      smokes[0].head_sha !== pr.merge_commit_sha || !smokes[0].steps.some((s) =>
+        s.name === "Verify the deployed revision and visitor journey" && s.conclusion === "success"))) return entry;
   const result = { number: pr.number, stage: "deployed", deployment: deployment.id,
+    ...(smokes.length === 1 && { smoke: "passed" }),
     claimMinutes: null, deliveryMinutes: minutes(pr.created_at, job.completed_at), credits: null };
   if (!source) return result;
   if (Date.parse(job.completed_at) >= Date.parse(pr.merged_at)) result.deployedAt = new Date(job.completed_at).toISOString();
@@ -247,7 +255,7 @@ function supervisedStatus(pr, native) {
   return { number, stage, runId: current.id };
 }
 
-async function ticketStatus(github, item, items, runs, checks, native, now) {
+async function ticketStatus(github, item, items, runs, checks, native, now, pulls) {
   const route = portfolioRoute(item);
   const number = item.number;
   const sourceId = item.user?.login === bot && publishedBy(item);
@@ -260,6 +268,7 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
   }
   if (route.state === "proposal") {
     const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+    pulls.set(number, pr);
     const check = checks.find((run) => run.display_title === validationTitle(number, pr.head.sha));
     if (pr.locked || pr.labels.some(({ name }) => !["software-factory", "factory-project:portfolio"].includes(name))) {
       return { number, stage: "held" };
@@ -294,9 +303,10 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
   return { number, stage: allow ? "ready" : "conflict" };
 }
 
-export async function portfolioFlow(github, portfolio, items, outcomes, now = Date.now(), previousProgress) {
+export async function portfolioFlow(github, portfolio, items, outcomes, now = Date.now(), previousProgress, observation) {
   const since = new Date(now - repairHistoryMs).toISOString();
-  const runs = await history(github, factory, since);
+  const allRuns = await history(github, factory, since, { includeUnpaid: true });
+  const runs = await paidAttempts(github, allRuns);
   const checks = (await history(github, validation, since)).filter(controllerCheck);
   const deployments = await history(github, "deploy.yml", since);
   const native = await github.paginate(github.rest.actions.listWorkflowRuns, {
@@ -304,7 +314,8 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   });
   const queue = await withContracts(github, items);
   const tickets = [];
-  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now));
+  const pulls = new Map();
+  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now, pulls));
   const changes = [];
   const published = new Set(items.filter((item) => item.user?.login === bot).map(publishedBy));
   const first = new Map();
@@ -318,6 +329,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const repairs = new Set();
   for (const number of proposals) {
     const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+    pulls.set(number, pr);
     if (!pr.merged || pr.base.ref !== "main" || Date.parse(pr.merged_at) < Date.parse(since)) continue;
     const prior = outcomes.find((entry) => entry.replacement === pr.number);
     const proposal = prior && pr.user.login !== bot ? (await github.rest.pulls.get({ ...repo, pull_number: prior.number })).data : pr;
@@ -357,7 +369,13 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const performance = { delivered: delivered.length, credits, recovered: delivered.filter((d) => d.recovered).length, validations: completed.length,
     passed: completed.filter((check) => check.conclusion === "success").length };
   const metrics = improvementMetrics(tickets, delivered, performance);
+  const controller = observation && await observePortfolio(github, {
+    portfolio, items: queue, tickets, pulls, checks, native, deployments, changes, repairs,
+    runs: allRuns,
+    budget: observation.budget, nextSlot: observation.nextSlot
+  }, observation.previous, now);
   return { tickets, changes: changes.slice(0, 12), checkpoints, performance, metrics,
+    ...(controller && { controller }),
     progress: rolloutProgress(previousProgress, now, delivered, performance, metrics),
     duplicateCI: native.length < 1000 ? duplicateCI(native) : null, ...(last && { last }) };
 }

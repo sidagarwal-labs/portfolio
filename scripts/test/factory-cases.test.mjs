@@ -1,0 +1,267 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { caseMetrics, nextDecision, observeCase, phaseTimes } from "../factory-cases.mjs";
+import { observePortfolio, stability } from "../factory-case-observer.mjs";
+import { repository, buildSnapshot } from "../factory-dashboard.mjs";
+import { notices, notifyOperations } from "../factory-watchdog.mjs";
+import { dispatchTrial, trialContract, verifyTrialRun } from "../factory-trial.mjs";
+import { approvedTicket, availableTickets } from "../factory-orders.mjs";
+
+const day = 86400000;
+const now = Date.parse("2026-12-27T22:40:27Z");
+const ago = (seconds) => new Date(now - seconds * 1000).toISOString();
+const base = "a".repeat(40);
+const repo = { full_name: repository };
+const bot = { login: "github-actions[bot]", type: "Bot" };
+const owner = { login: "sidagarwal-labs", type: "User" };
+const policy = { autoMerge: true, recurring: true, jobLimit: 1000, detectionLimit: 100, dailyLimit: 10000, roles: [] };
+const origin = { head_repository: repo, repository: repo, head_branch: "main", head_sha: base, actor: bot,
+  path: ".github/workflows/portfolio-factory.lock.yml", run_attempt: 1, event: "workflow_dispatch",
+  status: "completed", conclusion: "success" };
+
+test("admission and CLI spans require matching job identities, not a queued workflow or a previous attempt", () => {
+  const run = { ...origin, actor: bot.login, id: 12, created_at: ago(420), updated_at: ago(5), display_title: "Portfolio software factory" };
+  const job = { run_id: 12, head_sha: base, run_attempt: 1, conclusion: "success", status: "completed" };
+  const jobs = [{ ...job, name: "queue", steps: [{ name: "Enforce shared paid admission", conclusion: "success", completed_at: ago(400) }] },
+    { ...job, name: "agent", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "success", started_at: ago(365), completed_at: ago(30) }] }];
+  const timing = () => buildSnapshot({ metadata: { total_count: 1, workflow_runs: [run] }, jobsByRun: new Map([[12, jobs]]),
+    report: { runs: [] }, policy, items: [], now }).runs[0].timing;
+  assert.deepEqual(timing(), { admittedAt: ago(400), startedAt: ago(365), endedAt: ago(30) });
+  jobs[1].run_attempt = 2;
+  assert.deepEqual(timing(), { admittedAt: ago(400) });
+  jobs[0].steps[0].conclusion = "skipped";
+  assert.equal(timing(), undefined);
+});
+
+function replay() {
+  const start = 578000;
+  const root = { ...origin, id: 50738921290, display_title: "Portfolio software factory",
+    created_at: ago(start), updated_at: ago(start - 1000) };
+  const first = { ...origin, id: 50749108430, display_title: `Portfolio repair review-248-${root.id}-50742822077-${"b".repeat(40)}`,
+    created_at: ago(start - 3000), updated_at: ago(start - 4200) };
+  const stop = { ...origin, id: 50760235852, display_title: `Portfolio repair review-248-${first.id}-50753401253-${"c".repeat(40)}`,
+    created_at: ago(start - 6000), updated_at: ago(start - 6060), conclusion: "failure" };
+  const proposal = (number, run, sha) => ({ number, user: bot, state: "open", pull_request: {}, commits: 1,
+    comments: 0, locked: false, labels: [{ name: "software-factory" }], created_at: run.updated_at,
+    head: { ref: `factory/proposal-${number}`, repo, sha }, base: { ref: "main", repo, sha: base },
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, run_id: String(run.id), run_attempt: "1", aw_workflow_id: "portfolio-factory" })} -->` });
+  const before = proposal(248, root, "b".repeat(40)), after = proposal(249, first, "c".repeat(40));
+  const checks = [before, after].map((pr, index) => ({ ...origin, id: index ? 50753401253 : 50742822077,
+    display_title: `Validate factory draft ${pr.number} at ${pr.head.sha}`,
+    created_at: pr.created_at, updated_at: ago(start - (index ? 4900 : 1700)) }));
+  const native = checks.map((run, index) => ({ ...run, event: "pull_request", head_branch: [before, after][index].head.ref,
+    head_sha: [before, after][index].head.sha }));
+  const rows = [root, first, stop].map((run) => ({ id: run.id, status: run.status, jobs: [], timing:
+    run === stop ? undefined : { admittedAt: run.created_at, startedAt: run.created_at, endedAt: run.updated_at } }));
+  rows[2].jobs = [{ name: "queue", conclusion: "failure" }, { name: "agent", conclusion: "skipped" },
+    { name: "detection", conclusion: "skipped" }];
+  const input = { portfolio: { policy, runs: rows, repair: { reason: "review", state: "queued", evaluation: checks[1].id } },
+    items: [after, before], tickets: [{ number: 249, stage: "review", runId: checks[1].id }, { number: 248, stage: "review", runId: checks[0].id }],
+    checks, native, changes: [], deployments: [], repairs: new Set(), nextSlot: now,
+    pulls: new Map([[249, after], [248, before]]), runs: [stop, root, first],
+    budget: { complete: true, state: "below-limit", knownCredits: 226.71 } };
+  const github = {
+    rest: { actions: {
+      listWorkflowRunArtifacts: () => ({ data: { total_count: 0, artifacts: [] } }),
+      listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: 1, jobs: [
+        { name: "test", run_id, run_attempt: 1, head_sha: base, started_at: ago(960), completed_at: ago(160), steps: [
+          { name: "Independently reproduce new factory regressions on unfixed source", conclusion: "success", started_at: ago(950), completed_at: ago(900) },
+          { name: "Build and test portfolio", conclusion: "success", started_at: ago(870), completed_at: ago(170) }
+        ] }
+      ] } })
+    }, issues: { listForRepo: () => ({ data: [] }), listComments() {} }, pulls: { listReviews() {} } },
+    paginate: (method) => method === github.rest.pulls.listReviews ? [{ id: 99, user: bot, submitted_at: ago(100) }] : []
+  };
+  return { github, input, before, after, stop, root, first, checks };
+}
+
+test("the #248 -> #249 replay groups out-of-order attempts, attributes the unpaid stall and expires the whole family", async () => {
+  const { input, github, root } = replay();
+  const first = await observePortfolio(github, input, null, now);
+  assert.equal(first.cases.length, 1);
+  const [row] = first.cases;
+  assert.deepEqual([row.root, row.item, row.attempts, row.action], [248, 249, 3, "repair"]);
+  assert.equal(row.clock.blocked, 571940);
+  assert.equal(row.clock.ci, 1400, "the two overlapping validations are timed only once");
+  assert.equal(row.deadline, new Date(Date.parse(root.created_at) + 7 * day).toISOString());
+  assert.equal(row.alert, true);
+  assert.equal(first.metrics.mature, 1);
+  assert.equal(first.metrics.unattended, 0);
+  assert.equal(first.ci.samples[0].suite, 700);
+  assert.equal(first.ci.samples[0].baseline, 50);
+  assert.deepEqual(await observePortfolio(github, input, first, now), first, "a replay must not grant another effect");
+  const later = await observePortfolio(github, input, first, Date.parse(row.deadline));
+  assert.equal(later.cases[0].reason, "expired");
+  assert.equal(later.metrics.expired, 1);
+  assert.equal(later.comparisons[0].different, 1);
+  assert.doesNotMatch(JSON.stringify(first), /gh-aw-execution|factory\/proposal|review-248/);
+});
+
+test("recovered #245 pattern: only verified Pages counts; delegated approvals are not proof of hands-off work", async () => {
+  const { input, github, before, after, first, stop } = replay();
+  input.runs = input.runs.filter((r) => r !== stop);
+  input.items = input.tickets = [];
+  input.portfolio.repair = null;
+  before.state = after.state = "closed";
+  Object.assign(after, { merged: true, merged_at: ago(572950), merged_by: bot });
+  input.changes = [{ number: after.number, source: first.id, stage: "deployed", deployment: 50733396986, deployedAt: ago(572900) }];
+  input.repairs.add(after.number);
+  input.deployments = [{ id: 50733396986, created_at: ago(572950) }];
+  const observe = () => observePortfolio(github, input, null, now);
+  const green = await observe();
+  assert.equal(green.metrics.unattendedPercent, 100);
+  assert.equal(green.metrics.recovered, 1);
+  assert.equal(green.cases[0].clock.deployment, 50);
+  input.native[1].triggering_actor = owner;
+  const unknown = await observe();
+  assert.equal(unknown.metrics.unknown, 1);
+  assert.equal(unknown.metrics.unattended, 0);
+  assert.equal(unknown.metrics.interventionsPerDelivery, null);
+  input.native[1].triggering_actor = bot;
+  after.merged_by = owner;
+  const assisted = await observe();
+  assert.equal(assisted.metrics.interventionsPerDelivery, 1);
+  assert.equal(assisted.metrics.unattended, 0);
+  input.changes[0] = { number: after.number, source: first.id, stage: "deploy-failed", deploymentRun: 50733396986 };
+  const red = await observe();
+  assert.equal(red.cases[0].reason, "incident");
+  assert.equal(red.metrics.recovered, 0);
+  assert.equal(red.releases.failures, 1);
+});
+
+test("a readiness recommendation never overrides holds, incomplete evidence, quota outages or spent revisions", () => {
+  const candidate = { order: true, verified: true, funded: true };
+  for (const [fields, reason] of [
+    [{ held: true }, "hold"], [{ verified: false }, "unverified"], [{ ambiguous: true }, "unverified"],
+    [{ spent: true }, "spent"], [{ reviewFailed: true }, "review-unavailable"], [{ failed: true }, "failed"],
+    [{ funded: false }, "budget"], [{ conflict: true }, "conflict"], [{ slotAt: now + 1 }, "slot"],
+    [{ deadline: ago(0) }, "expired"], [{ approval: true }, "approval"], [{ busy: true }, "capacity"]
+  ]) assert.equal(nextDecision({ ...candidate, ...fields }, now).reason, reason);
+  assert.equal(nextDecision({ ...candidate, revalidate: true }, now).action, "revalidate");
+  const clock = phaseTimes(0, 10000, [["ci", 0, 8000], ["inference", 2000, 4000], ["ci", 1000, 5000]]);
+  assert.equal(clock.ci, 6);
+  assert.equal(clock.unknown, 2);
+  const facts = { ...candidate, busy: true, id: "item-1", spans: [], manual: 0 };
+  const first = observeCase(facts, null, now);
+  const next = observeCase(facts, first, now + 900000);
+  assert.equal(next.capacitySeconds, 900);
+  assert.equal(observeCase(facts, next, now + day).capacitySeconds, 900);
+  assert.equal(caseMetrics([], now).unattendedPercent, null);
+});
+
+test("release incident recovery needs an explicit owner receipt, a closed incident and a verified later live check", async () => {
+  const issue = { user: owner, author_association: "OWNER", state: "closed", body: "Factory incident: rollback 44 recovered by 45" };
+  const github = { rest: { issues: { listForRepo: () => ({ data: [issue] }) } } };
+  const changes = [{ deployment: 44 }, { deployment: 45, smoke: "passed", deployedAt: ago(30) }];
+  const report = () => stability(github, [{ id: 44, updated_at: ago(90) }], changes);
+  assert.equal((await report()).recoverySeconds, 60);
+  changes[1].smoke = "failed";
+  assert.equal((await report()).recovered, 0);
+  assert.equal((await report()).incomplete, true);
+  issue.user = bot;
+  assert.equal((await report()).incidents, 0);
+});
+
+test("the watchdog posts once per episode to the owner operations issue only, including when telemetry stops", async () => {
+  const comments = [];
+  const issue = { number: 300, title: "Factory 3.0: operations", author_association: "OWNER", user: owner,
+    state: "open", locked: false, labels: [{ name: "factory-alerts" }] };
+  const row = { id: "run-27", item: 249, alert: true, reason: "expired", actor: "owner", since: ago(90) };
+  const data = { repository, version: 1, generatedAt: ago(0), projects: [{ id: "portfolio",
+    flow: { controller: { at: ago(0), mode: "observe", cases: [row] } } }] };
+  const github = { paginate: () => comments, rest: {
+    issues: { get: () => ({ data: issue }), listComments() {},
+      createComment: (post) => { assert.equal(post.issue_number, 300); comments.push({ ...post, user: bot }); } },
+    repos: { getContent: () => ({ data: { content: Buffer.from(JSON.stringify(data)).toString("base64") } }) }
+  } };
+  assert.equal(await notifyOperations(github, 300, now), 1);
+  assert.equal(await notifyOperations(github, 300, now), 0);
+  assert.equal(await notifyOperations(github, 300, now + 1800001), 1);
+  assert.equal(await notifyOperations(github, 300, now + day), 0);
+  row.reason = "not a safe reason";
+  assert.throws(() => notices(data, now), /Invalid exception/);
+  issue.labels.push({ name: "software-factory" });
+  await assert.rejects(notifyOperations(github, 300, now), /operations issue/);
+  assert.equal(comments.length, 2);
+});
+
+async function trialFixture() {
+  const commits = [{ author: owner, commit: { verification: { verified: true } } }];
+  const issue = { number: 201, title: "Writing navigation", state: "open", author_association: "OWNER", user: owner,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }], comments: 0, assignees: [], locked: false,
+    updated_at: ago(100), body: "Factory scope: case-writing\nFactory outcome: Make the archive reachable\nFactory check: writing-journey\nFactory depends: none" };
+  const reviewed = { version: 1, base, reviewedDifferences: true, observations: Array.from({ length: 8 }, (_, i) => i + 1) };
+  const events = [{ event: "labeled", label: { name: "factory-ready" }, id: 7, actor: owner, created_at: issue.updated_at }];
+  let effect;
+  const sends = [];
+  const file = (sha, value) => ({ data: { type: "file", sha, size: 600, encoding: "base64", content: Buffer.from(JSON.stringify(value)).toString("base64") } });
+  const github = { paginate: () => events, rest: {
+    issues: { listEvents() {} },
+    repos: {
+      getBranch: () => ({ data: { protected: true } }), listCommits: () => ({ data: commits }),
+      getContent: ({ path }) => {
+        if (path.endsWith("approval.json")) return file("d".repeat(40), reviewed);
+        if (!effect) throw Object.assign(new Error("absent"), { status: 404 });
+        return effect;
+      },
+      createOrUpdateFileContents: ({ sha, content, branch }) => {
+        assert.equal(branch, "factory-journal");
+        assert.equal(sha, effect?.data.sha);
+        effect = file((sha ? "f" : "e").repeat(40), JSON.parse(Buffer.from(content, "base64")));
+        return { data: { content: effect.data } };
+      }
+    },
+    actions: {
+      getWorkflowRun: ({ run_id }) => ({ data: { ...origin, id: run_id, path: ".github/workflows/factory-dashboard.yml" } }),
+      listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: 1, jobs: [{ name: "snapshot", run_id,
+        run_attempt: 1, head_sha: base, conclusion: "success", completed_at: ago((8 - run_id) * 86400 + 1),
+        steps: [{ name: "Record read-only controller comparison", conclusion: "success" }] }] } })
+    }
+  }, request: (route, request) => { sends.push({ route, request }); return { status: 200, data: { workflow_run_id: 1234 } }; } };
+  const ticket = await approvedTicket(github, issue, now);
+  reviewed.order = ticket.key;
+  const context = { ref: "refs/heads/main", actor: bot.login, eventName: "workflow_dispatch", sha: base, runId: 999, payload: { repository: repo } };
+  const run = { ...origin, id: 1234, created_at: ago(-1), display_title: `Portfolio order ${ticket.key}` };
+  const facts = { order: true, funded: true, verified: true };
+  return { github, issue, ticket, sends, commits, reviewed, run, facts,
+    send: (runs = []) => dispatchTrial(github, context, ticket, runs, async () => facts, now) };
+}
+
+test("an operator-approved isolated case never enters the legacy lane; a recorded run is the only admissible receipt", async () => {
+  const { github, ticket, issue, send, sends, run } = await trialFixture();
+  assert.deepEqual(await availableTickets(github, [issue], [], now), []);
+  assert.equal((await availableTickets(github, [issue], [], now, null, 201))[0].key, ticket.key);
+  assert.equal(trialContract({ ...issue, body: issue.body.replace("writing-journey", "arbitrary command") }), null);
+  assert.equal(await send(), run.id);
+  assert.equal(await send([run]), run.id);
+  assert.equal(sends.length, 1);
+  await verifyTrialRun(github, ticket, run);
+  await assert.rejects(verifyTrialRun(github, ticket, { ...run, id: 1235 }), /matching dispatch/);
+  await assert.rejects(verifyTrialRun(github, ticket, { ...run, head_sha: "f".repeat(40) }), /approval/);
+});
+
+test("lost dispatch response only reconciles a unique matching run, never sends twice", async () => {
+  const { github, ticket, run, send, sends } = await trialFixture();
+  github.request = () => { sends.push("lost"); throw new Error("response lost"); };
+  await assert.rejects(send(), /response lost/);
+  await assert.rejects(send(), /Ambiguous/);
+  await assert.rejects(send([{ ...run, head_sha: "f".repeat(40) }]), /Ambiguous/);
+  await assert.rejects(send([run, { ...run, id: 1235 }]), /Ambiguous/);
+  assert.equal(await send([run]), run.id);
+  await verifyTrialRun(github, ticket, run);
+  assert.equal(sends.length, 1);
+});
+
+test("no approval, incomplete observation week, stale acceptance or incomplete budget cannot start a trial", async () => {
+  for (const change of [
+    (f) => { f.commits[0].commit.verification.verified = false; },
+    (f) => { f.reviewed.observations.pop(); }, (f) => { f.reviewed.observations.reverse(); },
+    (f) => { f.reviewed.order = "changed"; }, (f) => { f.facts.funded = false; },
+    (f) => { f.facts.held = true; }, (f) => { f.facts.verified = false; }
+  ]) {
+    const f = await trialFixture();
+    change(f);
+    await assert.rejects(f.send());
+    assert.equal(f.sends.length, 0);
+  }
+});

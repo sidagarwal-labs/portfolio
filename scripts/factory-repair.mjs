@@ -104,7 +104,7 @@ export function appReviews(comments, head) {
   return reviews;
 }
 
-export async function history(github, file, since) {
+export async function history(github, file, since, { includeUnpaid = false } = {}) {
   // Seven hourly days exceed one API page. Never lose an earlier keyed attempt.
   const runs = [];
   const seen = new Set();
@@ -122,18 +122,22 @@ export async function history(github, file, since) {
       runs.push(run);
     }
     if (runs.length === total) {
-      if (file !== factory) return runs;
-      const deferred = new Set();
-      const seenTitles = new Set();
-      for (const run of [...runs].sort((a, b) => a.id - b.id)) {
-        const reason = await deferredBeforeInference(github, run);
-        if (reason === "admission" || (reason === "preparation" && !seenTitles.has(run.display_title))) deferred.add(run.id);
-        seenTitles.add(run.display_title);
-      }
-      return runs.filter((run) => !deferred.has(run.id));
+      if (file !== factory || includeUnpaid) return runs;
+      return paidAttempts(github, runs);
     }
   }
   throw new Error("Incomplete repair history.");
+}
+
+export async function paidAttempts(github, runs) {
+  const deferred = new Set();
+  const seenTitles = new Set();
+  for (const run of [...runs].sort((a, b) => a.id - b.id)) {
+    const reason = await deferredBeforeInference(github, run);
+    if (reason === "admission" || (reason === "preparation" && !seenTitles.has(run.display_title))) deferred.add(run.id);
+    seenTitles.add(run.display_title);
+  }
+  return runs.filter((run) => !deferred.has(run.id));
 }
 
 // Keep the dispatch in slot history and billing, but not in the paid work

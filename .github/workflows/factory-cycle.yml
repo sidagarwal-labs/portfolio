@@ -80,6 +80,8 @@ jobs:
             core.info(await reconcileReticle(github, context, Date.now(), process.env.FORK_ENABLED === 'true'));
 
   portfolio:
+    outputs:
+      trial: ${{ steps.cycle.outputs.trial }}
     env:
       FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
       FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
@@ -114,6 +116,7 @@ jobs:
           AUTO_REPAIR: ${{ vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' }}
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           MAINTENANCE: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
+          CASE_TRIAL: ${{ vars.SOFTWARE_FACTORY_CASE_TRIAL }}
         with:
           script: |
             const root = require('node:url').pathToFileURL(process.cwd());
@@ -124,8 +127,11 @@ jobs:
               const { retryTransientRead } = await import(`${root}/scripts/factory-maintenance.mjs`);
               github.hook.wrap('request', retryTransientRead);
             }
+            const trial = /^[1-9]\d*$/.test(process.env.CASE_TRIAL) && {
+              number: Number(process.env.CASE_TRIAL), select: (ticket) => core.setOutput('trial', ticket.key)
+            };
             const result = run ? await reconcileSource(github, run, process.env.AUTO_REPAIR === 'true', undefined, upkeep)
-              : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true', upkeep);
+              : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true', upkeep, trial);
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);
       - name: Request missing checks and independent review on the verified PR
@@ -139,3 +145,36 @@ jobs:
           script: |
             const { requestHandoff } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-handoff.mjs`);
             await requestHandoff(github, JSON.parse(process.env.ORDER), process.env.DELEGATED === 'true');
+
+  case-trial:
+    needs: portfolio
+    if: >-
+      github.repository == 'sidagarwal-labs/portfolio' && github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch' && github.actor == 'github-actions[bot]' && github.run_attempt == 1 &&
+      vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' &&
+      vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' && vars.SOFTWARE_FACTORY_CASE_TRIAL != ''
+    concurrency: factory-portfolio-cycle
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+      issues: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Reconcile one reviewed journal claim
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          TRIAL: ${{ vars.SOFTWARE_FACTORY_CASE_TRIAL }}
+          SELECTED: ${{ needs.portfolio.outputs.trial }}
+          FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
+          FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
+        with:
+          script: |
+            const root = require('node:url').pathToFileURL(process.cwd());
+            const { runTrial } = await import(`${root}/scripts/factory-cycle.mjs`);
+            core.info(await runTrial(github, context, Number(process.env.TRIAL), process.env.SELECTED));
