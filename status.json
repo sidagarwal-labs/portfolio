@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T22:22:41.815Z",
+  "generatedAt": "2026-12-27T22:29:32.838Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6573,13 +6573,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 9494,
+            "postCiMinutes": 9501,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9570,
+            "postCiMinutes": 9577,
             "stage": "review"
           }
         ],
@@ -6664,7 +6664,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T22:23:08.048Z",
+        "checkedAt": "2026-12-27T22:29:59.032Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -6834,7 +6834,7 @@
       "id": "sentence-transformers",
       "repository": "huggingface/sentence-transformers",
       "ticket": 233,
-      "state": "overlap"
+      "state": "paused"
     }
   ],
   "contributionProgress": [
@@ -6864,41 +6864,6 @@
             "number": 5769,
             "invited": false,
             "comments": 0
-          }
-        ]
-      },
-      "team": {
-        "enabled": true,
-        "limit": 2340,
-        "used": 0
-      }
-    },
-    {
-      "id": "sentence-transformers",
-      "assignments": 0,
-      "credits": 0,
-      "activity": {
-        "open": 0,
-        "pulls": [],
-        "last": {
-          "number": 4649,
-          "merged": false
-        },
-        "leads": [
-          {
-            "number": 4377,
-            "invited": false,
-            "comments": 2
-          },
-          {
-            "number": 4258,
-            "invited": false,
-            "comments": 1
-          },
-          {
-            "number": 4059,
-            "invited": false,
-            "comments": 2
           }
         ]
       },
