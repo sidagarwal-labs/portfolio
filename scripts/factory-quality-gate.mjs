@@ -22,6 +22,10 @@ export function retrievalRole(file) {
 }
 
 export function forkRole(project, file) {
+  if (project === "splade") {
+    if (/^examples\/sparse_encoder\/training\/nli\/(train_splade_nli\.py|README\.md)$/.test(file)) return "builder";
+    return file === "tests/sparse_encoder/check_splade_nli.py" ? "test-author" : null;
+  }
   if (!["spec-kit", "sentence-transformers"].includes(project)) return null;
   if (/^tests\/(?:[a-zA-Z0-9_]+\/)*test_[a-zA-Z0-9_]+\.py$/.test(file)) return "test-author";
   const root = project === "spec-kit" ? "src/specify_cli/" : "sentence_transformers/";
@@ -224,6 +228,9 @@ export function inspectRetrievalPatch({ repository, base, file, digest }) {
 
 export function inspectForkPatch(options, project) {
   const patch = inspectSavedPatch(options, (file) => forkRole(project, file));
+  if (project === "splade" && patch.changedFiles.length !== 3) {
+    throw new Error("Require the SPLADE NLI recipe, its README and the independent CI check.");
+  }
   if (!patch.changedFiles.some((file) => forkRole(project, file) === "builder")) {
     throw new Error("A fork proposal needs an existing source change and new independent tests.");
   }

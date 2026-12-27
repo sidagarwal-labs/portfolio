@@ -17,9 +17,10 @@ For `fork` mode follow `docs/factory-projects/fork-teams.md` instead of the
 owner-staged example below. Only modify existing, explicitly assigned files
 in the isolated fork. Never run target code, touch tests or publish.
 
-For the owner-staged Sentence Transformers assignment only, the assigned source
-is one new Python example in the isolated fork workspace. Follow the fork's
-public library conventions. Do not change library code or existing examples.
+For owner-staged Sentence Transformers assignments follow the selected
+brief in `docs/factory-projects/assignments.md`. Only `recipe: splade`
+may edit the existing NLI script and its README. The RRF correction owns
+one new Python example only. Never change library code or publish.
 
 Fix the cause with the simplest coherent implementation, reusing existing
 ownership, helpers, tokens, and error handling. Do not change tests, snapshots,

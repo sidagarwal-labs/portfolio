@@ -6,7 +6,7 @@ import { pathToFileURL } from "node:url";
 import { compactLimits, focusedCheck, forkRole, inspectReturnPatch, maintenanceRole, portfolioLimits, reporterRole, requiresExplorer, retrievalRole, verifyReplacement } from "./factory-quality-gate.mjs";
 
 const maxWorkspaces = 8;
-const forkProjects = ["spec-kit", "sentence-transformers"];
+const forkProjects = ["spec-kit", "sentence-transformers", "splade"];
 const limits = (state) => state.project === "portfolio" ? portfolioLimits : compactLimits;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
 const git = (repository, ...args) => execFileSync("git", args, { cwd: repository, encoding: "utf8", maxBuffer: 8 * 1024 * 1024 });

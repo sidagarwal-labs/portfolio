@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { admitAssignment, approved, verifiedControlFeedback } from "../factory-assignment.mjs";
+import { admitAssignment, approved, spladePin, verifiedControlFeedback } from "../factory-assignment.mjs";
 import { requireCleanAssessment } from "../factory-assignment-check.mjs";
 import { verifyReassessment } from "../factory-delivery-evidence.mjs";
 import { rejectedInputs, rejection, retrievalInputs, seedReturn, verifyTestRevision } from "../factory-retrieval-return.mjs";
@@ -73,6 +73,28 @@ test("a new discussion, an existing PR or incomplete duplicate results stop the 
   await assert.rejects(check(), /discussion/);
   matches.incomplete_results = true;
   await assert.rejects(check(), /competing work/);
+});
+
+test("SPLADE is a separate owner-only order on matching mains, not a replay of the RRF grant", async (t) => {
+  const { run, heads, check, order, matches } = assignment("233");
+  const next = { ...run, display_title: `Factory assignment 233 at ${spladePin}` };
+  const stage = (runs = [next], change = {}) => check({ assignment: spladePin, ...change }, runs);
+  const env = process.env;
+  t.after(() => { process.env = env; });
+  process.env = { ...env, FACTORY_COORDINATED: "true", FACTORY_SENTENCE_TRANSFORMERS: "false" };
+  await assert.rejects(stage(), /not enabled/);
+  process.env.FACTORY_SENTENCE_TRANSFORMERS = "true";
+  heads.huggingface = spladePin;
+  await assert.rejects(stage(), /revision/);
+  heads[owner] = spladePin;
+  assert.deepEqual(await stage(), { id: "sentence-transformers", number: 233, pin: spladePin, recipe: "splade" });
+  await assert.rejects(stage([{ ...next, id: 1 }, next]), /fresh/);
+  await assert.rejects(stage([next], { publish: true }), /fresh/);
+  await assert.rejects(assignment("232").check({ assignment: spladePin }), /pin/);
+  matches.total_count = 1;
+  await assert.rejects(stage(), /competing work/);
+  order.labels.pop();
+  await assert.rejects(stage(), /approval/);
 });
 
 test("the exact HF rejection can receive one independent correction without replaying the original order", async (t) => {
