@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-27T22:32:08.074Z",
+  "generatedAt": "2026-12-27T22:34:34.065Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -2054,56 +2054,13 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 156411676952,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156411889233,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156411980674,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156411981379,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156411981660,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156411982484,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 50663904530,
@@ -5321,56 +5278,13 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 156411676952,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156411889233,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156411980674,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156411981379,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156411981660,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156411982484,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 50663904530,
@@ -6623,13 +6537,13 @@
           {
             "number": 249,
             "runId": 50753401253,
-            "postCiMinutes": 9503,
+            "postCiMinutes": 9506,
             "stage": "review"
           },
           {
             "number": 248,
             "runId": 50742822077,
-            "postCiMinutes": 9579,
+            "postCiMinutes": 9582,
             "stage": "review"
           }
         ],
@@ -6714,7 +6628,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-27T22:32:36.753Z",
+        "checkedAt": "2026-12-27T22:35:04.296Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -6884,7 +6798,7 @@
       "id": "sentence-transformers",
       "repository": "huggingface/sentence-transformers",
       "ticket": 233,
-      "state": "paused"
+      "state": "overlap"
     }
   ],
   "contributionProgress": [
@@ -6921,6 +6835,41 @@
         "enabled": true,
         "limit": 2340,
         "used": 0
+      }
+    },
+    {
+      "id": "sentence-transformers",
+      "assignments": 1,
+      "credits": null,
+      "activity": {
+        "open": 0,
+        "pulls": [],
+        "last": {
+          "number": 4649,
+          "merged": false
+        },
+        "leads": [
+          {
+            "number": 4377,
+            "invited": false,
+            "comments": 2
+          },
+          {
+            "number": 4258,
+            "invited": false,
+            "comments": 1
+          },
+          {
+            "number": 4059,
+            "invited": false,
+            "comments": 2
+          }
+        ]
+      },
+      "team": {
+        "enabled": true,
+        "limit": 2340,
+        "used": null
       }
     }
   ],
