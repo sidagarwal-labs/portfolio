@@ -228,6 +228,27 @@ test("active navigation stays visible after container and link layout changes wi
 
 test("telemetry validation rejects nested malformed values rather than crashing rendering", () => {
   expect(isFactorySnapshot(snapshot)).toBe(true);
+  const metrics = { waitingAfterCi: 1, overdueAfterCi: 1, unmeasuredTickets: 0, oldestPostCiMinutes: 121,
+    deliverySamples: 0, medianDeliveryMinutes: null, creditsPerDelivery: null, firstPassPercent: null };
+  const withMetrics = (changes = {}) => ({ ...snapshot, projects: [{ ...portfolioProject,
+    flow: { tickets: [{ number: 138, stage: "review", postCiMinutes: 121 }], changes: [], checkpoints: [],
+      duplicateCI: 0, metrics: { ...metrics, ...changes } } }] });
+  expect(isFactorySnapshot(withMetrics())).toBe(true);
+  expect(isFactorySnapshot(withMetrics({ firstPassPercent: 101 }))).toBe(false);
+  expect(isFactorySnapshot(withMetrics({ overdueAfterCi: 2 }))).toBe(false);
+  expect(isFactorySnapshot(withMetrics({ creditsPerDelivery: -1 }))).toBe(false);
+  const receipt = { number: 123, deployment: 456, deployedAt: now.toISOString(), recovered: false };
+  const row = { at: now.toISOString(), delivered: 1, recovered: 0, passed: 1, validations: 1,
+    waitingAfterCi: 1, overdueAfterCi: 1, unmeasuredTickets: 0, medianDeliveryMinutes: 40, creditsPerDelivery: 250 };
+  const observed = withMetrics({ deliverySamples: 1, medianDeliveryMinutes: 40, firstPassPercent: 100, creditsPerDelivery: 250 });
+  const progress = { since: now.toISOString(), deliveries: [receipt], daily: [row] };
+  Object.assign(observed.projects[0].flow, { progress, performance: { delivered: 1, recovered: 0, passed: 1, validations: 1, credits: 250 } });
+  expect(isFactorySnapshot(observed)).toBe(true);
+  progress.deliveries.push({ ...receipt, deployment: 457 });
+  expect(isFactorySnapshot(observed)).toBe(false);
+  progress.deliveries.pop();
+  progress.daily.push(row);
+  expect(isFactorySnapshot(observed)).toBe(false);
   const repair = { reason: "ci", evaluation: 22, state: "queued" };
   const enabled = { ...portfolioProject, policy: { ...policy, recurring: true, autoMerge: true } };
   expect(isFactorySnapshot({ ...snapshot, projects: [{ ...enabled, repair }] })).toBe(true);

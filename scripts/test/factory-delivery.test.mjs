@@ -431,26 +431,61 @@ test("only authenticated exact-head affirmative secondary evidence clears a fail
 test("an exact secondary counterexample returns only the rejected head, including after a proven base advance", async (t) => {
   const f = alternate(t);
   f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e1} Changes recommended\n\nContrast is too low.";
-  const line = { databaseId: 601, lastEditedAt: null, author: f.record.author, commit: { oid: head }, pullRequestReview: { id: f.record.id } };
+  const line = { id: "PRRC_601", lastEditedAt: null, author: f.record.author, commit: { oid: head },
+    pullRequestReview: { id: f.record.id },
+    path: "src/app.ts", line: 4, body: "Light theme contrast" };
   f.decision.reviewThreads = { totalCount: 1, nodes: [{ isResolved: false, isOutdated: false, comments: { totalCount: 1, nodes: [line] } }] };
   assert.equal((await f.plan()).status.state, "findings");
   const pages = f.github.paginate;
-  const inline = { id: 601, user: f.alternate.user, pull_request_review_id: 45, commit_id: head,
-    path: "src/app.ts", line: 4, body: "Light theme contrast", created_at: "t", updated_at: "t" };
+  const inline = { id: 4998526713, node_id: line.id, user: f.alternate.user, pull_request_review_id: 45, commit_id: head,
+    path: "src/app.ts", line: 4, body: "Light theme contrast", created_at: "2026-12-14T13:04:59Z", updated_at: "2026-12-14T13:04:59Z" };
   f.github.rest.pulls.listReviewComments = () => {};
   f.github.paginate = (method) => method === f.github.rest.pulls.listReviewComments ? [inline] : pages(method);
   const list = f.github.rest.actions.listWorkflowRuns;
+  const factoryRuns = [f.source];
   f.github.rest.actions.listWorkflowRuns = (args) => args.workflow_id === "portfolio-factory.lock.yml"
-    ? { data: { total_count: 1, workflow_runs: [f.source] } } : list(args);
+    ? { data: { total_count: factoryRuns.length, workflow_runs: factoryRuns } } : list(args);
   const select = () => findRepair(f.github, [{ ...f.pr, pull_request: {} }], { base: merged });
   const repair = await select();
   assert.equal(repair.key, `review-21-19-33-${head}`);
   assert.deepEqual(await reviewFeedback(f.github, repair), [{ path: inline.path, line: 4, finding: inline.body }]);
-  inline.updated_at = "changed";
+  inline.updated_at = f.alternate.submitted_at;
+  assert.deepEqual(await reviewFeedback(f.github, repair), [{ path: inline.path, line: 4, finding: inline.body }]);
+  inline.node_id = "PRRC_other";
   await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  inline.node_id = line.id;
+  line.pullRequestReview.id = "PRR_other";
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  line.pullRequestReview.id = f.record.id;
+  const attempts = { ...f.source, id: 34, head_sha: merged, conclusion: "failure",
+    display_title: `Portfolio repair ${repair.key}` };
+  factoryRuns.push(attempts);
+  const originalJobs = f.github.rest.actions.listJobsForWorkflowRun;
+  f.github.rest.actions.listJobsForWorkflowRun = (args) => args.run_id >= attempts.id ? {
+    data: { total_count: 3, jobs: ["queue", "agent", "detection"].map((name) => ({
+      name, head_sha: merged, run_attempt: 1, status: "completed", conclusion: name === "queue" ? "failure" : "skipped",
+      steps: name === "queue" ? [{ name: "Check the factory backlog", conclusion: "failure" },
+        { name: "Enforce shared paid admission", conclusion: "skipped" }] : []
+    })) }
+  } : originalJobs(args);
+  assert.equal((await select()).attempt, undefined, "fresh verified feedback recovers the unpaid preparation failure");
+  factoryRuns.push({ ...attempts, id: 35 });
+  assert.equal((await select()).attempt, 35, "a second preparation failure remains consumed");
+  factoryRuns.splice(1);
+  f.github.rest.actions.listJobsForWorkflowRun = originalJobs;
+  inline.body = "Changed feedback";
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  inline.body = line.body;
   line.lastEditedAt = "changed";
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
   assert.equal(await select(), null);
   line.lastEditedAt = null;
+  line.commit.oid = base;
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  line.commit.oid = head;
+  f.decision.reviewThreads.nodes[0].isResolved = true;
+  await assert.rejects(reviewFeedback(f.github, repair), /changed/);
+  f.decision.reviewThreads.nodes[0].isResolved = false;
   f.github.rest.repos.compareCommits = () => ({ data: { status: "diverged" } });
   assert.equal(await select(), null);
 });

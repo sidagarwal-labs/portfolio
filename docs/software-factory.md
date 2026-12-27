@@ -6,6 +6,8 @@ API subscription. The website itself is unchanged by installing the factory.
 
 For the first 2.0 rollout, see the [operating limits and changes](factory-limits.md),
 [discovery memory](#discovery-memory) and [supervisor handoff](#inspecting-an-unreviewed-handoff).
+Follow the [3.0 rollout tracker](factory-3.md) for milestones, evidence and the
+proposed case-based controller. The tracker does not authorize work.
 
 ## The loop
 
@@ -609,10 +611,12 @@ The `Portfolio repair ...` run name records the failure type, original item
 The queue verifies those against GitHub, not a requester's assertion. The
 controller funds a particular rejected revision only once. Before dispatch
 it checks the full reservation, not just whether the ledger is below the
-threshold. The queue rechecks actual usage. Only a first bot attempt that
-passed the backlog check, failed solely at budget admission and verifiably
-skipped **both** inference jobs is deferred rather than spent. The original
-dispatch still occupies its hourly slot. Missing evidence never grants a retry.
+threshold. The queue rechecks actual usage. A first-attempt bot run that passed
+the backlog check and failed solely at budget admission can defer its key.
+The first dispatch of a repair key can also defer once if only backlog
+preparation failed and budget admission was skipped. Both paths need evidence
+that **both** inference jobs were skipped. The original dispatch still occupies
+its hourly slot. Missing evidence never grants a retry.
 
 If another writer starts but never reaches review, the host can still
 retain the exact last independently rejected digest, not the unreviewed
@@ -770,6 +774,17 @@ ancestor and the reviewed patch must replay exactly. The original PR is
 not modified. A new proposal still needs independent approval and full CI.
 The secondary path does not grant approval on an upstream project.
 
+Before transferring secondary feedback, the controller matches GitHub's
+global node IDs across REST and GraphQL. It freshly verifies
+the actual edit marker, unresolved thread, bot identity, review ID and
+head, then compares the current text/path/line with REST. REST publication
+timestamps need not be identical. A changed or edited finding still stops
+preparation. Complete job evidence can defer the first failed backlog
+preparation for an exact repair key only when paid admission and both inference
+jobs were skipped. A subsequent attempt remains consumed. The receiving queue
+must revalidate the original authorization, evidence and budget; this does not
+retry paid work, alter a rejected branch or waive a finding.
+
 For unattended handoff, the owner may configure a separate repository
 Actions secret `FACTORY_HANDOFF_TOKEN`: a fine-grained owner token for
 **this repository only**, with Actions and Pull requests read/write and
@@ -815,6 +830,48 @@ A Portfolio return shows the failed evaluation, current correction round
 and the correction run when available. A queued return does not mean an
 agent is running. **Repair stopped** means no new verified correction can
 be assigned. Otherwise an open PR is marked **PR open**.
+
+### Improvement scorecard
+
+The maintenance panel publishes a seven-day Portfolio scorecard from the
+existing verified flow evidence. It is reporting only: targets do not authorize
+dispatch, retries, weaker tests or delivery.
+
+| Measure | Definition | Initial goal |
+| --- | --- | --- |
+| Overdue post-CI waits | Open PRs with a verified interval since both matching checks passed, over 120 minutes | Zero |
+| Oldest post-CI wait | Maximum measured interval, not reviewer latency alone | At most 120 minutes |
+| Median time to live | Median source/order-to-verified-Pages interval for measured automatic deliveries | At most 60 minutes |
+| First draft pass rate | First completed draft validations passing / completed first validations | At least 90% |
+| Estimated credits per delivery | All completed automatic product credits, including unsuccessful work, / verified automatic deliveries | Reduce against the pre-change baseline without reducing quality |
+
+The December 27 baseline snapshot reported one verified delivery, one recovered
+repair, three of three first validations passing and 1,778.95 estimated product
+credits over seven days. Two open PRs had waited more than six days after CI.
+This is a small baseline, not an invoice or a statistically established trend.
+Review these initial targets after ten verified deliveries. No deliveries,
+missing cost coverage or no validation samples produce **unknown**, not zero.
+Open items without a verified post-CI interval are counted separately; they are
+not assumed healthy. Metrics use all collected changes before the twelve-row
+display limit. The dashboard does not measure human intervention or local GPU
+research outcomes yet.
+
+**Factory 3.0 progress** keeps the latest seven-day observation per UTC date
+for 28 calendar days, using the previous public snapshot. The date picker
+compares overlapping windows, not daily increments. Absent days are not
+filled. The first ten distinct verified Portfolio deployments completing
+from the start of tracking are counted separately by PR and Pages run.
+Their receipts persist beyond the chart window. If no prior series exists,
+tracking starts at the new snapshot; old deployments do not fill the sample.
+A controller-delivered repair is still not proof of zero intervention.
+
+For open bot proposals the panel warns during the final 24 hours of the
+source-run lookup or when the linked source is missing from history. Check
+every predecessor: the earliest required run can age out before a replacement.
+This is a passive warning, not an artifact expiry, retry or permission to merge.
+See the [rollout tracker](factory-3.md) for next actions and review criteria.
+
+### Dashboard operation
 
 Idle characters blink, shift and take coffee breaks. Only a fresh snapshot
 with an `agent` job `in_progress` triggers typing, the robot and conveyor.

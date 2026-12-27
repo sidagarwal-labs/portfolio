@@ -157,6 +157,10 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 .factory-maintenance__rooms li { padding: 12px; background: var(--cp-surface-soft); border-radius: 8px; }
 .factory-maintenance__rooms p { margin: 4px 0; }
 .factory-maintenance h3 { margin: 16px 0 6px; font-size: 16px; }
+.factory-rollout { border-block: 1px solid var(--line); padding-bottom: 10px; }
+.factory-rollout progress { display: block; width: min(100%, 28rem); margin-top: 6px; accent-color: var(--link); }
+.factory-rollout label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.factory-rollout select { padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--cp-surface); color: var(--ink); font: inherit; }
 .factory-memory label { display: block; margin: 12px 0; }
 .factory-memory input { display: block; width: min(100%, 28rem); box-sizing: border-box; margin-top: 4px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--cp-surface); color: var(--ink); font: inherit; }
 .factory-memory ul { max-height: 22rem; overflow: auto; }

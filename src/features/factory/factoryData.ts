@@ -104,16 +104,44 @@ const flowStages = [
   "deployed", "deploy-failed", "unconfirmed"
 ] as const;
 export type FlowStage = typeof flowStages[number];
+export type RolloutProgress = {
+  since: string;
+  deliveries: { number: number; deployment: number; deployedAt: string; recovered: boolean }[];
+  daily: {
+    at: string;
+    delivered: number;
+    recovered: number;
+    passed: number;
+    validations: number;
+    waitingAfterCi: number;
+    overdueAfterCi: number;
+    unmeasuredTickets: number;
+    medianDeliveryMinutes: number | null;
+    creditsPerDelivery: number | null;
+  }[];
+};
 export type PortfolioFlow = {
-  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number }[];
+  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number; historyUntil?: string | null }[];
   checkpoints: { source: number; stage: FlowStage; runId?: number }[];
+  progress?: RolloutProgress;
   performance?: { delivered: number; credits: number | null; recovered: number; validations: number; passed: number };
+  metrics?: {
+    waitingAfterCi: number;
+    overdueAfterCi: number;
+    unmeasuredTickets: number;
+    oldestPostCiMinutes: number | null;
+    deliverySamples: number;
+    medianDeliveryMinutes: number | null;
+    creditsPerDelivery: number | null;
+    firstPassPercent: number | null;
+  };
   changes: {
     number: number;
     stage: "deployed" | "deploy-failed" | "unconfirmed";
     source?: number;
     ticket?: number;
     deployment?: number;
+    deployedAt?: string;
     claimMinutes?: number | null;
     deliveryMinutes?: number | null;
     postCiMinutes?: number;
@@ -368,6 +396,25 @@ function isMemory(value: unknown): value is DiscoveryMemory {
         /^[a-z]{1,12}\/[a-z]{1,12}\/[a-z]{1,12}$/.test(entry.next))));
 }
 
+function isProgress(value: unknown): value is RolloutProgress {
+  const timestamp = (t: unknown): t is string => typeof t === "string" && date(t) && new Date(t).toISOString() === t;
+  if (!record(value) || !timestamp(value.since) || !Array.isArray(value.deliveries) || value.deliveries.length > 10 ||
+      !Array.isArray(value.daily) || !value.daily.length || value.daily.length > 28 || !timestamp(value.daily[0]?.at)) return false;
+  const { since, deliveries, daily } = value;
+  const latest = daily[0].at;
+  const earliest = new Date(Date.parse(latest) - 27 * 86400000).toISOString().slice(0, 10);
+  return deliveries.every((item: unknown) => record(item) && id(item.number) && id(item.deployment) &&
+    timestamp(item.deployedAt) && item.deployedAt >= since && item.deployedAt <= latest && typeof item.recovered === "boolean") &&
+    new Set(deliveries.map((item) => item.number)).size === deliveries.length &&
+    new Set(deliveries.map((item) => item.deployment)).size === deliveries.length &&
+    daily.every((row: unknown, index) => record(row) && timestamp(row.at) && row.at >= since && row.at.slice(0, 10) >= earliest &&
+      (index === 0 || daily[index - 1].at.slice(0, 10) > row.at.slice(0, 10)) &&
+      count(row.delivered) && count(row.recovered) && row.recovered <= row.delivered &&
+      count(row.validations) && count(row.passed) && row.passed <= row.validations &&
+      count(row.waitingAfterCi) && count(row.overdueAfterCi) && row.overdueAfterCi <= row.waitingAfterCi &&
+      count(row.unmeasuredTickets) && charge(row.medianDeliveryMinutes) && charge(row.creditsPerDelivery));
+}
+
 function isFlow(value: unknown): value is PortfolioFlow {
   const stage = (input: unknown) => flowStages.some((name) => name === input);
   const optionalId = (input: unknown) => input === undefined || id(input);
@@ -376,15 +423,24 @@ function isFlow(value: unknown): value is PortfolioFlow {
     (value.performance === undefined || (record(value.performance) && count(value.performance.delivered) &&
       charge(value.performance.credits) && count(value.performance.recovered) && value.performance.recovered <= value.performance.delivered &&
       count(value.performance.validations) && count(value.performance.passed) && value.performance.passed <= value.performance.validations)) &&
+    (value.metrics === undefined || (record(value.metrics) && count(value.metrics.waitingAfterCi) &&
+      count(value.metrics.overdueAfterCi) && value.metrics.overdueAfterCi <= value.metrics.waitingAfterCi &&
+      count(value.metrics.unmeasuredTickets) && charge(value.metrics.oldestPostCiMinutes) &&
+      count(value.metrics.deliverySamples) && charge(value.metrics.medianDeliveryMinutes) &&
+      charge(value.metrics.creditsPerDelivery) && charge(value.metrics.firstPassPercent) &&
+      (value.metrics.firstPassPercent === null || value.metrics.firstPassPercent <= 100))) &&
+    (value.progress === undefined || (value.performance !== undefined && value.metrics !== undefined && isProgress(value.progress))) &&
     (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
     Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&
-      optionalId(item.runId) && duration(item.claimMinutes) && (item.postCiMinutes === undefined || count(item.postCiMinutes))) &&
+      optionalId(item.runId) && duration(item.claimMinutes) && (item.postCiMinutes === undefined || count(item.postCiMinutes)) &&
+      (item.historyUntil === undefined || item.historyUntil === null || date(item.historyUntil))) &&
     Array.isArray(value.checkpoints) && value.checkpoints.every((item: unknown) => record(item) && id(item.source) &&
       stage(item.stage) && optionalId(item.runId)) &&
     Array.isArray(value.changes) && value.changes.length <= 12 && value.changes.every((item: unknown) =>
       record(item) && id(item.number) && optionalId(item.source) && optionalId(item.ticket) &&
       (item.stage === "deployed" ? id(item.deployment) && charge(item.credits)
         : (item.stage === "deploy-failed" || item.stage === "unconfirmed") && item.deployment === undefined) &&
+      (item.deployedAt === undefined || (item.stage === "deployed" && date(item.deployedAt))) &&
       duration(item.claimMinutes) && duration(item.deliveryMinutes) &&
       (item.postCiMinutes === undefined || (item.stage === "deployed" && count(item.postCiMinutes))));
 }
@@ -534,6 +590,7 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (value.projects === undefined) return value.maintenance === undefined && watches === undefined && progress === undefined;
   if (!isProjectList(value.projects)) return false;
   const projects = value.projects;
+  if (projects.some((p) => p.flow?.progress && p.flow.progress.daily[0].at !== value.generatedAt)) return false;
   if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||
       new Set(watches.map((w) => w.id)).size !== watches.length ||
       watches.some((w) => projects.some((p) => p.id === w.id)) ||

@@ -102,7 +102,7 @@ midnight reset or three separate budgets. All times here are minutes.
 | [Ordered reassessment](software-factory.md#recovering-an-out-of-order-review) | Recurring AI + automatic delivery + maintenance. One staged bot assignment per published source and PR, bound to its head. Requires a verified late assessment before inference. Uses one normal slot and 1,170-credit reservation. No writers, republishing or waiver of release checks. |
 | [Owner order](../scripts/factory-orders.mjs) | One scope: `factory`, `robotics`, `writing`, or staged `research-reporter` sharing the factory contract. Owner-authored, open, unlocked, no assignees/comments/holds. Owner adds `factory-ready` last. Claim before six days; one keyed run, 90-minute lease. History: seven days. A lease expiring is not a retry grant. |
 | Pairing | One eligible disjoint order beside a funded primary order or compatible repair. Check the new primary up to eight times at 15 seconds, then wait for the heartbeat. Same revision, live job, reserved companion and non-conflicting scopes must still agree. |
-| Repair | One funded attempt per verified rejected revision, not one forever per ticket. A distinct, independently rejected digest with complete history may earn another. No unchanged retries, edits to the rejected branch or weakening frozen tests. A proven admission-only failure can defer that key. |
+| Repair | One funded attempt per verified rejected revision, not one forever per ticket. A distinct, independently rejected digest with complete history may earn another. No unchanged retries, edits to the rejected branch or weakening frozen tests. A proven admission-only failure can defer that key. The first backlog-preparation failure for a repair key can also defer once, only with complete evidence that admission and both inference jobs were skipped; subsequent attempts stay consumed. |
 | [Maintenance](../scripts/factory-maintenance.mjs) | Only with an empty Portfolio queue, in place of a normal slot. Inspect up to 12 ordinary automatic runs from 24 hours. Priorities: one saved pre-review interruption after at least 30 CLI minutes, two install failures, two runs of at least 35 CLI minutes, three consecutive explicit no-change results. Up to five evidence references. |
 | Cooldown | Three consecutive no-change results defer discovery for two hours after the last completion. No per-topic veto. A gap over two hours is investigated only without a higher-priority explanation. Orders and repairs retain priority. |
 | Maintenance cost | At most one paid investigation in 24 hours and once per cause in seven days. It cannot commission itself. One verified unpaid backlog-preflight failure can defer that exact case once. Synthetic diagnostics cost no inference; one probe per observed episode. |
@@ -179,6 +179,10 @@ midnight reset or three separate budgets. All times here are minutes.
   in the display snapshot; 20 shown in history. Up to 12 delivery rows, 12
   recent stop transitions, five unreviewed references and seven maintenance
   attempts. Credits are unknown on missing evidence, not zero.
+- [Rollout progress](factory-3.md): last snapshot per UTC day for 28 calendar
+  days plus ten distinct post-start deployment receipts. A source lookup
+  warning in its last 24 hours does not extend the seven-day repair history.
+  The historical series is never used for admission or release.
 - Usage metadata: up to 100 pages of 100, usage reports up to 100 for
   admission/forks or 1,000 for Portfolio reporting. Controller history:
   10 pages of 100. Single-page job/artifact and reconciliation checks require

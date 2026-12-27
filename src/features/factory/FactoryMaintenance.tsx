@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Wrench } from "lucide-react";
-import { contributionNames, contributionStep, factoryRepository, type ContributionProgress, type ContributionWatch, type DiscoveryMemory, type FactoryProjectSnapshot, type MaintenanceReport, type RoomHealth } from "./factoryData";
+import { contributionNames, contributionStep, factoryRepository, type ContributionProgress, type ContributionWatch, type DiscoveryMemory, type FactoryProjectSnapshot, type MaintenanceReport, type RolloutProgress, type RoomHealth } from "./factoryData";
 
 const states: Record<RoomHealth["state"], [string, string]> = {
   usage: ["Usage unknown", "Reconcile missing charges before starting another paid job."],
@@ -30,6 +30,41 @@ const evaluations = {
   checking: "Testing proposal", "sign-off": "Checks passed; supervisor review required", stopped: "Stopped; inspect evidence"
 };
 const run = (id: number, text: string) => <a href={`${factoryRepository}/actions/runs/${id}`}>{text}</a>;
+
+function Rollout({ progress }: { progress: RolloutProgress }) {
+  const [selection, setSelection] = useState("");
+  const earlier = progress.daily.slice(1);
+  const comparison = earlier.find((row) => row.at === selection) ?? earlier[0];
+  const count = progress.deliveries.length;
+  return (
+    <section className="factory-rollout" aria-label="Factory 3.0 progress">
+      <h3>Factory 3.0 progress</h3>
+      <strong>{count} of 10 new verified Portfolio deployments</strong>
+      <progress aria-label="Deployments toward the first review" max={10} value={count} />
+      <p>Tracking since {progress.since.slice(0, 10)} UTC. {count === 10 ? "Review the goals now." : "Review the goals after ten."}
+        {" "}An automatic source does not prove zero human intervention.{" "}
+        <a href={`${factoryRepository}/blob/main/docs/factory-3.md`}>Rollout tracker and evidence</a>
+      </p>
+      {count > 0 && <ul className="factory-project__list">{progress.deliveries.map((entry) =>
+        <li key={entry.deployment}>{run(entry.deployment, `#${entry.number} deployment`)}
+          {entry.recovered && " · Controller-delivered repair"}</li>)}</ul>}
+      <p className="factory-muted">Last seven-day snapshot per UTC day, kept for 28 days. Windows overlap. Missing days are not zero.</p>
+      {comparison && <>
+        <label>Compare with
+          <select value={comparison.at} onChange={(event) => setSelection(event.target.value)}>
+            {earlier.map((row) => <option key={row.at} value={row.at}>{row.at.slice(0, 10)} UTC</option>)}
+          </select>
+        </label>
+        <p aria-live="polite">{comparison.delivered} deployments · {comparison.recovered} controller repairs ·{" "}
+          {comparison.validations ? `${comparison.passed} of ${comparison.validations} first checks passed` : "No completed first checks"}.
+          {" "}Median: {comparison.medianDeliveryMinutes === null ? "unknown" : `${comparison.medianDeliveryMinutes} min`}.
+          {" "}Estimated credits per delivery: {comparison.creditsPerDelivery ?? "unknown"}.
+          {" "}{comparison.waitingAfterCi ? `${comparison.overdueAfterCi} of ${comparison.waitingAfterCi} measured waits overdue` : "No measured waits"};
+          {" "}{comparison.unmeasuredTickets} unmeasured.</p>
+      </>}
+    </section>
+  );
+}
 
 function DiscoveryHistory({ memory }: { memory: DiscoveryMemory }) {
   const [filter, setFilter] = useState("");
@@ -69,11 +104,14 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
   const { noChange, slowest } = report;
   const portfolio = projects.find((project) => project.id === "portfolio");
   const performance = portfolio?.flow?.performance;
+  const metrics = portfolio?.flow?.metrics;
+  const deadlines = portfolio?.flow?.tickets.filter((ticket) => ticket.historyUntil !== undefined) ?? [];
   const failedReview = portfolio?.delivery?.state === "review-failed" ? portfolio.delivery : undefined;
   const upstream = new Map(progress.map((entry) => [entry.id, contributionStep(entry)]));
   const attention = report.rooms.filter(({ state }) =>
     ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"].includes(state)).length +
-    watches.filter((watch) => watch.state === "unverified" || upstream.get(watch.id)?.attention).length + (failedReview ? 1 : 0);
+    watches.filter((watch) => watch.state === "unverified" || upstream.get(watch.id)?.attention).length +
+    (failedReview ? 1 : 0) + deadlines.length;
   return (
     <details className="factory-maintenance live-card">
       <summary>
@@ -83,6 +121,15 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
       </summary>
       {unverified ? <p>Refresh factory data to verify room health.</p> : <>
         <p className="factory-muted">At the last snapshot. Normal waits do not start a repair. Automation changes need separate review.</p>
+        {deadlines.length > 0 && <div className="factory-decision">
+          <strong>Repair history needs attention</strong>
+          {deadlines.map((ticket) => <p key={ticket.number}>
+            <a href={`${factoryRepository}/pull/${ticket.number}`}>PR #{ticket.number}</a> · {ticket.historyUntil
+              ? `Source leaves the seven-day lookup at ${new Date(ticket.historyUntil).toUTCString()}.`
+              : "Source not verified in the seven-day lookup."}
+          </p>)}
+          <p>Owner: inspect the original run and any predecessors. Artifact expiry is separate. Missing evidence cannot authorize a retry.</p>
+        </div>}
         {failedReview && <p className="factory-decision">
           <strong>Review unavailable</strong> · <a href={`${factoryRepository}/pull/${failedReview.number}${failedReview.receipt
             ? `#issuecomment-${failedReview.receipt.id}` : ""}`}>Inspect PR #{failedReview.number}</a>
@@ -115,6 +162,20 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
             {" "}{performance.validations ? `${performance.passed} of ${performance.validations} first draft validations passed.` :
               "No completed draft validations."} Passing CI is not review approval.</p>
         </>}
+        {metrics && <div className="factory-decision">
+          <strong>Improvement scorecard</strong>
+          <p>{metrics.waitingAfterCi ? `${metrics.overdueAfterCi} of ${metrics.waitingAfterCi} measured post-CI waits exceed 120 min; goal: zero.`
+            : "No measured post-CI waits."}
+            {" "}{metrics.oldestPostCiMinutes === null ? "Oldest wait unknown." : `Oldest: ${metrics.oldestPostCiMinutes} min.`}
+            {" "}{metrics.unmeasuredTickets} open items have no verified post-CI interval.</p>
+          <p>Median time to live: {metrics.medianDeliveryMinutes === null ? "unknown" : `${metrics.medianDeliveryMinutes} min`}
+            {" "}({metrics.deliverySamples} automatic deliveries measured); initial goal: 60 min or less.
+            {" "}First draft pass rate: {metrics.firstPassPercent === null ? "unknown" : `${metrics.firstPassPercent}%`}; initial goal: 90%.</p>
+          <p className="factory-muted">{metrics.creditsPerDelivery === null ? "Estimated credits per delivery: unknown." :
+            `${metrics.creditsPerDelivery} estimated credits per delivery, including unsuccessful automatic product work.`}
+            {" "}Targets are observations, not retry grants or release deadlines. Review after 10 deliveries; small samples are not a trend.</p>
+        </div>}
+        {portfolio?.flow?.progress && <Rollout progress={portfolio.flow.progress} />}
         <p>Portfolio: {noChange.count} no-change runs · {noChange.minutes} min · {noChange.credits === null
           ? "cost unknown" : `${noChange.credits.toLocaleString()} estimated credits`}.
           {slowest && <> {run(slowest.runId, "Longest completed agent run")}: {slowest.minutes} min end to end.</>}

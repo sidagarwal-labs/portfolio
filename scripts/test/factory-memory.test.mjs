@@ -24,6 +24,15 @@ test("only recent automatic product stops yield fixed advice with matching failu
   assert.deepEqual(lessons.map(({ runId, cause }) => [runId, cause]), [[3, "proof"], [1, "detection"]]);
   assert.match(lessons[0].remedy, /before starting a fresh reviewer/);
   assert.doesNotMatch(JSON.stringify(lessons), /private/);
+  const queue = { ...job, run_id: 3, name: "queue", steps: [
+    { name: "Check the factory backlog", conclusion: "failure" },
+    { name: "Enforce shared paid admission", conclusion: "skipped" }
+  ] };
+  jobs.set(3, [queue]);
+  assert.match(stopLessons(recentStops(rows, now), jobs)[0].remedy, /before the budget check/);
+  queue.steps[0].conclusion = "success";
+  queue.steps[1].conclusion = "failure";
+  assert.match(stopLessons(recentStops(rows, now), jobs)[0].remedy, /usage and the reservation/);
 });
 
 test("only bounded explorer observations survive the host and collector boundaries", () => {

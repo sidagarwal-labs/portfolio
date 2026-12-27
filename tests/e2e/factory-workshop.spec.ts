@@ -265,7 +265,9 @@ test("factory memory separates repeated briefs from checks, surfaces review outa
     backlog: [{ number: 240, kind: "pull", title: "Project descriptions" }], memory,
     flow: { tickets: [{ number: 240, stage: "review", runId: 81, postCiMinutes: 19 }], checkpoints: [], duplicateCI: 0,
       changes: [{ number: 238, stage: "deployed", deployment: 80, credits: 438.3, postCiMinutes: 313 }],
-      performance: { credits: 2500, delivered: 2, recovered: 1, validations: 3, passed: 2 } } };
+      performance: { credits: 2500, delivered: 2, recovered: 1, validations: 3, passed: 2 },
+      metrics: { waitingAfterCi: 1, overdueAfterCi: 0, unmeasuredTickets: 0, oldestPostCiMinutes: 19,
+        deliverySamples: 2, medianDeliveryMinutes: 327, creditsPerDelivery: 1250, firstPassPercent: 66.67 } } };
   const payload = { ...snapshot, projects: [project], maintenance: { enabled: true, rooms: [{ id: "portfolio",
     state: "held", since: now.toISOString() }], lessons: [], attempts: [], unreviewed: [39],
     handoffs: [{ source: 39, base: entry.base, digest: "c".repeat(64), expiresAt: new Date(+now + 3600000).toISOString() }],
@@ -282,6 +284,10 @@ test("factory memory separates repeated briefs from checks, surfaces review outa
   await expect(panel.getByRole("link", { name: "Inspect PR #240" })).toHaveAttribute("href", /\/pull\/240#issuecomment-1234$/);
   await expect(panel).toContainText("0.80 deliveries per 1,000");
   await expect(panel).toContainText("2 of 3 first draft validations passed");
+  await expect(panel).toContainText("0 of 1 measured post-CI waits exceed 120 min; goal: zero.");
+  await expect(panel).toContainText("Median time to live: 327 min (2 automatic deliveries measured)");
+  await expect(panel).toContainText("First draft pass rate: 66.67%; initial goal: 90%");
+  await expect(panel).toContainText("1250 estimated credits per delivery");
   await expect(panel).toContainText("Saved before review · not approved");
   await expect(panel.getByRole("link", { name: "Original base aaaaaaa" })).toHaveAttribute("href", /\/commit\/a{40}$/);
   await expect(panel).toContainText("c".repeat(64));
@@ -302,6 +308,45 @@ test("factory memory separates repeated briefs from checks, surfaces review outa
   await expect(panel).toContainText("Unverified");
   await expect(search).toHaveCount(0);
   await expect(panel.getByRole("link")).toHaveCount(0);
+});
+
+test("3.0 tracks distinct deployments, earlier weeks and expiring source lookups without granting a retry", async ({ page }) => {
+  const at = (days: number) => new Date(+now - days * 86400000).toISOString();
+  const current = { at: at(0), delivered: 0, recovered: 0, passed: 0, validations: 0, waitingAfterCi: 0,
+    overdueAfterCi: 0, unmeasuredTickets: 2, medianDeliveryMinutes: null, creditsPerDelivery: null };
+  const payload: FactorySnapshot = { ...snapshot, maintenance: {
+    enabled: true, rooms: [{ id: "portfolio", state: "held", since: at(1) }], lessons: [], unreviewed: [],
+    attempts: [], noChange: { count: 0, minutes: 0, credits: 0 }
+  }, projects: [{ ...portfolio, flow: {
+    tickets: [{ number: 249, stage: "review", historyUntil: at(-1) }, { number: 248, stage: "review", historyUntil: null }],
+    checkpoints: [], duplicateCI: 0, changes: [],
+    performance: { delivered: 0, recovered: 0, credits: null, validations: 0, passed: 0 },
+    metrics: { waitingAfterCi: 0, overdueAfterCi: 0, unmeasuredTickets: 2, oldestPostCiMinutes: null,
+      deliverySamples: 0, medianDeliveryMinutes: null, creditsPerDelivery: null, firstPassPercent: null },
+    progress: { since: at(14), deliveries: [{ number: 245, deployment: 80, deployedAt: at(10), recovered: true }],
+      daily: [current, { ...current, at: at(2) }, { ...current, at: at(9), delivered: 1, recovered: 1,
+        passed: 2, validations: 3, creditsPerDelivery: 501.25, medianDeliveryMinutes: 89 }] }
+  } }] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const panel = page.locator(".factory-maintenance");
+  await panel.locator("summary").click();
+  await expect(panel).toContainText("Source not verified in the seven-day lookup");
+  await expect(panel).toContainText(`Source leaves the seven-day lookup at ${new Date(at(-1)).toUTCString()}`);
+  await expect(panel).toContainText("No measured post-CI waits");
+  const rollout = panel.getByRole("region", { name: "Factory 3.0 progress" });
+  await expect(rollout.getByRole("progressbar")).toHaveAttribute("value", "1");
+  await expect(rollout.getByRole("link", { name: "#245 deployment" })).toHaveAttribute("href", /\/actions\/runs\/80$/);
+  await expect(rollout).toContainText("Estimated credits per delivery: unknown");
+  await rollout.getByLabel("Compare with").selectOption(at(9));
+  await expect(rollout).toContainText("2 of 3 first checks passed");
+  await expect(rollout).toContainText("Estimated credits per delivery: 501.25");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  payload.generatedAt = at(1);
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel).toContainText("Unverified");
+  await expect(rollout).toHaveCount(0);
 });
 
 test("a staged assignment counts once and lights only its own room while the agent actually runs", async ({ page }) => {
