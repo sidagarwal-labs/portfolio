@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T09:30:38.538Z",
+  "generatedAt": "2026-12-28T09:40:03.840Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6686,7 +6686,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 245,
+            "postCiMinutes": 255,
             "stage": "review"
           }
         ],
@@ -6726,7 +6726,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 0,
-          "oldestPostCiMinutes": 245,
+          "oldestPostCiMinutes": 255,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 2950.11,
@@ -6734,7 +6734,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T09:30:38.538Z",
+          "at": "2026-12-28T09:40:03.840Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6743,7 +6743,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T09:30:38.538Z",
+              "asOf": "2026-12-28T09:40:03.840Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6760,7 +6760,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 14729,
+                "review": 15294,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6801,7 +6801,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-28T09:30:38.538Z",
+              "asOf": "2026-12-28T09:40:03.840Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6820,7 +6820,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 5880
+                "unknown": 6445
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -6851,7 +6851,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T09:30:38.538Z",
+              "asOf": "2026-12-28T09:40:03.840Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -6897,9 +6897,9 @@
               "preparation": 563,
               "decision": 0,
               "blocked": 6083,
-              "review": 14729,
+              "review": 15294,
               "capacity": 0,
-              "unknown": 6966
+              "unknown": 7531
             }
           },
           "ci": {
@@ -6930,7 +6930,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T09:30:38.538Z",
+              "at": "2026-12-28T09:40:03.840Z",
               "matched": 2,
               "different": 1,
               "unknown": 0
@@ -6949,7 +6949,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T09:30:38.538Z",
+              "at": "2026-12-28T09:40:03.840Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7023,7 +7023,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T09:30:57.103Z",
+        "checkedAt": "2026-12-28T09:40:21.270Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7247,9 +7247,8 @@
             "number": 4792,
             "head": "7e16c15cee0041f70829ca7456a264d73511342f",
             "draft": false,
-            "review": "waiting",
-            "checks": "approval",
-            "approvals": 3
+            "review": "discussion",
+            "checks": "running"
           }
         ],
         "last": {
