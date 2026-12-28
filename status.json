@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T03:41:14.035Z",
+  "generatedAt": "2026-12-28T03:56:22.936Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -2071,11 +2071,6 @@
     {
       "id": 50722104687,
       "attempt": 1,
-      "timing": {
-        "admittedAt": "2026-12-21T03:36:23Z",
-        "startedAt": "2026-12-21T03:37:38Z",
-        "endedAt": "2026-12-21T03:52:03Z"
-      },
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T03:34:36Z",
       "updatedAt": "2026-12-21T03:54:47Z",
@@ -2088,50 +2083,7 @@
       "credits": null,
       "models": [],
       "modelsComplete": false,
-      "jobs": [
-        {
-          "id": 156516518418,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156516665631,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156517182161,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156522807127,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156523390915,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156523500627,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        }
-      ]
+      "jobs": []
     },
     {
       "id": 50713269267,
@@ -5366,11 +5318,6 @@
         {
           "id": 50722104687,
           "attempt": 1,
-          "timing": {
-            "admittedAt": "2026-12-21T03:36:23Z",
-            "startedAt": "2026-12-21T03:37:38Z",
-            "endedAt": "2026-12-21T03:52:03Z"
-          },
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T03:34:36Z",
           "updatedAt": "2026-12-21T03:54:47Z",
@@ -5383,50 +5330,7 @@
           "credits": null,
           "models": [],
           "modelsComplete": false,
-          "jobs": [
-            {
-              "id": 156516518418,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156516665631,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156517182161,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156522807127,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156523390915,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156523500627,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            }
-          ]
+          "jobs": []
         },
         {
           "id": 50713269267,
@@ -6707,7 +6611,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T03:41:14.035Z",
+          "at": "2026-12-28T03:56:22.936Z",
           "cases": [
             {
               "id": "run-50738921290",
@@ -6716,7 +6620,7 @@
               "run": 52205578757,
               "attempts": 4,
               "scope": "portfolio",
-              "asOf": "2026-12-28T03:41:14.035Z",
+              "asOf": "2026-12-28T03:56:22.936Z",
               "since": "2026-12-28T03:26:06.573Z",
               "deadline": "2026-12-28T05:55:42.000Z",
               "action": "done",
@@ -6884,7 +6788,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T03:41:14.035Z",
+              "at": "2026-12-28T03:56:22.936Z",
               "matched": 1,
               "different": 0,
               "unknown": 0
@@ -6903,7 +6807,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T03:41:14.035Z",
+              "at": "2026-12-28T03:56:22.936Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 4,
@@ -6977,7 +6881,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T03:41:21.669Z",
+        "checkedAt": "2026-12-28T03:56:30.468Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
