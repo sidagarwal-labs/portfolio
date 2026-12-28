@@ -142,6 +142,29 @@ function Desk({ night, right }: { night: boolean; right: boolean }) {
   );
 }
 
+export function BenchmarkStation() {
+  return (
+    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">
+      <path fill="#303952" d="M0 0h200v94H0z" />
+      <path fill="#4b5979" d="M4 4h192v66H4z" />
+      <Skyline night />
+      <path fill="#171e36" d="M4 68h192v8H4zM12 76h9v15h-9zM179 76h9v15h-9zM0 90h200v4H0z" />
+      <path fill="#d69c76" d="M5 69h190v4H5z" />
+      <path fill="#ffdaa0" d="M5 69h190v1H5z" />
+      {[13, 111].map((x, index) => <g key={x} transform={`translate(${x} 26)`}>
+        <path fill="#171e36" d="M0 0h76v36H0zM32 36h12v5H32zM24 41h28v2H24zM14 44h48v3H14z" />
+        <path fill="#8794ba" d="M1 1h74v1H1zM33 36h10v4H33zM15 44h46v2H15z" />
+        <path fill="#253551" d="M4 4h68v27H4z" />
+        <path fill="#87dadc" d="M4 4h68v4H4zM7 11h11v3H7zM7 18h7v3H7zM7 25h13v3H7zM69 33h3v1h-3z" />
+        <path stroke="#537297" d="M23 8v23M39 8v23M55 8v23M4 16h68M4 23h68" />
+        <path fill="#b5c6ef" d="M27 11h9v3h-9zM43 11h7v3h-7zM59 11h9v3h-9zM27 18h6v3h-6zM59 18h5v3h-5zM27 25h9v3h-9zM43 25h9v3h-9zM59 25h8v3h-8z" />
+        <rect x="41" y="17" width="13" height="5" fill={index ? "#ff957b" : "#92efbd"} />
+      </g>)}
+      <path fill="#ffda94" d="M96 43h8v2h-8zM96 48h8v2h-8zM101 40h2v3h-2zM99 45h2v3h-2zM97 50h2v3h-2z" />
+    </svg>
+  );
+}
+
 export function ResearchStation() {
   return (
     <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">

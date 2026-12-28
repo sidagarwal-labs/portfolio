@@ -4,7 +4,7 @@ import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
-import FactoryWorkshop, { ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
+import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
@@ -124,6 +124,7 @@ function FactoryPage() {
     }]
     : [];
   const runEntries = projectSnapshots.flatMap((project) => project.runs.map((run) => ({ project, run })));
+  const firstWatchNumber = projectSnapshots.length + (snapshot?.localResearch ? 2 : 1);
   const recentRuns = [...runEntries].sort((left, right) =>
     Number(right.run.status !== "completed") - Number(left.run.status !== "completed") ||
     Date.parse(right.run.updatedAt) - Date.parse(left.run.updatedAt));
@@ -210,7 +211,9 @@ function FactoryPage() {
             run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
             progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
             policy={snapshot.policy}
-            roomNumber={projectSnapshots.length + (snapshot.localResearch ? 2 : 1) + index} unverified={unverified} />)}
+            roomNumber={firstWatchNumber + index} unverified={unverified} />)}
+          {snapshot.benchmarkWatch && <BenchmarkWorkshop watch={snapshot.benchmarkWatch}
+            roomNumber={firstWatchNumber + (snapshot.contributionWatches?.length ?? 0)} unverified={unverified} />}
         </div>}
       </section>
 
@@ -219,7 +222,8 @@ function FactoryPage() {
         Case evidence unavailable since {time(portfolio.flow.observationUnavailableSince)}. No comparison or unattended outcome is assumed.
       </p>}
       {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots}
-        watches={snapshot.contributionWatches} progress={snapshot.contributionProgress} unverified={unverified} />}
+        watches={snapshot.contributionWatches} progress={snapshot.contributionProgress}
+        benchmark={snapshot.benchmarkWatch} unverified={unverified} />}
 
       {snapshot && <details className="factory-details">
           <summary>

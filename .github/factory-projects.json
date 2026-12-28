@@ -10,6 +10,12 @@
     { "id": "spec-kit", "repository": "github/spec-kit", "ticket": 232 },
     { "id": "sentence-transformers", "repository": "huggingface/sentence-transformers", "ticket": 233 }
   ],
+  "benchmarkWatch": {
+    "id": "livebench",
+    "repository": "LiveBench/LiveBench",
+    "issue": 638,
+    "paused": false
+  },
   "projects": [
     {
       "id": "portfolio",

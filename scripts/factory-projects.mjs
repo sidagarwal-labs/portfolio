@@ -63,6 +63,10 @@ export function validateProjects(catalog) {
       ids.add(watch.id);
     }
   }
+  const benchmark = catalog.benchmarkWatch;
+  if (benchmark !== undefined && (benchmark?.id !== "livebench" || benchmark.repository !== "LiveBench/LiveBench" ||
+      benchmark.issue !== 638 || typeof benchmark.paused !== "boolean" || Object.keys(benchmark).length !== 4 ||
+      ids.has(benchmark.id))) throw new Error("Invalid benchmark watch.");
   return catalog;
 }
 
@@ -178,49 +182,69 @@ export function observationOrder({ id, repository, ticket }, items, recurring) {
   return { id, repository, ticket, enabled };
 }
 
+async function matchingPull(github, repository, terms) {
+  const { data: matches } = await github.rest.search.issuesAndPullRequests({
+    q: `repo:${repository} is:pr is:open in:title,body ${terms}`, per_page: 1
+  });
+  if (matches.incomplete_results !== false || !Number.isSafeInteger(matches.total_count) || matches.total_count < 0) {
+    throw new Error("Incomplete contribution search.");
+  }
+  return matches.total_count > 0;
+}
+
+async function issueWatchState(github, repository, number, terms) {
+  const [owner, repo] = repository.split("/");
+  const issue = { owner, repo, issue_number: number };
+  const { data } = await github.rest.issues.get(issue);
+  if (data.html_url !== `https://github.com/${repository}/issues/${number}` || data.number !== number || data.pull_request ||
+      !["open", "closed"].includes(data.state) || typeof data.locked !== "boolean" ||
+      !Array.isArray(data.assignees) || !Array.isArray(data.labels) || !Number.isSafeInteger(data.comments) ||
+      data.comments < 0) throw new Error("Invalid upstream issue evidence.");
+  if (data.state === "closed") return "closed";
+  if (data.locked || data.assignees.length || data.labels.length || data.comments) return "review";
+  // A PR linked from the sidebar need not mention the issue in its text.
+  const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...issue, per_page: 100 });
+  if (!Array.isArray(events) || headers.link?.includes('rel="next"')) throw new Error("Incomplete upstream timeline.");
+  if (events.some((event) => event.event === "connected" || event.source?.issue?.pull_request)) return "review";
+  return await matchingPull(github, repository, terms) ? "review" : "open";
+}
+
+// This is a public issue, not a Portfolio ticket or a fork team grant.
+export async function benchmarkWatch(github, recurring) {
+  const { benchmarkWatch: watch } = await projectCatalog();
+  if (!watch) return undefined;
+  const { id, repository, issue, paused } = watch;
+  if (recurring !== true || paused) return { id, repository, issue, state: "paused" };
+  try {
+    const state = await issueWatchState(github, repository, issue, `("#${issue}" OR "PYTHONOPTIMIZE" OR "python -O")`);
+    return { id, repository, issue, state };
+  } catch (error) {
+    console.warn(`Could not verify ${id} benchmark watch (${error.status ?? "incomplete evidence"}).`);
+    return { id, repository, issue, state: "unverified" };
+  }
+}
+
 async function contributionState(github, watch) {
   const { data: ticket } = await github.rest.issues.get({
     owner: "sidagarwal-labs", repo: "portfolio", issue_number: watch.ticket
   });
   if (!observationOrder(watch, [ticket], true).enabled) return "paused";
+  if (watch.id === "spec-kit") {
+    const state = await issueWatchState(github, watch.repository, 5909, '"#5909"');
+    return state === "open" ? "discussion" : state;
+  }
+  // The evaluator already shipped. Only the worked comparison is a proposal.
   const [owner, repo] = watch.repository.split("/");
-  const url = `https://github.com/${watch.repository}`;
-  const spec = watch.id === "spec-kit";
-  let state;
-  if (spec) {
-    const issue = { owner, repo, issue_number: 5909 };
-    const { data } = await github.rest.issues.get(issue);
-    if (data.html_url !== `${url}/issues/5909` || data.number !== 5909 || data.pull_request ||
-        !["open", "closed"].includes(data.state) || typeof data.locked !== "boolean" ||
-        !Array.isArray(data.assignees) || !Array.isArray(data.labels) || !Number.isSafeInteger(data.comments) ||
-        data.comments < 0) throw new Error("Invalid Spec Kit issue evidence.");
-    if (data.state === "closed") return "closed";
-    if (data.locked || data.assignees.length || data.labels.length || data.comments) return "review";
-    // A PR linked from the sidebar need not mention the issue in its text.
-    const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...issue, per_page: 100 });
-    if (!Array.isArray(events) || headers.link?.includes('rel="next"')) throw new Error("Incomplete Spec Kit timeline.");
-    if (events.some((event) => event.event === "connected" || event.source?.issue?.pull_request)) return "review";
-    state = "discussion";
-  } else {
-    // The evaluator already shipped. Only the worked comparison is a proposal.
-    const [feature, example, ranks] = await Promise.all([4623, 4407, 4518].map(async (number) => {
-      const { data } = await github.rest.pulls.get({ owner, repo, pull_number: number });
-      if (data.html_url !== `${url}/pull/${number}` || data.number !== number || !["open", "closed"].includes(data.state) ||
-          typeof data.merged !== "boolean" || (data.merged && data.state !== "closed")) {
-        throw new Error("Invalid Sentence Transformers PR evidence.");
-      }
-      return data;
-    }));
-    if (!feature.merged) return "review";
-    state = example.state === "open" || ranks.state === "open" ? "overlap" : "compare";
-  }
-  const { data: matches } = await github.rest.search.issuesAndPullRequests({
-    q: `repo:${watch.repository} is:pr is:open in:title,body "${spec ? "#5909" : "dense_weight"}"`, per_page: 1
-  });
-  if (matches.incomplete_results !== false || !Number.isSafeInteger(matches.total_count) || matches.total_count < 0) {
-    throw new Error("Incomplete contribution search.");
-  }
-  return matches.total_count ? "review" : state;
+  const [feature, example, ranks] = await Promise.all([4623, 4407, 4518].map(async (number) => {
+    const { data } = await github.rest.pulls.get({ owner, repo, pull_number: number });
+    if (data.html_url !== `https://github.com/${watch.repository}/pull/${number}` || data.number !== number ||
+        !["open", "closed"].includes(data.state) || typeof data.merged !== "boolean" || (data.merged && data.state !== "closed")) {
+      throw new Error("Invalid Sentence Transformers PR evidence.");
+    }
+    return data;
+  }));
+  if (!feature.merged || await matchingPull(github, watch.repository, '"dense_weight"')) return "review";
+  return example.state === "open" || ranks.state === "open" ? "overlap" : "compare";
 }
 
 export async function contributionWatches(github, recurring) {

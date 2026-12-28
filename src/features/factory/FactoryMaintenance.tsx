@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Wrench } from "lucide-react";
-import { contributionNames, contributionStep, factoryRepository, type ContributionProgress, type ContributionWatch, type DiscoveryMemory, type FactoryProjectSnapshot, type MaintenanceReport, type RolloutProgress, type RoomHealth } from "./factoryData";
+import { benchmarkName, benchmarkStates, contributionNames, contributionStep, factoryRepository, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DiscoveryMemory, type FactoryProjectSnapshot, type MaintenanceReport, type RolloutProgress, type RoomHealth } from "./factoryData";
 
 const states: Record<RoomHealth["state"], [string, string]> = {
   usage: ["Usage unknown", "Reconcile missing charges before starting another paid job."],
@@ -97,8 +97,9 @@ function DiscoveryHistory({ memory }: { memory: DiscoveryMemory }) {
   );
 }
 
-export default function FactoryMaintenance({ report, projects, watches = [], progress = [], unverified }: {
-  report: MaintenanceReport; projects: FactoryProjectSnapshot[]; watches?: ContributionWatch[]; progress?: ContributionProgress[]; unverified: boolean;
+export default function FactoryMaintenance({ report, projects, watches = [], progress = [], benchmark, unverified }: {
+  report: MaintenanceReport; projects: FactoryProjectSnapshot[]; watches?: ContributionWatch[]; progress?: ContributionProgress[];
+  benchmark?: BenchmarkWatch; unverified: boolean;
 }) {
   const name = (id: string) => projects.find((project) => project.id === id)?.name ?? "LLM research";
   const { noChange, slowest } = report;
@@ -111,6 +112,7 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
   const attention = report.rooms.filter(({ state }) =>
     ["usage", "setup", "unreviewed", "check-failed", "overdue", "unverified", "signal"].includes(state)).length +
     watches.filter((watch) => watch.state === "unverified" || upstream.get(watch.id)?.attention).length +
+    (benchmark?.state === "unverified" || benchmark?.state === "review" ? 1 : 0) +
     (failedReview ? 1 : 0) + deadlines.length;
   return (
     <details className="factory-maintenance live-card">
@@ -152,6 +154,11 @@ export default function FactoryMaintenance({ report, projects, watches = [], pro
               (watch.state === "unverified" ? "Recheck on the next refresh." : "No automatic repairs or upstream writes.")}</p>
             <small><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a></small>
           </li>)}
+          {benchmark && <li>
+            <strong>{benchmarkName}</strong> · {benchmarkStates[benchmark.state][0]}
+            <p>{benchmarkStates[benchmark.state][1]}</p>
+            <small><a href={`https://github.com/${benchmark.repository}/issues/${benchmark.issue}`}>{benchmark.repository}#{benchmark.issue}</a></small>
+          </li>}
         </ul>
         <h3>Time and outcomes · last 7 days</h3>
         {performance && <>

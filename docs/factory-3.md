@@ -129,7 +129,7 @@ rerun the old job, discard tests, silently park work or extend an approval.
 
 ### Room readiness
 
-The [catalog](../.github/factory-projects.json) describes six rooms, not six
+The [catalog](../.github/factory-projects.json) describes seven rooms, not seven
 always-on agents. The [coordinator](software-factory.md#coordinated-work)
 shares funded capacity, not permissions. At this review:
 
@@ -148,6 +148,8 @@ shares funded capacity, not permissions. At this review:
 - **Local research** runs under its own GPU controls. Compare held-out quality,
   reproducibility and GPU-hours locally. Keep the [two-field public signal](factory-projects/looped-compute-budget.md)
   separate. Never count training as a hosted deployment.
+- **[Benchmark Reliability Lab](software-factory.md#benchmark-reliability-lab)**
+  observes the LiveBench report only. No worker, fork grant or deployment.
 
 ## Case design: one durable case per outcome
 
