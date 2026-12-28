@@ -107,10 +107,23 @@ export async function verifyBenchmarkOrder(github, run) {
   const age = Date.parse(run.created_at) - Date.parse(ticket.created_at);
   const events = await github.paginate(github.rest.issues.listEvents, { ...controller, issue_number: 258, per_page: 100 });
   const approval = events.filter((e) => ["labeled", "unlabeled"].includes(e.event) && e.label?.name === "factory-pilot-approved").at(-1);
+  // An issue update can land a second after its label. Match the actual
+  // last event, not a time tolerance that could also admit a later edit.
+  const { repository: { issue: receipt } } = await github.graphql(`query {
+    repository(owner:"sidagarwal-labs", name:"portfolio") {
+      issue(number:258) {
+        id lastEditedAt
+        timelineItems(last:1) { nodes { ... on LabeledEvent { id } } }
+      }
+    }
+  }`);
   if (benchmarkWatch?.id !== id || benchmarkWatch.repository !== "LiveBench/LiveBench" ||
       benchmarkWatch.issue !== 638 || benchmarkWatch.paused !== false || !(age >= 0 && age < 7 * 86400000) ||
       ticket.comments !== 0 || ticket.assignees?.length !== 0 || approval?.event !== "labeled" ||
-      approval.actor?.login !== controller.owner || approval.actor.type !== "User" || approval.created_at !== ticket.updated_at ||
+      approval.actor?.login !== controller.owner || approval.actor.type !== "User" ||
+      !ticket.node_id || ticket.node_id !== receipt?.id || receipt.lastEditedAt !== null ||
+      !approval.node_id || receipt.timelineItems?.nodes?.length !== 1 || receipt.timelineItems.nodes[0]?.id !== approval.node_id ||
+      !(Date.parse(ticket.updated_at) <= Date.parse(run.created_at)) ||
       !(Date.parse(approval.created_at) <= Date.parse(run.created_at))) throw new Error("Benchmark approval changed or expired.");
   const upstream = { owner: "LiveBench", repo: "LiveBench" };
   await verifyPublicMain(github, upstream.owner, upstream.repo, pin);
