@@ -57,8 +57,11 @@ renewed order now reproduce that case. [CI on f2858c3a](https://github.com/sidag
 passed 56 proxy, 281 script and 856 browser tests. The [follow-up](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524857310)
 also identified false product alerts before reporter pickup. The regression
 keeps five held or supervised reporters out of product cases while retaining
-the genuine product hold and all discovery blockers. Check the current
-head and outstanding review decisions on #252 before release.
+the genuine product hold and all discovery blockers. [CI on a93321ce](https://github.com/sidagarwal-labs/portfolio/actions/runs/52200584179)
+passed 56 proxy, 282 script and 856 browser tests. The [review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524933981)
+requested human assessment of incomplete PR history and discussion timing.
+Both were reproduced and covered in the [case replays](../scripts/test/factory-cases.test.mjs).
+Check the current head and outstanding review decisions on #252 before release.
 
 The new pixel-based check was also run against the
 digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
@@ -292,6 +295,9 @@ start persists across refreshes. A failed refresh withdraws current claims.
   title changes and comments between admission and completion are decisions.
   Bind each order key to its label event. Missing, truncated or edited
   evidence leaves attribution unknown; a re-grant does not start a new clock.
+  Require the rejected PR and exact evaluation for each CI or review return.
+  Only PR comments and reviews in the case interval count; later discussion
+  neither adds an intervention nor fills a gap in the original evidence.
   Up to 12 intervention/uncertain references per case are linked; no comment
   text, raw job logs or identity credentials are stored in the dashboard.
 - To report a production incident, the owner uses a separate `factory-incident`

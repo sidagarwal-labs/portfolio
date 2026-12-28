@@ -3,7 +3,10 @@ import { repository, teamReservation } from "./factory-dashboard.mjs";
 import { historicalApprovals, ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
 import { deploymentsFor, stability } from "./factory-releases.mjs";
-import { automaticOrigin, copilot, copilotLogin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+import {
+  automaticOrigin, copilot, copilotLogin, deliveryTitle, publicationProof, publishedBy, reassessmentTitle,
+  repairHistoryMs, runJobs, validationTitle
+} from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -50,7 +53,7 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes, staged },
     if (repair) group.rejected = true;
     if (root && !group.root) group.root = root;
     if (root) byItem.set(root, group);
-    group.attempts.push({ run, row, order });
+    group.attempts.push({ run, row, order, repair, review });
     byRun.set(run.id, group);
   }
   for (const pr of [...pulls.values()].sort((a, b) => a.number - b.number)) {
@@ -92,26 +95,22 @@ const orderDecisions = new Set(["labeled", "unlabeled", "assigned", "unassigned"
 
 // A replacement may use a new authorization on the same root. Initial
 // approval is intake, but intervening holds, re-grants and edits are not.
-async function orderActivity(github, group, facts, now, record) {
+async function orderActivity(github, group, admittedAt, during, record) {
   const orders = group.attempts.filter(({ order }) => order);
-  if (!orders.length || !facts.admittedAt) return true;
+  if (!orders.length) return true;
   const number = orders[0].order.number;
   const ref = { ...repo, issue_number: number };
   const item = group.items.find((entry) => entry.number === number) ?? (await github.rest.issues.get(ref)).data;
   if (item.number !== number || item.pull_request || item.user?.login !== repo.owner || item.author_association !== "OWNER") return false;
   const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...ref, per_page: 100 });
   const approvals = historicalApprovals(item, orders[0].order.scope, events);
-  const start = Date.parse(facts.admittedAt);
-  const end = facts.deployedAt || facts.finishedAt ? Math.min(now, Date.parse(facts.deployedAt ?? facts.finishedAt)) : now;
-  const first = orders.find(({ row }) => row?.timing?.admittedAt === facts.admittedAt);
+  const first = orders.find(({ row }) => row?.timing?.admittedAt === admittedAt);
   const initial = approvals.get(first?.order.key);
-  let complete = !!initial && !headers.link?.includes('rel="next"') && item.comments === events.filter((e) => e.event === "commented").length &&
+  const complete = !!initial && !headers.link?.includes('rel="next"') && item.comments === events.filter((e) => e.event === "commented").length &&
     orders.every(({ run, order }) => order.number === number && Date.parse(approvals.get(order.key)?.created_at) <= Date.parse(run.created_at));
   for (const event of events) {
     if (!orderDecisions.has(event.event) || (event.event === "labeled" && event.id === initial?.id)) continue;
-    const at = Date.parse(event.created_at);
-    if (!Number.isFinite(at)) { complete = false; continue; }
-    if (at < start || at > end) continue;
+    if (!during(event.created_at)) continue;
     const actor = event.actor ?? event.user;
     if (actor?.type === "Bot" && actor.login === bot) continue;
     const human = actor?.type === "User" && actor.login && !event.performed_via_github_app;
@@ -120,17 +119,49 @@ async function orderActivity(github, group, facts, now, record) {
   return complete;
 }
 
+// A green replacement cannot vouch for the missing conversation on an
+// earlier rejected head. Check each PR-bearing leg, not just the final one.
+function completeProposals(group, checks) {
+  const proposals = new Map(group.pulls.map((pr) => [publishedBy(pr), pr]));
+  if (!proposals.size || proposals.size !== group.pulls.length) return false;
+  if (group.change) {
+    const delivered = proposals.get(group.change.source);
+    if (!delivered?.merged || delivered.number !== group.change.number) return false;
+  }
+  for (const { run, review, repair } of group.attempts) {
+    if (review) {
+      const pr = proposals.get(Number(review[2]));
+      if (!pr || run.display_title !== reassessmentTitle(pr.number, Number(review[2]), pr.head.sha)) return false;
+    }
+    if (!repair || !/^Portfolio repair (ci|review)-/.test(run.display_title)) continue;
+    const pr = proposals.get(Number(repair[2]));
+    const check = checks.find((c) => c.id === Number(repair[3]));
+    if (!pr || pr.head.sha !== repair[4] || !check ||
+        ![validationTitle(pr.number, pr.head.sha), deliveryTitle(pr.number, pr.head.sha)].includes(check.display_title)) return false;
+  }
+  return true;
+}
+
 // Delegated workflow approvals and owner review requests look human in the
 // API. Without a service receipt they cannot count as unattended or manual.
 async function attribution(github, group, { native, checks, deployments }, facts, now) {
+  const start = Date.parse(facts.admittedAt);
+  const stop = facts.deployedAt ?? facts.finishedAt;
+  const end = stop ? Math.min(now, Date.parse(stop)) : now;
+  if (!(end >= start)) return { manual: 0, receipts: [], attribution: "unknown" };
   const decisions = new Map();
-  let unknown = group.incomplete || !group.pulls.length || native.length >= 1000;
+  let unknown = group.incomplete || !completeProposals(group, checks) || native.length >= 1000;
+  const during = (value) => {
+    const time = Date.parse(value);
+    if (!Number.isFinite(time)) unknown = true;
+    return time >= start && time <= end;
+  };
   const record = (kind, number, id, actor) => {
     if (actor === "unknown") unknown = true;
     if (!positive(id)) { unknown = true; return; }
     decisions.set(`${kind}-${id}`, { kind, number, id, actor });
   };
-  const [activity] = await Promise.allSettled([orderActivity(github, group, facts, now, record)]);
+  const [activity] = await Promise.allSettled([orderActivity(github, group, facts.admittedAt, during, record)]);
   if (activity.status === "rejected" || !activity.value) {
     console.warn(`Unverified order history for ${group.id}; attribution unknown.`);
     unknown = true;
@@ -138,7 +169,8 @@ async function attribution(github, group, { native, checks, deployments }, facts
   for (const pr of group.pulls) {
     const number = pr.number;
     const matches = native.filter((r) => r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
-      r.event === "pull_request" && r.repository?.full_name === repository && r.head_repository?.full_name === repository);
+      r.event === "pull_request" && r.repository?.full_name === repository && r.head_repository?.full_name === repository &&
+      during(r.run_started_at ?? r.created_at));
     if (!matches.length) unknown = true;
     for (const r of matches) {
       if (r.run_attempt !== 1 || r.actor?.login !== bot || (r.triggering_actor && r.triggering_actor.login !== bot)) {
@@ -146,21 +178,28 @@ async function attribution(github, group, { native, checks, deployments }, facts
           r.triggering_actor.login !== repo.owner ? "human" : "unknown");
       }
     }
-    if (!checks.some((c) => c.display_title === validationTitle(number, pr.head.sha))) unknown = true;
-    if (pr.commits !== 1) unknown = true;
-    if (pr.merged && pr.merged_by?.type === "User") record("merge", number, number, "human");
+    if (!checks.some((c) => c.display_title === validationTitle(number, pr.head.sha) && during(c.created_at))) unknown = true;
+    if (pr.commits !== 1 || !during(pr.created_at)) unknown = true;
+    if (pr.merged && !during(pr.merged_at)) unknown = true;
+    else if (pr.merged && pr.merged_by?.type === "User") record("merge", number, number, "human");
     else if (pr.merged && pr.merged_by?.login !== bot) unknown = true;
-    if (pr.merged && !checks.some((c) => c.display_title === deliveryTitle(number, pr.head.sha) && c.conclusion === "success")) {
+    if (pr.merged && !checks.some((c) => c.display_title === deliveryTitle(number, pr.head.sha) &&
+        c.conclusion === "success" && during(c.created_at))) {
       unknown = true;
     }
     const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
     const reviews = await github.paginate(github.rest.pulls.listReviews, { ...repo, pull_number: number, per_page: 100 });
     const lines = pr.review_comments ? await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: number, per_page: 100 }) : [];
-    if (pr.review_comments && lines.length !== pr.review_comments) unknown = true;
-    if (pr.comments !== comments.length || !reviews.length && !comments.some((c) =>
+    if (pr.review_comments !== lines.length || pr.comments !== comments.length) unknown = true;
+    const discussion = comments.filter((c) => during(c.created_at));
+    const verdicts = reviews.filter((r) => during(r.submitted_at));
+    const inline = lines.filter((line) => during(line.created_at) &&
+      !verdicts.some((r) => r.id === line.pull_request_review_id && r.user?.login === line.user?.login));
+    if (!verdicts.length && !discussion.some((c) =>
       c.user?.type === "Bot" && c.performed_via_github_app?.slug === "chatgpt-codex-connector")) unknown = true;
-    for (const entry of [...comments, ...reviews, ...lines.filter((l) => !reviews.some((r) => r.id === l.pull_request_review_id))]) {
+    for (const entry of [...discussion, ...verdicts, ...inline]) {
       const kind = entry.submitted_at ? "review" : entry.pull_request_review_id ? "inline" : "comment";
+      if (!positive(entry.id) || !entry.user?.login) unknown = true;
       if (entry.user?.type === "Bot") {
         if (entry.is_copilot_code_review === true || entry.user.login === copilotLogin || entry.user.node_id === copilot) {
           record(kind, number, entry.id, "unknown");
@@ -210,7 +249,7 @@ function timing(group, checks, native, deployments, now) {
     }
     if (draft.length === 1 && draft[0].conclusion === "success" && visible.length && visible.every((c) => c.conclusion === "success")) {
       const from = Math.max(...[...draft, ...visible].map((r) => Date.parse(r.updated_at)));
-      const next = group.attempts.find(({ run }) => Number(correction.exec(run.display_title)?.[3]) === draft[0].id);
+      const next = group.attempts.find(({ repair }) => Number(repair?.[3]) === draft[0].id);
       const to = Math.min(now, ...release.map((r) => Date.parse(r.created_at)),
         ...[next?.run.created_at, pr.merged_at, pr.closed_at].filter(Boolean).map(Date.parse));
       spans.push(["review", from, to]);

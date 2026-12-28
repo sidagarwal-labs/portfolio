@@ -40,7 +40,7 @@ test("admission and CLI spans require matching job identities, not a queued work
 
 function proposal(number, run, sha) {
   return { number, user: bot, state: "open", pull_request: {}, commits: 1,
-    comments: 0, locked: false, labels: [{ name: "software-factory" }], created_at: run.updated_at,
+    comments: 0, review_comments: 0, locked: false, labels: [{ name: "software-factory" }], created_at: run.updated_at,
     head: { ref: `factory/proposal-${number}`, repo, sha }, base: { ref: "main", repo, sha: base },
     body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, run_id: String(run.id), run_attempt: "1", aw_workflow_id: "portfolio-factory" })} -->` };
 }
@@ -78,7 +78,8 @@ function replay() {
         ] }
       ] } })
     }, issues: { listForRepo: () => ({ data: [] }), listComments() {} }, pulls: { listReviews() {} } },
-    paginate: (method) => method === github.rest.pulls.listReviews ? [{ id: 99, user: bot, submitted_at: ago(100) }] : []
+    paginate: (method, ref) => method === github.rest.pulls.listReviews
+      ? [{ id: ref.pull_number + 100, user: bot, submitted_at: ago(ref.pull_number === 248 ? 576100 : 573000) }] : []
   };
   return { github, input, before, after, stop, root, first, checks };
 }
@@ -171,6 +172,47 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   assert.equal(red.cases[0].reason, "incident");
   assert.equal(red.metrics.recovered, 0);
   assert.equal(red.releases.failures, 1);
+});
+
+test("a missing rejected PR, substituted evaluation or missing review count cannot prove hands-off delivery", async () => {
+  const { input, after, observe } = deliveredReplay();
+  const before = input.pulls.get(248);
+  input.pulls.delete(248);
+  assert.equal((await observe()).metrics.unknown, 1);
+  input.pulls.set(248, before);
+  input.checks[0].id++;
+  assert.equal((await observe()).metrics.unknown, 1);
+  input.checks[0].id--;
+  delete after.review_comments;
+  const incomplete = await observe();
+  assert.equal(incomplete.metrics.unattended, 0);
+  assert.equal(incomplete.metrics.unknown, 1);
+});
+
+test("post-release PR discussion neither counts as intervention nor supplies missing review evidence", async () => {
+  const { github, after, observe } = deliveredReplay();
+  const { pulls, issues } = github.rest;
+  pulls.listReviewComments = () => {};
+  const comments = [{ id: 1, user: owner, created_at: ago(40) }, { id: 2, user: owner, created_at: ago(590000) }];
+  const reviews = [{ id: 3, user: bot, submitted_at: ago(573000) }, { id: 4, user: owner, submitted_at: ago(70) }];
+  const lines = [{ id: 5, user: owner, created_at: ago(65), pull_request_review_id: 4 }];
+  after.comments = comments.length;
+  after.review_comments = lines.length;
+  const prior = github.paginate;
+  github.paginate = (method, ref) => (ref.pull_number ?? ref.issue_number) !== after.number ? prior(method, ref)
+    : method === issues.listComments ? comments : method === pulls.listReviews ? reviews : lines;
+  const green = await observe();
+  assert.equal(green.metrics.unattended, 1);
+  assert.equal(green.metrics.interventions, 0);
+  comments[0].created_at = ago(573000);
+  const intervention = await observe();
+  assert.equal(intervention.metrics.interventions, 1);
+  assert.equal(intervention.metrics.unattended, 0);
+  delete comments[0].created_at;
+  assert.equal((await observe()).metrics.unknown, 1);
+  comments[0].created_at = ago(40);
+  reviews.shift();
+  assert.equal((await observe()).metrics.unknown, 1, "an after-the-fact review does not prove coverage");
 });
 
 test("a green release cannot hide an earlier failure or an open incident on the same revision", async () => {
