@@ -57,9 +57,12 @@ and exactly labeled. A watch alone is **not** a grant. Disable a room's
 switch to keep monitoring without new paid work. Retire running work
 separately. Closing/holding its ticket also stops work.
 
-- Both public default branches must still match the reviewed upstream pin in
-  [the assignment catalog](../../scripts/factory-assignment.mjs). A new pin
-  requires review. The fork must be the owned direct fork.
+- Both public default branches must still match `automaticBases` in the
+  [fork scheduler](../../scripts/factory-forks.mjs). The dashboard compares
+  upstream, the owned direct fork and this grant. Review both changesets and
+  synchronize the owned fork separately if appropriate. A new automatic base
+  requires its own reviewed controller change; never change the owner-only
+  assignment history or authorize a moving branch.
 - Priority goes to a current-head `CHANGES_REQUESTED` review by a human
   upstream owner, member or collaborator on the contributor's open non-draft
   PR. Stage from the exact head, including maintainer changes. A stale review,

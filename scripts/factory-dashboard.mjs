@@ -203,6 +203,31 @@ function detectionOnly(run, jobs, usage, observed) {
     step(job("detection", "success"), "Execute threat detection with AWF", "success"));
 }
 
+function productTiming(run, jobs) {
+  if (run.path !== `.github/workflows/${workflow}` || run.head_branch !== "main" || run.run_attempt !== 1 ||
+      !/^[0-9a-f]{40}$/.test(run.head_sha) || !(run.event === "schedule" ||
+        (run.event === "workflow_dispatch" && run.actor === "github-actions[bot]"))) return null;
+  const step = (name, label) => {
+    const matches = jobs.filter((job) => job.name === name && job.run_id === run.id &&
+      job.run_attempt === 1 && job.head_sha === run.head_sha);
+    const steps = matches.length === 1 && matches[0].steps?.filter((s) => s.name === label);
+    return steps?.length === 1 ? steps[0] : null;
+  };
+  const gate = step("queue", "Enforce shared paid admission");
+  if (gate?.conclusion !== "success" || !timestamp(gate.completed_at) ||
+      Date.parse(gate.completed_at) < Date.parse(run.created_at)) return null;
+  const agent = step("agent", "Execute GitHub Copilot CLI");
+  return {
+    admittedAt: gate.completed_at,
+    ...(timestamp(agent?.started_at) && agent.conclusion !== "skipped" &&
+      Date.parse(agent.started_at) >= Date.parse(gate.completed_at) && {
+      startedAt: agent.started_at,
+      ...(timestamp(agent.completed_at) && Date.parse(agent.completed_at) >= Date.parse(agent.started_at) &&
+        { endedAt: agent.completed_at })
+    })
+  };
+}
+
 export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsByRun = new Map(), items, policy, now = Date.now(), runLimit = 100 }) {
   if (!Array.isArray(metadata?.workflow_runs) || !Array.isArray(report?.runs) || !Array.isArray(items) ||
       !Number.isFinite(now) || ![policy?.dailyLimit, policy?.jobLimit, policy?.detectionLimit].every(finite) ||
@@ -248,9 +273,11 @@ export function buildSnapshot({ metadata, report, modelsByRun = new Map(), jobsB
       run.event === "workflow_dispatch" && run.head_branch === "main" &&
       (/^Factory assignment (230|232|233) at [a-f0-9]{40}$/.exec(run.display_title) ??
         /^Factory assignment (233) at [a-f0-9]{64}$/.exec(run.display_title))?.[1];
+    const timing = !maintenance && !assignment && productTiming(run, jobs);
     return {
       id: run.id,
       attempt: run.run_attempt,
+      ...(timing && { timing }),
       ...(setupOnly && { setupOnly: true }),
       ...(maintenance && { maintenance, staged: reported("Preserve maintenance proposal") }),
       ...(assignment && { assignment: Number(assignment) }),

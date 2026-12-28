@@ -40,6 +40,11 @@ export function forkRole(project, file) {
 export const ticketScopes = ["factory", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
 
+export function requestedScope(item) {
+  const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
+  return matches.length === 1 ? matches[0][1] : null;
+}
+
 export function portfolioRoute(item) {
   const labels = labelsOf(item);
   if (item.state !== "open" || !labels.includes("software-factory")) return { state: "unknown" };
@@ -47,20 +52,21 @@ export function portfolioRoute(item) {
   if (item.user?.login === "github-actions[bot]") {
     return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
   }
-  const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
-  const requested = matches.length === 1 ? matches[0][1] : null;
+  const requested = requestedScope(item);
   // Reporter proposals share the Factory room's files, but never its publication authority.
   const reporter = requested === "research-reporter";
-  const scope = reporter ? "factory" : ticketScopes.includes(requested) ? requested : null;
-  if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };
+  const trial = requested === "case-writing";
+  const scope = reporter ? "factory" : trial ? "writing" : ticketScopes.includes(requested) ? requested : null;
+  const kind = { ...(reporter && { reporter }), ...(trial && { trial }) };
+  if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised", ...kind };
   if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
-    return { state: "held", scope };
+    return { state: "held", scope, ...kind };
   }
   if (!scope || !labels.includes("factory-ready") || !labels.every((label) =>
     ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement", "bug"].includes(label))) {
-    return { state: "supervised", scope };
+    return { state: "supervised", scope, ...kind };
   }
-  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope, ...(reporter && { reporter }) };
+  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope, ...kind };
 }
 
 export function fileContract(file) {

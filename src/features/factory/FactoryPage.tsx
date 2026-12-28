@@ -3,6 +3,7 @@ import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
+import FactoryCases from "./FactoryCases";
 import FactoryWorkshop, { ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
@@ -143,7 +144,9 @@ function FactoryPage() {
     ? `${running} running · ${activeRuns.length - running} waiting` : "No active runs in this snapshot.";
   const backlogEntries = projectSnapshots.flatMap((project) => project.backlog.map((item) => ({ project, item })));
   const autoMerge = projectSnapshots.some((project) => project.id === "portfolio" && project.policy.recurring && project.policy.autoMerge);
-  const controls = projectSnapshots.find((project) => project.id === "portfolio")?.policy;
+  const portfolio = projectSnapshots.find((project) => project.id === "portfolio");
+  const controls = portfolio?.policy;
+  const cases = portfolio?.flow?.controller;
   const models = observedModels(recentRuns.map(({ run }) => run));
   const budgetState = unverified ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
@@ -211,6 +214,10 @@ function FactoryPage() {
         </div>}
       </section>
 
+      {!unverified && cases && <FactoryCases report={cases} />}
+      {!unverified && portfolio?.flow?.observationUnavailableSince && <p className="factory-notice" role="status">
+        Case evidence unavailable since {time(portfolio.flow.observationUnavailableSince)}. No comparison or unattended outcome is assumed.
+      </p>}
       {snapshot?.maintenance && <FactoryMaintenance report={snapshot.maintenance} projects={projectSnapshots}
         watches={snapshot.contributionWatches} progress={snapshot.contributionProgress} unverified={unverified} />}
 

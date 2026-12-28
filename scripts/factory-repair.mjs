@@ -8,6 +8,7 @@ const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const reviewer = "chatgpt-codex-connector";
 export const copilot = "BOT_kgDOCnlnWA";
+export const copilotLogin = "copilot-pull-request-reviewer[bot]";
 const positive = (number) => Number.isSafeInteger(number) && number > 0;
 const sha = /^[a-f0-9]{40}$/;
 const factory = "portfolio-factory.lock.yml";
@@ -104,7 +105,7 @@ export function appReviews(comments, head) {
   return reviews;
 }
 
-export async function history(github, file, since) {
+export async function history(github, file, since, { includeUnpaid = false } = {}) {
   // Seven hourly days exceed one API page. Never lose an earlier keyed attempt.
   const runs = [];
   const seen = new Set();
@@ -122,18 +123,22 @@ export async function history(github, file, since) {
       runs.push(run);
     }
     if (runs.length === total) {
-      if (file !== factory) return runs;
-      const deferred = new Set();
-      const seenTitles = new Set();
-      for (const run of [...runs].sort((a, b) => a.id - b.id)) {
-        const reason = await deferredBeforeInference(github, run);
-        if (reason === "admission" || (reason === "preparation" && !seenTitles.has(run.display_title))) deferred.add(run.id);
-        seenTitles.add(run.display_title);
-      }
-      return runs.filter((run) => !deferred.has(run.id));
+      if (file !== factory || includeUnpaid) return runs;
+      return paidAttempts(github, runs);
     }
   }
   throw new Error("Incomplete repair history.");
+}
+
+export async function paidAttempts(github, runs) {
+  const deferred = new Set();
+  const seenTitles = new Set();
+  for (const run of [...runs].sort((a, b) => a.id - b.id)) {
+    const reason = await deferredBeforeInference(github, run);
+    if (reason === "admission" || (reason === "preparation" && !seenTitles.has(run.display_title))) deferred.add(run.id);
+    seenTitles.add(run.display_title);
+  }
+  return runs.filter((run) => !deferred.has(run.id));
 }
 
 // Keep the dispatch in slot history and billing, but not in the paid work
@@ -301,7 +306,7 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
       request.actor.__typename !== "User" || request.requestedReviewer?.id !== copilot ||
       !(Date.parse(request.createdAt) >= Date.parse(receipt.at)) || !review || !positive(review.id) ||
       review.is_copilot_code_review !== true || review.user?.type !== "Bot" || review.user.node_id !== copilot ||
-      review.user.login !== "copilot-pull-request-reviewer[bot]" || review.commit_id !== head ||
+      review.user.login !== copilotLogin || review.commit_id !== head ||
       review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
       !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
       record.author?.id !== copilot || typeof record.id !== "string" || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
@@ -501,7 +506,9 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
   if (item ? !await publicationProof(github, run, item, runs) : !firstAttempt(run, factory, base)) return null;
   const ticket = await verifyTicket(github, run, items, now);
-  if (ticket?.reporter) return null;
+  // Both scheduling and paid admission reconstruct the family here. A
+  // single-attempt trial cannot grant another writer through a rejection.
+  if (ticket?.reporter || ticket?.contract) return null;
   const root = item?.number ?? 0;
   const finding = item && !item.pull_request ? root : null;
   const branches = [];

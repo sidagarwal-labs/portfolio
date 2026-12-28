@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { projectItems } from "./factory-projects.mjs";
-import { decideFactoryAdmission, fileContract, OrderHold, portfolioConflicts, portfolioRoute, ticketScopes, verifyContract } from "./factory-quality-gate.mjs";
+import { trialContract, verifyTrialRun } from "./factory-trial.mjs";
+import { decideFactoryAdmission, fileContract, OrderHold, portfolioConflicts, portfolioRoute, requestedScope, ticketScopes, verifyContract } from "./factory-quality-gate.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -41,20 +42,60 @@ export function ticketForRun(run) {
     expiresAt: Date.parse(run.created_at) + 90 * 60_000 };
 }
 
+const ownerApproval = (event) => event?.event === "labeled" && event.label?.name === "factory-ready" &&
+  event.actor?.login === repo.owner && event.actor.type === "User" && positive(event.id);
+
+function orderKey(item, scope, event) {
+  const digest = createHash("sha256").update(JSON.stringify([item.number, event.id, item.title, item.body])).digest("hex");
+  return `${item.number}-${scope}-${digest}`;
+}
+
+export function historicalApprovals(item, scope, events) {
+  return new Map(events.filter(ownerApproval).map((event) => [orderKey(item, scope, event), event]));
+}
+
+// Reporting only. Reporter and UI orders share a file boundary and title
+// format. Match the original digest, not the issue's current queue state.
+export async function stagedReporterRuns(github, items, runs) {
+  const contracts = new Map();
+  const staged = new Set();
+  for (const run of runs) {
+    const order = ticketForRun(run);
+    if (order?.scope !== "factory" || run.run_attempt !== 1) continue;
+    if (!contracts.has(order.number)) {
+      const ref = { ...repo, issue_number: order.number };
+      const item = items.find((i) => i.number === order.number) ?? (await github.rest.issues.get(ref)).data;
+      const scope = requestedScope(item);
+      if (item.number !== order.number || item.pull_request || item.user?.login !== repo.owner ||
+          item.author_association !== "OWNER" || !["factory", "research-reporter"].includes(scope)) {
+        throw new Error("Unverified historical Factory order.");
+      }
+      const events = await github.paginate(github.rest.issues.listEvents, { ...ref, per_page: 100 });
+      contracts.set(order.number, { scope, keys: historicalApprovals(item, order.scope, events) });
+    }
+    const { scope, keys } = contracts.get(order.number);
+    if (!(Date.parse(keys.get(order.key)?.created_at) <= Date.parse(run.created_at))) throw new Error("Historical Factory order digest changed.");
+    if (scope === "research-reporter") staged.add(run.id);
+  }
+  return staged;
+}
+
 export async function approvedTicket(github, item, now, { claiming = false } = {}) {
   const route = item && portfolioRoute(item);
   if (route?.state !== "ready") return null;
   const events = await github.paginate(github.rest.issues.listEvents, { ...repo, issue_number: item.number, per_page: 100 });
   const last = events.filter((event) => ["labeled", "unlabeled"].includes(event.event) && event.label?.name === "factory-ready").at(-1);
-  if (last?.event !== "labeled" || last.actor?.login !== repo.owner || last.actor.type !== "User" || !positive(last.id)) return null;
+  if (!ownerApproval(last)) return null;
   const approved = Date.parse(last.created_at);
   if (!Number.isFinite(approved) || approved > now || (claiming && (now - approved >= 6 * 24 * hour ||
       Date.parse(item.updated_at) !== approved))) return null;
-  const digest = createHash("sha256").update(JSON.stringify([item.number, last.id, item.title, item.body])).digest("hex");
-  return { number: item.number, scope: route.scope, key: `${item.number}-${route.scope}-${digest}`, ...(route.reporter && { reporter: true }) };
+  const contract = route.trial && trialContract(item);
+  if (route.trial && !contract) return null;
+  return { number: item.number, scope: route.scope, key: orderKey(item, route.scope, last),
+    ...(route.reporter && { reporter: true }), ...(contract && { contract }) };
 }
 
-export async function availableTickets(github, items, runs, now, currentId = null) {
+export async function availableTickets(github, items, runs, now, currentId = null, trialNumber = null) {
   const claimed = runs.filter((run) => !currentId || run.id < currentId)
     .map((run) => ({ claim: ticketForRun(run), finished: run.status === "completed" }))
     .filter(({ claim, finished }) => claim && (!finished || items.some((item) => item.number === claim.number)))
@@ -62,7 +103,7 @@ export async function availableTickets(github, items, runs, now, currentId = nul
   const ready = [];
   for (const item of [...items].sort((a, b) => a.number - b.number)) {
     const ticket = await approvedTicket(github, item, now, { claiming: true });
-    if (!ticket || claimed.some((claim) => claim.key === ticket.key ||
+    if (!ticket || (ticket.contract && ticket.number !== trialNumber) || claimed.some((claim) => claim.key === ticket.key ||
         (claim.expiresAt > now && (claim.scope === ticket.scope || claim.number === ticket.number)))) continue;
     if (decideFactoryAdmission({ mode: "investigate", issue: String(item.number), publish: true, items }).allow) ready.push(ticket);
   }
@@ -88,6 +129,7 @@ export async function verifyTicket(github, run, items, now = Date.now()) {
   if (current?.key !== order.key || run.run_attempt !== 1 || !(Date.parse(run.updated_at) <= order.expiresAt)) {
     throw new OrderHold("Portfolio ticket approval, scope, lease or hold changed.");
   }
+  if (current.contract) await verifyTrialRun(github, current, run);
   return current;
 }
 

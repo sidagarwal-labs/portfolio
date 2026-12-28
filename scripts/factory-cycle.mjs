@@ -14,6 +14,7 @@ import { topics } from "./factory-memory.mjs";
 import { admitAssignment, controlFeedback } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
 import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
+import { dispatchTrial, verifyTrialRun } from "./factory-trial.mjs";
 
 export { portfolioQueue };
 
@@ -154,7 +155,7 @@ async function activePartner(github, runs, items, now, currentId) {
   if (lease) {
     if (lease.peer || lease.expiresAt <= now) return null;
     const ticket = await approvedTicket(github, items.find((item) => item.number === lease.number), now);
-    return ticket?.key === lease.key ? { ...lease, base: run.head_sha } : null;
+    return ticket?.key === lease.key && !ticket.contract ? { ...lease, base: run.head_sha } : null;
   }
   if (run.actor?.login !== bot || run.event !== "workflow_dispatch" || !run.display_title?.startsWith("Portfolio repair ")) return null;
   const key = run.display_title.slice("Portfolio repair ".length);
@@ -259,12 +260,17 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
   if (!decision.allow) return decision;
   if (order) {
     const runs = await orderHistory(github, now);
-    const available = await availableTickets(github, queue, runs, now, context.runId);
+    const available = await availableTickets(github, queue, runs, now, context.runId, Number(issue));
     const ticket = available.find((entry) => entry.key === order && String(entry.number) === issue);
     const run = runs.find((entry) => entry.id === context.runId);
     if (!run || run.head_sha !== context.sha) throw new Error("Missing current claim on this revision.");
     const lease = checkLease(run, ticket, now, Number(peer || 0));
     if (reporter !== !!ticket.reporter) throw new Error("The staged reporter mode must match the approved contract.");
+    if (ticket.contract) {
+      if (peer) throw new Error("The case trial cannot request a peer.");
+      await verifyTrialRun(github, ticket, run);
+      return { ...decision, mode, lease, pair: false, bounds: { scope: ticket.scope } };
+    }
     const partner = peer && await activePartner(github, runs, items, now, run.id);
     if (peer && (partner?.runId !== lease.peer || partner.base !== context.sha || partner.scope === lease.scope ||
         (partner.companion && partner.companion !== ticket.key))) {
@@ -275,7 +281,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
   }
   if (issue) {
     const ticket = await approvedTicket(github, items.find((item) => item.number === decision.issue), now, { claiming: true });
-    if (!ticket || ticket.reporter || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
+    if (!ticket || ticket.reporter || ticket.contract || publish) throw new Error("Ticket publication requires the controller lease; manual inspection is staged only.");
     return { ...decision, bounds: { scope: ticket.scope } };
   }
   return { ...decision, bounds: portfolioConflicts(await withContracts(github, items)), ...(lessons && { lessons }) };
@@ -394,7 +400,7 @@ async function dispatchRoom(github, now, controls, requests) {
   return null;
 }
 
-export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false) {
+export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false, trial) {
   const controls = { autoMerge, parallel, coordinated: process.env.FACTORY_COORDINATED === "true" };
   const rooms = controls.coordinated ? await roomRequests(github, now) : [];
   const feedback = await dispatchRoom(github, now, controls, rooms.filter((r) => r.priority === 0));
@@ -418,8 +424,14 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
       return hold ?? `Requested one ordered read-only review of #${reassessment.number} at ${reassessment.head}.`;
     }
   }
-  const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now) : [];
+  const trialNumber = !repair && !partner && upkeep && trial ? trial.number : null;
+  const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now, null, trialNumber) : [];
   const ticket = !repair && available.find((entry) => !partner || disjoint(entry, partner));
+  if (ticket?.contract) {
+    if (!await publishedBudgetReady(github, now, { project: "portfolio", controls })) return "Trial awaiting verified capacity.";
+    trial.select(ticket);
+    return `Reserved owner order #${ticket.number} for the case controller only.`;
+  }
   if (!repair && !ticket) {
     const assigned = await other();
     if (assigned) return assigned;
@@ -449,6 +461,31 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
 
 export function factoryDraft(pr) {
   return pr.draft === true && factoryProposal(pr);
+}
+
+export async function runTrial(github, context, number, selected) {
+  if (!positive(number) || Number(process.env.GITHUB_RUN_ATTEMPT) !== 1) throw new Error("Invalid trial invocation.");
+  const items = await portfolioQueue(github);
+  const ticket = await approvedTicket(github, items.find((item) => item.number === number), Date.now());
+  if (!ticket?.contract || (selected && selected !== ticket.key)) {
+    if (selected) throw new OrderHold("Trial order changed.");
+    return "No current trial order.";
+  }
+  const runs = await history(github, workflow, new Date(Date.now() - 7 * 86400000).toISOString(), { includeUnpaid: true });
+  if (!selected && !runs.some((r) => ticketForRun(r)?.key === ticket.key)) return "No trial receipt to reconcile.";
+  const id = await dispatchTrial(github, context, ticket, runs, async () => {
+    const now = Date.now();
+    const current = await portfolioQueue(github);
+    const history = await orderHistory(github, now);
+    const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+    const eligible = await availableTickets(github, await withContracts(github, current), history, now, null, number);
+    const pending = await findRepair(github, current, { now });
+    const verified = selected === ticket.key && eligible[0]?.key === ticket.key && main.commit.sha === context.sha &&
+      main.protected === false && (!pending || pending.attempt) && !await nextReassessment(github, current, history) &&
+      await automaticSlot(github, null, now, true);
+    return { order: true, verified, funded: verified && await publishedBudgetReady(github, now, { project: "portfolio" }) };
+  });
+  return `Case #${number}: recorded controller run ${id}.`;
 }
 
 async function openDrafts(github) {
@@ -484,7 +521,7 @@ export async function reconcileSource(github, run, autoMerge, drafts, upkeep = f
   }
 }
 
-export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false, upkeep = false) {
+export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false, upkeep = false, trial) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: workflow, branch: "main",
@@ -499,11 +536,29 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
     const delivery = await deliveryPlan(github, await portfolioQueue(github));
     if (delivery && (delivery.handoff?.secondary || !["findings", "held", "review-failed"].includes(delivery.status.state))) {
       if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
-      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
+      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial);
       return { status: delivery.status, handoff: delivery.handoff, scheduling };
     }
   }
-  return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep);
+  return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial);
+}
+
+// A CI completion can wake the handoff early, never start a paid job. The
+// heartbeat remains responsible for missed events and later review changes.
+export async function reconcileValidation(github, run) {
+  const match = /^Validate factory draft ([1-9]\d*) at ([a-f0-9]{40})$/.exec(run.display_title);
+  if (!controllerCheck(run) || run.status !== "completed" || run.conclusion !== "success" || !match) {
+    return "No trusted draft completion.";
+  }
+  const items = await portfolioQueue(github);
+  const result = await deliveryPlan(github, items);
+  if (!result || result.status.number !== Number(match[1]) ||
+      (result.handoff && result.handoff.head !== match[2]) ||
+      (result.request && (result.request.inputs.factory_head !== match[2] || result.request.inputs.factory_resume !== String(run.id)))) {
+    return "No matching current delivery.";
+  }
+  if (result.request) await github.rest.actions.createWorkflowDispatch(result.request);
+  return { status: result.status, handoff: result.handoff };
 }
 
 export async function checkNewDraft(github, run, proposals) {
