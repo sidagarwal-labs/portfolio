@@ -33,6 +33,8 @@ The public [factory dashboard](https://agarwal-labs.com/factory) shows active wo
 
 **Factory 2.0:** see [operating limits](docs/factory-limits.md) for all six rooms. Expand **Factory maintenance** to search [discovery memory](docs/software-factory.md#discovery-memory), inspect stop lessons and compare verified deliveries against combined credit use. Discovery observations are advisory only when enabled. Product workers separately receive recent failure stages and recovery checks. A [late impact assessment](docs/software-factory.md#recovering-an-out-of-order-review) can earn one ordered read-only review, never another build or an automatic approval.
 
+**Factory 3.0:** the [rollout tracker](docs/factory-3.md) separates locally tested changes from verified delivery. The [scorecard](docs/software-factory.md#improvement-scorecard) compares daily snapshots of rolling outcomes and tracks ten distinct new deployments before the first goals review.
+
 Changes follow the [design and engineering contract](docs/design-engineering.md): preserve each view's identity, reuse shared patterns, assess affected consumers, and justify a direct fix versus a targeted refactor with an explicit technical-debt assessment. Passing tests alone is not approval to ship.
 
 ## Portfolio views and Lab OS

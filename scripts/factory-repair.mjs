@@ -12,6 +12,7 @@ const positive = (number) => Number.isSafeInteger(number) && number > 0;
 const sha = /^[a-f0-9]{40}$/;
 const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
+export const repairHistoryMs = 7 * 86_400_000;
 export const validationTitle = (number, head) => `Validate factory draft ${number} at ${head}`;
 export const deliveryTitle = (number, head) => `Resume factory delivery ${number} at ${head}`;
 export const checkpointTitle = (source, digest) => `Validate checkpoint ${source} at ${digest}`;
@@ -122,11 +123,14 @@ export async function history(github, file, since) {
     }
     if (runs.length === total) {
       if (file !== factory) return runs;
-      const attempts = [];
-      for (const run of runs) {
-        if (!await deferredBeforeInference(github, run)) attempts.push(run);
+      const deferred = new Set();
+      const seenTitles = new Set();
+      for (const run of [...runs].sort((a, b) => a.id - b.id)) {
+        const reason = await deferredBeforeInference(github, run);
+        if (reason === "admission" || (reason === "preparation" && !seenTitles.has(run.display_title))) deferred.add(run.id);
+        seenTitles.add(run.display_title);
       }
-      return attempts;
+      return runs.filter((run) => !deferred.has(run.id));
     }
   }
   throw new Error("Incomplete repair history.");
@@ -137,13 +141,16 @@ export async function history(github, file, since) {
 async function deferredBeforeInference(github, run) {
   if (run.conclusion !== "failure" || run.event !== "workflow_dispatch" ||
       !firstAttempt(run, factory, run.head_sha) || !sha.test(run.head_sha) ||
-      !(ticketForRun(run) || run.display_title?.startsWith(prefix))) return false;
+      !(ticketForRun(run) || run.display_title?.startsWith(prefix))) return null;
   const jobs = await runJobs(github, run.id);
   const queue = finishedJob(jobs, "queue", run.head_sha, "failure");
-  return !!queue && step(queue, "Check the factory backlog") &&
-    step(queue, "Enforce shared paid admission", "failure") &&
-    queue.steps.every((s) => s.conclusion !== "failure" || s.name === "Enforce shared paid admission") &&
-    ["agent", "detection"].every((name) => finishedJob(jobs, name, run.head_sha, "skipped"));
+  if (!queue || !["agent", "detection"].every((name) => finishedJob(jobs, name, run.head_sha, "skipped"))) return null;
+  if (step(queue, "Check the factory backlog") && step(queue, "Enforce shared paid admission", "failure") &&
+      queue.steps.every((s) => s.conclusion !== "failure" || s.name === "Enforce shared paid admission")) return "admission";
+  if (/^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint|continue)-\d+-\d+-\d+-(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(run.display_title) &&
+      step(queue, "Check the factory backlog", "failure") && step(queue, "Enforce shared paid admission", "skipped") &&
+      queue.steps.every((s) => s.conclusion !== "failure" || s.name === "Check the factory backlog")) return "preparation";
+  return null;
 }
 
 function publication(item) {
@@ -250,6 +257,14 @@ export async function unresolvedAppReview(github, number, head) {
     await reviewsPermitRepair(github, { ...repo, pull_number: number }, head, true);
 }
 
+function secondaryLine(thread, head, reviewId) {
+  const [line] = thread.comments.nodes;
+  if (thread.isResolved !== false || thread.isOutdated !== false || thread.comments.totalCount !== 1 ||
+      typeof line?.id !== "string" || !line.id || line.author?.id !== copilot || line.lastEditedAt !== null ||
+      line.pullRequestReview?.id !== reviewId || line.commit?.oid !== head) return null;
+  return line;
+}
+
 // A service failure is not a verdict. Require the actual owner request,
 // immutable reviewer identity and exact revision in both GitHub APIs.
 export async function secondaryReview(github, { number, head }, receipt, decisions) {
@@ -260,7 +275,7 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
       pullRequest(number:$number) {
         headRefOid state isDraft locked reviewDecision reviewRequests(first:1) { totalCount }
         reviewThreads(first:5) { totalCount nodes { isResolved isOutdated comments(first:1) { totalCount nodes {
-          databaseId lastEditedAt author { ... on Bot { id } } pullRequestReview { id } commit { oid }
+          id lastEditedAt author { ... on Bot { id } } pullRequestReview { id } commit { oid }
         } } } }
         timelineItems(last:10,itemTypes:[REVIEW_REQUESTED_EVENT,REVIEW_REQUEST_REMOVED_EVENT]) {
           pageInfo { hasPreviousPage }
@@ -289,19 +304,17 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
       review.user.login !== "copilot-pull-request-reviewer[bot]" || review.commit_id !== head ||
       review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
       !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
-      record.author?.id !== copilot || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
+      record.author?.id !== copilot || typeof record.id !== "string" || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
       record.lastEditedAt !== null || record.state !== review.state || record.submittedAt !== review.submitted_at) return held;
   const body = review.body?.replaceAll("\r\n", "\n") ?? "";
   if (threads.length && /^<!-- ccr-overview-v2 -->\n\n### \u{1F7E1} Changes recommended\n/u.test(body)) {
     const ids = [];
     for (const thread of threads) {
-      const [line] = thread.comments.nodes;
-      if (thread.isResolved !== false || thread.isOutdated !== false || thread.comments.totalCount !== 1 ||
-          !positive(line?.databaseId) || line.author?.id !== copilot || line.lastEditedAt !== null ||
-          line.pullRequestReview?.id !== record.id || line.commit?.oid !== head) return held;
-      ids.push(line.databaseId);
+      const line = secondaryLine(thread, head, record.id);
+      if (!line || ids.includes(line.id)) return held;
+      ids.push(line.id);
     }
-    return { state: "findings", review: review.id, ids };
+    return { state: "findings", review: review.id, reviewNode: record.id, ids };
   }
   // "Needs a closer look" can also have zero issues. Unknown formats,
   // incomplete coverage and even one resolved thread require supervision.
@@ -426,7 +439,7 @@ async function unfinished(github, run, issue, continuationOnly = false) {
 // The run title is the idempotency key, not authority. Rebuild the evidence
 // before spending, and again before a replacement can supersede its parent.
 export async function findRepair(github, items, { base, now = Date.now(), currentId, key } = {}) {
-  const since = new Date(now - 7 * 86_400_000).toISOString();
+  const since = new Date(now - repairHistoryMs).toISOString();
   const runs = await history(github, factory, since);
   const candidates = items.filter((item) => item.user?.login === bot && item.title?.startsWith("[factory] "))
     .sort((a, b) => a.number - b.number);
@@ -590,10 +603,38 @@ function reviewerFinding(comment, head) {
 export async function reviewFeedback(github, repair) {
   const comments = await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: repair.number, per_page: 100 });
   const findings = repair.secondary ? comments.filter((line) => line.user?.node_id === copilot && line.user.type === "Bot" &&
-    line.pull_request_review_id === repair.secondary.review && repair.secondary.ids.includes(line.id) &&
-    line.commit_id === repair.revision && !line.in_reply_to_id && line.created_at === line.updated_at && line.body?.trim())
+    line.pull_request_review_id === repair.secondary.review && repair.secondary.ids.includes(line.node_id) &&
+    line.commit_id === repair.revision && !line.in_reply_to_id && line.body?.trim())
     : comments.filter((comment) => reviewerFinding(comment, repair.revision));
-  if (repair.secondary && findings.length !== repair.secondary.ids.length) throw new Error("Secondary review feedback changed.");
+  if (repair.secondary) {
+    // REST can update timestamps when publishing a review. GraphQL identifies
+    // actual edits; compare its current text with the REST feedback as well.
+    const { repository: { pullRequest: pr } } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
+      repository(owner:$owner, name:$repo) {
+        pullRequest(number:$number) {
+          headRefOid state isDraft locked
+          reviewThreads(first:5) { totalCount nodes { isResolved isOutdated comments(first:1) { totalCount nodes {
+            id lastEditedAt body path line author { ... on Bot { id } }
+            pullRequestReview { id } commit { oid }
+          } } } }
+        }
+      }
+    }`, { ...repo, number: repair.number });
+    const threads = pr?.reviewThreads;
+    const remaining = new Map(findings.map((line) => [line.node_id, line]));
+    if (findings.length !== repair.secondary.ids.length || pr?.headRefOid !== repair.revision ||
+        pr.state !== "OPEN" || pr.isDraft !== false || pr.locked !== false ||
+        threads.totalCount !== threads.nodes.length || threads.nodes.length !== findings.length ||
+        remaining.size !== findings.length) throw new Error("Secondary review feedback changed.");
+    for (const thread of threads.nodes) {
+      const line = secondaryLine(thread, repair.revision, repair.secondary.reviewNode);
+      const finding = line && remaining.get(line.id);
+      if (!finding || finding.body !== line.body || finding.path !== line.path || finding.line !== line.line) {
+        throw new Error("Secondary review feedback changed.");
+      }
+      remaining.delete(line.id);
+    }
+  }
   if (!findings.length) throw new Error("No exact-head findings available to give the repair team.");
   return findings.slice(0, 5).map(({ path, line, body }) => ({ path, line, finding: body.slice(0, 1200) }));
 }

@@ -5,7 +5,7 @@ import { admitPortfolio, automaticSlot, checkNewDraft, readLearningBrief, reconc
 import { repository } from "../factory-dashboard.mjs";
 import { findRepair, history } from "../factory-repair.mjs";
 import { approvedTicket, availableTickets, checkLease, verifyTicket } from "../factory-orders.mjs";
-import { classifyResult, duplicateCI, portfolioFlow } from "../factory-flow.mjs";
+import { classifyResult, duplicateCI, improvementMetrics, portfolioFlow, rolloutProgress } from "../factory-flow.mjs";
 import { dispatchCheckpoint } from "../factory-checkpoint.mjs";
 
 const now = Date.parse("2026-12-14T13:00:00Z");
@@ -732,6 +732,38 @@ test("supervised proposals distinguish current native CI from sign-off, failures
   assert.equal((await ticket()).stage, "held");
 });
 
+test("one verified unpaid repair preparation failure can defer, but another attempt or ambiguous execution cannot", async () => {
+  const base = "a".repeat(40);
+  const run = { id: 38, actor: bot, event: "workflow_dispatch", run_attempt: 1, head_branch: "main", head_sha: base,
+    path: ".github/workflows/portfolio-factory.lock.yml", repository: { full_name: repository },
+    head_repository: { full_name: repository }, status: "completed", conclusion: "failure",
+    display_title: `Portfolio repair review-248-37-36-${"b".repeat(40)}` };
+  const runs = [run];
+  const { github } = client({ runs });
+  const jobs = ["queue", "agent", "detection"].map((name) => ({
+    name, head_sha: base, run_attempt: 1, status: "completed", conclusion: name === "queue" ? "failure" : "skipped",
+    steps: name === "queue" ? [
+      { name: "Check the factory backlog", conclusion: "failure" },
+      { name: "Enforce shared paid admission", conclusion: "skipped" }
+    ] : []
+  }));
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  const report = () => history(github, "portfolio-factory.lock.yml", new Date(now - 86400000).toISOString());
+  assert.deepEqual(await report(), []);
+  runs.unshift({ ...run, id: 39 });
+  github.rest.actions.listWorkflowRuns = () => ({ data: { total_count: runs.length, workflow_runs: runs } });
+  assert.deepEqual((await report()).map((entry) => entry.id), [39]);
+  runs.shift();
+  jobs[1].conclusion = "failure";
+  assert.deepEqual((await report()).map((entry) => entry.id), [38]);
+  jobs[1].conclusion = "skipped";
+  jobs[0].steps.push({ name: "Other failure", conclusion: "failure" });
+  assert.deepEqual((await report()).map((entry) => entry.id), [38]);
+  jobs[0].steps.pop();
+  run.display_title = "Portfolio software factory";
+  assert.deepEqual((await report()).map((entry) => entry.id), [38]);
+});
+
 test("failed discovery evidence is not displayed as awaiting a test run that cannot start", async () => {
   const { github } = client();
   const run = { id: 99, head_sha: "d".repeat(40), path: ".github/workflows/portfolio-factory.lock.yml",
@@ -779,7 +811,11 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   const report = () => portfolioFlow(github, { runs }, [], [], now);
   const flow = await report();
   assert.deepEqual(flow.performance, { delivered: 1, credits: 538.30, recovered: 0, validations: 1, passed: 1 });
+  assert.equal(flow.metrics.creditsPerDelivery, 538.30);
+  assert.equal(flow.metrics.medianDeliveryMinutes, 370);
   assert.equal(flow.changes[0].postCiMinutes, 313);
+  const observed = await portfolioFlow(github, { runs }, [], [], now + 60_000, flow.progress);
+  assert.deepEqual(observed.progress.deliveries, [{ number: 238, deployment: 74, deployedAt: at(0), recovered: false }]);
   native.conclusion = "failure";
   runs[1].credits = null;
   const missing = await report();
@@ -787,6 +823,82 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.equal(missing.performance.credits, null);
   tests.push({ ...check, id: 65, conclusion: "failure" });
   assert.equal((await report()).performance.passed, 0, "a later green does not turn an earlier failure into a first pass");
+});
+
+test("improvement metrics expose overdue waits and unknown coverage without inventing delivery or cost samples", () => {
+  const performance = { delivered: 2, credits: 1000, validations: 3, passed: 2 };
+  const tickets = [{ postCiMinutes: 120 }, { postCiMinutes: 121 }, { stage: "held" }];
+  const changes = [
+    { stage: "deployed", source: 1, deliveryMinutes: 20 },
+    { stage: "deployed", source: 2, deliveryMinutes: 60 },
+    { stage: "deploy-failed", source: 3, deliveryMinutes: 999 },
+    { stage: "deployed", deliveryMinutes: 999 }
+  ];
+  assert.deepEqual(improvementMetrics(tickets, changes, performance), {
+    waitingAfterCi: 2, overdueAfterCi: 1, unmeasuredTickets: 1, oldestPostCiMinutes: 121,
+    deliverySamples: 2, medianDeliveryMinutes: 40, creditsPerDelivery: 500, firstPassPercent: 66.67
+  });
+  const empty = improvementMetrics([], [], { delivered: 0, credits: 0, validations: 0, passed: 0 });
+  assert.equal(empty.creditsPerDelivery, null);
+  assert.equal(empty.medianDeliveryMinutes, null);
+  assert.equal(empty.firstPassPercent, null);
+  assert.equal(empty.oldestPostCiMinutes, null);
+  assert.equal(improvementMetrics([], changes, { ...performance, credits: null }).creditsPerDelivery, null);
+});
+
+test("the rollout measures new distinct deliveries, replacing same-day snapshots without adding overlapping weeks", () => {
+  const day = 86_400_000;
+  const receipt = (id, time) => ({ number: 100 + id, deployment: 200 + id, recovered: id === 1, deployedAt: new Date(time).toISOString() });
+  const update = (previous, time, observed, credits = 10) => {
+    const counts = { delivered: observed.length, recovered: observed.filter((row) => row.recovered).length,
+      passed: 1, validations: 2, credits };
+    return rolloutProgress(previous, time, observed, counts, improvementMetrics([], [], counts));
+  };
+  const baseline = update(undefined, now, [receipt(0, now - day)]);
+  assert.equal(baseline.daily[0].delivered, 1);
+  assert.deepEqual(baseline.deliveries, [], "pre-existing deployments do not start the new sample");
+  const first = receipt(1, now + 1);
+  const later = update(baseline, now + 60_000, [first, receipt(0, now - day)]);
+  assert.equal(later.daily.length, 1);
+  assert.equal(later.daily[0].delivered, 2);
+  later.daily[0].raw = "never copy this";
+  later.deliveries[0].text = "never copy this";
+  const next = update(later, now + 2 * day, [first, { ...first, deployment: 900 }], null);
+  assert.deepEqual(next.deliveries, [first]);
+  assert.equal(next.daily.length, 2, "no invented observation on the missing day");
+  assert.equal(next.daily[0].creditsPerDelivery, null);
+  assert.equal(next.daily[1].creditsPerDelivery, 5);
+  assert.doesNotMatch(JSON.stringify(next), /never copy this/);
+  const many = Array.from({ length: 14 }, (_, i) => receipt(i + 2, now + 3 * day + i)).reverse();
+  const full = update(next, now + 4 * day, many);
+  assert.deepEqual(full.deliveries.map((d) => d.number), Array.from({ length: 10 }, (_, i) => i + 101));
+  const month = update(full, now + 30 * day, []);
+  assert.deepEqual(month.deliveries, full.deliveries, "the review sample survives the daily display window");
+  assert.deepEqual(month.daily.map((row) => row.at), [now + 30 * day, now + 4 * day].map((t) => new Date(t).toISOString()));
+});
+
+test("a bot proposal warns in its final day of source history, then reports missing evidence rather than extending the window", async () => {
+  const { github } = client();
+  const project = { full_name: repository };
+  const source = { id: 91, display_title: "Portfolio software factory", status: "completed", conclusion: "success",
+    path: ".github/workflows/portfolio-factory.lock.yml", repository: project, head_repository: project,
+    head_sha: "b".repeat(40), head_branch: "main", run_attempt: 1, event: "schedule",
+    created_at: new Date(now).toISOString(), updated_at: new Date(now + 60000).toISOString() };
+  const pr = { number: 95, state: "open", user: bot, labels: [{ name: "software-factory" }],
+    pull_request: {}, created_at: new Date(now + 1000).toISOString(), head: { ref: "factory/fix", sha: "a".repeat(40) },
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: "91", run_attempt: "1" })} -->` };
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method) => method === github.rest.pulls.listFiles ? [{ filename: "src/app.ts" }] : [];
+  github.rest.actions.listWorkflowRuns = ({ workflow_id, created }) => {
+    const rows = workflow_id === "portfolio-factory.lock.yml" && Date.parse(created.slice(2)) <= now ? [source] : [];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const ticket = async (elapsed) => (await portfolioFlow(github, { runs: [] }, [pr], [], now + elapsed)).tickets[0];
+  const day = 86_400_000;
+  assert.equal((await ticket(6 * day - 1)).historyUntil, undefined);
+  assert.equal((await ticket(6 * day)).historyUntil, new Date(now + 7 * day).toISOString());
+  assert.equal((await ticket(7 * day + 1)).historyUntil, null);
 });
 
 test("delivery credits include an ancestor's verified reassessment, never a different head or an unverified charge", async () => {

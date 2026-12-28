@@ -1,12 +1,13 @@
 import { repository } from "./factory-dashboard.mjs";
 import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publishedBy, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const factory = "portfolio-factory.lock.yml";
 const validation = "test-portfolio.yml";
+const day = 86_400_000;
 const correctionTitle = /^Portfolio repair (?:ci|review|tests|revise|finding|checkpoint|continue)-(\d+)-(\d+)-/;
 const positive = (value) => Number.isSafeInteger(value) && value > 0;
 const minutes = (start, end) => {
@@ -95,6 +96,71 @@ export function classifyResult(run, checks) {
   return "idle";
 }
 
+export function improvementMetrics(tickets, changes, performance) {
+  const waits = tickets.map((ticket) => ticket.postCiMinutes).filter(Number.isFinite);
+  const delivery = changes.filter((change) => change.stage === "deployed" && change.source)
+    .map((change) => change.deliveryMinutes).filter(Number.isFinite).sort((a, b) => a - b);
+  const middle = Math.floor(delivery.length / 2);
+  const round = (value) => Math.round(value * 100) / 100;
+  return {
+    waitingAfterCi: waits.length,
+    overdueAfterCi: waits.filter((minutes) => minutes > 120).length,
+    unmeasuredTickets: tickets.length - waits.length,
+    oldestPostCiMinutes: waits.length ? Math.max(...waits) : null,
+    deliverySamples: delivery.length,
+    medianDeliveryMinutes: delivery.length ? (delivery.length % 2 ? delivery[middle]
+      : (delivery[middle - 1] + delivery[middle]) / 2) : null,
+    creditsPerDelivery: performance.delivered && Number.isFinite(performance.credits)
+      ? round(performance.credits / performance.delivered) : null,
+    firstPassPercent: performance.validations ? round(performance.passed * 100 / performance.validations) : null
+  };
+}
+
+// Last observation per UTC day, not daily totals. Never add overlapping weeks
+// or count an already-live deployment toward the post-rollout sample.
+export function rolloutProgress(previous, now, deployments, performance, metrics) {
+  const at = new Date(now).toISOString();
+  const validTime = (t) => typeof t === "string" && Date.parse(t) <= now && new Date(t).toISOString() === t;
+  const count = (n) => Number.isSafeInteger(n) && n >= 0;
+  const measure = (n) => n === null || (Number.isFinite(n) && n >= 0);
+  if (previous && (!validTime(previous.since) || !Array.isArray(previous.deliveries) || previous.deliveries.length > 10 ||
+      !Array.isArray(previous.daily) || previous.daily.length > 28)) {
+    console.warn("Invalid Portfolio progress history; starting a new observation period.");
+    previous = undefined;
+  }
+  const since = previous?.since ?? at;
+  const deliveries = [];
+  for (const item of [...(previous?.deliveries ?? []), ...deployments]) {
+    if (!positive(item?.number) || !positive(item.deployment) || !validTime(item.deployedAt) ||
+        item.deployedAt < since || typeof item.recovered !== "boolean" ||
+        deliveries.some((d) => d.number === item.number || d.deployment === item.deployment)) continue;
+    const { number, deployment, deployedAt, recovered } = item;
+    deliveries.push({ number, deployment, deployedAt, recovered });
+  }
+  deliveries.sort((a, b) => a.deployedAt.localeCompare(b.deployedAt) || a.deployment - b.deployment);
+
+  const { delivered, recovered, passed, validations } = performance;
+  const { waitingAfterCi, overdueAfterCi, unmeasuredTickets, medianDeliveryMinutes, creditsPerDelivery } = metrics;
+  const daily = [{ at, delivered, recovered, passed, validations, waitingAfterCi, overdueAfterCi, unmeasuredTickets,
+    medianDeliveryMinutes, creditsPerDelivery }];
+  const earliest = new Date(now - 27 * day).toISOString().slice(0, 10);
+  for (const row of previous?.daily ?? []) {
+    if (!validTime(row?.at) || row.at < since || row.at.slice(0, 10) < earliest ||
+        daily.some((entry) => entry.at.slice(0, 10) === row.at.slice(0, 10))) continue;
+    const { at, delivered, recovered, passed, validations, waitingAfterCi, overdueAfterCi, unmeasuredTickets,
+      medianDeliveryMinutes, creditsPerDelivery } = row;
+    if (![delivered, recovered, passed, validations, waitingAfterCi, overdueAfterCi, unmeasuredTickets].every(count) ||
+        recovered > delivered || passed > validations || overdueAfterCi > waitingAfterCi ||
+        !measure(medianDeliveryMinutes) || !measure(creditsPerDelivery)) {
+      console.warn("Discarding an invalid daily Portfolio observation.");
+      continue;
+    }
+    daily.push({ at, delivered, recovered, passed, validations, waitingAfterCi, overdueAfterCi, unmeasuredTickets,
+      medianDeliveryMinutes, creditsPerDelivery });
+  }
+  return { since, deliveries: deliveries.slice(0, 10), daily: daily.sort((a, b) => b.at.localeCompare(a.at)) };
+}
+
 // This interval includes review, decisions, merge and deployment. It is not reviewer latency.
 function afterChecks(pr, checks, native, end) {
   if (pr.user.login !== bot || !pr.head?.ref?.startsWith("factory/") || native.length >= 1000) return {};
@@ -125,6 +191,7 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
   const result = { number: pr.number, stage: "deployed", deployment: deployment.id,
     claimMinutes: null, deliveryMinutes: minutes(pr.created_at, job.completed_at), credits: null };
   if (!source) return result;
+  if (Date.parse(job.completed_at) >= Date.parse(pr.merged_at)) result.deployedAt = new Date(job.completed_at).toISOString();
   result.source = source.id;
   result.deliveryMinutes = minutes(source.created_at, job.completed_at);
   Object.assign(result, afterChecks(pr, checks, native, job.completed_at));
@@ -201,11 +268,19 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
       return supervisedStatus(pr, native);
     }
     if (pr.user.login !== bot) return { number, stage: "held" };
-    if (!check && source?.status === "completed" && source.conclusion !== "success") {
-      return { number, stage: "investigate", runId: source.id };
+    const ticket = { number };
+    if (sourceId && publishedBy(pr) === sourceId && pr.head?.ref?.startsWith("factory/")) {
+      const until = Date.parse(source?.created_at) + repairHistoryMs;
+      if (!source) ticket.historyUntil = null;
+      else if (until <= now + day && await publicationProof(github, source, pr, runs)) {
+        ticket.historyUntil = new Date(until).toISOString();
+      }
     }
-    if (!check) return { number, stage: pr.draft ? "awaiting-ci" : "review" };
-    return { number, runId: check.id, ...afterChecks(pr, checks, native, new Date(now).toISOString()),
+    if (!check && source?.status === "completed" && source.conclusion !== "success") {
+      return { ...ticket, stage: "investigate", runId: source.id };
+    }
+    if (!check) return { ...ticket, stage: pr.draft ? "awaiting-ci" : "review" };
+    return { ...ticket, runId: check.id, ...afterChecks(pr, checks, native, new Date(now).toISOString()),
       stage: check.status !== "completed" ? "awaiting-ci"
       : check.conclusion === "success" ? "review" : "investigate" };
   }
@@ -220,8 +295,8 @@ async function ticketStatus(github, item, items, runs, checks, native, now) {
   return { number, stage: allow ? "ready" : "conflict" };
 }
 
-export async function portfolioFlow(github, portfolio, items, outcomes, now = Date.now()) {
-  const since = new Date(now - 7 * 86400000).toISOString();
+export async function portfolioFlow(github, portfolio, items, outcomes, now = Date.now(), previousProgress) {
+  const since = new Date(now - repairHistoryMs).toISOString();
   const runs = await history(github, factory, since);
   const checks = (await history(github, validation, since)).filter(controllerCheck);
   const deployments = await history(github, "deploy.yml", since);
@@ -241,7 +316,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   // Do not let the twelve-item learning brief truncate the delivery numerator.
   const proposals = new Set(outcomes.filter((entry) => entry.outcome === "merged").map((entry) => entry.number));
   for (const number of first.keys()) if (!items.some((item) => item.number === number)) proposals.add(number);
-  let recovered = 0;
+  const repairs = new Set();
   for (const number of proposals) {
     const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
     if (!pr.merged || pr.base.ref !== "main" || Date.parse(pr.merged_at) < Date.parse(since)) continue;
@@ -256,7 +331,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     changes.push(change);
     if (change.stage === "deployed" && source && correctionTitle.test(source.display_title) &&
         pr.merged_by?.login === bot && checks.some((c) => c.conclusion === "success" &&
-          c.display_title === deliveryTitle(pr.number, pr.head.sha))) recovered++;
+          c.display_title === deliveryTitle(pr.number, pr.head.sha))) repairs.add(pr.number);
   }
   const checkpoints = [];
   let last;
@@ -278,9 +353,12 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     .map((run) => [run.id, run.credits]));
   const credits = product.every((run) => Number.isFinite(costs.get(run.id)))
     ? Math.round(product.reduce((sum, run) => sum + costs.get(run.id), 0) * 100) / 100 : null;
-  const delivered = changes.filter((entry) => entry.stage === "deployed" && product.some((run) => run.id === entry.source)).length;
-  const performance = { delivered, credits, recovered, validations: completed.length,
+  const delivered = changes.filter((entry) => entry.stage === "deployed" && product.some((run) => run.id === entry.source))
+    .map((change) => ({ ...change, recovered: repairs.has(change.number) }));
+  const performance = { delivered: delivered.length, credits, recovered: delivered.filter((d) => d.recovered).length, validations: completed.length,
     passed: completed.filter((check) => check.conclusion === "success").length };
-  return { tickets, changes: changes.slice(0, 12), checkpoints, performance,
+  const metrics = improvementMetrics(tickets, delivered, performance);
+  return { tickets, changes: changes.slice(0, 12), checkpoints, performance, metrics,
+    progress: rolloutProgress(previousProgress, now, delivered, performance, metrics),
     duplicateCI: native.length < 1000 ? duplicateCI(native) : null, ...(last && { last }) };
 }

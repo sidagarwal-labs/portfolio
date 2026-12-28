@@ -93,7 +93,6 @@ jobs:
               goal, focus, intent, outcomes: outcomes.map(({ number, outcome, replacement }) =>
                 ({ number, outcome: replacement ? 'resolved' : outcome, replacement }))
             };
-            portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes);
             const reticle = snapshot.projects.find(project => project.id === 'reticle');
             if (reticle.policy.recurring) {
               const { reticleSnapshot } = await import(`${root}/scripts/factory-reticle.mjs`);
@@ -114,7 +113,11 @@ jobs:
               if (error.status !== 404) throw error;
             }
             const previous = existing && JSON.parse(Buffer.from(existing.content, 'base64'));
-            const prior = previous?.projects?.find(project => project.id === 'portfolio')?.delivery;
+            const lastPortfolio = previous?.version === snapshot.version && previous.repository === snapshot.repository
+              ? previous.projects?.find(project => project.id === 'portfolio') : undefined;
+            const prior = lastPortfolio?.delivery;
+            portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes, Date.parse(snapshot.generatedAt),
+              lastPortfolio?.flow?.progress);
             const receipt = portfolio.delivery?.receipt;
             if (portfolio.delivery?.state === 'review-failed' && receipt &&
                 (prior?.receipt?.id !== receipt.id || prior.receipt.at !== receipt.at)) {

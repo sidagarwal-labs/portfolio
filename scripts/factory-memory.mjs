@@ -38,12 +38,18 @@ export function stopLessons(stops, jobsByRun) {
     const failed = (name) => jobs.find((job) => job.name === name);
     const agent = failed("agent");
     const at = (name) => agent?.steps?.some((step) => step.name === name && step.conclusion === "failure");
-    const cause = failed("queue") ? "admission" : failed("detection") ? "detection"
+    const queue = failed("queue");
+    const cause = queue ? "admission" : failed("detection") ? "detection"
       : at("Separate approved and unreviewed work before teardown") ? "proof"
       : at("Verify ordered read-only review") ? "reassessment"
       : at("Install locked dependencies") || at("Install the test suite's Chromium") ? "setup"
       : agent ? "execution" : failed("safe_outputs") ? "publication" : failed("conclusion") ? "incomplete" : null;
-    if (cause) lessons.push({ runId: run.id, cause, remedy: remedies[cause] });
+    if (!cause) continue;
+    const preparation = queue?.steps?.some((s) => s.name === "Check the factory backlog" && s.conclusion === "failure") &&
+      queue.steps.some((s) => s.name === "Enforce shared paid admission" && s.conclusion === "skipped");
+    lessons.push({ runId: run.id, cause, remedy: preparation
+      ? "Backlog preparation failed before the budget check. Inspect the queue evidence and original assignment. Do not replay paid work."
+      : remedies[cause] });
   }
   return lessons;
 }
