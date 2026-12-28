@@ -9,6 +9,7 @@ export function useRoomReader() {
     if (event.target !== details) return;
     if (!details.open) {
       scrollBeforeOpen.current = null;
+      delete details.dataset.mapOrigin;
     } else {
       // Older engines may ignore the exclusive details group name.
       details.parentElement?.querySelectorAll<HTMLDetailsElement>(":scope > .factory-project[open]").forEach((other) => {
@@ -22,12 +23,16 @@ export function useRoomReader() {
   const close = useCallback(() => {
     const details = room.current;
     if (!details?.open) return;
+    const origin = details.dataset.mapOrigin;
+    delete details.dataset.mapOrigin;
     details.open = false;
+    const opener = origin && document.querySelector<HTMLButtonElement>(`.factory-map [aria-controls="${origin}"]`);
     const summary = details.querySelector<HTMLElement>(":scope > summary");
-    summary?.focus({ preventScroll: true });
+    (opener || summary)?.focus({ preventScroll: true });
     // Without a saved position (opening toggle not fired yet) keep the current one.
     if (scrollBeforeOpen.current !== null) window.scrollTo({ top: scrollBeforeOpen.current, behavior: "instant" });
     scrollBeforeOpen.current = null;
+    if (opener) return;
     // Switching from the reader can select a room outside the original viewport.
     const heading = summary?.querySelector(".factory-project__heading");
     if (!heading) return;
@@ -60,6 +65,10 @@ export function useRoomReader() {
     // Close synchronously so only the new room is open for an immediate Escape,
     // even where the exclusive group name is unsupported.
     details.open = false;
+    if (details.dataset.mapOrigin) {
+      next.dataset.mapOrigin = details.dataset.mapOrigin;
+      delete details.dataset.mapOrigin;
+    }
     next.open = true;
     next.querySelector<HTMLButtonElement>(`[data-room-step="${step}"]`)?.focus({ preventScroll: true });
   };
