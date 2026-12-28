@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T17:51:49.298Z",
+  "generatedAt": "2026-12-28T18:06:52.752Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6772,7 +6772,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 747,
+            "postCiMinutes": 762,
             "stage": "review"
           }
         ],
@@ -6812,7 +6812,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 0,
-          "oldestPostCiMinutes": 747,
+          "oldestPostCiMinutes": 762,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 2950.11,
@@ -6820,7 +6820,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T17:51:49.298Z",
+          "at": "2026-12-28T18:06:52.752Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6829,7 +6829,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T17:51:49.298Z",
+              "asOf": "2026-12-28T18:06:52.752Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6846,7 +6846,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 44800,
+                "review": 45703,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6887,7 +6887,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-28T17:51:49.298Z",
+              "asOf": "2026-12-28T18:06:52.752Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6906,7 +6906,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 35951
+                "unknown": 36854
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -6937,7 +6937,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T17:51:49.298Z",
+              "asOf": "2026-12-28T18:06:52.752Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -6983,9 +6983,9 @@
               "preparation": 563,
               "decision": 0,
               "blocked": 6083,
-              "review": 44800,
+              "review": 45703,
               "capacity": 0,
-              "unknown": 37037
+              "unknown": 37940
             }
           },
           "ci": {
@@ -7016,7 +7016,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T17:51:49.298Z",
+              "at": "2026-12-28T18:06:52.752Z",
               "matched": 2,
               "different": 1,
               "unknown": 0
@@ -7035,7 +7035,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T17:51:49.298Z",
+              "at": "2026-12-28T18:06:52.752Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7109,7 +7109,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T17:52:06.332Z",
+        "checkedAt": "2026-12-28T18:07:08.973Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7358,7 +7358,7 @@
         "base": {
           "state": "out-of-sync",
           "pin": "4144e499e9225d5b81a8c9033ce7301bba554f95",
-          "upstream": "6a4db918bea243e1308be682408ab06bb79086f4",
+          "upstream": "4cb62d426e5d206b9d92fdaf5f330f85618da0d1",
           "fork": "127d1dea0ffe09097fcb08c57f71541c637e4e76"
         }
       }
