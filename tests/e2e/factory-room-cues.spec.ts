@@ -203,6 +203,32 @@ test("scene cues map fresh agent work, queued runs, checks, idle and pause to te
   }
 });
 
+test("a waiting order or repair has a ticket without an active worker, and an owner hold takes precedence", async ({ page }) => {
+  const portfolio = project("portfolio", "Portfolio", {
+    policy: { ...policy, autoMerge: true }, backlog: [{ number: 7, title: "Improve navigation", kind: "issues" }]
+  });
+  await serve(page, snapshotOf([portfolio]), "no-preference");
+  const room = (await open(page, 1)).first();
+  const scene = sceneOf(room);
+  const expectTicket = async (state: string) => {
+    await expect(label(room)).toHaveText(state);
+    await expect(scene).toHaveAttribute("data-cue", "queued");
+    await expect(scene.locator(".factory-scene__ticket")).toHaveCount(1);
+    await expect(scene.locator(".factory-scene__parcel, .factory-scene__steam")).toHaveCount(0);
+    await expect(scene.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+    await expect(scene.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
+  };
+  await expectTicket("Queued");
+  portfolio.backlog = [];
+  portfolio.repair = { reason: "revise", evaluation: 170, state: "queued" };
+  await refresh(page).click();
+  await expectTicket("Repair queued");
+  portfolio.delivery = { number: 7, state: "held" };
+  portfolio.backlog = [{ number: 7, title: "Navigation proposal", kind: "pull" }];
+  await refresh(page).click();
+  await expect(scene).toHaveAttribute("data-cue", "decision");
+});
+
 test("rooms awaiting an owner decision are cued as decisions and each known room has its own prop", async ({ page }) => {
   await serve(page, sixRooms());
   const rooms = await open(page, names.length);

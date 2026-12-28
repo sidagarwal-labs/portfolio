@@ -519,11 +519,14 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
     : "No runs recorded";
 
+  const waitingForWorker = !order && !delivery && (repair ? repair.state === "queued"
+    : next ? next.stage === "ready" || next.stage === "claimed" : queued > 0 && !review && !pilot);
   const cue: SceneCue = activity === "unverified" ? "unknown" : activity === "reported" ? "work"
     : activity === "workflow" ? (activeRuns.length ? "queued" : "ci") : activity === "paused" ? "paused"
     : (scout?.state === "candidate" && !overdue) || order?.state === "review" ||
       (next && ["sign-off", "inspect", "supervised", "held"].includes(next.stage)) ||
-      (delivery && ["approval", "review-needed", "review-failed", "findings", "held"].includes(delivery.state)) ? "decision" : "idle";
+      (delivery && ["approval", "review-needed", "review-failed", "findings", "held"].includes(delivery.state)) ? "decision"
+    : waitingForWorker ? "queued" : "idle";
   const kind: SceneKind = project.id === "portfolio" ? "phone-bench" : project.id === "reticle" ? "inspection-jig"
     : project.id === "mcp-typescript-sdk" ? "plug-board" : "workshop";
   const mission = project.id === "portfolio" ? "Keep agarwal-labs.com easy to explore"

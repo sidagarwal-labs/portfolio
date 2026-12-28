@@ -235,6 +235,7 @@ test.describe("phone 390x844 selection state", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".factory-project[open]"), "Escape dismisses the room").toHaveCount(0);
     await expect.poll(() => expandedStates(buttons), { message: "after dismissing with Escape" }).toEqual(names.map(() => "false"));
+    await expect(buttons.nth(1), "focus returns to the original opener, not the room selected last").toBeFocused();
 
     await rooms(page).nth(3).locator("summary").first().tap();
     await expect(rooms(page).nth(3)).toHaveAttribute("open", "");
