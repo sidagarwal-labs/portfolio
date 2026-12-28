@@ -12,7 +12,8 @@ const workflow = "portfolio-factory.lock.yml";
 export const approved = {
   230: { id: "recheck", pin: "06e1014b3bca8be21ef506d46eec0da28065e7d4" },
   232: { id: "spec-kit", pin: "ef49c03881f773da55019f50bc41156a6334ec43" },
-  233: { id: "sentence-transformers", pin: "4144e499e9225d5b81a8c9033ce7301bba554f95" }
+  233: { id: "sentence-transformers", pin: "4144e499e9225d5b81a8c9033ce7301bba554f95" },
+  258: { id: "livebench", pin: "964ac1607a7f0a21505fdb385bba76880cd279ab" }
 };
 // This owner assignment neither re-pins automatic work nor reopens the retired RRF example.
 export const spladePin = "127d1dea0ffe09097fcb08c57f71541c637e4e76";
@@ -87,6 +88,54 @@ export async function verifyPublicMain(github, owner, repo, pin, parent) {
   if (await publicMain(github, owner, repo, parent) !== pin) throw new Error("Project, fork or main revision changed.");
 }
 
+async function ownerTicket(github, number, id) {
+  const { data: ticket } = await github.rest.issues.get({ ...controller, issue_number: number });
+  if (ticket.number !== number || ticket.pull_request || ticket.state !== "open" || ticket.locked !== false ||
+      ticket.author_association !== "OWNER" || ticket.user.login !== controller.owner || ticket.labels.length !== 3 ||
+      !["software-factory", `factory-project:${id}`, "factory-pilot-approved"].every((l) => ticket.labels.some(({ name }) => name === l))) {
+    throw new Error("An open project-specific owner approval is required.");
+  }
+  return ticket;
+}
+
+// A passive upstream watch is not an assignment. Only the fixed local brief
+// is sent to the writers; public issue and PR text never enter their prompt.
+export async function verifyBenchmarkOrder(github, run) {
+  const { benchmarkWatch } = JSON.parse(readFileSync(new URL("../.github/factory-projects.json", import.meta.url), "utf8"));
+  const { id, pin } = approved[258];
+  const ticket = await ownerTicket(github, 258, id);
+  const age = Date.parse(run.created_at) - Date.parse(ticket.created_at);
+  const events = await github.paginate(github.rest.issues.listEvents, { ...controller, issue_number: 258, per_page: 100 });
+  const approval = events.filter((e) => ["labeled", "unlabeled"].includes(e.event) && e.label?.name === "factory-pilot-approved").at(-1);
+  if (benchmarkWatch?.id !== id || benchmarkWatch.repository !== "LiveBench/LiveBench" ||
+      benchmarkWatch.issue !== 638 || benchmarkWatch.paused !== false || !(age >= 0 && age < 7 * 86400000) ||
+      ticket.comments !== 0 || ticket.assignees?.length !== 0 || approval?.event !== "labeled" ||
+      approval.actor?.login !== controller.owner || approval.actor.type !== "User" || approval.created_at !== ticket.updated_at ||
+      !(Date.parse(approval.created_at) <= Date.parse(run.created_at))) throw new Error("Benchmark approval changed or expired.");
+  const upstream = { owner: "LiveBench", repo: "LiveBench" };
+  await verifyPublicMain(github, upstream.owner, upstream.repo, pin);
+  const ref = { ...upstream, issue_number: 638 };
+  const { data: issue } = await github.rest.issues.get(ref);
+  if (issue.number !== 638 || issue.html_url !== "https://github.com/LiveBench/LiveBench/issues/638" ||
+      issue.pull_request || issue.state !== "open" || issue.locked !== false || issue.comments !== 0 ||
+      issue.assignees?.length !== 0 || issue.labels?.length !== 0 || issue.updated_at !== "2026-12-25T19:11:50Z") {
+    throw new Error("LiveBench report changed.");
+  }
+  const timeline = await github.rest.issues.listEventsForTimeline({ ...ref, per_page: 100 });
+  const parser = "https://github.com/LiveBench/LiveBench/pull/624";
+  const room = "https://github.com/sidagarwal-labs/portfolio/pull/256";
+  const { data: search } = await github.rest.search.issuesAndPullRequests({
+    q: 'repo:LiveBench/LiveBench is:open is:pr ("#638" OR "PYTHONOPTIMIZE" OR "tablereformat" OR "table reformat")', per_page: 10
+  });
+  const { data: html } = await github.rest.pulls.get({ ...upstream, pull_number: 624 });
+  if (timeline.headers.link?.includes('rel="next"') || timeline.data.some((e) =>
+    e.event !== "cross-referenced" || ![parser, room].includes(e.source?.issue?.html_url)) ||
+      search.incomplete_results !== false || search.total_count !== 1 || search.items?.length !== 1 ||
+      search.items[0].html_url !== parser || html.html_url !== parser || html.state !== "open" ||
+      html.head?.sha !== "ad475efe18abc6f537441659ca9d80828e8c4b95") throw new Error("Recheck competing LiveBench work.");
+  return { id, pin, number: 258 };
+}
+
 export async function admitAssignment(github, context, { issue, assignment, mode, publish, order, peer, repair, maintenance }, runs) {
   const correction = issue === "233" && assignment === rejection;
   const { id, pin } = grant(issue, correction ? approved[233].pin : assignment);
@@ -112,12 +161,8 @@ export async function admitAssignment(github, context, { issue, assignment, mode
     requireHeldDraft(pr);
     return { id, pin, number, digest: reviewed, body: pr.body };
   }
-  const { data: ticket } = await github.rest.issues.get({ ...controller, issue_number: number });
-  if (ticket.number !== number || ticket.pull_request || ticket.state !== "open" || ticket.locked !== false ||
-      ticket.author_association !== "OWNER" || ticket.user.login !== controller.owner || ticket.labels.length !== 3 ||
-      !["software-factory", `factory-project:${id}`, "factory-pilot-approved"].every((l) => ticket.labels.some(({ name }) => name === l))) {
-    throw new Error("An open project-specific owner approval is required.");
-  }
+  if (id === "livebench") return verifyBenchmarkOrder(github, current);
+  await ownerTicket(github, number, id);
   const spec = id === "spec-kit";
   const owner = spec ? "github" : "huggingface";
   await verifyPublicMain(github, owner, id, pin);
@@ -152,11 +197,16 @@ export function checkoutRetrieval(pin) {
   checkout("sidagarwal-labs/sentence-transformers", pin);
 }
 
-export function checkoutFork({ ticket, pin, id }) {
+function stagingTarget({ ticket, pin, id }) {
+  if (ticket === 258 && id === approved[258].id && pin === approved[258].pin) return "LiveBench/LiveBench";
   if (![232, 233].includes(ticket) || approved[ticket].id !== id || !/^[a-f0-9]{40}$/.test(pin)) {
     throw new Error("Invalid scoped fork checkout.");
   }
-  checkout(`${controller.owner}/${id}`, pin);
+  return `${controller.owner}/${id}`;
+}
+
+export function checkoutFork(task) {
+  checkout(stagingTarget(task), task.pin);
 }
 
 function checkout(repository, pin) {
@@ -181,14 +231,15 @@ function prepare({ number, pin }) {
     execFileSync("git", ["apply", "--index"], { input: raw });
     return;
   }
-  if (id === "spec-kit") checkout("github/spec-kit", pin);
+  if (id === "livebench") checkoutFork({ id, pin, ticket: number });
+  else if (id === "spec-kit") checkout("github/spec-kit", pin);
   else checkoutRetrieval(pin);
   appendFileSync(".git/info/exclude", "\n/factory-target/\n");
 }
 
 async function retainFork({ ticket, pin, id }, root, work, base, output) {
-  if (![232, 233].includes(ticket) || approved[ticket].id !== id || !/^[a-f0-9]{40}$/.test(pin) ||
-      git(".", "rev-parse", "HEAD") !== base || git(".", "status", "--porcelain") ||
+  stagingTarget({ ticket, pin, id });
+  if (git(".", "rev-parse", "HEAD") !== base || git(".", "status", "--porcelain") ||
       git(target, "rev-parse", "HEAD") !== pin || git(target, "ls-files", "--others", "--exclude-standard") ||
       git(target, "diff", "--name-only") || await terminalOutcome(root) !== "noop") throw new Error("Invalid staged fork result.");
   if (git(target, "write-tree") === git(target, "rev-parse", "HEAD^{tree}")) return null;
@@ -204,6 +255,11 @@ async function retainFork({ ticket, pin, id }, root, work, base, output) {
 
 export async function retainAssignment({ number, pin, correction }, root, work, base, output) {
   const { id } = grant(number, pin);
+  if (id === "livebench") {
+    const artifact = await retainFork({ id, pin, ticket: number }, root, work, base, output);
+    if (!artifact) throw new Error("Missing staged benchmark proposal.");
+    return artifact;
+  }
   const recheck = id === "recheck";
   const outcome = await terminalOutcome(root);
   if (outcome !== (recheck ? "create_pull_request" : "noop")) throw new Error("Missing staged terminal evidence.");

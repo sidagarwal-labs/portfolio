@@ -83,6 +83,7 @@ jobs:
     outputs:
       trial: ${{ steps.cycle.outputs.trial }}
     env:
+      FACTORY_ENABLED: ${{ vars.SOFTWARE_FACTORY_ENABLED }}
       FACTORY_SECONDARY_REVIEW: ${{ vars.SOFTWARE_FACTORY_SECONDARY_REVIEW }}
       FACTORY_CONTINUATIONS: ${{ vars.SOFTWARE_FACTORY_CONTINUATIONS }}
       FACTORY_ORDER_HANDOFFS: ${{ vars.SOFTWARE_FACTORY_ORDER_HANDOFFS }}

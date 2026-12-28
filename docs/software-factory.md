@@ -90,7 +90,8 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   dashboard refresh. Only a separate [fork team grant](factory-projects/fork-teams.md)
   can commission staged work. Upstream publication remains manual.
 - **[Benchmark Reliability Lab](#benchmark-reliability-lab):** the dashboard
-  checks a public LiveBench grader report. There is no paid team or work order.
+  watches a public grader report. A separate owner assignment can stage
+  evidence for independent validation. The watch cannot start paid work.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   staged fork repair. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
@@ -1625,6 +1626,32 @@ approval before sharing anything. Follow the [contribution guide](https://github
 only maintainers can measure the effect on the private leaderboard and
 release a scoring change with rescoring.
 
+For a one-time investigation the owner can use [#258](https://github.com/sidagarwal-labs/portfolio/issues/258)
+and the [Room 07 brief](factory-projects/assignments.md#258-room-07-public-table-grading-only).
+This borrows Portfolio's primary team, not its publication rights. No
+permanent worker or new parallel lane. Keep `software-factory` and
+`factory-project:livebench` on the controller issue. Once the work,
+overlap and budget have been reviewed, the owner adds `factory-pilot-approved`
+last. A changed grant, new discussion, assignment, moved baseline or
+competing PR holds the work. The two reviewed cross-references are the
+unchanged HTML dependency proposal and the original Room 07 display.
+
+The coordinator assigns one new independent unittest and one isolated
+builder on the public grader, integrates tests first and obtains a fresh
+digest-bound review. A staged patch is not a passing test. The controller
+requests [two independent runners](../.github/workflows/factory-fork-checks.yml)
+on the same trusted main. They verify the grant, detector, source, exact
+review and patch before running Python 3.12 without model or repository
+credentials. Both normal runs must pass all six cases. Optimized Python
+must reproduce exactly four false acceptances on the original, and none
+on the proposal. Setup errors and skipped tests do not count.
+
+Keep the grant through both checks, then remove `factory-pilot-approved`.
+Close or hold the issue to withdraw it earlier. Cancel in-flight work
+separately. Only staged evidence is retained, for seven days. The dashboard
+separates overlap, actual worker activity, CPU checks and owner review.
+No fork creation, submission, private evaluation or release is authorized.
+
 ## Owner-staged assignments
 
 The watches alone cannot start a job. After the manual budget check, an
@@ -1637,6 +1664,9 @@ first-attempt dispatch per ticket and pin in seven days; no automatic retries.
 Do not use the parallel lane. Each assignment is a staged preview. The
 [worker briefs](factory-projects/assignments.md) define the allowed work.
 
+- **#258**: [Room 07](#benchmark-reliability-lab) at
+  `964ac1607a7f0a21505fdb385bba76880cd279ab`. One staged assignment during
+  the first seven days of this ticket. No automatic paid retry.
 - **#232**: Spec Kit at `ef49c03881f773da55019f50bc41156a6334ec43`.
   A thinker and independent reviewer assess the upstream proposal and
   current commands. No code changes or automatic comments. The supervisor

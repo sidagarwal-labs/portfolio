@@ -23,6 +23,10 @@ For the owner-staged `recipe: splade` assignment, instead of a browser spec
 write only the standalone, CI-only AllNLI probe specified in the SPLADE
 brief. Use the unfixed script. Never run it or inspect another writer.
 
+For the owner-staged LiveBench assignment, instead of a browser spec write
+only the new Python unittest file specified in the Room 07 brief. Use the
+public scorer on the unfixed checkout. The test must work under `python -O`.
+
 For the owner-staged Sentence Transformers RRF correction only, author one NEW
 `tests/sparse_encoder/test_weighted_rrf_example.py` in the supplied fork
 workspace instead of a browser spec. This is a new example, not a bug fix.

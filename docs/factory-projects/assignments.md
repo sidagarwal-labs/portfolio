@@ -10,6 +10,43 @@ change the controller, push, comment, claim or submit upstream. All outputs
 are staged. Stop with `report_incomplete` if blocked. Use foreground calls
 and wait for each required specialist before finalizing.
 
+## 258: Room 07, public table grading only
+
+The pinned `factory-target` is a throwaway checkout of the public LiveBench
+repository. Read its contribution guide. The issue concerns the active
+`tablereformat` scorer under optimized Python, not the frozen top-level `v1/`
+or the separate HTML parser dependency. Use no private inputs or models.
+Never claim an upstream assignment or a change to published scores.
+
+1. Prepare both workspaces from the controller root:
+
+   ```
+   npm run factory:workspace -- prepare grades test-author tests/test_tablereformat_optimized.py
+   npm run factory:workspace -- prepare scorer builder livebench/judges/v1/data_analysis/tablereformat/utils.py
+   ```
+
+2. Give `factory-test-author` the unfixed workspace and expected outcomes
+   only. Write `TableGrades(unittest.TestCase)` with exactly six methods:
+   `test_json_correct`, `test_json_changed`, `test_json_empty` and the
+   corresponding `test_csv_...` methods. Use the public `score_answer` in
+   `livebench.judges.v1.common`, the bundled JSON example under
+   `tasks/data_analysis/tablereformat/records.jsonl` (change one numeric
+   value; use `[]` for empty), and a tiny CSV target (header only for empty).
+   Require `self.assertIsNone(status)` and `self.assertEqual(score, expected)`
+   with float expectations `1.0`, `0.0`, `0.0`. No bare asserts, skips or
+   subprocesses. CI runs the same checks in two fresh Python processes.
+3. Give `factory-builder` only the isolated scorer. Make the comparisons
+   in `check_table_reformat` effective with optimization on or off. Keep
+   normal results, diagnostics, NaN handling, strict tolerance and the
+   fallback paths intact. No parser, dependency, fixture or harness edits.
+4. Integrate `grades` first, then `scorer`, using `npm run factory:workspace
+   -- integrate <id>`. Run `npm run factory:workspace -- review`. A fresh
+   `factory-reviewer` must challenge the exact patch, public scoring path
+   and controls and return `FACTORY_REVIEW APPROVE <digest>` for isolated
+   validation only. Stop on disagreement. End with a staged `noop` reporting
+   roles, proposed changes, digest and pending CPU validation. Do not run
+   Python or submit anything. Only maintainers can rescore or release.
+
 ## 232: Spec Kit, discussion only
 
 The pinned `factory-target` is a read-only copy of `github/spec-kit`.

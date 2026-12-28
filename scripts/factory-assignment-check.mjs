@@ -41,7 +41,7 @@ export async function prepareFork(github, context, phase) {
     const artifact = `factory-fork-${task.ticket}-${digest}`;
     execFileSync("gh", ["run", "download", String(run.id), "--repo", repository, "-n", "agent", "-n", "usage",
       "-n", artifact, "--dir", dir]);
-    verifyRunDetector(dir, run, "github-actions[bot]", true);
+    verifyRunDetector(dir, run, task.id === "livebench" ? "sidagarwal-labs" : "github-actions[bot]", true);
     const agent = path.join(dir, "agent");
     if (await terminalOutcome(agent) !== "noop") throw new Error("Fork proposal has no staged result.");
     await verifySpecialists(await session(agent), digest);

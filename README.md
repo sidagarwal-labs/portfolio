@@ -25,7 +25,7 @@ The controller also revisits Ready PRs every 15 minutes. It requests missing rev
 
 [GitHub Spec Kit and Hugging Face Sentence Transformers](docs/software-factory.md#contribution-watches) have read-only watches. Separate [fork team grants](docs/factory-projects/fork-teams.md) let the [shared scheduler](docs/software-factory.md#coordinated-work) assign invited bugs or authenticated maintainer revisions to isolated writers and independent CPU checks. A watch alone never authorizes work. No worker posts or submits upstream.
 
-The [Benchmark Reliability Lab](docs/software-factory.md#benchmark-reliability-lab) watches a LiveBench table-grading report for discussion and competing fixes. It does not run evaluations or submit changes.
+The [Benchmark Reliability Lab](docs/software-factory.md#benchmark-reliability-lab) watches a LiveBench table-grading report for discussion and competing fixes. A separate one-time owner order can stage a proposal and independently check public examples. It cannot submit changes or score the private leaderboard.
 
 [Reticle](docs/factory-projects/reticle.md) remains on assignment watch. The factory checks for maintainer assignment about every 15 minutes, then uses the ticket and comments to guide one bounded repair. After independent checks and [personal DCO sign-off](docs/factory-projects/reticle.md#personal-sign-off-and-fork-publication), a separate publisher can commit and push to a **new branch on the owned fork only**. No upstream comments, PRs or merges. The [MCP TypeScript SDK pilot](docs/factory-projects/mcp-typescript-sdk.md) is paused; its history stays on the [dashboard](https://agarwal-labs.com/factory).
 

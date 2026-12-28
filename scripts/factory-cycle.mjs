@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { forkRun, publishedBudgetReady, repository } from "./factory-dashboard.mjs";
-import { admitFork, checkFork, forkPlans } from "./factory-forks.mjs";
+import { admitFork, benchmarkSource, checkFork, forkPlans } from "./factory-forks.mjs";
 import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
@@ -506,7 +506,7 @@ async function openDrafts(github) {
 }
 
 export async function reconcileSource(github, run, autoMerge, drafts, upkeep = false) {
-  if (forkRun(run)) return checkFork(github, run);
+  if (forkRun(run) || benchmarkSource(run)) return checkFork(github, run);
   if (run.display_title?.startsWith("Portfolio reassess ")) {
     if (!autoMerge || run.conclusion !== "success") return "Reassessment not approved for validation.";
     const [, number, source, head] = /^Portfolio reassess ([1-9]\d*)-([1-9]\d*)-([a-f0-9]{40})$/.exec(run.display_title) ?? [];

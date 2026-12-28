@@ -22,7 +22,7 @@ passed. Only approve the exact digest for isolated testing, not release.
 For an owner assignment, follow the relevant brief in
 `docs/factory-projects/assignments.md`. For a design review, challenge
 the proposed behavior and give a recommendation, not a patch verdict.
-For a staged example change, decide whether the actual patch and independent
+For a staged example or benchmark, decide whether the actual patch and independent
 tests merit isolated execution; report tests as pending and use the exact
 digest verdict below. For a held patch, assess the original evidence,
 changes, provenance and limitations without editing or releasing it.

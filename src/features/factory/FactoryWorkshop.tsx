@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { benchmarkName, benchmarkStates, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
+import { benchmarkName, benchmarkStep, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
 import FactoryRoom, { BenchmarkStation, ResearchStation } from "./FactoryRoom";
 import { useRoomReader } from "./useRoomReader";
 
@@ -323,17 +323,15 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
   );
 }
 
-export function BenchmarkWorkshop({ watch, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { watch: BenchmarkWatch }) {
-  const state = unverified ? "unverified" : watch.state;
-  const [label, next] = benchmarkStates[state];
+export function BenchmarkWorkshop({ watch, run, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & { watch: BenchmarkWatch; run?: FactoryRun }) {
+  const { label, reason, activity } = benchmarkStep(unverified ? { ...watch, state: "unverified" } : watch, run);
   const repo = `https://github.com/${watch.repository}`;
   return (
-    <RoomShell name={benchmarkName} roomNumber={roomNumber} mode="benchmark-watch"
-      activity={state === "paused" || state === "unverified" ? state : "idle"}
+    <RoomShell name={benchmarkName} roomNumber={roomNumber} mode="benchmark-watch" activity={activity}
       state={<span className="factory-workshop__state">{label}</span>}
-      scene={<BenchmarkStation />} caption={next}
+      scene={activity === "reported" ? <FactoryRoom night /> : <BenchmarkStation />} caption={reason}
       plates={<>
-        <span><Radar size={14} aria-hidden="true" />Read-only</span>
+        <span><Radar size={14} aria-hidden="true" />{run ? "Staged only" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />LiveBench #{watch.issue}</span>
       </>}>
       <h3>LiveBench · Table grading</h3>
@@ -341,15 +339,19 @@ export function BenchmarkWorkshop({ watch, roomNumber, unverified }: Pick<Props,
         optimized Python gives full credit for a wrong cell or an empty table. The report concerns the public
         grader, not verified changes to leaderboard scores.</p>
       <div className="factory-decision">
-        <p><strong>{label}.</strong> {next}</p>
+        <p><strong>{label}.</strong> {reason}</p>
+        {run && <p><a href={`${factoryRepository}/issues/258`}>Order #258</a>
+          {" · "}<a href={`${factoryRepository}/actions/runs/${run.id}`}>Owner assignment {run.id}</a>
+          {!unverified && watch.check && <> · <a href={`${factoryRepository}/actions/runs/${watch.check.run}`}>Independent checks</a></>}
+          {!unverified && run.credits !== null && <> · {run.credits.toLocaleString()} estimated credits, counted in Portfolio</>}</p>}
         <p>Related work: <a href={`${repo}/pull/624`}>{watch.repository}#624</a> covers HTML parsing, not optimization.</p>
       </div>
-      <h4>Proposed regression check</h4>
+      <h4>{run ? "Regression check" : "Proposed regression check"}</h4>
       <p>Compare JSON and CSV tables on the <a href={`${repo}/tree/964ac1607a7f0a21505fdb385bba76880cd279ab`}>reported revision</a> with
         and without <code>python -O</code>. In both modes a correct table should score 1, a changed cell 0 and an empty table 0.</p>
       <p><a href={repo}>Upstream</a>{" · "}<a href={`${repo}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
-      <p className="factory-muted">This watch reads public metadata only. It runs no models or tests and posts nothing.
-        Any proposal needs independent review and owner approval. LiveBench handles rescoring.</p>
+      <p className="factory-muted">The watch only reads metadata. A separate owner order uses a coordinator, test author,
+        builder and reviewer, then independent CPU checks. No automatic submission. LiveBench handles rescoring.</p>
     </RoomShell>
   );
 }

@@ -63,7 +63,7 @@ jobs:
             core.setOutput('python', python.join(' '));
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: "3.11"
+          python-version: ${{ steps.verify.outputs.project == 'livebench' && '3.12' || '3.11' }}
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10
         with:
           enable-cache: false
@@ -79,10 +79,40 @@ jobs:
             echo pyctcdecode > "$RUNNER_TEMP/excludes.txt"
             uv pip install '.[train,merge]' --group test --excludes "$RUNNER_TEMP/excludes.txt" --system
             uv pip install model2vec ruff==0.15.6 --system
+          elif [ "$PROJECT" = livebench ]; then
+            uv pip install --system --only-binary :all: --constraint constraints.txt pandas numpy
           else
             exit 1
           fi
+      - name: Compare public table grades with and without Python optimization
+        if: steps.verify.outputs.project == 'livebench'
+        working-directory: factory-target
+        env:
+          PHASE: ${{ matrix.phase }}
+        run: |
+          for level in 0 1; do
+            PYTHONOPTIMIZE="$level" python -B - <<'PY'
+          import os, sys, unittest
+          sys.path.insert(0, "tests")
+          from test_tablereformat_optimized import TableGrades
+          if sys.flags.optimize != int(os.environ["PYTHONOPTIMIZE"]):
+              raise SystemExit("Wrong optimization mode")
+          expected = {f"test_{fmt}_{case}" for fmt in ("json", "csv") for case in ("correct", "changed", "empty")}
+          tests = unittest.defaultTestLoader.loadTestsFromTestCase(TableGrades)
+          if {test.id().split(".")[-1] for test in tests} != expected:
+              raise SystemExit("Incomplete public grading matrix")
+          result = unittest.TextTestRunner(verbosity=2).run(tests)
+          red = os.environ["PHASE"] == "baseline" and sys.flags.optimize == 1
+          failures = {test.id().split(".")[-1] for test, _ in result.failures}
+          required = {name for name in expected if not name.endswith("_correct")} if red else set()
+          if (result.testsRun != 6 or result.skipped or result.errors or result.expectedFailures or result.unexpectedSuccesses
+                  or failures != required or any("AssertionError: 1.0 != 0.0" not in message for _, message in result.failures)):
+              raise SystemExit("Unexpected public grading result")
+          print(os.environ["PHASE"], "optimization", sys.flags.optimize, "verified", len(failures), "incorrect acceptances")
+          PY
+          done
       - name: Check every new test file for genuine red or clean green
+        if: steps.verify.outputs.project != 'livebench'
         working-directory: factory-target
         env:
           REGRESSIONS: ${{ steps.verify.outputs.tests }}
@@ -105,7 +135,7 @@ jobs:
                       raise SystemExit(f"{spec}: candidate failed")
           PY
       - name: Validate the candidate on Linux CPU
-        if: matrix.phase == 'candidate'
+        if: matrix.phase == 'candidate' && steps.verify.outputs.project != 'livebench'
         working-directory: factory-target
         env:
           PROJECT: ${{ steps.verify.outputs.project }}
