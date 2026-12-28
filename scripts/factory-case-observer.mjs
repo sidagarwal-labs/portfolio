@@ -1,6 +1,6 @@
 import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs";
 import { repository, teamReservation } from "./factory-dashboard.mjs";
-import { historicalApprovals, ticketForRun } from "./factory-orders.mjs";
+import { historicalApprovals, orderWindowMs, ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
 import { deploymentsFor, stability } from "./factory-releases.mjs";
 import {
@@ -40,13 +40,15 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes, staged },
     const review = reassessment.exec(run.display_title);
     if (row?.assignment || row?.maintenance || (!order && !repair && !review &&
         (run.display_title !== "Portfolio software factory" || (!row?.timing && !archived.has(run.id))))) continue;
-    const parent = Number((repair ?? review)?.[2]);
+    const parent = order?.resume ?? Number((repair ?? review)?.[2]);
     // An assessment without its original run is not a new work item.
     if (review && !byRun.has(parent)) continue;
     const root = order?.number ?? (Number(repair?.[1]) || null);
     const group = byRun.get(parent) ?? (root && byItem.get(root)) ??
       family(order ? `item-${root}` : `run-${parent || run.id}`, root);
     if (archived.has(run.id) || (parent && (!byRun.has(parent) || parent >= run.id))) group.incomplete = true;
+    if (order?.resume && !group.attempts.some(({ run: prior }) =>
+      prior.id === order.resume && prior.display_title === `Portfolio order ${order.key}`)) group.incomplete = true;
     if (root && byItem.has(root) && byItem.get(root) !== group) group.incomplete = true;
     if (order) group.scope = order.scope;
     if (staged?.has(run.id)) group.staged = true;
@@ -222,13 +224,20 @@ async function attribution(github, group, { native, checks, deployments }, facts
   return { manual, receipts: receipts.slice(0, 12), attribution: unknown ? "unknown" : manual ? "human" : "service" };
 }
 
-function timing(group, checks, native, deployments, now) {
+function timing(group, checks, native, deployments, now, ticket) {
   const spans = [];
   let admittedAt = null;
   let deadline = Infinity;
   const add = (stage, start, end) => spans.push([stage, Date.parse(start), end ? Date.parse(end) : now]);
   for (const [index, { run, row }] of group.attempts.entries()) {
     deadline = Math.min(deadline, Date.parse(run.created_at) + repairHistoryMs);
+    const next = group.attempts[index + 1];
+    if (next?.order?.resume === run.id) add("blocked", run.updated_at, next.run.created_at);
+    if (!next && ticket?.handoffFrom === run.id) {
+      const grant = group.items.find((item) => item.number === ticket.number);
+      deadline = Math.min(deadline, Date.parse(grant.updated_at) + orderWindowMs);
+      add("blocked", run.updated_at);
+    }
     if (run.conclusion === "failure" && row?.jobs.some((j) => j.name === "queue" && j.conclusion === "failure") &&
         ["agent", "detection"].every((name) => row.jobs.some((j) => j.name === name && j.conclusion === "skipped"))) {
       add("blocked", run.updated_at, group.attempts[index + 1]?.run.created_at);
@@ -283,6 +292,9 @@ function currentFacts(group, input, now, byDeployment) {
   const running = last && last.run.status !== "completed";
   const deployed = change?.stage === "deployed" && !!change.deployedAt;
   const order = ticket?.stage === "ready" || ticket?.stage === "conflict";
+  const resumed = !group.incomplete && group.attempts.findLast(({ order }) => order?.resume);
+  const handoff = resumed ? { source: resumed.order.resume, run: resumed.run.id }
+    : ticket?.handoffFrom ? { source: ticket.handoffFrom } : null;
   const stage = ticket?.stage;
   const busy = portfolio.runs.some((row) => row.status !== "completed" && row.id !== last?.run.id);
   const needed = teamReservation(portfolio.policy);
@@ -298,8 +310,8 @@ function currentFacts(group, input, now, byDeployment) {
   const activeReturn = repair?.state === "queued";
   return {
     id: group.id, root: group.root, item, scope: group.scope, run: last?.run.id,
-    attempts: group.attempts.length,
-    ...timing(group, checks, native, deployments, now),
+    attempts: group.attempts.length, handoff,
+    ...timing(group, checks, native, deployments, now, ticket),
     deployed, deployedAt: deployed ? change.deployedAt : null, noChange, finishedAt: noChange ? last.run.updated_at : restoredAt,
     incident, restoredAt, incidentRuns: incidents.map((entry) => entry.id),
     rejected: group.rejected || !!repair || gate === "findings",
@@ -308,7 +320,7 @@ function currentFacts(group, input, now, byDeployment) {
       gate === "held" || group.items.some((entry) => entry.locked),
     verified: !group.incomplete && (order || !!last),
     running, testing: gate === "validating" || gate === "checks" || stage === "awaiting-ci",
-    failed: !activeReturn && (stage === "investigate" || (!latest && last?.run.conclusion === "failure")),
+    failed: !activeReturn && !order && (stage === "investigate" || (!latest && last?.run.conclusion === "failure")),
     reviewFailed: gate === "review-failed", approval: gate === "approval", revalidate: gate === "ready",
     review: !activeReturn && repair?.state !== "stopped" && stage === "review" && gate !== "findings",
     repair: activeReturn, spent: repair?.state === "stopped" || gate === "findings" && !activeReturn,
@@ -325,7 +337,7 @@ async function earliestEvidence(github, group, deadline) {
     const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
     if (data.total_count !== data.artifacts.length) throw new Error("Incomplete case artifact metadata.");
     for (const file of data.artifacts) {
-      if (!/^(agent|safe-outputs-items|factory-(?:approved|return-(?:tests|revise)|pending|continuation)-[a-f0-9]{64})$/.test(file.name)) continue;
+      if (!/^(agent|usage|safe-outputs-items|factory-(?:approved|return-(?:tests|revise)|pending|continuation)-[a-f0-9]{64})$/.test(file.name)) continue;
       if (file.workflow_run?.id !== run.id || file.workflow_run.head_sha !== run.head_sha ||
           !Number.isFinite(Date.parse(file.expires_at))) throw new Error("Unverified case artifact identity.");
       earliest = Math.min(earliest, Date.parse(file.expires_at));

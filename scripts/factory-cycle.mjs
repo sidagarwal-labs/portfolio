@@ -13,7 +13,7 @@ import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-mai
 import { topics } from "./factory-memory.mjs";
 import { admitAssignment, controlFeedback } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
-import { approvedTicket, availableTickets, checkLease, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
+import { approvedTicket, availableTickets, checkLease, orderInput, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { dispatchTrial, verifyTrialRun } from "./factory-trial.mjs";
 
 export { portfolioQueue };
@@ -153,7 +153,7 @@ async function activePartner(github, runs, items, now, currentId) {
       !jobs.some((job) => job.name === "agent" && job.head_sha === run.head_sha && job.status === "in_progress")) return null;
   const lease = ticketForRun(run);
   if (lease) {
-    if (lease.peer || lease.expiresAt <= now) return null;
+    if (lease.peer || lease.resume || lease.expiresAt <= now) return null;
     const ticket = await approvedTicket(github, items.find((item) => item.number === lease.number), now);
     return ticket?.key === lease.key && !ticket.contract ? { ...lease, base: run.head_sha } : null;
   }
@@ -233,7 +233,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
       // The repair must exclude this exact companion's contract from the
       // input patch and every subsequent revision through delivery.
       const companion = parallel && pending.reason !== "finding" && hasOrders(other)
-        ? (await availableTickets(github, other, await orderHistory(github, now), now, context.runId))
+        ? (await availableTickets(github, other, await orderHistory(github, now), now, { currentId: context.runId }))
           .find((entry) => entry.scope !== pending.ticket?.scope) : null;
       return { allow: true, mode, repair: pending, bounds: { ...portfolioConflicts(other), scope: pending.ticket?.scope },
         ...(companion && { pair: true, companion: companion.key }) };
@@ -260,12 +260,22 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
   if (!decision.allow) return decision;
   if (order) {
     const runs = await orderHistory(github, now);
-    const available = await availableTickets(github, queue, runs, now, context.runId, Number(issue));
-    const ticket = available.find((entry) => entry.key === order && String(entry.number) === issue);
     const run = runs.find((entry) => entry.id === context.runId);
     if (!run || run.head_sha !== context.sha) throw new Error("Missing current claim on this revision.");
+    const resume = !peer && !reporter && ticketForRun(run)?.resume;
+    const available = await availableTickets(github, queue, runs, now, {
+      currentId: context.runId, trialNumber: Number(issue), allowHandoff: Boolean(resume)
+    });
+    const ticket = available.find((entry) => orderInput(entry) === order && String(entry.number) === issue);
     const lease = checkLease(run, ticket, now, Number(peer || 0));
     if (reporter !== !!ticket.reporter) throw new Error("The staged reporter mode must match the approved contract.");
+    if (ticket.handoff) {
+      const source = runs.find((entry) => entry.id === lease.resume);
+      if (run.triggering_actor?.login !== bot || !(Date.parse(source.updated_at) <= Date.parse(run.created_at))) {
+        throw new Error("Unverified order handoff dispatch.");
+      }
+      return { ...decision, mode, lease, pair: false, bounds: { scope: ticket.scope }, handoff: ticket.handoff };
+    }
     if (ticket.contract) {
       if (peer) throw new Error("The case trial cannot request a peer.");
       await verifyTrialRun(github, ticket, run);
@@ -340,7 +350,7 @@ async function dispatchWork(github, now, controls, { ticket, repair, partner, ma
     } : {
       mode: maintenance ? "maintenance" : ticket?.reporter ? "reporter" : "investigate",
       publish: String(!maintenance && !ticket?.reporter), ...(maintenance && { maintenance }), ...(repair && { repair }),
-      ...(ticket && { issue: String(ticket.number), order: ticket.key }), ...(partner && { peer: String(partner.runId) }) }
+      ...(ticket && { issue: String(ticket.number), order: orderInput(ticket) }), ...(partner && { peer: String(partner.runId) }) }
   });
   return null;
 }
@@ -425,7 +435,8 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
     }
   }
   const trialNumber = !repair && !partner && upkeep && trial ? trial.number : null;
-  const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now, null, trialNumber) : [];
+  const available = tickets && (!repair || parallel) ? await availableTickets(github, await withContracts(github, items), runs, now,
+    { trialNumber, allowHandoff: !repair && !partner }) : [];
   const ticket = !repair && available.find((entry) => !partner || disjoint(entry, partner));
   if (ticket?.contract) {
     if (!await publishedBudgetReady(github, now, { project: "portfolio", controls })) return "Trial awaiting verified capacity.";
@@ -449,6 +460,7 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   }
   const hold = await dispatchWork(github, now, controls, { ticket, repair, partner });
   if (hold) return await other() ?? hold;
+  if (ticket?.handoff) return `Requested order #${ticket.number} handoff preflight from ${ticket.handoff.source}.`;
   const result = ticket ? `Requested scoped Portfolio ticket #${ticket.number}.`
     : repair ? `Returned ${repair} for correction.` : "Requested one missed Portfolio investigation.";
   if (parallel && !partner && (ticket || (repair && pending.reason !== "finding")) &&
@@ -478,7 +490,7 @@ export async function runTrial(github, context, number, selected) {
     const current = await portfolioQueue(github);
     const history = await orderHistory(github, now);
     const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
-    const eligible = await availableTickets(github, await withContracts(github, current), history, now, null, number);
+    const eligible = await availableTickets(github, await withContracts(github, current), history, now, { trialNumber: number });
     const pending = await findRepair(github, current, { now });
     const verified = selected === ticket.key && eligible[0]?.key === ticket.key && main.commit.sha === context.sha &&
       main.protected === false && (!pending || pending.attempt) && !await nextReassessment(github, current, history) &&

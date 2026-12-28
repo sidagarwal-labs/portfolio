@@ -117,6 +117,7 @@ export type FactoryCase = {
   item: number | null;
   run: number | null;
   attempts: number;
+  handoff?: { source: number; run?: number };
   scope: string;
   asOf: string;
   since: string;
@@ -175,7 +176,7 @@ export type RolloutProgress = {
 export type PortfolioFlow = {
   controller?: CaseReport;
   observationUnavailableSince?: string;
-  tickets: { number: number; stage: FlowStage; runId?: number; claimMinutes?: number | null; postCiMinutes?: number; historyUntil?: string | null }[];
+  tickets: { number: number; stage: FlowStage; runId?: number; handoffFrom?: number; claimMinutes?: number | null; postCiMinutes?: number; historyUntil?: string | null }[];
   checkpoints: { source: number; stage: FlowStage; runId?: number }[];
   progress?: RolloutProgress;
   performance?: { delivered: number; credits: number | null; recovered: number; validations: number; passed: number };
@@ -502,6 +503,8 @@ function isCaseReport(value: unknown): value is CaseReport {
   const { at, cases, metrics, comparisons, ci, releases } = value;
   return cases.every((row: unknown) => record(row) && typeof row.id === "string" && /^(run|item)-[1-9]\d*$/.test(row.id) &&
     optionalId(row.root) && optionalId(row.item) && optionalId(row.run) && count(row.attempts) && row.asOf === at &&
+    (row.handoff === undefined || (record(row.handoff) && id(row.handoff.source) &&
+      (row.handoff.run === undefined || (id(row.handoff.run) && row.handoff.run > row.handoff.source)))) &&
     typeof row.scope === "string" && ["portfolio", "writing", "factory", "robotics"].includes(row.scope) &&
     typeof row.since === "string" && Date.parse(row.since) <= Date.parse(at) && when(row.deadline) && when(row.eligibleAt) &&
     caseActions.some((action) => action === row.action) && caseActors.some((actor) => actor === row.actor) &&
@@ -552,6 +555,7 @@ function isFlow(value: unknown): value is PortfolioFlow {
     (value.last === undefined || (record(value.last) && id(value.last.runId) && stage(value.last.stage))) &&
     Array.isArray(value.tickets) && value.tickets.every((item: unknown) => record(item) && id(item.number) && stage(item.stage) &&
       optionalId(item.runId) && duration(item.claimMinutes) && (item.postCiMinutes === undefined || count(item.postCiMinutes)) &&
+      (item.handoffFrom === undefined || (item.stage === "ready" && id(item.handoffFrom) && item.handoffFrom === item.runId)) &&
       (item.historyUntil === undefined || item.historyUntil === null || date(item.historyUntil))) &&
     Array.isArray(value.checkpoints) && value.checkpoints.every((item: unknown) => record(item) && id(item.source) &&
       stage(item.stage) && optionalId(item.runId)) &&

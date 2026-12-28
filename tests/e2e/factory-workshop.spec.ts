@@ -314,6 +314,21 @@ test("the case panel counts a replacement once and withdraws the exception list 
   await expect(panel).toContainText("Incident coverage incomplete");
   await expect(panel.getByRole("table")).toContainText("42s");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const row = controller.cases[0];
+  row.handoff = { source: 50 };
+  Object.assign(row, { reason: "eligible", action: "build", actor: "controller", urgent: false, alert: false });
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel).toContainText("Eligible for draft verification");
+  await expect(panel.getByRole("link", { name: "Interrupted order" })).toHaveAttribute("href", /runs\/50$/);
+  row.handoff.run = 55;
+  row.reason = "running";
+  row.action = "wait";
+  row.actor = "worker";
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel.getByRole("link", { name: "Automatic handoff" })).toHaveAttribute("href", /runs\/55$/);
+  row.handoff.run = 50;
+  expect(isFactorySnapshot(payload)).toBe(false);
+  delete row.handoff;
   Object.assign(controller.cases[0], { incident: true, incidentRuns: [50733396986], action: "done", actor: "none",
     reason: "restored", urgent: false, alert: false });
   controller.metrics.incidents = 1;

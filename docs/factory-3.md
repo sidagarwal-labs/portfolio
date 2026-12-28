@@ -20,14 +20,14 @@ marking an item verified. Keep the remaining steps open if a predecessor fails.
 | --- | --- | --- |
 | 01. Stabilize the controller revision | Verified | [#250](https://github.com/sidagarwal-labs/portfolio/pull/250) landed. [SPLADE assignment](https://github.com/sidagarwal-labs/portfolio/actions/runs/52181347557) and [independent validation](https://github.com/sidagarwal-labs/portfolio/actions/runs/52182685305) passed on `2740bb5a`. The data reproduction and default suite ran. This is not upstream submission approval. |
 | 02. Recover before paid work | Verified in CI | [Feedback and attempt checks](../scripts/factory-repair.mjs) distinguish publication timestamps from edits and can defer one verified unpaid preparation stop. The [regressions](../scripts/test/factory-delivery.test.mjs) cover edits, changed heads, repeated stops and reassessment expiry. |
-| 03. Review and release separately | Maintainer decision | [#251](https://github.com/sidagarwal-labs/portfolio/pull/251) passed [hosted CI on 60119719](https://github.com/sidagarwal-labs/portfolio/actions/runs/52188193171). The [second review](https://github.com/sidagarwal-labs/portfolio/pull/251#pullrequestreview-6524432056) resolved the finding but requested maintainer verification. Inspect the [exact-tree and family evidence](https://github.com/sidagarwal-labs/portfolio/pull/251#issuecomment-8133436965). This is not automatic approval. |
-| 04. Publish the scorecard | Implemented; needs 03 | Verify both a fresh [published snapshot](https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json) with `flow.progress` and the visible **Factory maintenance** panel on Pages. Check the next UTC day is selectable. |
-| 05. Prove a live return | Blocked on 03 and fresh evidence | Controller: one eligible rejection, one bounded correction, new source with all frozen tests, independent review, matching CI and attestation, current-tree revalidation, merge, verified Pages and predecessor closure. Link the entire chain. Historical #245 does not prove the new recovery path. |
-| 06. Compare ten deliveries | Waiting for 04 | Operator: examine the ten distinct deployment receipts in the tracker, not the sum of weekly snapshots. Record sample size, exceptions, quality and cost before changing goals or capacity. |
+| 03. Review and release separately | Released | [#251](https://github.com/sidagarwal-labs/portfolio/pull/251) shipped after [exact-tree and family verification](https://github.com/sidagarwal-labs/portfolio/pull/251#issuecomment-8133436965). [#252](https://github.com/sidagarwal-labs/portfolio/pull/252) followed on the tested tree. |
+| 04. Publish the scorecard | Live; multi-day sample pending | [Published snapshot](https://github.com/sidagarwal-labs/portfolio/blob/339e817056063ea3f63bdb4e3b718c4fe9cbd93e/status.json) and the **Factory maintenance** panel on Pages. Check the next UTC day is selectable. |
+| 05. Prove a live return | Verified | [#248](https://github.com/sidagarwal-labs/portfolio/pull/248) and [#249](https://github.com/sidagarwal-labs/portfolio/pull/249) were closed after [one automatic return](https://github.com/sidagarwal-labs/portfolio/actions/runs/52205578757) produced [#253](https://github.com/sidagarwal-labs/portfolio/pull/253). [Verified live](https://github.com/sidagarwal-labs/portfolio/actions/runs/52216626877) in 91 minutes from the final dispatch, not from the first attempt. |
+| 06. Compare ten deliveries | 1/10 at 06:13 UTC | Operator: examine the ten distinct deployment receipts in the tracker, not the sum of weekly snapshots. Record sample size, exceptions, quality and cost before changing goals or capacity. |
 | 07. Surface blocked work | Implemented; alerts opt-in | [Exceptions](../src/features/factory/FactoryCases.tsx) include actor, action, earliest known eligibility and deadline. [Watchdog](../scripts/factory-watchdog.mjs) deduplicates case and missing-telemetry notices. Operator: provision the separate thread below and verify the first real episode. |
 | 08. Track autonomy | Implemented; needs live samples | [Observation](../scripts/factory-case-observer.mjs) groups attempts and publishes intervention receipts, non-overlapping phase durations, CI timings, incident and recovery counts. [Replays](../scripts/test/factory-cases.test.mjs) test duplicate and missing evidence. |
 | 09. Compare before trial | Implemented; week pending | [Read-only comparison](../.github/workflows/factory-dashboard.yml) runs on refresh. Examine differences for a week before considering the disabled [one-order trial](../scripts/factory-trial.mjs). No second dispatcher for eligible production orders. |
-| 10. Verify release behavior | Implemented; Pages check pending | [Independent matrix](../tests/e2e/factory-journey.spec.ts) and [revision-bound production check](../.github/workflows/deploy.yml). Record the first matching live result. Never replace full CI or automatically retry failed deployment. |
+| 10. Verify release behavior | Verified | [Independent matrix](../tests/e2e/factory-journey.spec.ts) and [revision-bound production check](../.github/workflows/deploy.yml). [First live verification](https://github.com/sidagarwal-labs/portfolio/actions/runs/52205022520) on `bdccef1c`. Never replace full CI or automatically retry failed deployment. |
 | 11. Restore fork readiness | Diagnostics implemented; grants held | [Fork readiness](../scripts/factory-forks.mjs) reports both tips independently of the automatic pin. Owner: review the differences below, synchronize only the owned fork if appropriate and submit a separate reviewed pin change. |
 | 12. Decide whether to scale | Deferred | After 05, 06 and 08, measure eligible work delayed solely by occupied lanes. Increase one limit at a time only if queue time falls without more escapes, interventions or spend per delivery. |
 
@@ -40,8 +40,8 @@ patch digests and all carried test blobs on the current and proposed trees.
 The public seven-day window later dropped the source of the #245 reassessment;
 that assessment no longer appears as a new independent case.
 
-**Controller verification:** [draft #252](https://github.com/sidagarwal-labs/portfolio/pull/252)
-depends on #251. The [initial hosted check](https://github.com/sidagarwal-labs/portfolio/actions/runs/52191242908)
+**Controller verification:** [#252](https://github.com/sidagarwal-labs/portfolio/pull/252)
+followed #251. The [initial hosted check](https://github.com/sidagarwal-labs/portfolio/actions/runs/52191242908)
 passed 56 proxy, 270 script and 856 browser tests. The [independent review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524574121)
 still found five gaps. All five were reproduced before fixing trial re-entry,
 uncertain review attribution, deferred admissions, open incidents and timing
@@ -61,7 +61,8 @@ the genuine product hold and all discovery blockers. [CI on a93321ce](https://gi
 passed 56 proxy, 282 script and 856 browser tests. The [review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524933981)
 requested human assessment of incomplete PR history and discussion timing.
 Both were reproduced and covered in the [case replays](../scripts/test/factory-cases.test.mjs).
-Check the current head and outstanding review decisions on #252 before release.
+[Final CI on c0e19b1d](https://github.com/sidagarwal-labs/portfolio/actions/runs/52202751818)
+passed 56 proxy, 284 script and 856 browser tests before release.
 
 The new pixel-based check was also run against the
 digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
@@ -260,6 +261,26 @@ flowchart LR
 | Stability | Track post-release incidents, rollbacks, unplanned corrections and recovery time. A pre-merge correction is not a production failure. |
 
 ## Operations
+
+### Order interruption: #255
+
+On [run 52227821936](https://github.com/sidagarwal-labs/portfolio/actions/runs/52227821936)
+the 45-minute agent step began at 05:01:38 UTC on December 28. The test
+workspace was ready at 05:06:15, but the author started at 05:29:54:
+**23m39s prepared but idle**, including one 12m58s coordinator turn.
+Both builders finished by 05:35:35. The author finished at 05:44:17,
+63 seconds after the incomplete signal. No candidate was assembled,
+previewed or reviewed. The agent used 823.87 estimated credits plus 68.97
+for detection. This was not a failing browser assertion or an admission cap.
+
+The order had consumed its grant. Discovery-only continuation needed a
+prepared patch; there was none. The [order handoff](software-factory.md#interrupted-order-handoff)
+instead verified 35 edits across two isolated builders and an independent
+author, reconstructing seven source drafts and two provisional specs as
+data. This is not approval. Measure time to author launch (aim for five
+minutes), time left for integration and review (reserve 15 minutes), the
+number of funded handoffs (at most one per grant), both charges and the
+actual deployment. Stop advice must not direct a user to a nonexistent patch.
 
 ### Inspect without dispatch
 

@@ -33,6 +33,11 @@ function Outcome({ row }: { row: FactoryCase }) {
     </div>
     <p><strong>{row.action === "done" ? "Complete" : `${row.actor === "ci" ? "CI" : row.actor} · ${row.action}`}</strong>
       {" — "}{reasons[row.reason]}</p>
+    {row.handoff && <p>
+      <a href={`${factoryRepository}/actions/runs/${row.handoff.source}`}>Interrupted order</a>
+      {row.handoff.run ? <> · <a href={`${factoryRepository}/actions/runs/${row.handoff.run}`}>Automatic handoff</a></>
+        : " · Eligible for draft verification before a worker can continue."}
+    </p>}
     {row.incidentRuns?.map((id) => <p key={id}>
       <a href={`${factoryRepository}/actions/runs/${id}`}>Affected deployment {id}</a>
     </p>)}

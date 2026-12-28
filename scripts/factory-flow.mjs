@@ -1,6 +1,6 @@
 import { repository } from "./factory-dashboard.mjs";
 import { observePortfolio } from "./factory-case-observer.mjs";
-import { approvedTicket, stagedReporterRuns, ticketForRun, withContracts } from "./factory-orders.mjs";
+import { approvedTicket, availableTickets, stagedReporterRuns, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
 import { deploymentReceipt, deploymentsFor } from "./factory-releases.mjs";
 import {
@@ -198,15 +198,6 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
   result.deliveryMinutes = minutes(source.created_at, receipt.deployedAt);
   Object.assign(result, afterChecks(pr, checks, native, receipt.deployedAt));
   const correction = correctionTitle.exec(source.display_title);
-  const ticket = ticketForRun(source)?.number ?? (correction && Number(correction[1]));
-  if (ticket) {
-    const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: ticket });
-    if (!issue.pull_request) {
-      result.ticket = ticket;
-      result.claimMinutes = minutes(issue.created_at, source.created_at);
-      result.deliveryMinutes = minutes(issue.created_at, receipt.deployedAt);
-    }
-  }
   const ids = [source.id];
   const assessments = review ? [review.id] : [];
   let previous = correction;
@@ -227,6 +218,27 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
     }
     ids.push(id);
     previous = correctionTitle.exec(prior?.display_title);
+  }
+  // A correction names the rejected PR. Follow the chain back to the
+  // actual owner order before measuring claim and end-to-end time.
+  const root = runs.find((run) => run.id === ids.at(-1));
+  const order = ticketForRun(root ?? {});
+  let claimedAt = order ? root.created_at : source.created_at;
+  if (order?.resume) {
+    const first = runs.find((run) => run.id === order.resume);
+    if (!first || first.id >= root.id || first.display_title !== `Portfolio order ${order.key}` ||
+        !firstAttempt(first, factory, first.head_sha)) return result;
+    ids.push(first.id);
+    claimedAt = first.created_at;
+  }
+  const ticket = order?.number ?? (correction && Number(correction[1]));
+  if (ticket) {
+    const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: ticket });
+    if (!issue.pull_request) {
+      result.ticket = ticket;
+      result.claimMinutes = minutes(issue.created_at, claimedAt);
+      result.deliveryMinutes = minutes(issue.created_at, receipt.deployedAt);
+    }
   }
   ids.push(...assessments);
   const charges = ids.map((id) => costs.find((row) => row.id === id && row.attempt === 1 && row.status === "completed")?.credits);
@@ -249,7 +261,7 @@ function supervisedStatus(pr, native) {
   return { number, stage, runId: current.id };
 }
 
-async function ticketStatus(github, item, items, runs, checks, native, now, pulls) {
+async function ticketStatus(github, item, items, runs, checks, native, now, pulls, handoffs) {
   const route = portfolioRoute(item);
   const number = item.number;
   const sourceId = item.user?.login === bot && publishedBy(item);
@@ -290,9 +302,11 @@ async function ticketStatus(github, item, items, runs, checks, native, now, pull
   if (route.state !== "ready") return { number, stage: route.state === "unknown" ? "held" : route.state };
   const ticket = await approvedTicket(github, item, now);
   if (!ticket) return { number, stage: "held" };
-  const run = runs.find((entry) => ticketForRun(entry)?.key === ticket.key);
-  if (run) return { number, stage: run.status === "completed" ? "inspect" : "claimed", runId: run.id,
-    claimMinutes: minutes(item.created_at, run.created_at) };
+  const attempts = runs.filter((entry) => ticketForRun(entry)?.key === ticket.key).sort((a, b) => a.id - b.id);
+  const run = attempts.at(-1);
+  if (run) return { number, runId: run.id, claimMinutes: minutes(item.created_at, attempts[0].created_at),
+    ...(handoffs.has(run.id) ? { stage: "ready", handoffFrom: run.id }
+      : { stage: run.status === "completed" ? "inspect" : "claimed" }) };
   if (!await approvedTicket(github, item, now, { claiming: true })) return { number, stage: "held" };
   const { allow } = decideFactoryAdmission({ mode: "investigate", issue: String(number), publish: true, items });
   return { number, stage: allow ? "ready" : "conflict" };
@@ -311,9 +325,16 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const [contracts] = await Promise.allSettled([stagedReporterRuns(github, queue, allRuns)]);
   const staged = contracts.status === "fulfilled" ? contracts.value : null;
   if (!staged) console.warn("Historical order classification unavailable. Portfolio product cost is unknown.");
+  const handoffs = new Set();
+  if (portfolio.policy?.autoMerge && process.env.FACTORY_ORDER_HANDOFFS === "true" &&
+      runs.some((run) => run.conclusion === "failure" && ticketForRun(run))) {
+    const [offers] = await Promise.allSettled([availableTickets(github, queue, runs, now, { allowHandoff: true })]);
+    if (offers.status === "rejected") console.warn("Order handoffs unavailable; do not infer a continuation.");
+    else for (const ticket of offers.value) if (ticket.handoff) handoffs.add(ticket.handoff.source);
+  }
   const tickets = [];
   const pulls = new Map();
-  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now, pulls));
+  for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now, pulls, handoffs));
   const changes = [];
   const published = new Set(items.filter((item) => item.user?.login === bot).map(publishedBy));
   const first = new Map();

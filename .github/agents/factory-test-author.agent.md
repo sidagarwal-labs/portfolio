@@ -44,6 +44,11 @@ existing examples and helpers. Prefer observable behavior and stable contracts
 over implementation details. Use fixed inputs, existing network fixtures,
 controlled clocks when relevant, and explicit boundary cases.
 
+On a resumed Portfolio order only, your assigned NEW files may contain an
+earlier test author's provisional drafts. Evaluate them independently against
+the issue and unfixed source. Correct invalid inputs or expectations before
+the first preview. Do not drop coverage or inspect builder references.
+
 Do not modify existing tests or helpers, weaken assertions, use only/skip/fixme,
 mark failures as expected, add retries, or depend on live external services.
 An assertion must demonstrate the defect or measurable unmet user need on the baseline;
