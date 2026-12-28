@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T04:26:56.889Z",
+  "generatedAt": "2026-12-28T04:42:09.859Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -49,31 +49,30 @@
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null,
-    "teams": [
-      {
-        "id": 52220426903,
-        "room": "portfolio",
-        "paired": false,
-        "extra": 1170
-      }
-    ],
     "forkCredits": {
       "232": 0,
       "233": 226.71386
     }
   },
-  "backlog": [],
+  "backlog": [
+    {
+      "number": 254,
+      "title": "[factory] Phone home: return keyboard focus to the control that opened an app",
+      "kind": "pull"
+    }
+  ],
   "runs": [
     {
       "id": 52220426903,
       "attempt": 1,
       "timing": {
         "admittedAt": "2026-12-28T03:57:14Z",
-        "startedAt": "2026-12-28T04:00:05Z"
+        "startedAt": "2026-12-28T04:00:05Z",
+        "endedAt": "2026-12-28T04:39:24Z"
       },
       "event": "workflow_dispatch",
       "createdAt": "2026-12-28T03:56:04Z",
-      "updatedAt": "2026-12-28T03:57:19Z",
+      "updatedAt": "2026-12-28T04:41:31Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -101,10 +100,31 @@
         {
           "id": 161485245897,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161501905177,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161502433140,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 161502601367,
+          "name": "conclusion",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Download workflow metadata"
           ]
         }
       ]
@@ -3335,28 +3355,27 @@
         "knownCredits": 627.34307,
         "complete": false,
         "state": "unknown",
-        "nextEligibleAt": null,
-        "teams": [
-          {
-            "id": 52220426903,
-            "room": "portfolio",
-            "paired": false,
-            "extra": 1170
-          }
-        ]
+        "nextEligibleAt": null
       },
-      "backlog": [],
+      "backlog": [
+        {
+          "number": 254,
+          "title": "[factory] Phone home: return keyboard focus to the control that opened an app",
+          "kind": "pull"
+        }
+      ],
       "runs": [
         {
           "id": 52220426903,
           "attempt": 1,
           "timing": {
             "admittedAt": "2026-12-28T03:57:14Z",
-            "startedAt": "2026-12-28T04:00:05Z"
+            "startedAt": "2026-12-28T04:00:05Z",
+            "endedAt": "2026-12-28T04:39:24Z"
           },
           "event": "workflow_dispatch",
           "createdAt": "2026-12-28T03:56:04Z",
-          "updatedAt": "2026-12-28T03:57:19Z",
+          "updatedAt": "2026-12-28T04:41:31Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3384,10 +3403,31 @@
             {
               "id": 161485245897,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161501905177,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161502433140,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 161502601367,
+              "name": "conclusion",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Download workflow metadata"
               ]
             }
           ]
@@ -6639,7 +6679,12 @@
         ]
       },
       "flow": {
-        "tickets": [],
+        "tickets": [
+          {
+            "number": 254,
+            "stage": "awaiting-ci"
+          }
+        ],
         "changes": [
           {
             "number": 253,
@@ -6666,7 +6711,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 1,
-          "credits": 1284.6,
+          "credits": null,
           "recovered": 1,
           "validations": 3,
           "passed": 3
@@ -6674,16 +6719,16 @@
         "metrics": {
           "waitingAfterCi": 0,
           "overdueAfterCi": 0,
-          "unmeasuredTickets": 0,
+          "unmeasuredTickets": 1,
           "oldestPostCiMinutes": null,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
-          "creditsPerDelivery": 1284.6,
+          "creditsPerDelivery": null,
           "firstPassPercent": 100
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T04:26:56.889Z",
+          "at": "2026-12-28T04:42:09.859Z",
           "cases": [
             {
               "id": "run-50738921290",
@@ -6692,7 +6737,7 @@
               "run": 52205578757,
               "attempts": 4,
               "scope": "portfolio",
-              "asOf": "2026-12-28T04:26:56.889Z",
+              "asOf": "2026-12-28T04:42:09.859Z",
               "since": "2026-12-28T03:26:06.573Z",
               "deadline": "2026-12-28T05:55:42.000Z",
               "action": "done",
@@ -6793,23 +6838,23 @@
             },
             {
               "id": "run-52220426903",
-              "root": null,
-              "item": null,
+              "root": 254,
+              "item": 254,
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T04:26:56.889Z",
-              "since": "2026-12-28T04:11:39.505Z",
+              "asOf": "2026-12-28T04:42:09.859Z",
+              "since": "2026-12-28T04:42:09.859Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "wait",
-              "actor": "worker",
-              "reason": "running",
+              "actor": "ci",
+              "reason": "testing",
               "eligibleAt": null,
               "alert": false,
               "urgent": false,
               "capacitySeconds": 0,
               "clock": {
-                "inference": 1611,
+                "inference": 2359,
                 "deployment": 0,
                 "ci": 0,
                 "preparation": 171,
@@ -6817,7 +6862,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 0
+                "unknown": 165
               },
               "admittedAt": "2026-12-28T03:57:14.000Z",
               "deployedAt": null,
@@ -6848,7 +6893,7 @@
             "incidents": 0,
             "capacitySeconds": 0,
             "seconds": {
-              "inference": 4386,
+              "inference": 5134,
               "deployment": 69,
               "ci": 5366,
               "preparation": 697,
@@ -6856,7 +6901,7 @@
               "blocked": 581175,
               "review": 3367,
               "capacity": 0,
-              "unknown": 2417
+              "unknown": 2582
             }
           },
           "ci": {
@@ -6893,7 +6938,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T04:26:56.889Z",
+              "at": "2026-12-28T04:42:09.859Z",
               "matched": 2,
               "different": 0,
               "unknown": 0
@@ -6912,16 +6957,16 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T04:26:56.889Z",
+              "at": "2026-12-28T04:42:09.859Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 3,
               "validations": 3,
               "waitingAfterCi": 0,
               "overdueAfterCi": 0,
-              "unmeasuredTickets": 0,
+              "unmeasuredTickets": 1,
               "medianDeliveryMinutes": 91,
-              "creditsPerDelivery": 1284.6
+              "creditsPerDelivery": null
             }
           ]
         },
@@ -6986,7 +7031,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T04:27:06.014Z",
+        "checkedAt": "2026-12-28T04:42:19.206Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
