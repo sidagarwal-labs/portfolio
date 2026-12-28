@@ -1,6 +1,6 @@
 import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs";
 import { repository, teamReservation } from "./factory-dashboard.mjs";
-import { ticketForRun } from "./factory-orders.mjs";
+import { historicalApprovals, ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
 import { deploymentsFor, stability } from "./factory-releases.mjs";
 import { automaticOrigin, copilot, copilotLogin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
@@ -50,7 +50,7 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes, staged },
     if (repair) group.rejected = true;
     if (root && !group.root) group.root = root;
     if (root) byItem.set(root, group);
-    group.attempts.push({ run, row });
+    group.attempts.push({ run, row, order });
     byRun.set(run.id, group);
   }
   for (const pr of [...pulls.values()].sort((a, b) => a.number - b.number)) {
@@ -87,9 +87,42 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes, staged },
   return [...families.values()].filter((group) => !group.staged);
 }
 
+const orderDecisions = new Set(["labeled", "unlabeled", "assigned", "unassigned", "locked", "unlocked",
+  "closed", "reopened", "renamed", "commented", "comment_deleted"]);
+
+// A replacement may use a new authorization on the same root. Initial
+// approval is intake, but intervening holds, re-grants and edits are not.
+async function orderActivity(github, group, facts, now, record) {
+  const orders = group.attempts.filter(({ order }) => order);
+  if (!orders.length || !facts.admittedAt) return true;
+  const number = orders[0].order.number;
+  const ref = { ...repo, issue_number: number };
+  const item = group.items.find((entry) => entry.number === number) ?? (await github.rest.issues.get(ref)).data;
+  if (item.number !== number || item.pull_request || item.user?.login !== repo.owner || item.author_association !== "OWNER") return false;
+  const { data: events, headers } = await github.rest.issues.listEventsForTimeline({ ...ref, per_page: 100 });
+  const approvals = historicalApprovals(item, orders[0].order.scope, events);
+  const start = Date.parse(facts.admittedAt);
+  const end = facts.deployedAt || facts.finishedAt ? Math.min(now, Date.parse(facts.deployedAt ?? facts.finishedAt)) : now;
+  const first = orders.find(({ row }) => row?.timing?.admittedAt === facts.admittedAt);
+  const initial = approvals.get(first?.order.key);
+  let complete = !!initial && !headers.link?.includes('rel="next"') && item.comments === events.filter((e) => e.event === "commented").length &&
+    orders.every(({ run, order }) => order.number === number && Date.parse(approvals.get(order.key)?.created_at) <= Date.parse(run.created_at));
+  for (const event of events) {
+    if (!orderDecisions.has(event.event) || (event.event === "labeled" && event.id === initial?.id)) continue;
+    const at = Date.parse(event.created_at);
+    if (!Number.isFinite(at)) { complete = false; continue; }
+    if (at < start || at > end) continue;
+    const actor = event.actor ?? event.user;
+    if (actor?.type === "Bot" && actor.login === bot) continue;
+    const human = actor?.type === "User" && actor.login && !event.performed_via_github_app;
+    record(event.event === "commented" ? "order-comment" : "order", number, event.id, human ? "human" : "unknown");
+  }
+  return complete;
+}
+
 // Delegated workflow approvals and owner review requests look human in the
 // API. Without a service receipt they cannot count as unattended or manual.
-async function attribution(github, group, { native, checks, deployments }) {
+async function attribution(github, group, { native, checks, deployments }, facts, now) {
   const decisions = new Map();
   let unknown = group.incomplete || !group.pulls.length || native.length >= 1000;
   const record = (kind, number, id, actor) => {
@@ -97,6 +130,11 @@ async function attribution(github, group, { native, checks, deployments }) {
     if (!positive(id)) { unknown = true; return; }
     decisions.set(`${kind}-${id}`, { kind, number, id, actor });
   };
+  const [activity] = await Promise.allSettled([orderActivity(github, group, facts, now, record)]);
+  if (activity.status === "rejected" || !activity.value) {
+    console.warn(`Unverified order history for ${group.id}; attribution unknown.`);
+    unknown = true;
+  }
   for (const pr of group.pulls) {
     const number = pr.number;
     const matches = native.filter((r) => r.head_branch === pr.head.ref && r.head_sha === pr.head.sha &&
@@ -306,7 +344,7 @@ export async function observePortfolio(github, input, previous, now) {
   const rows = [];
   for (const group of families) {
     const facts = currentFacts(group, input, now, byDeployment);
-    const actors = await attribution(github, group, input);
+    const actors = await attribution(github, group, input, facts, now);
     facts.deadline = await earliestEvidence(github, group, facts.deadline);
     const old = Array.isArray(previous?.cases) && previous.cases.find((c) => c?.id === group.id);
     if (group.incomplete && !facts.deployed && Date.parse(old?.deadline) <= now) {

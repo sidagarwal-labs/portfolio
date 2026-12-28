@@ -109,6 +109,7 @@ const caseReasons = ["incident", "restored", "deployed", "no-change", "hold", "e
   "failed", "review-unavailable", "approval", "ready", "review", "spent", "budget", "conflict", "slot", "capacity", "eligible"] as const;
 const caseActions = ["inspect", "done", "wait", "revalidate", "repair", "build"] as const;
 const caseActors = ["owner", "controller", "worker", "ci", "reviewer", "none"] as const;
+const receiptKinds = ["order", "order-comment", "comment", "inline", "review", "merge", "check", "deployment"] as const;
 type CaseClock = Record<typeof casePhases[number], number>;
 export type FactoryCase = {
   id: string;
@@ -132,7 +133,7 @@ export type FactoryCase = {
   deployedAt: string | null;
   manual: number;
   attribution: "unknown" | "human" | "service";
-  receipts?: { kind: "comment" | "inline" | "review" | "merge" | "check" | "deployment"; number: number; id: number; actor: "human" | "unknown" }[];
+  receipts?: { kind: typeof receiptKinds[number]; number: number; id: number; actor: "human" | "unknown" }[];
   rejected: boolean;
   recovered: boolean;
   incident: boolean;
@@ -498,7 +499,7 @@ function isCaseReport(value: unknown): value is CaseReport {
     (row.receipts === undefined || (Array.isArray(row.receipts) && row.receipts.length <= 12 &&
       row.receipts.every((receipt: unknown) => record(receipt) && id(receipt.number) && id(receipt.id) &&
         (receipt.actor === "human" || receipt.actor === "unknown") && typeof receipt.kind === "string" &&
-        ["comment", "inline", "review", "merge", "check", "deployment"].includes(receipt.kind)))) &&
+        receiptKinds.some((kind) => kind === receipt.kind)))) &&
     (row.comparison === "match" || row.comparison === "difference" || row.comparison === "unknown")) &&
     new Set(cases.map((row) => row.id)).size === cases.length &&
     ["admitted", "mature", "unknown", "unattended", "interventions", "measuredDeliveries", "rejected", "recovered",

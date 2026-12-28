@@ -883,6 +883,7 @@ test("closing a staged reporter does not turn it into an unfinished product orde
     item.labels = [];
   }
   github.rest.issues.get = ({ issue_number }) => ({ data: issue_number === 209 ? issue : other });
+  github.rest.issues.listEventsForTimeline = () => ({ data: [approval], headers: {} });
   github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
     const rows = workflow_id === "portfolio-factory.lock.yml" ? runs : [];
     return { data: { total_count: rows.length, workflow_runs: rows } };

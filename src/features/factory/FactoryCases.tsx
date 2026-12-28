@@ -42,9 +42,11 @@ function Outcome({ row }: { row: FactoryCase }) {
       {row.comparison === "difference" && row.legacyAction && ` (current route: ${row.legacyAction})`}</small>
     {row.receipts?.map((r) => {
       const target = r.kind === "deployment" || r.kind === "check" ? `actions/runs/${r.id}` :
+        r.kind === "order" ? `issues/${r.number}#event-${r.id}` :
+        r.kind === "order-comment" ? `issues/${r.number}#issuecomment-${r.id}` :
         `pull/${r.number}` + (r.kind === "comment" ? `#issuecomment-${r.id}` :
           r.kind === "inline" ? `#discussion_r${r.id}` : r.kind === "review" ? `#pullrequestreview-${r.id}` : "");
-      return <small key={`${r.kind}-${r.id}`}> · <a href={`${factoryRepository}/${target}`}>{r.kind} ({r.actor})</a></small>;
+      return <small key={`${r.kind}-${r.id}`}> · <a href={`${factoryRepository}/${target}`}>{r.kind.replace("-", " ")} ({r.actor})</a></small>;
     })}
   </li>;
 }

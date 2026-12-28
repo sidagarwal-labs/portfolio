@@ -113,11 +113,13 @@ test("an unpaid order deferral does not drop the later paid admission or start i
   input.portfolio.repair = null;
   input.items = input.tickets = input.checks = [];
   input.pulls.clear();
+  github.rest.issues.get = () => { throw Object.assign(new Error("Order no longer visible"), { status: 404 }); };
   const report = await observePortfolio(github, input, null, now);
   assert.equal(report.cases.length, 1);
   assert.equal(report.cases[0].attempts, 2);
   assert.equal(report.cases[0].admittedAt, first.created_at);
   assert.equal(report.metrics.mature, 1);
+  assert.equal(report.metrics.unknown, 1);
   assert.equal(report.metrics.seconds.inference, 1200);
 });
 
@@ -215,6 +217,60 @@ test("a Copilot review without the optional review flag cannot prove a service r
   assert.equal(report.metrics.unknown, 1);
   assert.equal(report.metrics.unattended, 0);
   assert.equal(report.cases[0].receipts[0].actor, "unknown");
+});
+
+test("a renewed root order is one assisted case, even when the replacement and release were automatic", async () => {
+  const { github, input, first, observe } = deliveredReplay();
+  const root = input.runs.find((run) => run.id !== first.id);
+  const issue = { number: 201, title: "Open the archive", body: "Factory scope: writing", updated_at: ago(578100),
+    user: owner, author_association: "OWNER", state: "open", locked: false, comments: 0, assignees: [],
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const initial = { event: "labeled", id: 81, created_at: issue.updated_at, actor: owner, label: { name: "factory-ready" } };
+  const events = [initial];
+  const { issues } = github.rest;
+  const paginate = github.paginate;
+  issues.listEvents = () => {};
+  github.paginate = (method, args) => method === issues.listEvents ? events : paginate(method, args);
+  const orderTitle = async () => `Portfolio order ${(await approvedTicket(github, issue, now)).key}`;
+  root.display_title = first.display_title = await orderTitle();
+  root.conclusion = "failure";
+  input.runs = [first];
+  input.pulls.delete(248);
+  input.repairs.clear();
+  issues.get = () => ({ data: { ...issue, state: "closed" } });
+  issues.listEventsForTimeline = ({ issue_number }) => {
+    assert.equal(issue_number, issue.number);
+    return { headers: {}, data: [...events, { event: "closed", id: 85, actor: bot, created_at: ago(572950) },
+      { event: "reopened", id: 86, actor: owner, created_at: ago(40) }] };
+  };
+  assert.equal((await observe()).metrics.unattended, 1, "initial authorization and post-delivery activity do not count");
+  input.runs.push(root);
+  const renewal = { ...initial, id: 83, created_at: ago(576000) };
+  events.push({ ...initial, id: 82, event: "unlabeled", created_at: ago(576010) }, renewal, renewal);
+  first.display_title = await orderTitle();
+  const assisted = await observe();
+  assert.equal(assisted.cases.length, 1);
+  assert.equal(assisted.cases[0].attribution, "human");
+  assert.deepEqual(assisted.cases[0].receipts, [82, 83].map((id) => ({ kind: "order", number: 201, actor: "human", id })));
+  assert.equal(assisted.metrics.interventions, 2);
+  assert.equal(assisted.metrics.unattended, 0);
+  events.splice(1);
+  const missing = await observe();
+  assert.equal(missing.metrics.unknown, 1, "a second dispatch digest needs its own matching label receipt");
+  assert.equal(missing.metrics.unattended, 0);
+  first.display_title = root.display_title;
+  input.runs = [first];
+  events.push({ event: "commented", id: 87, created_at: ago(574000), user: owner });
+  issue.comments = 1;
+  const comment = await observe();
+  assert.deepEqual(comment.cases[0].receipts, [{ kind: "order-comment", number: 201, actor: "human", id: 87 }]);
+  assert.equal(comment.metrics.unattended, 0);
+  events.pop();
+  assert.equal((await observe()).metrics.unknown, 1, "a missing comment is not evidence of no intervention");
+  issues.listEventsForTimeline = () => { throw Object.assign(new Error("Unavailable"), { status: 503 }); };
+  const outage = await observe();
+  assert.equal(outage.metrics.unknown, 1);
+  assert.equal(outage.metrics.unattended, 0);
 });
 
 test("owner incident receipts reopen deployed cases until verified recovery without restoring hands-off credit", async () => {

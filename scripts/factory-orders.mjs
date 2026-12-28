@@ -50,6 +50,10 @@ function orderKey(item, scope, event) {
   return `${item.number}-${scope}-${digest}`;
 }
 
+export function historicalApprovals(item, scope, events) {
+  return new Map(events.filter(ownerApproval).map((event) => [orderKey(item, scope, event), event]));
+}
+
 // Reporting only. Reporter and UI orders share a file boundary and title
 // format. Match the original digest, not the issue's current queue state.
 export async function stagedReporterRuns(github, items, runs) {
@@ -67,12 +71,10 @@ export async function stagedReporterRuns(github, items, runs) {
         throw new Error("Unverified historical Factory order.");
       }
       const events = await github.paginate(github.rest.issues.listEvents, { ...ref, per_page: 100 });
-      const keys = new Map(events.filter(ownerApproval).map((event) =>
-        [orderKey(item, order.scope, event), Date.parse(event.created_at)]));
-      contracts.set(order.number, { scope, keys });
+      contracts.set(order.number, { scope, keys: historicalApprovals(item, order.scope, events) });
     }
     const { scope, keys } = contracts.get(order.number);
-    if (!(keys.get(order.key) <= Date.parse(run.created_at))) throw new Error("Historical Factory order digest changed.");
+    if (!(Date.parse(keys.get(order.key)?.created_at) <= Date.parse(run.created_at))) throw new Error("Historical Factory order digest changed.");
     if (scope === "research-reporter") staged.add(run.id);
   }
   return staged;

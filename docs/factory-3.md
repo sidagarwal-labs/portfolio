@@ -11,7 +11,7 @@ evidence. The [operating limits](factory-limits.md) still govern every run.
 
 ## Milestones
 
-Last reviewed **2026-12-28 UTC**, after the second controller review. Update a row
+Last reviewed **2026-12-28 UTC**. Update a row
 when the evidence changes. **Implemented** is not a claim that code is live.
 Attach the exact check, Pages run or observation when
 marking an item verified. Keep the remaining steps open if a predecessor fails.
@@ -50,7 +50,10 @@ passed 56 proxy, 276 script and 856 browser tests. The [second review](https://g
 led to four more regressions: unavailable slot evidence, a closed reporter,
 a failed deployment obscured by a later green run, and a recovery outside
 the learning brief. The rejected-trial replay now also exercises the actual
-heartbeat with the trial variable absent. Check the current head separately.
+heartbeat with the trial variable absent. [CI on 13f4f9ef](https://github.com/sidagarwal-labs/portfolio/actions/runs/52196500707)
+passed 56 proxy, 280 script and 856 browser tests. The [next review](https://github.com/sidagarwal-labs/portfolio/pull/252#discussion_r5069368300)
+identified an owner re-grant that could look unattended; a paid failure and
+renewed order now reproduce that case. Check the current head separately.
 
 The new pixel-based check was also run against the
 digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
@@ -278,6 +281,11 @@ start persists across refreshes. A failed refresh withdraws current claims.
 - The unattended percentage is a **verified lower bound**. Missing actor
   evidence, an owner request indistinguishable from delegated handoff, or a
   secondary reviewer with unknown requester cannot increase the numerator.
+  For owner orders, check the original issue timeline even after closure.
+  The initial grant is intake. Label changes, assignments, holds, reopens,
+  title changes and comments between admission and completion are decisions.
+  Bind each order key to its label event. Missing, truncated or edited
+  evidence leaves attribution unknown; a re-grant does not start a new clock.
   Up to 12 intervention/uncertain references per case are linked; no comment
   text, raw job logs or identity credentials are stored in the dashboard.
 - To report a production incident, the owner uses a separate `factory-incident`

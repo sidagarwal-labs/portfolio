@@ -239,6 +239,7 @@ test("the case panel counts a replacement once and withdraws the exception list 
       asOf: at, since: at, deadline: at, reason: "expired", action: "inspect", actor: "owner",
       eligibleAt: null, alert: true, urgent: true, admittedAt: new Date(+now - 86400000).toISOString(),
       deployedAt: null, manual: 0, attribution: "unknown", rejected: true, recovered: false,
+      receipts: [{ kind: "order", number: 248, id: 39734750208, actor: "unknown" }],
       comparison: "difference", capacitySeconds: 0, clock: seconds, incident: false }],
     metrics: { admitted: 1, mature: 1, unknown: 1, unattended: 0, unattendedPercent: 0, interventions: 0,
       interventionsPerDelivery: null, measuredDeliveries: 0, recovered: 0, rejected: 1, recoveryPercent: 0,
@@ -257,6 +258,7 @@ test("the case panel counts a replacement once and withdraws the exception list 
   await expect(panel).toContainText("of 1 observed cases");
   await expect(panel).toContainText("Evidence expired");
   await expect(panel.getByRole("link", { name: "#249" })).toHaveAttribute("href", /\/issues\/249$/);
+  await expect(panel.getByRole("link", { name: "order (unknown)" })).toHaveAttribute("href", /\/issues\/248#event-39734750208$/);
   await expect(panel.getByRole("button")).toHaveCount(0);
   await panel.locator("summary").click();
   await expect(panel).toContainText("1 differed");
