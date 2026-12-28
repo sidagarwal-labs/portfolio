@@ -4,6 +4,7 @@ import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
+import FactoryFloorMap, { type FloorRoom } from "./FactoryFloorMap";
 import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
@@ -60,6 +61,7 @@ function FactoryPage() {
   const reducedMotion = usePrefersReducedMotion();
   const [clock, setClock] = useState(Date.now);
   const request = useRef<AbortController>();
+  const projectsRef = useRef<HTMLDivElement>(null);
 
   // The standalone ticker can grow a horizontal scrollbar. Embedded windows omit it.
   useLayoutEffect(() => {
@@ -126,7 +128,13 @@ function FactoryPage() {
     }]
     : [];
   const runEntries = projectSnapshots.flatMap((project) => project.runs.map((run) => ({ project, run })));
-  const firstWatchNumber = projectSnapshots.length + (snapshot?.localResearch ? 2 : 1);
+  // One ordered room list feeds both the floor map and each room's number.
+  const rooms: FloorRoom[] = [];
+  const addRoom = (name: string, mode: string) => rooms.push({ number: rooms.length + 1, name, mode });
+  const projectNumbers = projectSnapshots.map((project) => addRoom(project.name, project.mode));
+  const researchNumber = snapshot?.localResearch ? addRoom("LLM research", "local-research") : 0;
+  const watchNumbers = (snapshot?.contributionWatches ?? []).map((watch) => addRoom(contributionNames[watch.id], "contribution-watch"));
+  const benchmarkNumber = snapshot?.benchmarkWatch ? addRoom(benchmarkName, "benchmark-watch") : 0;
   const recentRuns = [...runEntries].sort((left, right) =>
     Number(right.run.status !== "completed") - Number(left.run.status !== "completed") ||
     Date.parse(right.run.updatedAt) - Date.parse(left.run.updatedAt));
@@ -163,7 +171,7 @@ function FactoryPage() {
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
-      lede="Open a room to see tasks and roles."
+      lede="Pick a room on the floor map to see what it is working on and what comes next."
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
@@ -195,9 +203,10 @@ function FactoryPage() {
           </button>
         </div>
         {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
-        {snapshot && <div className="factory-projects" data-motion={reducedMotion ? "off" : paused ? "paused" : "on"}>
+        {snapshot && rooms.length > 0 && <FactoryFloorMap projects={projectsRef} rooms={rooms} />}
+        {snapshot && <div className="factory-projects" ref={projectsRef} data-motion={reducedMotion ? "off" : paused ? "paused" : "on"}>
           {projectSnapshots.map((project, index) => (
-            <FactoryWorkshop project={project} roomNumber={index + 1} unverified={unverified} now={clock} key={project.id}>
+            <FactoryWorkshop project={project} roomNumber={projectNumbers[index]} unverified={unverified} now={clock} key={project.id}>
               <details className="factory-project__more">
                 <summary>Project usage and setup</summary>
                 <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "fork repair with personal sign-off" : "reviewed fixes and redesigns"}</p>
@@ -208,15 +217,15 @@ function FactoryPage() {
             </FactoryWorkshop>
           ))}
           {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
-            roomNumber={projectSnapshots.length + 1} unverified={unverified} now={clock} />}
+            roomNumber={researchNumber} unverified={unverified} now={clock} />}
           {snapshot.contributionWatches?.map((watch, index) => <ContributionWorkshop key={watch.id} watch={watch}
             run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
             progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
             policy={snapshot.policy}
-            roomNumber={firstWatchNumber + index} unverified={unverified} />)}
+            roomNumber={watchNumbers[index]} unverified={unverified} />)}
           {snapshot.benchmarkWatch && <BenchmarkWorkshop watch={snapshot.benchmarkWatch}
             run={portfolio?.runs.find((run) => run.assignment === 258)}
-            roomNumber={firstWatchNumber + (snapshot.contributionWatches?.length ?? 0)} unverified={unverified} />}
+            roomNumber={benchmarkNumber} unverified={unverified} />}
         </div>}
       </section>
 

@@ -1,4 +1,161 @@
 import { useId } from "react";
+import "./factory-scene.css";
+
+export type SceneKind = "phone-bench" | "inspection-jig" | "plug-board" | "blueprint-archive" | "search-library" | "grading-bench" | "workshop";
+export type SceneCue = "work" | "queued" | "ci" | "decision" | "idle" | "paused" | "unknown";
+
+/** Room-specific prop, drawn in the left wall area (x 8-43, y 8-36). */
+function Prop({ kind }: { kind: SceneKind }) {
+  switch (kind) {
+    case "grading-bench":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#171e36" d="M8 11h35v23H8z" />
+          <path fill="#87dadc" d="M10 13h31v4H10z" />
+          <path stroke="#537297" d="M18 18v14M26 18v14M34 18v14M10 23h31M10 28h31" />
+          <path fill="#92efbd" d="M11 19h5v3h-5zM20 24h4v3h-4z" />
+          <path fill="#ff957b" d="M28 24h4v3h-4zM36 29h4v3h-4z" />
+        </g>
+      );
+    case "phone-bench":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 31h35v4H8zM10 14h31v2H10z" />
+          <path fill="#d59978" d="M8 31h35v1H8z" />
+          {[12, 21, 30].map((x, i) => (
+            <g key={x} transform={`translate(${x} 16)`}>
+              <path fill="#272337" d="M0 0h8v15H0z" />
+              <path fill={["#8bc6bc", "#ffdaa0", "#cf6d64"][i]} d="M1 2h6v10H1z" />
+              <path fill="#ffe7ac" d="M1 2h6v1H1z" />
+            </g>
+          ))}
+          <path fill="none" stroke="#8bc6bc" d="M16.5 32v-2h9v2M34.5 32v-3h-9" />
+        </g>
+      );
+    case "inspection-jig":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 31h35v4H8zM12 14h3v17h-3zM12 14h18v3H12z" />
+          <path fill="#d59978" d="M8 31h35v1H8zM28 17h3v6h-3z" />
+          <path fill="#272337" d="M23 22h15v14H23z" />
+          <path fill="#cf6d64" d="M25 24h11v5H25z" />
+          <path fill="#272337" d="M26 18h12v1h1v8h-1v1H26v-1h-1v-8h1z" />
+          <path fill="#bde9ff" opacity=".7" d="M27 19h10v8H27z" />
+          <path fill="#ffe7ac" d="M28 20h3v1h-3z" />
+          <path fill="#ffdaa0" d="M38 28h2v2h2v2h-2v-2h-2z" />
+        </g>
+      );
+    case "plug-board":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 10h35v22H8z" />
+          <path fill="#655970" d="M9 11h33v20H9z" />
+          {[0, 1, 2].flatMap((r) => [0, 1, 2, 3, 4].map((c) => (
+            <path key={`${r}${c}`} fill="#1e1a2e" d={`M${12 + c * 6} ${14 + r * 5}h3v3h-3z`} />
+          )))}
+          <path fill="none" stroke="#cf6d64" d="M13.5 17v6h6v-9M25.5 17v9h6" />
+          <path fill="none" stroke="#8bc6bc" d="M19.5 22v6h12v-6M37.5 15v10h-6" />
+          <path fill="none" stroke="#ffdaa0" d="M13.5 28v4M31.5 14v-4" />
+        </g>
+      );
+    case "blueprint-archive":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 18h20v18H8zM30 10h13v26H30z" />
+          <path fill="#448675" d="M9 19h18v7H9zM9 27h18v8H9z" />
+          <path fill="#8ad8a3" d="M9 19h18v1H9zM9 27h18v1H9zM16 22h4v1h-4zM16 31h4v1h-4z" />
+          <path fill="#8bc6bc" d="M31 12h11v3H31zM31 17h11v3H31zM31 22h11v3H31z" />
+          <path fill="#ffe7ac" d="M31 12h2v3h-2zM31 17h2v3h-2zM31 22h2v3h-2z" />
+          <path fill="#bde9ff" d="M33 12h9v1h-9zM33 17h9v1h-9zM33 22h9v1h-9z" />
+          <path fill="#d59978" d="M30 28h13v1H30z" />
+        </g>
+      );
+    case "search-library":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 10h22v26H8zM8 31h35v4H8z" />
+          <path fill="#d59978" d="M9 19h20v1H9zM9 28h20v1H9z" />
+          <path fill="#cf6d64" d="M10 12h3v7h-3zM18 13h3v6h-3zM24 12h4v7h-4z" />
+          <path fill="#8bc6bc" d="M14 13h3v6h-3zM22 21h3v7h-3zM10 22h4v6h-4z" />
+          <path fill="#ffdaa0" d="M15 21h3v7h-3zM26 22h3v6h-3z" />
+          <path fill="#272337" d="M32 16h9v1h1v7h-1v1h-9v-1h-1v-7h1z" />
+          <path fill="#bde9ff" opacity=".75" d="M33 17h7v7h-7z" />
+          <path fill="#ffdaa0" d="M41 25h2v2h-2zM43 27h2v3h-2z" />
+        </g>
+      );
+    default:
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#272337" d="M8 31h35v4H8zM12 35h3v3h-3zM35 35h3v3h-3zM10 21h15v10H10z" />
+          <path fill="#d59978" d="M8 31h35v1H8zM11 21h3v9h-3z" />
+          <path fill="#8bc6bc" d="M15 23h4v7h-4z" />
+          <path fill="#cf6d64" d="M20 19h4v11h-4z" />
+          <path fill="#ffdaa0" d="M11 23h3v1h-3zM15 28h4v1h-4zM20 21h4v1h-4z" />
+          <path fill="#232438" d="M27 24h12v4h-1v3H28v-3h-1z" />
+          <path fill="#d3886a" d="M28 25h10v2h-1v3h-8v-3h-1z" />
+          <path fill="#ffbf88" d="M28 25h10v1H28z" />
+          <path fill="#254643" d="M31 24v-4h-4v-2h-2v-5h4v2h2v-5h2V8h3v9h3v-2h4v5h-2v2h-5v3z" />
+          <path fill="#448675" d="M32 23v-6h-2v-2h-4v2h2v2h3v2h-4v2h3v1h5v-3h5v-2h2v-3h-2v2h-4v1h-2v-4h1v-5h-2v3h-1z" />
+          <path fill="#8ad8a3" d="M33 10h2v3h-2zM26 14h3v2h-3zM37 18h3v2h-3zM29 21h3v1h-3z" />
+        </g>
+      );
+  }
+}
+
+const SIGNAL_CUES: readonly SceneCue[] = ["queued", "ci", "decision", "unknown"];
+
+/** Cue prop drawn in the centre gap (x 91-109, y 38-64). All static; motion lives in factory-scene.css. */
+function CueProp({ cue, transform }: { cue: SceneCue; transform?: string }) {
+  if (!SIGNAL_CUES.includes(cue)) return null;
+  return (
+    <g transform={transform}>
+      {cue === "queued" && (
+        <g className="factory-scene__ticket">
+          <path fill="#272337" d="M93 56h14v7H93z" />
+          <path fill="#655970" d="M94 58h12v4H94z" />
+          <path fill="#ffe7ac" d="M96 48h8v11h-8z" />
+          <path fill="#cf6d64" d="M96 48h8v2h-8z" />
+          <path fill="#8a7a6a" d="M98 52h4v1h-4zM98 54h4v1h-4z" />
+        </g>
+      )}
+      {cue === "ci" && (
+        <g>
+          <path fill="#272337" d="M95 44h10v14h-10z" />
+          <path fill="#655970" d="M98 58h4v4h-4z" />
+          <path fill="#8ad8a3" opacity=".25" d="M92 41h16v20H92z" />
+          <path fill="#8ad8a3" d="M97 47h6v6h-6z" className="factory-scene__lamp" />
+          <path fill="#e8fced" d="M98 48h2v2h-2z" />
+        </g>
+      )}
+      {cue === "decision" && (
+        <g className="factory-scene__flag">
+          <path fill="#272337" d="M97 40h2v22h-2z" />
+          <path fill="#ffbf88" d="M99 41h9v6h-9z" />
+          <path fill="#cf6d64" d="M99 41h9v2h-9zM99 45h6v2h-6z" />
+          <path fill="#655970" d="M94 60h8v2h-8z" />
+        </g>
+      )}
+      {cue === "unknown" && (
+        <g className="factory-scene__unknown">
+          <path fill="#272337" d="M93 40h14v18H93zM99 58h2v4h-2z" />
+          <path fill="#ffe7ac" d="M94 41h12v16H94z" />
+          <path fill="#272337" d="M97 44h6v2h2v4h-2v2h-2v2h-2v-2h2v-2h2v-2h-4zM99 55h2v1h-2z" />
+        </g>
+      )}
+    </g>
+  );
+}
+
+function Pipes() {
+  return (
+    <g>
+      <path fill="#1d2038" d="M0 53h8v9H0zM192 53h8v9h-8z" />
+      <path fill="#5b6a8c" d="M0 54h7v2H0zM193 54h7v2h-7z" />
+      <path fill="#3c4660" d="M0 56h7v5H0zM193 56h7v5h-7z" />
+      <path fill="#8e9cc0" d="M6 52h3v11H6zM191 52h3v11h-3z" />
+    </g>
+  );
+}
 
 function Skyline({ night }: { night: boolean }) {
   return (
@@ -28,20 +185,10 @@ function Skyline({ night }: { night: boolean }) {
   );
 }
 
-function WallDecor({ night }: { night: boolean }) {
+function WallDecor({ night, kind }: { night: boolean; kind: SceneKind }) {
   return (
     <g transform={night ? "translate(200 0) scale(-1 1)" : undefined}>
-      <path fill="#272337" d="M8 31h35v4H8zM12 35h3v3h-3zM35 35h3v3h-3zM10 21h15v10H10z" />
-      <path fill="#d59978" d="M8 31h35v1H8zM11 21h3v9h-3z" />
-      <path fill="#8bc6bc" d="M15 23h4v7h-4z" />
-      <path fill="#cf6d64" d="M20 19h4v11h-4z" />
-      <path fill="#ffdaa0" d="M11 23h3v1h-3zM15 28h4v1h-4zM20 21h4v1h-4z" />
-      <path fill="#232438" d="M27 24h12v4h-1v3H28v-3h-1z" />
-      <path fill="#d3886a" d="M28 25h10v2h-1v3h-8v-3h-1z" />
-      <path fill="#ffbf88" d="M28 25h10v1H28z" />
-      <path fill="#254643" d="M31 24v-4h-4v-2h-2v-5h4v2h2v-5h2V8h3v9h3v-2h4v5h-2v2h-5v3z" />
-      <path fill="#448675" d="M32 23v-6h-2v-2h-4v2h2v2h3v2h-4v2h3v1h5v-3h5v-2h2v-3h-2v2h-4v1h-2v-4h1v-5h-2v3h-1z" />
-      <path fill="#8ad8a3" d="M33 10h2v3h-2zM26 14h3v2h-3zM37 18h3v2h-3zM29 21h3v1h-3z" />
+      <Prop kind={kind} />
       <path fill="#232135" d="M158 10h34v22h-34z" />
       <path fill="#9e7070" d="M159 11h32v19h-32z" />
       <path fill="#282d45" d="M161 13h28v15h-28z" />
@@ -88,7 +235,7 @@ function Operator({ night, right }: { night: boolean; right: boolean }) {
   );
 }
 
-function Desk({ night, right }: { night: boolean; right: boolean }) {
+function Desk({ night, right, steam }: { night: boolean; right: boolean; steam: boolean }) {
   const skin = night === right ? "#ffc597" : "#c67c59";
   return (
     <g className="factory-desk" color={skin} data-side={right ? "right" : "left"} transform={right ? "translate(200 0) scale(-1 1)" : undefined}>
@@ -134,6 +281,10 @@ function Desk({ night, right }: { night: boolean; right: boolean }) {
         <path fill="#d7c8c0" d="M79 64h6v1h2v3h-2v2h-6z" />
         <path fill="#fff4cc" d="M79 64h6v1h-6zM79 65h3v4h-3z" />
         <path fill="#795252" d="M80 65h4v1h-4zM86 66h1v2h-1z" />
+        {steam && <>
+          <path className="factory-scene__steam" fill="#e8fced" d="M80 59h1v3h-1zM81 57h1v2h-1z" />
+          <path className="factory-scene__steam factory-scene__steam--late" fill="#e8fced" d="M83 58h1v4h-1zM82 56h1v2h-1z" />
+        </>}
       </g>
       <path fill="#242135" d="M11 59h5v4h4v6h-9z" />
       <path fill="#74ad8f" d="M12 60h3v5h-3zM16 63h2v2h-2z" />
@@ -142,9 +293,9 @@ function Desk({ night, right }: { night: boolean; right: boolean }) {
   );
 }
 
-export function BenchmarkStation() {
+export function BenchmarkStation({ cue }: { cue: SceneCue }) {
   return (
-    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">
+    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true" data-kind="grading-bench" data-cue={cue}>
       <path fill="#303952" d="M0 0h200v94H0z" />
       <path fill="#4b5979" d="M4 4h192v66H4z" />
       <Skyline night />
@@ -160,14 +311,16 @@ export function BenchmarkStation() {
         <path fill="#b5c6ef" d="M27 11h9v3h-9zM43 11h7v3h-7zM59 11h9v3h-9zM27 18h6v3h-6zM59 18h5v3h-5zM27 25h9v3h-9zM43 25h9v3h-9zM59 25h8v3h-8z" />
         <rect x="41" y="17" width="13" height="5" fill={index ? "#ff957b" : "#92efbd"} />
       </g>)}
-      <path fill="#ffda94" d="M96 43h8v2h-8zM96 48h8v2h-8zM101 40h2v3h-2zM99 45h2v3h-2zM97 50h2v3h-2z" />
+      {!SIGNAL_CUES.includes(cue) && <path fill="#ffda94" d="M96 43h8v2h-8zM96 48h8v2h-8zM101 40h2v3h-2zM99 45h2v3h-2zM97 50h2v3h-2z" />}
+      <CueProp cue={cue} />
+      {cue === "paused" && <rect className="factory-scene__dim" width="200" height="94" />}
     </svg>
   );
 }
 
-export function ResearchStation() {
+export function ResearchStation({ cue }: { cue: SceneCue }) {
   return (
-    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">
+    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true" data-kind="gpu-rack" data-cue={cue}>
       <path fill="#272d47" d="M0 0h200v94H0z" />
       <path fill="#394160" d="M3 4h194v76H3z" />
       <path stroke="#465176" d="M5 14h190M5 47h190M13 5v57M71 5v57M129 5v57M187 5v57" />
@@ -199,15 +352,25 @@ export function ResearchStation() {
         <path fill="currentColor" d="M142 22h13v11h-13zM160 22h3v10h-3zM166 22h3v10h-3zM179 16h3v3h-3zM140 61h33v1h-33z" />
         <path fill="#262941" d="M144 24h9v7h-9z" />
       </g>
+      <g className="factory-scene__prop">
+        <path fill="#272d47" d="M129 8h60v3h-60zM129 66h60v3h-60z" />
+        <path fill="#81f1e0" d="M139 63h2v1h-2zM144 63h2v1h-2zM149 63h2v1h-2zM167 63h2v1h-2zM172 63h2v1h-2z" />
+        <path fill="#ffd486" d="M154 63h2v1h-2z" />
+      </g>
+      <path className="factory-scene__cone" d="M24 11h94l10 56H14z" />
       <path fill="none" stroke="#1e2237" strokeWidth="2" d="M81 77v5h63v-5M19 85h162" />
+      <Pipes />
+      {/* Scaled into the empty floor strip under the rack so the network panel stays readable. */}
+      <CueProp cue={cue} transform="translate(45 49) scale(.6)" />
+      {cue === "paused" && <rect className="factory-scene__dim" width="200" height="94" />}
     </svg>
   );
 }
 
-export default function FactoryRoom({ night }: { night: boolean }) {
+export default function FactoryRoom({ kind, cue, night = false }: { kind: SceneKind; cue: SceneCue; night?: boolean }) {
   const wall = useId();
   return (
-    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true">
+    <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true" data-kind={kind} data-cue={cue}>
       <defs>
         <pattern id={wall} width="28" height="16" patternUnits="userSpaceOnUse">
           <rect width="28" height="16" fill={night ? "#46516b" : "#655970"} />
@@ -222,9 +385,12 @@ export default function FactoryRoom({ night }: { night: boolean }) {
       <path fill="#51475e" d="M4 69h192v4H4zM4 74h192v5H4zM4 80h192v5H4zM4 86h192v4H4z" />
       <path fill="#ffe8af" d="M12 3h24v1H12zM164 3h24v1h-24z" />
       <Skyline night={night} />
-      <WallDecor night={night} />
-      <Desk night={night} right={false} />
-      <Desk night={night} right />
+      <WallDecor night={night} kind={kind} />
+      <path className="factory-scene__cone" d="M12 4h24l10 62H2zM164 4h24l10 62h-44z" />
+      <Desk night={night} right={false} steam={cue === "idle"} />
+      <Desk night={night} right steam={cue === "idle"} />
+      <CueProp cue={cue} />
+      <Pipes />
       <path fill="#282039" d="M92 84h16v2H92z" />
       <g className="factory-workshop__bot">
         <path fill="#211d32" d="M99 65h2v6h5v2h2v8h-2v3h-4v-2h-4v2h-4v-3h-2v-8h2v-2h5z" />
@@ -235,6 +401,14 @@ export default function FactoryRoom({ night }: { night: boolean }) {
       </g>
       <path fill="#252338" d="M0 91h200v3H0z" />
       <path className="factory-workshop__belt" d="M0 92h200" strokeDasharray="5 4" />
+      {cue === "work" && [0, 1, 2].map((i) => (
+        <g key={i} className="factory-scene__parcel" transform={`translate(${20 + i * 66} 0)`} style={{ animationDelay: `${-2 * i}s` }}>
+          <path fill="#272337" d="M0 86h9v6H0z" />
+          <path fill="#d59978" d="M1 87h7v4H1z" />
+          <path fill="#ffe7ac" d="M4 87h1v4H4z" />
+        </g>
+      ))}
+      {cue === "paused" && <rect className="factory-scene__dim" width="200" height="94" />}
     </svg>
   );
 }

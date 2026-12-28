@@ -1,0 +1,32 @@
+/* Decorative scene art. Cues come from the root svg[data-cue]; the HTML state label stays authoritative. */
+.factory-workshop__scene .factory-scene__dim { fill: #0d0b1a; opacity: .55; }
+.factory-workshop__scene .factory-scene__cone { fill: #ffe8af; opacity: .07; }
+.factory-workshop__scene .factory-scene__lamp { opacity: .95; }
+.factory-workshop__scene .factory-scene__steam { opacity: .55; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .factory-workshop__scene[data-cue="work"] .factory-scene__parcel {
+    animation: factory-scene-parcel 6s steps(24) infinite;
+  }
+  /* ci: the check lamp pulses slowly. */
+  .factory-workshop__scene[data-cue="ci"] .factory-scene__lamp {
+    animation: factory-scene-pulse 2.4s steps(4) infinite;
+  }
+  /* idle: steam rises from the coffee cup. */
+  .factory-workshop__scene[data-cue="idle"] .factory-scene__steam {
+    animation: factory-scene-steam 3.2s steps(4) infinite;
+  }
+  .factory-workshop__scene[data-cue="idle"] .factory-scene__steam--late { animation-delay: -1.6s; }
+
+  @keyframes factory-scene-parcel {
+    from { transform: translateX(-30px); }
+    to { transform: translateX(204px); }
+  }
+  @keyframes factory-scene-pulse {
+    50% { opacity: .45; }
+  }
+  @keyframes factory-scene-steam {
+    0% { transform: translateY(0); opacity: .6; }
+    100% { transform: translateY(-4px); opacity: 0; }
+  }
+}
