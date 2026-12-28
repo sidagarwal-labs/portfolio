@@ -398,9 +398,9 @@ test("one order clock and first claim survive a handoff, which is not a second d
   const pr = { number: 260, user: bot, merged: true, base: { ref: "main" }, merge_commit_sha: "f".repeat(40),
     merged_at: at(1), created_at: at(2), head: { ref: "factory/rooms", sha: "e".repeat(40) },
     body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: String(id), run_attempt: "1" })} -->` };
-  const deploy = { ...resumedRun, id: id + 1, path: ".github/workflows/deploy.yml", head_sha: pr.merge_commit_sha, updated_at: at(0) };
+  const deploy = { ...resumedRun, id: id + 3, path: ".github/workflows/deploy.yml", head_sha: pr.merge_commit_sha, updated_at: at(0) };
   github.rest.pulls.get = () => ({ data: pr });
-  github.rest.issues.get = () => ({ data: items[0] });
+  github.rest.issues.get = ({ issue_number }) => ({ data: issue_number === 255 ? items[0] : { pull_request: {} } });
   const list = github.rest.actions.listWorkflowRuns;
   github.rest.actions.listWorkflowRuns = (args) => args.workflow_id === "deploy.yml"
     ? { data: { total_count: 1, workflow_runs: [deploy] } } : list(args);
@@ -412,6 +412,20 @@ test("one order clock and first claim survive a handoff, which is not a second d
   assert.equal(delivered.changes[0].claimMinutes, 9);
   assert.equal(delivered.changes[0].credits, 1042.84);
   assert.equal(delivered.metrics.creditsPerDelivery, 1042.84);
+
+  const repair = { ...resumedRun, id: id + 2, created_at: at(2), updated_at: at(1),
+    display_title: `Portfolio repair review-${pr.number}-${id}-${id + 1}-${pr.head.sha}` };
+  runs.push(repair);
+  portfolio.runs.unshift({ id: repair.id, attempt: 1, status: "completed", branch: "main", jobs: [],
+    conclusion: "success", credits: 120, createdAt: at(2) });
+  const replacement = { ...pr, number: 261, body: pr.body.replace(String(id), String(repair.id)) };
+  github.rest.pulls.get = () => ({ data: replacement });
+  const corrected = await portfolioFlow(github, portfolio, [], [{ number: replacement.number, outcome: "merged" }], now);
+  assert.equal(corrected.changes[0].ticket, 255);
+  assert.equal(corrected.changes[0].claimMinutes, 9);
+  assert.equal(corrected.changes[0].deliveryMinutes, 90);
+  assert.equal(corrected.changes[0].credits, 1162.84);
+  assert.equal(corrected.performance.delivered, 1);
 });
 
 test("a missed slot and a native cron both wait for unfinished Portfolio work, even after a failed source", async () => {

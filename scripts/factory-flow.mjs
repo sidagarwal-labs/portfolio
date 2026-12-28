@@ -198,17 +198,6 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
   result.deliveryMinutes = minutes(source.created_at, receipt.deployedAt);
   Object.assign(result, afterChecks(pr, checks, native, receipt.deployedAt));
   const correction = correctionTitle.exec(source.display_title);
-  const ticket = ticketForRun(source)?.number ?? (correction && Number(correction[1]));
-  let orderedAt;
-  if (ticket) {
-    const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: ticket });
-    if (!issue.pull_request) {
-      orderedAt = issue.created_at;
-      result.ticket = ticket;
-      result.claimMinutes = minutes(orderedAt, source.created_at);
-      result.deliveryMinutes = minutes(orderedAt, receipt.deployedAt);
-    }
-  }
   const ids = [source.id];
   const assessments = review ? [review.id] : [];
   let previous = correction;
@@ -230,12 +219,26 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
     ids.push(id);
     previous = correctionTitle.exec(prior?.display_title);
   }
-  const order = ticketForRun(runs.find((run) => run.id === ids.at(-1)) ?? {});
+  // A correction names the rejected PR. Follow the chain back to the
+  // actual owner order before measuring claim and end-to-end time.
+  const root = runs.find((run) => run.id === ids.at(-1));
+  const order = ticketForRun(root ?? {});
+  let claimedAt = order ? root.created_at : source.created_at;
   if (order?.resume) {
     const first = runs.find((run) => run.id === order.resume);
-    if (!first || first.id >= ids.at(-1) || first.display_title !== `Portfolio order ${order.key}`) return result;
+    if (!first || first.id >= root.id || first.display_title !== `Portfolio order ${order.key}` ||
+        !firstAttempt(first, factory, first.head_sha)) return result;
     ids.push(first.id);
-    if (orderedAt && ticket === order.number) result.claimMinutes = minutes(orderedAt, first.created_at);
+    claimedAt = first.created_at;
+  }
+  const ticket = order?.number ?? (correction && Number(correction[1]));
+  if (ticket) {
+    const { data: issue } = await github.rest.issues.get({ ...repo, issue_number: ticket });
+    if (!issue.pull_request) {
+      result.ticket = ticket;
+      result.claimMinutes = minutes(issue.created_at, claimedAt);
+      result.deliveryMinutes = minutes(issue.created_at, receipt.deployedAt);
+    }
   }
   ids.push(...assessments);
   const charges = ids.map((id) => costs.find((row) => row.id === id && row.attempt === 1 && row.status === "completed")?.credits);
