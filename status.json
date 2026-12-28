@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T18:52:26.717Z",
+  "generatedAt": "2026-12-28T19:07:48.997Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6860,7 +6860,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 807,
+            "postCiMinutes": 823,
             "stage": "review"
           }
         ],
@@ -6900,7 +6900,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 1,
-          "oldestPostCiMinutes": 807,
+          "oldestPostCiMinutes": 823,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 2950.11,
@@ -6908,7 +6908,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T18:52:26.717Z",
+          "at": "2026-12-28T19:07:48.997Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6917,7 +6917,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T18:52:26.717Z",
+              "asOf": "2026-12-28T19:07:48.997Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6934,7 +6934,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 48437,
+                "review": 49359,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6975,7 +6975,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-28T18:52:26.717Z",
+              "asOf": "2026-12-28T19:07:48.997Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6994,7 +6994,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 39588
+                "unknown": 40510
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -7025,7 +7025,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T18:52:26.717Z",
+              "asOf": "2026-12-28T19:07:48.997Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -7054,7 +7054,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2026-12-28T18:52:26.717Z",
+              "asOf": "2026-12-28T19:07:48.997Z",
               "since": "2026-12-28T18:37:27.449Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "wait",
@@ -7065,7 +7065,7 @@
               "urgent": false,
               "capacitySeconds": 0,
               "clock": {
-                "inference": 642,
+                "inference": 1564,
                 "deployment": 0,
                 "ci": 0,
                 "preparation": 195,
@@ -7104,15 +7104,15 @@
             "incidents": 0,
             "capacitySeconds": 0,
             "seconds": {
-              "inference": 6992,
+              "inference": 7914,
               "deployment": 0,
               "ci": 1659,
               "preparation": 758,
               "decision": 0,
               "blocked": 6083,
-              "review": 48437,
+              "review": 49359,
               "capacity": 0,
-              "unknown": 40674
+              "unknown": 41596
             }
           },
           "ci": {
@@ -7143,7 +7143,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T18:52:26.717Z",
+              "at": "2026-12-28T19:07:48.997Z",
               "matched": 3,
               "different": 1,
               "unknown": 0
@@ -7162,7 +7162,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T18:52:26.717Z",
+              "at": "2026-12-28T19:07:48.997Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7236,7 +7236,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T18:52:42.061Z",
+        "checkedAt": "2026-12-28T19:08:05.612Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
