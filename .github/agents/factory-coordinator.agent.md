@@ -72,6 +72,9 @@ assignment; don't keep a specialist running just to wait for CI or review.
 
 Have a test author derive regressions from the reproduction and requirements
 in a baseline workspace, without a proposed implementation or builder rationale.
+For a selected product order, launch that author immediately after preparing
+its workspace, before detailed builder planning. On a verified order handoff
+use the host's existing workspaces and keep each role's drafts separate.
 Keep the accepted tests unchanged while builders work. Have an independent
 reviewer inspect the actual integrated patch and affected consumers, not merely
 endorse a builder's summary. If `factory:workspace -- review` reports

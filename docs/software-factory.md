@@ -299,8 +299,9 @@ For the bounded product pilot:
    history and the first run ID as the winner. An owner approval lasts six
    days, permits one paid first attempt, and grants a 90-minute build lease.
    A completed run whose order has closed releases its scope. Lease expiry
-   releases the lane, not a free retry. Inspect an exhausted attempt
-   before explicitly renewing the label. Publication must finish within the
+   releases the lane, not a free retry. An [interrupted order handoff](#interrupted-order-handoff)
+   requires a separate switch and verified evidence of unfinished work.
+   Inspect an exhausted attempt before explicitly renewing the label. Publication must finish within the
    lease; a later CI job rechecks the same order and approval.
 4. Only `src/features/<scope>/` and new `tests/e2e/<scope>-*.ts` are eligible
    for a selected ticket. Use a separate `factory/` draft per job with
@@ -538,6 +539,48 @@ all CI and release gates remain mandatory. A continuation cannot request
 another continuation. A later independently rejected *changed* revision
 can still use the ordinary repair process. Disable the switch to hold the
 path, including any pending evidence that relies on it.
+
+### Interrupted order handoff
+
+`SOFTWARE_FACTORY_ORDER_HANDOFFS=true` is a separate, default-off recovery
+policy for ordinary owner orders. With recurring work and auto-delivery
+enabled, the next eligible heartbeat can request one
+`Portfolio order <approval-key> resume <source-run>` preflight. This includes
+eligible orders still in the current approval window when the switch is
+enabled. No relabeling, manual dispatch, rerun or second dispatcher is needed.
+
+- Only the original, unpaired bot dispatch on main qualifies. Require the
+  same open, unedited, comment-free grant, complete history, no conflicts,
+  successful admission, at least 35 minutes of successful CLI execution,
+  clean detection, successful safe outputs and a confirmed incomplete stop.
+  A cancellation, failure during setup, no-op, publication, retained patch,
+  reviewer return, staged reporter, trial or resumed order is not eligible.
+- The read-only [queue](../scripts/factory-orders.mjs) rechecks the live
+  grant and source. **Before paid admission**, [the verifier](../scripts/factory-order-handoff.mjs)
+  checks the original detector, output receipts, workspace ownership and
+  completed writes. A writer must still have been active at the incomplete
+  signal or the coordinator must explicitly mark the isolated handoff.
+  Both roles must finish before shutdown. Any attempted preview, integration
+  or review disqualifies these provisional inputs. Missing or ambiguous
+  evidence stops before inference. Neither the issue nor a log message is
+  authority to pay.
+- Transfer only the scoped draft data through the existing one-day input
+  artifact, with a digest. Never run recorded commands or send an old
+  transcript to a new team. Restore each writer separately on the current
+  unfixed checkout. New tests remain **provisional** until their independent
+  author verifies real failures. When main has modified a source file, leave
+  it intact; only that builder gets its previous edit suggestions as data.
+  Never replace an existing test or a newly occupied path.
+- One fresh primary reservation and lease, under the same limits. Start the
+  independent author first. The new team must still integrate tests first,
+  pass focused checks, independent review, full CI and all delivery gates.
+  A second interruption requires inspection, not another paid repeat.
+  Turning off the switch holds future handoffs and their delivery. Cancel
+  any running work separately. Withdraw `factory-ready` to hold one order.
+
+**Portfolio outcomes** links source and follow-up. An offer is not proof
+the preflight passed. One case retains its first admission, intervening
+blocked time and both charges. A handoff is not another verified delivery.
 
 ### Recovering a prematurely frozen provisional spec
 

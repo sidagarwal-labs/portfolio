@@ -3,7 +3,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { repository } from "./factory-dashboard.mjs";
 import { inspectHandoff, verifyCheckpoint } from "./factory-delivery-evidence.mjs";
-import { portfolioQueue, verifyTicket, withContracts } from "./factory-orders.mjs";
+import { orderInput, portfolioQueue, verifyTicket, withContracts } from "./factory-orders.mjs";
 import { OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
 import { checkpointTitle, completedJobs, controllerCheck, firstAttempt, history, replacementParent } from "./factory-repair.mjs";
 
@@ -68,7 +68,7 @@ export async function loadCheckpoint(github, context, testedTree = null) {
   const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
   if (base !== context.sha) git("fetch", "--no-tags", "--unshallow", "origin", base, context.sha);
   const patch = await verifyCheckpoint(root, {
-    source, base, digest, order: order?.key, repair: parent?.key, bounds, current: context.sha
+    source, base, digest, order: order ? orderInput(order) : "", repair: parent?.key, bounds, current: context.sha
   });
   if (testedTree !== null && testedTree !== patch.tree) throw new Error("Checkpoint test and attestation trees disagree.");
   const head = git("-c", "user.name=Portfolio CI", "-c", "user.email=portfolio-ci@example.invalid",

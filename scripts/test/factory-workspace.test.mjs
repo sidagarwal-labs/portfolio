@@ -11,6 +11,7 @@ import { checkpointApproved, checkpointReturn, checkpointUnreviewed, inspectHand
 import { inspectFactoryPatch, inspectForkPatch, inspectMaintenancePatch, inspectReporterPatch, inspectRetrievalPatch, inspectReturnPatch, verifyReplacement } from "../factory-quality-gate.mjs";
 import { inspectReticle, prepareForkFiles } from "../factory-reticle-check.mjs";
 import { materializeFork, materializeSplade } from "../factory-assignment-check.mjs";
+import { orderDrafts, restoreOrderDrafts } from "../factory-order-handoff.mjs";
 
 function fixture(t, project) {
   const directory = mkdtempSync(path.join(os.tmpdir(), "portfolio-workspace-"));
@@ -97,6 +98,127 @@ test("a retrieval correction starts each writer with only their own prior additi
   f.integrate("builder");
   assert.equal(f.git("show", `:${testFile}`), "corrected test\n");
   assert.equal(f.git("show", `:${demo}`), "provisional example\n");
+});
+
+function writerEvidence(t) {
+  const f = fixture(t);
+  const file = "src/features/factory/FactoryRoom.tsx", spec = "tests/e2e/factory-floor.spec.ts";
+  f.write(f.repository, file, "export const scene = 'idle';\n");
+  f.git("add", file);
+  f.git("commit", "-qm", "Room fixture\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  const base = f.git("rev-parse", "HEAD").trim(), snapshot = f.git("rev-parse", "HEAD^{tree}").trim();
+  const handoff = { source: 52227821936, base, order: `255-factory-${"d".repeat(64)}`, scope: "factory" };
+  const root = f.workRoot;
+  const ledger = "agent/sandbox/agent/logs/copilot-session-state/one/events.jsonl";
+  const label = `${handoff.order} resume ${handoff.source}`;
+  const records = [];
+  function tool(agentId, toolCallId, toolName, args, content = "") {
+    records.push({ type: "tool.execution_start", agentId, data: { toolCallId, toolName, arguments: args } });
+    const result = { toolCallId, success: true, result: { content } };
+    records.push({ type: "tool.execution_complete", agentId, data: result });
+    return result;
+  }
+  function writer(id, role, ...files) {
+    const directory = `/tmp/gh-aw/factory-workspaces.abc123/worktrees/${id}`;
+    const receipt = { id, role, directory, files, snapshot };
+    tool(null, `prep-${id}`, "bash", { command: `npm run factory:workspace -- prepare ${id} ${role} ${files.join(" ")} 2>&1 | tail -2` }, JSON.stringify(receipt));
+    const data = { agentName: `factory-${role}`, toolCallId: `task-${id}` };
+    tool(null, data.toolCallId, "task", { agent_type: data.agentName, prompt: `Use only ${directory}.` });
+    records.push({ type: "subagent.started", agentId: id, data });
+    return { directory, path: `${directory}/${files[0]}`, finish: () => records.push({ type: "subagent.completed", agentId: id, data }) };
+  }
+  const author = writer("tests", "test-author", spec);
+  const nested = "src/features/factory/rooms/scene.css";
+  const builder = writer("art", "builder", file, nested);
+  const edit = { path: builder.path, old_str: "'idle'", new_str: "'active'" };
+  const result = tool("art", "write", "edit", edit);
+  tool("art", "css", "create", { path: `${builder.directory}/${nested}`, file_text: ".room {}\n" });
+  builder.finish();
+  tool(null, "stop", "safeoutputs-report_incomplete", { reason: "Insufficient integration time" });
+  tool("tests", "test", "create", { path: author.path, file_text: "provisional assertion\n" });
+  author.finish();
+  records.push({ type: "session.shutdown", data: {} });
+  const info = { run_id: handoff.source, repository: "sidagarwal-labs/portfolio", sha: base, run_attempt: "1",
+    ref: "refs/heads/main", actor: "github-actions[bot]", staged: false, dry_run: false,
+    workflow_id: "sidagarwal-labs/portfolio/.github/workflows/portfolio-factory.lock.yml@refs/heads/main" };
+  const verdict = { job_result: "success", conclusion: "success", reason: "",
+    prompt_injection: false, secret_leak: false, malicious_patch: false };
+  f.write(root, "usage/aw_info.json", JSON.stringify(info));
+  f.write(root, "usage/detection/detection_result.json", JSON.stringify(verdict));
+  f.write(root, "safe-outputs-items/safe-output-items.jsonl", "");
+  f.write(root, "safe-outputs-items/safe-output-executions.jsonl",
+    JSON.stringify({ type: "report_incomplete", status: "success", staged: false }));
+  const collect = () => {
+    f.write(root, ledger, records.map((event) => JSON.stringify(event)).join("\n"));
+    return orderDrafts(root, handoff, f.git("rev-parse", "HEAD").trim(), f.repository);
+  };
+  const restore = (text, expected = createHash("sha256").update(text).digest("hex"), input = label) => {
+    const work = mkdtempSync(path.join(path.dirname(f.repository), "resume-writers-"));
+    initializeWorkspaces(f.repository, work);
+    return restoreOrderDrafts(f.repository, work, text, expected, input);
+  };
+  return { f, root, file, spec, nested, info, verdict, handoff, edit, result, records, collect, restore };
+}
+
+test("late test and builder drafts return to separate writers without modifying or freezing the candidate", async (t) => {
+  const { f, file, spec, nested, collect, restore } = writerEvidence(t);
+  const text = await collect();
+  const { writers: [author, builder] } = await restore(text);
+  assert.equal(readFileSync(path.join(author.directory, spec), "utf8"), "provisional assertion\n");
+  assert.match(readFileSync(path.join(author.directory, file), "utf8"), /idle/);
+  assert.match(readFileSync(path.join(builder.directory, file), "utf8"), /active/);
+  assert.equal(readFileSync(path.join(builder.directory, nested), "utf8"), ".room {}\n");
+  assert.throws(() => readFileSync(path.join(builder.directory, spec)), { code: "ENOENT" });
+  assert.equal(f.git("status", "--porcelain"), "");
+  const work = path.dirname(path.dirname(author.directory));
+  assert.throws(() => integrateWorkspace(f.repository, work, author.id, true), /check author/);
+  await assert.rejects(restore(text, "e".repeat(64)), /transfer/);
+  await assert.rejects(restore(text, ""), /transfer/);
+  await assert.rejects(restore(text, undefined, "other"), /baseline/);
+  f.write(f.repository, file, "changed after preflight");
+  await assert.rejects(restore(text), /baseline/);
+});
+
+test("a newer main preserves changed source as-is and gives only its builder a reference", async (t) => {
+  const { f, file, collect, restore } = writerEvidence(t);
+  f.write(f.repository, file, "export const scene = 'new room';\n");
+  f.git("add", file);
+  f.git("commit", "-qm", "Add a room\n\nCo-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>");
+  const { writers: [author, builder] } = await restore(await collect());
+  assert.equal(author.reference, undefined);
+  assert.match(readFileSync(path.join(builder.directory, file), "utf8"), /new room/);
+  assert.deepEqual(JSON.parse(readFileSync(builder.reference, "utf8")), [
+    { name: file, edits: [{ before: "'idle'", after: "'active'" }] }
+  ]);
+});
+
+test("reviewed, partially integrated, mismatched, interrupted or unsafe evidence never seeds a paid order", async (t) => {
+  const { f, root, file, edit, result, records, collect, verdict } = writerEvidence(t);
+  for (const event of [
+    { type: "subagent.started", agentId: "review", data: { agentName: "factory-reviewer" } },
+    { type: "tool.execution_start", data: { toolName: "bash", arguments: { command: "npm run factory:workspace -- integrate tests" } } },
+    { type: "abort", data: {} }
+  ]) {
+    records.unshift(event);
+    await assert.rejects(collect(), /Review already|boundary|Interrupted/);
+    records.shift();
+  }
+  const task = records.find((e) => e.data.toolName === "task" && e.data.toolCallId === "task-art").data.arguments;
+  const prep = records.find((e) => e.data.toolName === "bash").data.arguments;
+  for (const [record, key, value] of [[task, "prompt", task.prompt.replace("/art", "/tests")],
+    [task, "agent_type", "factory-test-author"], [prep, "command", prep.command.replace("tests test-author", "other test-author")],
+    [edit, "path", edit.path.replace(file, "../outside.ts")],
+    [edit, "old_str", "unmatched"], [result, "success", false], [records.at(-2), "agentId", "foreign"]]) {
+    const original = record[key];
+    record[key] = value;
+    await assert.rejects(collect(), /Unverified|Unowned|Ambiguous|Unconfirmed|must finish/);
+    record[key] = original;
+  }
+  f.write(root, "safe-outputs-items/safe-output-items.jsonl", "{\"type\":\"create_pull_request\"}");
+  await assert.rejects(collect(), /unpublished/);
+  f.write(root, "safe-outputs-items/safe-output-items.jsonl", "");
+  f.write(root, "usage/detection/detection_result.json", JSON.stringify({ ...verdict, secret_leak: true }));
+  await assert.rejects(collect(), /detector/);
 });
 
 test("retrieval writers own only the separate new example and its independent test", (t) => {

@@ -35,6 +35,21 @@ test("only recent automatic product stops yield fixed advice with matching failu
   assert.match(stopLessons(recentStops(rows, now), jobs)[0].remedy, /usage and the reservation/);
 });
 
+test("an incomplete order without a retained patch teaches early delegation, not a nonexistent checkpoint", () => {
+  const run = { id: 52227821936, head_sha: base, display_title: `Portfolio order 255-factory-${"b".repeat(64)}` };
+  const job = { run_id: run.id, run_attempt: 1, head_sha: base, status: "completed" };
+  const end = { ...job, name: "conclusion", conclusion: "failure", steps: [{ name: "Record incomplete", conclusion: "success" }] };
+  const agent = { ...job, name: "agent", conclusion: "success", steps:
+    ["Preserve approved candidate", "Preserve unreviewed candidate", "Preserve rejected candidate"].map((name) =>
+      ({ name, conclusion: "skipped" })) };
+  const read = () => stopLessons([run], new Map([[run.id, [agent, end]]]))[0];
+  assert.equal(read().cause, "incomplete");
+  assert.match(read().remedy, /independent test author/);
+  assert.doesNotMatch(read().remedy, /Check the saved checkpoint/);
+  agent.steps[1].conclusion = "success";
+  assert.match(read().remedy, /saved checkpoint/);
+});
+
 test("only bounded explorer observations survive the host and collector boundaries", () => {
   const good = discoveryRecord(brief, ["Probe: note/load/blocked ok", "Probe: note/edit/blocked next"]);
   const read = (...steps) => readDiscovery({ id: 1, steps });

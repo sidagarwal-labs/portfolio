@@ -34,8 +34,8 @@ export function stopLessons(stops, jobsByRun) {
   const lessons = [];
   for (const run of stops) {
     const jobs = (jobsByRun.get(run.id) ?? []).filter((job) => job.run_id === run.id && job.head_sha === run.head_sha &&
-      job.run_attempt === 1 && job.status === "completed" && ["failure", "cancelled", "timed_out"].includes(job.conclusion));
-    const failed = (name) => jobs.find((job) => job.name === name);
+      job.run_attempt === 1 && job.status === "completed");
+    const failed = (name) => jobs.find((job) => job.name === name && ["failure", "cancelled", "timed_out"].includes(job.conclusion));
     const agent = failed("agent");
     const at = (name) => agent?.steps?.some((step) => step.name === name && step.conclusion === "failure");
     const queue = failed("queue");
@@ -47,9 +47,15 @@ export function stopLessons(stops, jobsByRun) {
     if (!cause) continue;
     const preparation = queue?.steps?.some((s) => s.name === "Check the factory backlog" && s.conclusion === "failure") &&
       queue.steps.some((s) => s.name === "Enforce shared paid admission" && s.conclusion === "skipped");
-    lessons.push({ runId: run.id, cause, remedy: preparation
-      ? "Backlog preparation failed before the budget check. Inspect the queue evidence and original assignment. Do not replay paid work."
-      : remedies[cause] });
+    const writer = jobs.find((job) => job.name === "agent" && job.conclusion === "success");
+    const noPatch = cause === "incomplete" && run.display_title.startsWith("Portfolio order ") &&
+      failed("conclusion").steps?.some((s) => s.name === "Record incomplete" && s.conclusion === "success") &&
+      ["Preserve approved candidate", "Preserve unreviewed candidate", "Preserve rejected candidate"]
+        .every((name) => writer?.steps?.some((s) => s.name === name && s.conclusion === "skipped"));
+    let remedy = remedies[cause];
+    if (preparation) remedy = "Backlog preparation failed before the budget check. Inspect the queue evidence and original assignment. Do not replay paid work.";
+    if (noPatch) remedy = "No integrated checkpoint. Start the independent test author immediately after workspace setup. Reserve time for red/green checks and review. Only the queue can authorize a handoff.";
+    lessons.push({ runId: run.id, cause, remedy });
   }
   return lessons;
 }

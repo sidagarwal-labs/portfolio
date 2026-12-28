@@ -226,6 +226,194 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
   assert.equal(await approvedTicket(github, item, now), null);
 });
 
+async function interruptedOrder(t, scope = "factory") {
+  const previous = process.env.FACTORY_ORDER_HANDOFFS;
+  process.env.FACTORY_ORDER_HANDOFFS = "true";
+  t.after(() => {
+    if (previous === undefined) delete process.env.FACTORY_ORDER_HANDOFFS;
+    else process.env.FACTORY_ORDER_HANDOFFS = previous;
+  });
+  const at = (minutes) => new Date(now - minutes * 60000).toISOString();
+  const base = "a".repeat(40);
+  const issue = { number: 255, state: "open", title: "Tour the rooms", body: `Factory scope: ${scope}`,
+    user: owner, author_association: "OWNER", comments: 0, assignees: [], locked: false, created_at: at(90),
+    updated_at: at(89), labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const approval = { event: "labeled", label: { name: "factory-ready" }, id: 771, actor: { ...owner, type: "User" }, created_at: issue.updated_at };
+  const items = [issue];
+  const { github, calls } = client({ items });
+  const { actions, issues, pulls } = github.rest;
+  issues.listEvents = () => {};
+  pulls.listFiles = () => {};
+  github.paginate = (fn) => fn === issues.listEvents ? [approval] : fn === issues.listForRepo ? items
+    : fn === pulls.listFiles ? [{ filename: "src/features/factory/FactoryRoom.tsx" }] : [];
+  const ticket = await approvedTicket(github, issue, now);
+  const source = { id: 52227821936, display_title: `Portfolio order ${ticket.key}`, head_sha: base, head_branch: "main",
+    actor: bot, triggering_actor: bot, repository: { full_name: repository }, head_repository: { full_name: repository },
+    path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch", run_attempt: 1,
+    created_at: at(81), updated_at: at(31), status: "completed", conclusion: "failure" };
+  const runs = [source];
+  const list = (rows) => ({ data: { total_count: rows.length, workflow_runs: rows } });
+  actions.listWorkflowRuns = ({ workflow_id, created }) => list(workflow_id === "portfolio-factory.lock.yml"
+    ? runs.filter((r) => Date.parse(r.created_at) >= Date.parse(created.slice(2))).reverse() : []);
+  actions.getWorkflowRun = ({ run_id }) => ({ data: runs.find((r) => r.id === run_id) });
+  const step = (name, conclusion = "success") => ({ name, conclusion, status: "completed" });
+  const job = (name, steps, conclusion = "success") => ({ name, head_sha: base, run_id: source.id,
+    run_attempt: 1, status: "completed", conclusion, steps });
+  const jobs = [
+    job("queue", [step("Check the factory backlog"), step("Enforce shared paid admission"),
+      step("Confirm funded room portfolio"), step("Confirm paired reservation", "skipped")]),
+    job("agent", [{ ...step("Execute GitHub Copilot CLI"), started_at: at(76), completed_at: at(33) },
+      step("Separate approved and unreviewed work before teardown"), step("Redact secrets in logs"),
+      ...["Record explicit no-op", "Preserve approved candidate", "Preserve unreviewed candidate", "Preserve rejected candidate"]
+        .map((name) => step(name, "skipped"))]),
+    job("detection", [step("Conclude threat detection")]), job("safe_outputs", [step("Process Safe Outputs")]),
+    job("conclusion", [step("Record incomplete"), step("Handle agent failure", "failure")], "failure")
+  ];
+  const transfer = step("Transfer only the verified candidate to the isolated agent job");
+  actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const rows = run_id === source.id ? jobs : [job("queue", [...jobs[0].steps, transfer]), job("agent", [step("Restore isolated order drafts")])]
+      .map((entry) => ({ ...entry, run_id }));
+    return { data: { total_count: rows.length, jobs: rows } };
+  };
+  const artifacts = ["agent", "usage", "safe-outputs-items"].map((name, i) => ({ name, id: 300 + i, expired: false,
+    expires_at: at(-800), workflow_run: { id: source.id, head_sha: base, head_branch: "main" }, digest: `sha256:${"e".repeat(64)}` }));
+  actions.listWorkflowRunArtifacts = () => ({ data: { total_count: artifacts.length, artifacts } });
+  const schedule = () => requestMissedSlot(github, now, true, true, undefined, true);
+  return { github, calls, ticket, issue, approval, source, runs, jobs, artifacts, items, schedule, at, base, transfer };
+}
+
+test("a #255-shaped interruption can hand off once on the same grant, never an ordinary retry or peer", async (t) => {
+  const { github, calls, ticket, issue, source, runs, items, schedule, base, at, transfer } = await interruptedOrder(t);
+  await schedule();
+  assert.equal(calls.length, 1);
+  const order = `${ticket.key} resume ${source.id}`;
+  assert.deepEqual(calls[0].inputs, { mode: "investigate", publish: "true", issue: "255", order });
+  const child = { ...source, id: source.id + 1, display_title: `Portfolio order ${order}`,
+    status: "in_progress", conclusion: null, created_at: at(0), updated_at: at(0) };
+  runs.push(child);
+  const admit = (change, runId = child.id) => admitPortfolio(github, { actor: bot.login, ref: "refs/heads/main",
+    sha: base, runId, eventName: "workflow_dispatch" }, { ...calls[0].inputs, publish: true, parallel: true, autoMerge: true, ...change }, now);
+  const result = await admit();
+  assert.equal(result.handoff.source, source.id);
+  assert.equal(result.handoff.order, ticket.key);
+  assert.equal(result.pair, false);
+  await assert.rejects(admit({ order: ticket.key }), /lease/);
+  await assert.rejects(admit({ peer: "3" }), /lease|peer/);
+  issue.locked = true;
+  assert.equal((await admit()).allow, false);
+  issue.locked = false;
+  runs.push({ ...child, id: child.id + 1 });
+  assert.equal((await admit({}, child.id + 1)).allow, false, "the slot also excludes a racing dispatch");
+  runs.pop();
+  Object.assign(child, { status: "completed", conclusion: "success" });
+  assert.equal((await verifyTicket(github, child, items, now)).key, ticket.key);
+  transfer.conclusion = "skipped";
+  await assert.rejects(verifyTicket(github, child, items, now), /handoff/);
+  transfer.conclusion = "success";
+  issue.body += "\nEdited";
+  await assert.rejects(verifyTicket(github, child, items, now), /approval/);
+  issue.body = "Factory scope: factory";
+  source.run_attempt++;
+  await assert.rejects(verifyTicket(github, child, items, now), /handoff/);
+  source.run_attempt--;
+  child.conclusion = "failure";
+  const later = now + 3600000;
+  github.rest.repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify({ ...snapshot, generatedAt: at(-60) })).toString("base64") } });
+  await requestMissedSlot(github, later, true, false);
+  assert.equal(calls.length, 1, "a failed continuation cannot fund another");
+  runs.push({ ...child, id: child.id + 1, status: "in_progress", conclusion: null, created_at: at(-60) });
+  await assert.rejects(admitPortfolio(github, { actor: bot.login, ref: "refs/heads/main", sha: base,
+    runId: child.id + 1, eventName: "workflow_dispatch" }, { ...calls[0].inputs, publish: true, autoMerge: true }, later), /lease/);
+});
+
+test("the order handoff screen stops on missing proof, stale approval, conflicting scope or unpaid capacity", async (t) => {
+  const f = await interruptedOrder(t);
+  const { issue, approval, source, jobs, artifacts, calls, items, github, schedule } = f;
+  for (const [object, field, value] of [
+    [process.env, "FACTORY_ORDER_HANDOFFS", "false"], [issue, "comments", 1], [issue, "updated_at", f.at(2)],
+    [approval, "actor", bot], [source, "run_attempt", 2], [source, "conclusion", "cancelled"],
+    [source, "triggering_actor", owner], [source, "display_title", `${source.display_title} peer 42`],
+    [jobs[0].steps[1], "conclusion", "failure"], [jobs[1].steps[0], "started_at", f.at(35)],
+    [jobs[1].steps[4], "conclusion", "success"], [jobs[2], "conclusion", "failure"],
+    [jobs[3], "run_id", 666], [jobs[4].steps[0], "conclusion", "skipped"],
+    [artifacts[0], "expired", true], [artifacts[1].workflow_run, "head_sha", "f".repeat(40)]
+  ]) {
+    const original = object[field];
+    object[field] = value;
+    await schedule();
+    assert.equal(calls.length, 0, `unexpected dispatch after changing ${field}`);
+    object[field] = original;
+  }
+  items.push({ number: 300, user: owner, state: "open", pull_request: {}, labels: issue.labels });
+  await schedule();
+  items.pop();
+  github.rest.repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify({ ...snapshot,
+    budget: { ...snapshot.budget, complete: false } })).toString("base64") } });
+  await schedule();
+  assert.equal(calls.length, 0);
+});
+
+test("handoffs never turn the staged reporter or a one-attempt trial into a new paid order", async (t) => {
+  const reporter = await interruptedOrder(t, "research-reporter");
+  await reporter.schedule();
+  assert.equal(reporter.calls.length, 0);
+  const trial = await interruptedOrder(t, "case-writing\nFactory outcome: Read\nFactory check: writing-journey\nFactory depends: none");
+  await requestMissedSlot(trial.github, now, true, true, undefined, true,
+    { number: trial.issue.number, select: () => assert.fail("consumed trial selected") });
+  assert.equal(trial.calls.length, 0);
+});
+
+test("one order clock and first claim survive a handoff, which is not a second delivery", async (t) => {
+  const { github, runs, items, approval, source, ticket, at, artifacts } = await interruptedOrder(t);
+  github.rest.issues.listEventsForTimeline = () => ({ headers: {}, data: [approval] });
+  const portfolio = { policy: { ...snapshot.policy, autoMerge: true }, runs: [{ id: source.id, attempt: 1, status: "completed",
+    branch: "main", conclusion: "failure", jobs: [], credits: 892.84, createdAt: source.created_at,
+    timing: { admittedAt: at(78), startedAt: at(76), endedAt: at(33) } }] };
+  const read = () => portfolioFlow(github, portfolio, items, [], now, null, { budget: snapshot.budget, getNextSlot: () => now });
+  const pending = await read();
+  assert.equal(pending.tickets[0].stage, "ready");
+  assert.equal(pending.controller.cases[0].action, "build");
+  assert.deepEqual(pending.controller.cases[0].handoff, { source: source.id });
+  assert.equal(pending.controller.cases[0].clock.blocked, 31 * 60);
+  assert.equal(pending.controller.cases[0].deadline, at(-800), "evidence expires before the grant");
+  for (const artifact of artifacts) artifact.expires_at = at(-7 * 24 * 60);
+  assert.equal((await read()).controller.cases[0].deadline, at(89 - 6 * 24 * 60), "the original grant is not extended");
+  const id = source.id + 1;
+  runs.push({ ...source, id, status: "in_progress", conclusion: null, created_at: at(5), updated_at: at(3),
+    display_title: `Portfolio order ${ticket.key} resume ${source.id}` });
+  portfolio.runs.unshift({ id, attempt: 1, status: "in_progress", branch: "main", jobs: [], createdAt: at(5),
+    timing: { admittedAt: at(4), startedAt: at(3) } });
+  const resumed = await read();
+  assert.equal(resumed.tickets[0].claimMinutes, 9);
+  assert.equal(resumed.controller.cases.length, 1);
+  const [row] = resumed.controller.cases;
+  assert.deepEqual(row.handoff, { source: source.id, run: id });
+  assert.equal(row.admittedAt, at(78));
+  assert.equal(row.clock.blocked, 26 * 60);
+  assert.equal(row.reason, "running");
+  assert.equal(resumed.performance.delivered, 0);
+  const resumedRun = runs[1];
+  Object.assign(resumedRun, { status: "completed", conclusion: "success", updated_at: at(2) });
+  Object.assign(portfolio.runs[0], { status: "completed", conclusion: "success", credits: 150 });
+  const pr = { number: 260, user: bot, merged: true, base: { ref: "main" }, merge_commit_sha: "f".repeat(40),
+    merged_at: at(1), created_at: at(2), head: { ref: "factory/rooms", sha: "e".repeat(40) },
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, aw_workflow_id: "portfolio-factory", run_id: String(id), run_attempt: "1" })} -->` };
+  const deploy = { ...resumedRun, id: id + 1, path: ".github/workflows/deploy.yml", head_sha: pr.merge_commit_sha, updated_at: at(0) };
+  github.rest.pulls.get = () => ({ data: pr });
+  github.rest.issues.get = () => ({ data: items[0] });
+  const list = github.rest.actions.listWorkflowRuns;
+  github.rest.actions.listWorkflowRuns = (args) => args.workflow_id === "deploy.yml"
+    ? { data: { total_count: 1, workflow_runs: [deploy] } } : list(args);
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: 1, jobs: [{ name: "deploy",
+    run_id: deploy.id, run_attempt: 1, status: "completed", head_sha: deploy.head_sha, conclusion: "success",
+    completed_at: at(0), steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] }] } });
+  const delivered = await portfolioFlow(github, portfolio, [], [{ number: pr.number, outcome: "merged" }], now);
+  assert.equal(delivered.performance.delivered, 1);
+  assert.equal(delivered.changes[0].claimMinutes, 9);
+  assert.equal(delivered.changes[0].credits, 1042.84);
+  assert.equal(delivered.metrics.creditsPerDelivery, 1042.84);
+});
+
 test("a missed slot and a native cron both wait for unfinished Portfolio work, even after a failed source", async () => {
   const item = { number: 198, state: "open", title: "[factory] Retry focus", user: bot,
     labels: [{ name: "software-factory" }], body: "" };

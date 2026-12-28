@@ -490,7 +490,7 @@ async function trialFixture() {
 test("an operator-approved isolated case never enters the legacy lane; a recorded run is the only admissible receipt", async () => {
   const { github, ticket, issue, send, sends, run, journal } = await trialFixture();
   assert.deepEqual(await availableTickets(github, [issue], [], now), []);
-  assert.equal((await availableTickets(github, [issue], [], now, null, 201))[0].key, ticket.key);
+  assert.equal((await availableTickets(github, [issue], [], now, { trialNumber: 201 }))[0].key, ticket.key);
   assert.equal(trialContract({ ...issue, body: issue.body.replace("writing-journey", "arbitrary command") }), null);
   assert.equal(await send(), run.id);
   assert.equal(await send([run]), run.id);

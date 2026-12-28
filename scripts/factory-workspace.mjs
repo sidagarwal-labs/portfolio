@@ -22,7 +22,7 @@ function ownedPath(repository, name) {
   let current = repository;
   for (const part of name.split("/")) {
     current = path.join(current, part);
-    if (existsSync(current) && lstatSync(current).isSymbolicLink()) throw new Error(`Symlinks are not workspace ownership: ${name}`);
+    if (lstatSync(current, { throwIfNoEntry: false })?.isSymbolicLink()) throw new Error(`Symlinks are not workspace ownership: ${name}`);
   }
   return absolute;
 }
