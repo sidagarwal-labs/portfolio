@@ -213,6 +213,12 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
   runs.push(makeRun(502, peer.order, " peer 501"));
   const joined = () => admitPortfolio(github, { ...context, runId: 502 }, { ...options, ...peer, publish: true }, now);
   assert.equal((await joined()).partner.runId, 501);
+  const ordinary = item.body;
+  item.body = "Factory scope: case-writing\nFactory outcome: Open archive\nFactory check: writing-journey\nFactory depends: none";
+  primary.display_title = `Portfolio order ${(await approvedTicket(github, item, now)).key}`;
+  await assert.rejects(joined(), /reserved partner/, "even a paired marker cannot make a trial a primary for a peer");
+  item.body = ordinary;
+  primary.display_title = `Portfolio order ${ticket.key}`;
   jobs[0].steps[0].conclusion = "skipped";
   await assert.rejects(joined(), /reserved partner/);
   assert.deepEqual(await availableTickets(github, items, runs, now), []);
@@ -830,6 +836,36 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.equal(missing.performance.credits, null);
   tests.push({ ...check, id: 65, conclusion: "failure" });
   assert.equal((await report()).performance.passed, 0, "a later green does not turn an earlier failure into a first pass");
+});
+
+test("an owner-delivered correction with a live check can resolve an incident without crediting automatic delivery", async () => {
+  const { github } = client();
+  const at = (seconds) => new Date(now - seconds * 1000).toISOString();
+  const releases = [44, 45].map((id, i) => ({ id, head_sha: (i ? "b" : "a").repeat(40), path: ".github/workflows/deploy.yml",
+    repository: { full_name: repository }, conclusion: "success", updated_at: at(i ? 10 : 90) }));
+  github.rest.pulls.get = ({ pull_number }) => ({ data: { number: pull_number, user: owner, merged: true,
+    base: { ref: "main" }, created_at: at(600), merged_at: at(120), merge_commit_sha: releases[pull_number - 201].head_sha } });
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const rows = workflow_id === "deploy.yml" ? releases : [];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  github.rest.actions.listJobsForWorkflowRun = ({ run_id }) => {
+    const { head_sha } = releases.find((r) => r.id === run_id);
+    return { data: { total_count: 2, jobs: [
+      { name: "deploy", head_sha, conclusion: "success", completed_at: at(run_id === 45 ? 30 : 100),
+        steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] },
+      { name: "verify-live", head_sha, conclusion: "success",
+        steps: [{ name: "Verify the deployed revision and visitor journey", conclusion: "success" }] }
+    ] } };
+  };
+  github.rest.issues.listForRepo = () => ({ data: [{ user: owner, author_association: "OWNER", state: "closed",
+    body: "Factory incident: rollback 44 recovered by 45" }] });
+  const outcomes = [201, 202].map((number) => ({ number, outcome: "merged" }));
+  const flow = await portfolioFlow(github, { runs: [] }, [], outcomes, now, null, { budget: snapshot.budget });
+  assert.equal(flow.controller.releases.recoverySeconds, 60);
+  assert.equal(flow.controller.releases.recovered, 1);
+  assert.equal(flow.performance.delivered, 0);
+  assert.equal(flow.changes[1].deployedAt, at(30));
 });
 
 test("improvement metrics expose overdue waits and unknown coverage without inventing delivery or cost samples", () => {

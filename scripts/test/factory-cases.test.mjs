@@ -5,7 +5,9 @@ import { observePortfolio, stability } from "../factory-case-observer.mjs";
 import { repository, buildSnapshot } from "../factory-dashboard.mjs";
 import { notices, notifyOperations } from "../factory-watchdog.mjs";
 import { dispatchTrial, trialContract, verifyTrialRun } from "../factory-trial.mjs";
-import { approvedTicket, availableTickets } from "../factory-orders.mjs";
+import { approvedTicket, availableTickets, verifyTicket } from "../factory-orders.mjs";
+import { nextReassessment } from "../factory-reassessment.mjs";
+import { findRepair, requiredSteps, validationTitle } from "../factory-repair.mjs";
 import { admitPortfolio, requestMissedSlot, runTrial } from "../factory-cycle.mjs";
 
 const day = 86400000;
@@ -34,6 +36,13 @@ test("admission and CLI spans require matching job identities, not a queued work
   assert.equal(timing(), undefined);
 });
 
+function proposal(number, run, sha) {
+  return { number, user: bot, state: "open", pull_request: {}, commits: 1,
+    comments: 0, locked: false, labels: [{ name: "software-factory" }], created_at: run.updated_at,
+    head: { ref: `factory/proposal-${number}`, repo, sha }, base: { ref: "main", repo, sha: base },
+    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, run_id: String(run.id), run_attempt: "1", aw_workflow_id: "portfolio-factory" })} -->` };
+}
+
 function replay() {
   const start = 578000;
   const root = { ...origin, id: 50738921290, display_title: "Portfolio software factory",
@@ -42,10 +51,6 @@ function replay() {
     created_at: ago(start - 3000), updated_at: ago(start - 4200) };
   const stop = { ...origin, id: 50760235852, display_title: `Portfolio repair review-248-${first.id}-50753401253-${"c".repeat(40)}`,
     created_at: ago(start - 6000), updated_at: ago(start - 6060), conclusion: "failure" };
-  const proposal = (number, run, sha) => ({ number, user: bot, state: "open", pull_request: {}, commits: 1,
-    comments: 0, locked: false, labels: [{ name: "software-factory" }], created_at: run.updated_at,
-    head: { ref: `factory/proposal-${number}`, repo, sha }, base: { ref: "main", repo, sha: base },
-    body: `<!-- gh-aw-execution: ${JSON.stringify({ repository, run_id: String(run.id), run_attempt: "1", aw_workflow_id: "portfolio-factory" })} -->` });
   const before = proposal(248, root, "b".repeat(40)), after = proposal(249, first, "c".repeat(40));
   const checks = [before, after].map((pr, index) => ({ ...origin, id: index ? 50753401253 : 50742822077,
     display_title: `Validate factory draft ${pr.number} at ${pr.head.sha}`,
@@ -98,7 +103,24 @@ test("the #248 -> #249 replay groups out-of-order attempts, attributes the unpai
   assert.doesNotMatch(JSON.stringify(first), /gh-aw-execution|factory\/proposal|review-248/);
 });
 
-test("recovered #245 pattern: only verified Pages counts; delegated approvals are not proof of hands-off work", async () => {
+test("an unpaid order deferral does not drop the later paid admission or start its clock early", async () => {
+  const { input, github, root, first } = replay();
+  root.display_title = first.display_title = `Portfolio order 201-writing-${"c".repeat(64)}`;
+  root.conclusion = "failure";
+  input.runs = [first, root];
+  input.portfolio.runs[0].timing = undefined;
+  input.portfolio.repair = null;
+  input.items = input.tickets = input.checks = [];
+  input.pulls.clear();
+  const report = await observePortfolio(github, input, null, now);
+  assert.equal(report.cases.length, 1);
+  assert.equal(report.cases[0].attempts, 2);
+  assert.equal(report.cases[0].admittedAt, first.created_at);
+  assert.equal(report.metrics.mature, 1);
+  assert.equal(report.metrics.seconds.inference, 1200);
+});
+
+function deliveredReplay() {
   const { input, github, before, after, first, stop } = replay();
   input.runs = input.runs.filter((r) => r !== stop);
   input.items = input.tickets = [];
@@ -107,10 +129,14 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   Object.assign(after, { merged: true, merged_at: ago(572950), merged_by: bot });
   input.changes = [{ number: after.number, source: first.id, stage: "deployed", deployment: 50733396986, deployedAt: ago(572900) }];
   input.repairs.add(after.number);
-  input.deployments = [{ ...origin, id: 50733396986, created_at: ago(572950) }];
+  input.deployments = [{ ...origin, id: 50733396986, created_at: ago(572950), updated_at: ago(572890) }];
   input.checks.push({ ...origin, id: 61, display_title: `Resume factory delivery ${after.number} at ${after.head.sha}`,
     created_at: ago(572980), updated_at: ago(572960) });
-  const observe = () => observePortfolio(github, input, null, now);
+  return { github, input, first, after, observe: () => observePortfolio(github, input, null, now) };
+}
+
+test("recovered #245 pattern: only verified Pages counts; delegated approvals are not proof of hands-off work", async () => {
+  const { input, after, first, observe } = deliveredReplay();
   const green = await observe();
   assert.equal(green.metrics.unattendedPercent, 100);
   assert.equal(green.metrics.recovered, 1);
@@ -131,6 +157,36 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   assert.equal(red.cases[0].reason, "incident");
   assert.equal(red.metrics.recovered, 0);
   assert.equal(red.releases.failures, 1);
+});
+
+test("a Copilot review without the optional review flag cannot prove a service requested it", async () => {
+  const { github, observe } = deliveredReplay();
+  github.paginate = (method) => method === github.rest.pulls.listReviews ?
+    [{ id: 55, submitted_at: ago(573000), user: { type: "Bot", login: "copilot-pull-request-reviewer[bot]" } }] : [];
+  const report = await observe();
+  assert.equal(report.metrics.unknown, 1);
+  assert.equal(report.metrics.unattended, 0);
+  assert.equal(report.cases[0].receipts[0].actor, "unknown");
+});
+
+test("owner incident receipts reopen deployed cases until verified recovery without restoring hands-off credit", async () => {
+  const { github, input, observe } = deliveredReplay();
+  const issue = { user: owner, author_association: "OWNER", state: "open", body: "Factory incident: correction 50733396986" };
+  github.rest.issues.listForRepo = () => ({ data: [issue] });
+  const open = await observe();
+  assert.equal(open.cases[0].reason, "incident");
+  assert.equal(open.cases[0].alert, true);
+  assert.equal(open.metrics.incidents, 1);
+  assert.equal(open.metrics.unattended, 0);
+  assert.equal(open.releases.corrections, 1);
+  issue.body += " recovered by 50733396987";
+  input.changes.push({ number: 250, stage: "deployed", deployment: 50733396987, smoke: "passed", deployedAt: ago(572800) });
+  assert.equal((await observe()).cases[0].action, "inspect", "an open report still needs an owner");
+  issue.state = "closed";
+  const closed = await observe();
+  assert.equal(closed.cases[0].action, "done");
+  assert.equal(closed.releases.recoverySeconds, 90);
+  assert.equal(closed.metrics.unattended, 0);
 });
 
 test("rolling history keeps expired open predecessors linked without turning a leftover #245 reassessment into a new case", async () => {
@@ -211,22 +267,24 @@ async function trialFixture() {
   const reviewed = { version: 1, base, reviewedDifferences: true, observations: Array.from({ length: 8 }, (_, i) => i + 1) };
   const events = [{ event: "labeled", label: { name: "factory-ready" }, id: 7, actor: owner, created_at: issue.updated_at }];
   let effect;
+  const journal = [];
   const sends = [];
   const file = (sha, value) => ({ data: { type: "file", sha, size: 600, encoding: "base64", content: Buffer.from(JSON.stringify(value)).toString("base64") } });
   const github = { paginate: () => events, rest: {
     issues: { listEvents() {} },
     repos: {
       getBranch: () => ({ data: { protected: true, commit: { sha: base } } }),
-      listCommits: ({ path }) => ({ data: path.endsWith("approval.json") ? commits : [] }),
-      getContent: ({ path }) => {
+      listCommits: ({ path }) => ({ data: path.endsWith("approval.json") ? commits : journal }),
+      getContent: ({ path, ref }) => {
         if (path.endsWith("approval.json")) return file("d".repeat(40), reviewed);
         if (!effect) throw Object.assign(new Error("absent"), { status: 404 });
-        return effect;
+        return ref === "factory-journal" ? effect : journal.find((c) => c.sha === ref).file;
       },
       createOrUpdateFileContents: ({ sha, content, branch }) => {
         assert.equal(branch, "factory-journal");
         assert.equal(sha, effect?.data.sha);
         effect = file((sha ? "f" : "e").repeat(40), JSON.parse(Buffer.from(content, "base64")));
+        journal.unshift({ sha: (sha ? "7" : "6").repeat(40), author: bot, commit: { verification: { verified: true } }, file: effect });
         return { data: { content: effect.data } };
       }
     },
@@ -243,12 +301,12 @@ async function trialFixture() {
   const context = { ref: "refs/heads/main", actor: bot.login, eventName: "workflow_dispatch", sha: base, runId: 999, payload: { repository: repo } };
   const run = { ...origin, id: 1234, created_at: ago(-1), display_title: `Portfolio order ${ticket.key}` };
   const facts = { order: true, funded: true, verified: true };
-  return { github, issue, ticket, sends, commits, reviewed, run, facts,
+  return { github, issue, ticket, sends, commits, reviewed, run, facts, journal,
     send: (runs = []) => dispatchTrial(github, context, ticket, runs, async () => facts, now) };
 }
 
 test("an operator-approved isolated case never enters the legacy lane; a recorded run is the only admissible receipt", async () => {
-  const { github, ticket, issue, send, sends, run } = await trialFixture();
+  const { github, ticket, issue, send, sends, run, journal } = await trialFixture();
   assert.deepEqual(await availableTickets(github, [issue], [], now), []);
   assert.equal((await availableTickets(github, [issue], [], now, null, 201))[0].key, ticket.key);
   assert.equal(trialContract({ ...issue, body: issue.body.replace("writing-journey", "arbitrary command") }), null);
@@ -258,6 +316,11 @@ test("an operator-approved isolated case never enters the legacy lane; a recorde
   await verifyTrialRun(github, ticket, run);
   await assert.rejects(verifyTrialRun(github, ticket, { ...run, id: 1235 }), /matching dispatch/);
   await assert.rejects(verifyTrialRun(github, ticket, { ...run, head_sha: "f".repeat(40) }), /approval/);
+  journal[1].author = owner;
+  await assert.rejects(verifyTrialRun(github, ticket, run), /journal writer/);
+  journal[1].author = bot;
+  journal[1].file.data.content = Buffer.from(JSON.stringify({ state: "claimed", order: "other" })).toString("base64");
+  await assert.rejects(verifyTrialRun(github, ticket, run), /original claim/);
 });
 
 test("lost dispatch response only reconciles a unique matching run, never sends twice", async () => {
@@ -270,6 +333,76 @@ test("lost dispatch response only reconciles a unique matching run, never sends 
   assert.equal(await send([run]), run.id);
   await verifyTrialRun(github, ticket, run);
   assert.equal(sends.length, 1);
+});
+
+test("a rejected trial cannot be selected or admitted as an ordinary paid CI repair", async () => {
+  const { github, ticket, issue, run, send, sends } = await trialFixture();
+  await send();
+  run.updated_at = ago(-600);
+  const head = "b".repeat(40);
+  const draft = { ...proposal(202, run, head), draft: true, title: "[factory] Writing navigation" };
+  draft.body += `\nCloses #${issue.number}`;
+  const items = [issue, draft];
+  const check = { ...origin, id: 1235, path: ".github/workflows/test-portfolio.yml", conclusion: "failure",
+    created_at: ago(-700), display_title: validationTitle(draft.number, head) };
+  const jobs = ["test", "attest"].map((name) => ({ name, status: "completed", head_sha: base, run_attempt: 1,
+    conclusion: name === "test" ? "failure" : "success", steps: name === "test" ? requiredSteps.map((step) => ({
+      name: step, conclusion: step === "Build and test portfolio" ? "failure" : "success"
+    })) : [{ name: "Verify candidate assertion failures", conclusion: "success" }] }));
+  const { actions, issues } = github.rest;
+  const events = github.paginate;
+  const listJobs = actions.listJobsForWorkflowRun;
+  issues.listForRepo = () => {};
+  issues.listComments = () => {};
+  github.rest.pulls = { get: () => ({ data: draft }), listReviews() {}, listReviewComments() {} };
+  github.rest.git = { getCommit: () => ({ data: { sha: head, parents: [{ sha: base }] } }) };
+  github.paginate = (method) => method === issues.listForRepo ? items : method === issues.listEvents ? events() : [];
+  actions.listJobsForWorkflowRun = (args) => args.run_id === check.id ? { data: { jobs, total_count: jobs.length } } : listJobs(args);
+  const runs = [run];
+  actions.listWorkflowRuns = ({ workflow_id, created }) => {
+    const rows = (workflow_id === "test-portfolio.yml" ? [check] : runs).filter((r) => Date.parse(r.created_at) >= Date.parse(created.slice(2)));
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const next = now + 3600000;
+  assert.equal((await verifyTicket(github, run, items, next)).key, ticket.key, "the original signed order is valid");
+  assert.equal(await findRepair(github, items, { now: next, base }), null);
+  const repair = `ci-${draft.number}-${run.id}-${check.id}-${head}`;
+  const attempt = { ...origin, id: 1236, display_title: `Portfolio repair ${repair}`, status: "in_progress", created_at: ago(-3600) };
+  runs.push(attempt);
+  await assert.rejects(admitPortfolio(github, { ref: "refs/heads/main", actor: bot.login, eventName: "workflow_dispatch",
+    sha: base, runId: attempt.id }, { mode: "investigate", publish: true, autoMerge: true, repair }, next), /Unverified.*repair/);
+  assert.equal(sends.length, 1);
+});
+
+test("a published trial with a postflight failure cannot spend a second allowance on reassessment", async (t) => {
+  t.mock.method(Date, "now", () => now + 3600000);
+  const { github, issue, run, send } = await trialFixture();
+  await send();
+  Object.assign(run, { updated_at: ago(-600), conclusion: "failure" });
+  const draft = { ...proposal(202, run, "b".repeat(40)), draft: true, review_comments: 0, title: "[factory] Writing" };
+  draft.body = draft.body.replace('"run_attempt":"1"', '"run_attempt":"1","publishing_job":{"key":"safe_outputs","check_run_id":"77"}') +
+    `\nCloses #${issue.number}`;
+  const { actions, issues } = github.rest;
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map((name) => ({
+    name, head_sha: base, status: "completed", conclusion: "success", run_attempt: 1
+  }));
+  Object.assign(jobs[1], { conclusion: "failure", steps: [
+    { name: "Execute GitHub Copilot CLI", conclusion: "success" }, { name: "Redact secrets in logs", conclusion: "success" },
+    { name: "Separate approved and unreviewed work before teardown", conclusion: "failure" }
+  ] });
+  Object.assign(jobs[3], { id: 77, started_at: run.created_at, completed_at: run.updated_at });
+  const listJobs = actions.listJobsForWorkflowRun;
+  actions.listJobsForWorkflowRun = (args) => args.run_id === run.id ? { data: { jobs, total_count: jobs.length } } : listJobs(args);
+  actions.listWorkflowRuns = () => ({ data: { total_count: 0, workflow_runs: [] } });
+  github.rest.pulls = { get: () => ({ data: draft }), listReviews() {}, listFiles() {} };
+  const events = github.paginate;
+  github.paginate = (method) => method === issues.listEvents ? events() : method === github.rest.pulls.listFiles
+    ? [{ filename: "src/features/writing/Archive.tsx" }] : [];
+  const select = () => nextReassessment(github, [issue, draft], [run]);
+  assert.equal(await select(), null);
+  issue.body = "Factory scope: writing";
+  run.display_title = `Portfolio order ${(await approvedTicket(github, issue, now)).key}`;
+  assert.equal((await select()).run.id, run.id, "a normal order can still use the independently verified read-only path");
 });
 
 test("heartbeat selection hands off one case instead of paying the legacy controller, then rechecks the receipt at admission", async (t) => {

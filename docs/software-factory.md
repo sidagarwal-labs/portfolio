@@ -311,8 +311,9 @@ For the bounded product pilot:
 
 The [single-case trial](factory-3.md#one-writing-order-after-a-reviewed-week)
 uses its own `case-writing` scope marker, fixed acceptance check, signed
-approval and conditional claim. It cannot fall through to this normal route
-or pair with another order, even if the trial variable is removed.
+approval and conditional claim. It cannot fall through to this normal route,
+fund a repair or reassessment, or pair with another order, even if the trial
+variable is removed. A failed trial needs an owner decision.
 
 One paid team can run while independent CI handles a different candidate.
 Only after that lane is working, `SOFTWARE_FACTORY_PARALLEL=true` permits

@@ -10,7 +10,7 @@ const percentage = (n, total) => total ? Math.round(n * 10000 / total) / 100 : n
 export function nextDecision(facts, now) {
   const decision = (action, actor, reason, eligibleAt = null) => ({ action, actor, reason, eligibleAt });
   const inspect = (reason) => decision("inspect", "owner", reason);
-  if (facts.incident) return inspect("incident");
+  if (facts.incident && !facts.incidentResolved) return inspect("incident");
   if (facts.deployed) return decision("done", "none", "deployed");
   if (facts.noChange) return decision("done", "none", "no-change");
   if (facts.held) return inspect("hold");

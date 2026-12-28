@@ -8,6 +8,7 @@ const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const reviewer = "chatgpt-codex-connector";
 export const copilot = "BOT_kgDOCnlnWA";
+export const copilotLogin = "copilot-pull-request-reviewer[bot]";
 const positive = (number) => Number.isSafeInteger(number) && number > 0;
 const sha = /^[a-f0-9]{40}$/;
 const factory = "portfolio-factory.lock.yml";
@@ -305,7 +306,7 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
       request.actor.__typename !== "User" || request.requestedReviewer?.id !== copilot ||
       !(Date.parse(request.createdAt) >= Date.parse(receipt.at)) || !review || !positive(review.id) ||
       review.is_copilot_code_review !== true || review.user?.type !== "Bot" || review.user.node_id !== copilot ||
-      review.user.login !== "copilot-pull-request-reviewer[bot]" || review.commit_id !== head ||
+      review.user.login !== copilotLogin || review.commit_id !== head ||
       review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
       !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
       record.author?.id !== copilot || typeof record.id !== "string" || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
@@ -505,7 +506,9 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
   if (!base) base = (await github.rest.repos.getBranch({ ...repo, branch: "main" })).data.commit.sha;
   if (item ? !await publicationProof(github, run, item, runs) : !firstAttempt(run, factory, base)) return null;
   const ticket = await verifyTicket(github, run, items, now);
-  if (ticket?.reporter) return null;
+  // Both scheduling and paid admission reconstruct the family here. A
+  // single-attempt trial cannot grant another writer through a rejection.
+  if (ticket?.reporter || ticket?.contract) return null;
   const root = item?.number ?? 0;
   const finding = item && !item.pull_request ? root : null;
   const branches = [];

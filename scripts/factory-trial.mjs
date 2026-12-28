@@ -102,9 +102,27 @@ function matches(effect, ticket, base, approval) {
     positive(effect.controller) && Number.isFinite(Date.parse(effect.claimedAt));
 }
 
+async function readEffect(github, path, optional = false) {
+  const file = await readFile(github, path, optional);
+  if (!file) return null;
+  const { data: commits } = await github.rest.repos.listCommits({ ...repo, sha: branch, path, per_page: 3 });
+  const recorded = file.value?.state === "recorded";
+  if (commits.length !== (recorded ? 2 : 1) || commits.some((entry) =>
+    !sha.test(entry.sha) || entry.author?.login !== bot || entry.commit?.verification?.verified !== true)) {
+    throw new OrderHold("Unverified case journal writer or extra receipt revision.");
+  }
+  const latest = await readFile(github, path, false, commits[0].sha);
+  const claim = recorded ? (await readFile(github, path, false, commits[1].sha)).value : latest.value;
+  if (file.sha !== latest.sha || claim.state !== "claimed" || claim.run !== undefined ||
+      (recorded && JSON.stringify({ ...claim, state: "recorded", run: file.value.run }) !== JSON.stringify(file.value))) {
+    throw new OrderHold("Dispatch receipt changed or is not linked to the original claim.");
+  }
+  return file;
+}
+
 export async function verifyTrialRun(github, ticket, run) {
   const approval = await authorization(github, ticket, run.head_sha);
-  const file = await readFile(github, `${trialKey(ticket)}/dispatch.json`);
+  const file = await readEffect(github, `${trialKey(ticket)}/dispatch.json`);
   const effect = file.value;
   if (!matches(effect, ticket, run.head_sha, approval.sha) || run.run_attempt !== 1 ||
       effect.state !== "recorded" || effect.run !== run.id || run.display_title !== `Portfolio order ${ticket.key}` ||
@@ -134,7 +152,7 @@ export async function dispatchTrial(github, context, ticket, runs, recheck, now 
   }
   const approval = await authorization(github, ticket, base);
   const path = `${trialKey(ticket)}/dispatch.json`;
-  const existing = await readFile(github, path, true);
+  const existing = await readEffect(github, path, true);
   const candidates = runs.filter((r) => r.display_title === `Portfolio order ${ticket.key}`);
   const save = async (value, previous) => {
     const { data } = await github.rest.repos.createOrUpdateFileContents({

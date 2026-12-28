@@ -68,10 +68,11 @@ async function contrast(button: Locator) {
 const phones = [{ width: 320, height: 640 }, { width: 390, height: 844 }];
 for (const viewport of phones) {
   test.describe(`${viewport.width}px phone journey`, () => {
-    test.use({ viewport, hasTouch: true, reducedMotion: "reduce" });
+    test.use({ viewport, hasTouch: true });
     for (const style of ["retro", "modern"]) for (const appearance of ["light", "dark"]) {
       if (live && (appearance !== "light" || style !== (viewport.width === 320 ? "retro" : "modern"))) continue;
       test(`${style} ${appearance} reaches a project with readable controls`, async ({ page }) => {
+        await page.emulateMedia({ reducedMotion: "reduce" });
         await page.addInitScript((value) => {
           localStorage.setItem("lab-os-style-v1", value.style);
           localStorage.setItem("lab-os-settings-v1", JSON.stringify({ appearance: value.appearance, motion: "reduce",

@@ -155,7 +155,7 @@ async function activePartner(github, runs, items, now, currentId) {
   if (lease) {
     if (lease.peer || lease.expiresAt <= now) return null;
     const ticket = await approvedTicket(github, items.find((item) => item.number === lease.number), now);
-    return ticket?.key === lease.key ? { ...lease, base: run.head_sha } : null;
+    return ticket?.key === lease.key && !ticket.contract ? { ...lease, base: run.head_sha } : null;
   }
   if (run.actor?.login !== bot || run.event !== "workflow_dispatch" || !run.display_title?.startsWith("Portfolio repair ")) return null;
   const key = run.display_title.slice("Portfolio repair ".length);

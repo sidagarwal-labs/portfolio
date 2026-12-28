@@ -201,8 +201,8 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
   const result = { number: pr.number, stage: "deployed", deployment: deployment.id,
     ...(smokes.length === 1 && { smoke: "passed" }),
     claimMinutes: null, deliveryMinutes: minutes(pr.created_at, job.completed_at), credits: null };
-  if (!source) return result;
   if (Date.parse(job.completed_at) >= Date.parse(pr.merged_at)) result.deployedAt = new Date(job.completed_at).toISOString();
+  if (!source) return result;
   result.source = source.id;
   result.deliveryMinutes = minutes(source.created_at, job.completed_at);
   Object.assign(result, afterChecks(pr, checks, native, job.completed_at));

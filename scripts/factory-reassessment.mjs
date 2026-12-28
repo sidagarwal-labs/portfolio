@@ -44,7 +44,8 @@ export async function nextReassessment(github, items, runs, current) {
       if (native?.status === "completed" && !["success", "action_required"].includes(native.conclusion)) continue;
       const parent = await replacementParent(github, run, { source, number, base: run.head_sha }, items);
       if (parent === false) continue;
-      await verifyProposalScope(github, run, pr, parent, items);
+      const ticket = await verifyProposalScope(github, run, pr, parent, items);
+      if (ticket?.contract) continue;
       return { run, ...target, parent, assignment: `${source}-${head}`, nativeCI: native?.conclusion === "success" ? native.id : undefined,
         discovery: run.display_title === "Portfolio software factory", description: pr.body.slice(0, 12000) };
     } catch (error) {

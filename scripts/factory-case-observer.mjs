@@ -2,7 +2,7 @@ import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs"
 import { repository, teamReservation } from "./factory-dashboard.mjs";
 import { ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
-import { automaticOrigin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
+import { automaticOrigin, copilot, copilotLogin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
@@ -122,7 +122,9 @@ async function attribution(github, group, { native, checks, deployments }) {
     for (const entry of [...comments, ...reviews, ...lines.filter((l) => !reviews.some((r) => r.id === l.pull_request_review_id))]) {
       const kind = entry.submitted_at ? "review" : entry.pull_request_review_id ? "inline" : "comment";
       if (entry.user?.type === "Bot") {
-        if (entry.is_copilot_code_review === true) record(kind, number, entry.id, "unknown");
+        if (entry.is_copilot_code_review === true || entry.user.login === copilotLogin || entry.user.node_id === copilot) {
+          record(kind, number, entry.id, "unknown");
+        }
         continue;
       }
       const uncertain = entry.user?.type !== "User" || (entry.user.login === repo.owner && entry.body?.trim() === "@codex review");
@@ -143,6 +145,7 @@ async function attribution(github, group, { native, checks, deployments }) {
 
 function timing(group, checks, native, deployments, now) {
   const spans = [];
+  let admittedAt = null;
   let deadline = Infinity;
   const add = (stage, start, end) => spans.push([stage, Date.parse(start), end ? Date.parse(end) : now]);
   for (const [index, { run, row }] of group.attempts.entries()) {
@@ -153,6 +156,7 @@ function timing(group, checks, native, deployments, now) {
     }
     const timing = row?.timing;
     if (!timing) continue;
+    admittedAt ??= timing.admittedAt;
     add("preparation", timing.admittedAt, timing.startedAt ?? run.updated_at);
     if (timing.startedAt) add("inference", timing.startedAt, timing.endedAt ?? (run.status === "completed" ? run.updated_at : null));
   }
@@ -174,10 +178,10 @@ function timing(group, checks, native, deployments, now) {
   }
   const deployment = deployments.find((d) => d.id === group.change?.deployment);
   if (deployment) add("deployment", deployment.created_at, group.change.deployedAt);
-  return { spans, deadline: Number.isFinite(deadline) ? iso(deadline) : null };
+  return { spans, admittedAt: group.incomplete ? null : admittedAt, deadline: Number.isFinite(deadline) ? iso(deadline) : null };
 }
 
-function currentFacts(group, input, now) {
+function currentFacts(group, input, now, incident) {
   const { portfolio, tickets, budget, checks, deployments, native, nextSlot } = input;
   const last = group.attempts.at(-1);
   const latest = group.pulls.at(-1);
@@ -207,10 +211,11 @@ function currentFacts(group, input, now) {
   const activeReturn = repair?.state === "queued";
   return {
     id: group.id, root: group.root, item, scope: group.scope, run: last?.run.id,
-    attempts: group.attempts.length, admittedAt: group.incomplete ? null : group.attempts[0]?.row?.timing?.admittedAt,
+    attempts: group.attempts.length,
     ...timing(group, checks, native, deployments, now),
     deployed, deployedAt: deployed ? change.deployedAt : null, noChange, finishedAt: noChange ? last.run.updated_at : null,
-    incident: change?.stage === "deploy-failed" || change?.smoke === "failed",
+    incident: !!incident || change?.stage === "deploy-failed" || change?.smoke === "failed",
+    incidentResolved: incident === "resolved" && deployed,
     rejected: group.rejected || !!repair || gate === "findings", recovered: deployed && input.repairs.has(change.number),
     held: !portfolio.policy.autoMerge || group.needsGrant || statuses.some((t) => ["held", "supervised", "sign-off"].includes(t.stage)) ||
       gate === "held" || group.items.some((entry) => entry.locked),
@@ -271,6 +276,7 @@ export async function stability(github, deployments, changes) {
   const { data: issues } = await github.rest.issues.listForRepo({ ...repo, labels: "factory-incident", state: "all", per_page: 100 });
   const incidents = new Set(changes.filter((c) => c.stage === "deploy-failed" && c.deploymentRun).map((c) => c.deploymentRun));
   const failures = new Set(incidents);
+  const unresolved = new Set();
   const recovery = new Map();
   let rollbacks = 0, corrections = 0, unknown = 0;
   for (const issue of issues) {
@@ -282,14 +288,20 @@ export async function stability(github, deployments, changes) {
     incidents.add(source);
     if (match[1] === "rollback") rollbacks++;
     if (match[1] === "correction") corrections++;
-    if (!fix) continue;
+    if (!fix) { unresolved.add(source); continue; }
     const from = deployments.find((run) => run.id === source);
     const to = changes.find((row) => row.deployment === fix && row.smoke === "passed");
     const elapsed = (Date.parse(to?.deployedAt) - Date.parse(from?.updated_at)) / 1000;
-    if (issue.state !== "closed" || source === fix || !(elapsed > 0)) { unknown++; continue; }
+    if (issue.state !== "closed" || source === fix || !(elapsed > 0)) {
+      unresolved.add(source);
+      unknown++;
+      continue;
+    }
     recovery.set(source, Math.min(elapsed, recovery.get(source) ?? Infinity));
   }
-  return { failures: failures.size, incidents: incidents.size, rollbacks, corrections,
+  for (const id of unresolved) recovery.delete(id);
+  const byDeployment = new Map([...incidents].map((id) => [id, recovery.has(id) ? "resolved" : "open"]));
+  return { byDeployment, failures: failures.size, incidents: incidents.size, rollbacks, corrections,
     recovered: recovery.size, recoverySeconds: [...recovery.values()].reduce((a, b) => a + b, 0),
     incomplete: issues.length >= 100 || unknown > 0 };
 }
@@ -316,9 +328,11 @@ export async function observePortfolio(github, input, previous, now) {
     if (source?.conclusion === "failure" && await publicationProof(github, source, pr, input.runs)) reassessed.add(pr.number);
   }
   const families = caseFamilies({ ...input, runs: [...archived.values(), ...input.runs] }, reassessed, archived);
+  const { byDeployment, ...releases } = await stability(github, input.deployments, input.changes);
   const rows = [];
   for (const group of families) {
-    const facts = currentFacts(group, input, now);
+    const incident = byDeployment.get(group.change?.deployment ?? group.change?.deploymentRun);
+    const facts = currentFacts(group, input, now, incident);
     const actors = await attribution(github, group, input);
     facts.deadline = await earliestEvidence(github, group, facts.deadline);
     const old = Array.isArray(previous?.cases) && previous.cases.find((c) => c?.id === group.id);
@@ -332,7 +346,6 @@ export async function observePortfolio(github, input, previous, now) {
   }
   rows.sort((a, b) => Number(b.alert) - Number(a.alert) || a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
   const ci = await ciMeasurements(github, input.checks);
-  const releases = await stability(github, input.deployments, input.changes);
   return { mode: "observe", at: iso(now), cases: rows, metrics: caseMetrics(rows, now), ci, releases,
     comparisons: compareDecisions(rows, previous?.comparisons, now) };
 }

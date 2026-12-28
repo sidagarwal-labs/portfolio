@@ -11,7 +11,7 @@ evidence. The [operating limits](factory-limits.md) still govern every run.
 
 ## Milestones
 
-Last reviewed **2026-12-27**, after the independent bridge review. Update a row
+Last reviewed **2026-12-28 UTC**, after the first controller review. Update a row
 when the evidence changes. **Implemented** is not a claim that code is live.
 Attach the exact check, Pages run or observation when
 marking an item verified. Keep the remaining steps open if a predecessor fails.
@@ -39,6 +39,20 @@ outcome with three attempts and the original deadline. Reconstructed both
 patch digests and all carried test blobs on the current and proposed trees.
 The public seven-day window later dropped the source of the #245 reassessment;
 that assessment no longer appears as a new independent case.
+
+**Controller verification:** [draft #252](https://github.com/sidagarwal-labs/portfolio/pull/252)
+depends on #251. The [initial hosted check](https://github.com/sidagarwal-labs/portfolio/actions/runs/52191242908)
+passed 56 proxy, 270 script and 856 browser tests. The [independent review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524574121)
+still found five gaps. All five were reproduced before fixing trial re-entry,
+uncertain review attribution, deferred admissions, open incidents and timing
+for owner-delivered corrections. Check the current head separately.
+
+The new pixel-based check was also run against the
+digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
+It rejected Retro + Light hover on Tiles at **2.818:1** on both 320 and 390 px
+phones; eight controls passed. The same suite passed on the current product
+without the shortcut. A local release rehearsal accepted the matching HTML
+revision and rejected the stale revision. These are not live Pages results.
 
 ## Baseline and the first live trial
 
@@ -75,6 +89,12 @@ The [builder run](https://github.com/sidagarwal-labs/portfolio/actions/runs/5074
 took 23 minutes and [trusted validation](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253)
 took 14. At the snapshot, #249 alone had waited 9,512 minutes after CI.
 Speeding up the builder cannot recover that time.
+
+At **2026-12-28 00:09 UTC** the read-only case replay measured 159 h 41 min
+blocked after the unpaid queue failure, versus 31 min of inference and
+50 min of CI for the whole family. The source and both reviews were linked,
+but secondary review requests remained unattributed. This single replay
+cannot establish a capacity trend or an unattended delivery.
 
 The [next queue job](https://github.com/sidagarwal-labs/portfolio/actions/runs/50760235852/job/156637791693)
 rejected feedback before the budget check. The REST timestamps differed by a
@@ -233,8 +253,9 @@ advisory; they cannot admit work. A failure to obtain supplemental evidence
 withdraws the comparison instead of inventing zero spend or blocking the
 independent usage ledger. A failed refresh withdraws current claims.
 
-- **Portfolio outcomes** shows one row per case. The clock starts at observed
-  paid admission. Phase overlap is counted once; uncovered time stays unknown.
+- **Portfolio outcomes** shows one row per case. The clock starts at the first
+  verified paid admission, even after an unpaid attempt. Phase overlap is
+  counted once; uncovered time stays unknown.
   A capacity wait requires consecutive observations at most 30 minutes apart,
   not simply an empty room. Timings cover at most the newest 20 completed
   first-attempt draft checks. Missing stage data is not a zero-duration CI run.
@@ -255,6 +276,9 @@ independent usage ledger. A failed refresh withdraws current claims.
   recovered by 456` only after checking a later successful, revision-verified
   deployment. Both deployments must be observable in the window. This measures
   time from the affected deployment's completion, not an inferred detection time.
+  An open incident overrides a successful deploy. A verified owner-delivered
+  correction can end the incident, but does not earn automatic delivery credit
+  or retroactively make the original case unattended.
 
 ### Enable notices separately
 
@@ -308,7 +332,9 @@ snapshot. Do not start a trial to generate measurements.
    competing work, slot and budget. It conditionally creates
    `cases/201/dispatch.json` **before** making the versioned request and
    records its run ID with the expected blob SHA. The paid queue verifies the
-   grant and exact recorded run again. One primary, no peer. The original
+   grant, both signed Actions commits (claim and receipt), unchanged claim
+   data and exact recorded run again. One primary, no peer, paid reassessment
+   or follow-on repair, even after a red draft or review. The original
    90-minute lease applies. `writing-journey` is a fixed test, not a command.
 5. A missing response leaves a claim, not permission to retry. Reconciliation
    requires exactly one matching first-attempt bot dispatch. A missing or
