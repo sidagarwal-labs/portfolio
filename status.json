@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T08:45:01.838Z",
+  "generatedAt": "2026-12-28T08:47:32.723Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -55,6 +55,11 @@
     }
   },
   "backlog": [
+    {
+      "number": 261,
+      "title": "[factory] Tour the workshop with a one-tap map, room missions and animated state cues",
+      "kind": "pull"
+    },
     {
       "number": 255,
       "title": "[factory] Revamp the Factory app as a living pixel-art workshop with distinct rooms and a floor map",
@@ -3401,6 +3406,11 @@
         "nextEligibleAt": null
       },
       "backlog": [
+        {
+          "number": 261,
+          "title": "[factory] Tour the workshop with a one-tap map, room missions and animated state cues",
+          "kind": "pull"
+        },
         {
           "number": 255,
           "title": "[factory] Revamp the Factory app as a living pixel-art workshop with distinct rooms and a floor map",
@@ -6780,6 +6790,11 @@
       "flow": {
         "tickets": [
           {
+            "number": 261,
+            "stage": "awaiting-ci",
+            "runId": 52259616510
+          },
+          {
             "number": 255,
             "runId": 52248119284,
             "claimMinutes": 10,
@@ -6788,7 +6803,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 200,
+            "postCiMinutes": 202,
             "stage": "review"
           }
         ],
@@ -6817,8 +6832,8 @@
         "metrics": {
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
-          "unmeasuredTickets": 1,
-          "oldestPostCiMinutes": 200,
+          "unmeasuredTickets": 2,
+          "oldestPostCiMinutes": 202,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 2950.11,
@@ -6826,7 +6841,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T08:45:01.838Z",
+          "at": "2026-12-28T08:47:32.723Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6835,7 +6850,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T08:45:01.838Z",
+              "asOf": "2026-12-28T08:47:32.723Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6852,7 +6867,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 11992,
+                "review": 12143,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6893,7 +6908,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-28T08:45:01.838Z",
+              "asOf": "2026-12-28T08:47:32.723Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6912,7 +6927,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 3143
+                "unknown": 3294
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -6930,13 +6945,42 @@
               "comparison": "match"
             },
             {
+              "id": "item-261",
+              "root": 261,
+              "item": 261,
+              "run": null,
+              "attempts": 0,
+              "scope": "portfolio",
+              "asOf": "2026-12-28T08:47:32.723Z",
+              "since": "2026-12-28T08:47:32.723Z",
+              "deadline": null,
+              "action": "inspect",
+              "actor": "owner",
+              "reason": "unverified",
+              "eligibleAt": null,
+              "alert": true,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": null,
+              "admittedAt": null,
+              "deployedAt": null,
+              "manual": 0,
+              "receipts": [],
+              "attribution": "unknown",
+              "rejected": false,
+              "recovered": false,
+              "incident": false,
+              "legacyAction": "wait",
+              "comparison": "difference"
+            },
+            {
               "id": "run-50749108430",
               "root": 248,
               "item": 253,
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T08:45:01.838Z",
+              "asOf": "2026-12-28T08:47:32.723Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -6982,9 +7026,9 @@
               "preparation": 563,
               "decision": 0,
               "blocked": 6083,
-              "review": 11992,
+              "review": 12143,
               "capacity": 0,
-              "unknown": 4229
+              "unknown": 4380
             }
           },
           "ci": {
@@ -7015,9 +7059,9 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T08:45:01.838Z",
+              "at": "2026-12-28T08:47:32.723Z",
               "matched": 2,
-              "different": 1,
+              "different": 2,
               "unknown": 0
             }
           ]
@@ -7034,14 +7078,14 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T08:45:01.838Z",
+              "at": "2026-12-28T08:47:32.723Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
               "validations": 2,
               "waitingAfterCi": 1,
               "overdueAfterCi": 1,
-              "unmeasuredTickets": 1,
+              "unmeasuredTickets": 2,
               "medianDeliveryMinutes": 91,
               "creditsPerDelivery": 2950.11
             }
@@ -7108,7 +7152,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T08:45:18.453Z",
+        "checkedAt": "2026-12-28T08:47:47.783Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
