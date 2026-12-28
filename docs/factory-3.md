@@ -150,7 +150,11 @@ shares funded capacity, not permissions. At this review:
   reproducibility and GPU-hours locally. Keep the [two-field public signal](factory-projects/looped-compute-budget.md)
   separate. Never count training as a hosted deployment.
 - **[Benchmark Reliability Lab](software-factory.md#benchmark-reliability-lab)**
-  observes the LiveBench report only. No worker, fork grant or deployment.
+  watches the public report. [#258](https://github.com/sidagarwal-labs/portfolio/issues/258)
+  is a separate, one-time staging order, not a recurring team. Measure four
+  incorrect acceptances under optimization on the unfixed public JSON/CSV
+  matrix, zero on the candidate, and no change to normal results. Only
+  independent checks count. This is not a deployment or leaderboard score.
 
 ## Case design: one durable case per outcome
 

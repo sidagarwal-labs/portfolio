@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { approved, publicMain } from "./factory-assignment.mjs";
+import { approved, publicMain, verifyBenchmarkOrder } from "./factory-assignment.mjs";
 import { readContribution } from "./factory-contributions.mjs";
 import { forkRun, repository, teamReservation } from "./factory-dashboard.mjs";
 import { observationOrder, projectCatalog } from "./factory-projects.mjs";
@@ -168,11 +168,26 @@ export async function admitFork(github, context, inputs, now = Date.now()) {
   return { allow: true, mode: "fork", assignment: plan.brief };
 }
 
+// This owner-staged order borrows the two validation runners, never a
+// recurring fork grant, the bot's publication identity or a parallel lane.
+export function benchmarkSource(run) {
+  return run.display_title === `Factory assignment 258 at ${approved[258].pin}` && positive(run.id) &&
+    run.path === `.github/workflows/${workflow}` && run.head_branch === "main" && /^[a-f0-9]{40}$/.test(run.head_sha) &&
+    run.repository?.full_name === repository && run.head_repository?.full_name === repository &&
+    run.event === "workflow_dispatch" && run.actor?.login === controller.owner && run.triggering_actor?.login === controller.owner &&
+    run.run_attempt === 1 && run.status === "completed" && run.conclusion === "success";
+}
+
+function checkTask(run) {
+  return benchmarkSource(run) ? { ...approved[258], ticket: 258 } : forkRun(run);
+}
+
 export async function forkArtifact(github, run) {
-  const task = forkRun(run);
-  if (!task || !firstAttempt(run, workflow, run.head_sha) || run.conclusion !== "success") return null;
+  const task = checkTask(run);
+  if (!task || (task.ticket !== 258 && !firstAttempt(run, workflow, run.head_sha)) || run.conclusion !== "success") return null;
   const [, agent] = await completedJobs(github, run.id, ["queue", "agent", "detection", "safe_outputs", "conclusion"], run.head_sha);
-  if (!agent.steps.some((s) => s.name === "Retain reviewed fork proposal" && s.conclusion === "success")) return null;
+  const steps = task.ticket === 258 ? ["Verify the owner assignment", "Retain reviewed benchmark proposal"] : ["Retain reviewed fork proposal"];
+  if (!steps.every((name) => agent.steps.some((s) => s.name === name && s.conclusion === "success"))) return null;
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...controller, run_id: run.id, per_page: 100 });
   const artifacts = data.artifacts.filter((a) => a.name.startsWith("factory-fork-"));
   const digest = new RegExp(`^factory-fork-${task.ticket}-([0-9a-f]{64})$`).exec(artifacts[0]?.name)?.[1];
@@ -196,13 +211,27 @@ async function checkedProposal(github, source) {
   const jobs = await runJobs(github, run.id);
   const passed = (phase, name) => finishedJob(jobs, `verify (${phase})`, run.head_sha)?.steps
     .some((s) => s.name === name && s.conclusion === "success");
-  const focused = "Check every new test file for genuine red or clean green";
+  const benchmark = source.assignment === 258;
+  const focused = benchmark ? "Compare public table grades with and without Python optimization"
+    : "Check every new test file for genuine red or clean green";
   const verified = firstAttempt(run, checks, run.head_sha) && run.conclusion === "success" &&
-    passed("baseline", focused) && passed("candidate", focused) && passed("candidate", "Validate the candidate on Linux CPU");
+    passed("baseline", focused) && passed("candidate", focused) &&
+    (benchmark || passed("candidate", "Validate the candidate on Linux CPU"));
   return { ...status, state: verified ? "sign-off" : "inspect" };
 }
 
 export async function describeForkTeams(github, snapshot, portfolio) {
+  const lab = snapshot.benchmarkWatch;
+  if (lab) {
+    delete lab.check;
+    const source = portfolio.runs.slice(0, 100).find((r) => r.assignment === 258);
+    if (!["paused", "unverified"].includes(lab.state) && source?.attempt === 1 &&
+        source.status === "completed" && source.conclusion === "success") {
+      const [check] = await Promise.allSettled([checkedProposal(github, source)]);
+      if (check.status === "rejected") console.warn("LiveBench validation unavailable; withholding its verdict.");
+      else if (check.value) lab.check = check.value;
+    }
+  }
   for (const row of snapshot.contributionProgress) {
     const watch = snapshot.contributionWatches.find((w) => w.id === row.id);
     row.team = { enabled: forkEnabled(row.id), limit: 2 * teamReservation(portfolio.policy),
@@ -227,8 +256,10 @@ export async function describeForkTeams(github, snapshot, portfolio) {
 }
 
 export async function checkFork(github, run) {
-  const task = forkRun(run);
-  if (!forkEnabled(approved[task.ticket].id)) return "Fork work paused.";
+  const task = checkTask(run);
+  if (!task || (task.ticket === 258 ? process.env.FACTORY_ENABLED !== "true" : !forkEnabled(approved[task.ticket].id))) {
+    return "Fork work paused.";
+  }
   const digest = await forkArtifact(github, run);
   if (!digest) return "No approved fork proposal.";
   const previous = await history(github, checks, run.created_at);
@@ -248,14 +279,18 @@ export async function verifyForkSource(github, context) {
   if (run.id !== Number(source) || run.head_sha !== context.sha || await forkArtifact(github, run) !== digest) {
     throw new Error("Unverified fork source or digest.");
   }
-  const task = forkRun(run);
-  const watch = (await projectCatalog()).contributionWatches.find((w) => w.ticket === task.ticket);
-  if (!await enrolled(github, watch)) throw new Error("Fork team no longer enrolled.");
-  const evidence = task.kind === "feedback" ? await feedback(github, watch, task.number, task.pin) :
-    task.pin === automaticBases[task.ticket] && await invitedBug(github, watch, task.number);
-  if (order(watch, task.kind, task.number, task.pin, evidence)?.key !== task.key) throw new Error("Staged fork scope changed.");
+  const task = checkTask(run);
+  if (task.ticket === 258) {
+    await verifyBenchmarkOrder(github, run);
+  } else {
+    const watch = (await projectCatalog()).contributionWatches.find((w) => w.ticket === task.ticket);
+    if (!await enrolled(github, watch)) throw new Error("Fork team no longer enrolled.");
+    const evidence = task.kind === "feedback" ? await feedback(github, watch, task.number, task.pin) :
+      task.pin === automaticBases[task.ticket] && await invitedBug(github, watch, task.number);
+    if (order(watch, task.kind, task.number, task.pin, evidence)?.key !== task.key) throw new Error("Staged fork scope changed.");
+  }
   const attempts = (await history(github, checks, run.created_at)).filter((r) => r.display_title === forkCheckTitle(run.id, digest));
   if (attempts.length !== 1 || attempts[0].id !== context.runId || attempts[0].run_attempt !== 1 ||
       attempts[0].actor?.login !== bot || attempts[0].head_sha !== context.sha) throw new Error("Ambiguous fork validation history.");
-  return { run, task: { ...task, id: watch.id }, digest };
+  return { run, task: { ...task, id: approved[task.ticket].id }, digest };
 }

@@ -200,7 +200,7 @@ steps:
     id: factory-workspaces
     env:
       HAS_INPUT: ${{ needs.queue.outputs.has_candidate }}
-      FACTORY_PROJECT: ${{ inputs.mode == 'fork' && (inputs.issue == '232' && 'spec-kit' || 'sentence-transformers') || inputs.mode == 'assignment' && inputs.issue == '233' && (fromJSON(needs.queue.outputs.learning).recipe == 'splade' && 'splade' || 'retrieval') || inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
+      FACTORY_PROJECT: ${{ inputs.mode == 'fork' && (inputs.issue == '232' && 'spec-kit' || 'sentence-transformers') || inputs.mode == 'assignment' && inputs.issue == '258' && 'livebench' || inputs.mode == 'assignment' && inputs.issue == '233' && (fromJSON(needs.queue.outputs.learning).recipe == 'splade' && 'splade' || 'retrieval') || inputs.mode == 'maintenance' && 'maintenance' || inputs.mode == 'reporter' && 'reporter' || 'portfolio' }}
     run: |
       export FACTORY_WORK_ROOT="$(mktemp -d /tmp/gh-aw/factory-workspaces.XXXXXX)"
       printf 'FACTORY_WORK_ROOT=%s\n' "$FACTORY_WORK_ROOT" >> "$GITHUB_ENV"
@@ -281,7 +281,7 @@ post-steps:
     env:
       ASSIGNMENT: ${{ needs.queue.outputs.learning }}
     run: node "$RUNNER_TEMP/factory-checkpoint/factory-assignment.mjs" retain
-  - name: Retain reviewed retrieval example
+  - name: ${{ inputs.issue == '258' && 'Retain reviewed benchmark proposal' || 'Retain reviewed retrieval example' }}
     if: success() && steps.assignment.outputs.artifact != ''
     uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
     with:

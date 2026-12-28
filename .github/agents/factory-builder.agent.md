@@ -25,6 +25,10 @@ brief in `docs/factory-projects/assignments.md`. Only `recipe: splade`
 may edit the existing NLI script and its README. The RRF correction owns
 one new Python example only. Never change library code or publish.
 
+For the owner-staged LiveBench brief only, modify the one assigned public
+table grader in the isolated checkout. Preserve the non-optimized behavior.
+Do not touch frozen `v1/`, the parser, dependencies, tests or any other file.
+
 Fix the cause with the simplest coherent implementation, reusing existing
 ownership, helpers, tokens, and error handling. Do not change tests, snapshots,
 fixtures, dependencies, configuration, generated content, or personal content.

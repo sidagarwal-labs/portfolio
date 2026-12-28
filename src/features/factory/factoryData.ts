@@ -212,7 +212,7 @@ export type FactoryRun = {
   attempt: number;
   event?: "schedule" | "workflow_dispatch";
   maintenance?: string;
-  assignment?: 230 | 232 | 233;
+  assignment?: 230 | 232 | 233 | 258;
   fork?: { kind: "feedback" | "issue"; number: number; staged: boolean };
   createdAt: string;
   updatedAt: string;
@@ -257,20 +257,41 @@ type WatchState = "paused" | "unverified" | "review";
 export type ContributionWatch =
   | { id: "spec-kit"; repository: "github/spec-kit"; ticket: 232; state: WatchState | "discussion" | "closed" }
   | { id: "sentence-transformers"; repository: "huggingface/sentence-transformers"; ticket: 233; state: WatchState | "overlap" | "compare" };
+type StagedCheck = { source: number; run: number; state: "checking" | "sign-off" | "inspect" };
 export type BenchmarkWatch = {
   id: "livebench";
   repository: "LiveBench/LiveBench";
   issue: 638;
   state: WatchState | "open" | "closed";
+  check?: StagedCheck;
 };
 export const benchmarkName = "Benchmark Reliability Lab";
 export const benchmarkStates: Record<BenchmarkWatch["state"], [string, string]> = {
   open: ["Open report", "Check whether Python optimization changes table scores."],
-  review: ["Review", "Check the issue and competing fixes before proposing work."],
+  review: ["Review overlap", "Check linked work. This is a watch, not a running reviewer."],
   closed: ["Closed", "Read the upstream resolution before revisiting the grader."],
   paused: ["Paused", "The LiveBench watch is off."],
   unverified: ["Unverified", "Wait for a fresh LiveBench check."]
 };
+
+export function benchmarkStep(watch: BenchmarkWatch, run?: FactoryRun) {
+  const [label, reason] = benchmarkStates[watch.state];
+  if (watch.state === "unverified" || watch.state === "paused" || !run) {
+    return { label, reason, attention: watch.state === "unverified" || watch.state === "review",
+      activity: watch.state === "paused" || watch.state === "unverified" ? watch.state : "idle" };
+  }
+  if (run.status !== "completed") {
+    const typing = run.status === "in_progress" && run.jobs.some((job) => job.name === "agent" && job.status === "in_progress");
+    return { label: typing ? "Agent active" : "Workflow", reason: "Investigate the public grader in isolation.",
+      activity: typing ? "reported" : "workflow", attention: false };
+  }
+  const check = watch.check?.source === run.id ? watch.check.state : undefined;
+  if (check === "checking") return { label: "Checking", reason: "Testing the baseline and proposal on separate runners.", activity: "workflow", attention: false };
+  if (check === "sign-off") return { label: "Owner review", reason: "Public checks passed. Nothing submitted upstream.", activity: "idle", attention: true };
+  if (check === "inspect" || run.conclusion !== "success") return { label: "Inspect", reason: "Check the stopped assignment or validation.", activity: "idle", attention: true };
+  return { label: "Staged", reason: "Awaiting independent check evidence.", activity: "idle", attention: true };
+}
+
 const reviewStates = ["feedback", "discussion", "conflict", "waiting", "draft", "approved", "unverified"] as const;
 const checkStates = ["inspect", "approval", "running", "passed", "unreported", "unverified"] as const;
 export type UpstreamPull = {
@@ -290,7 +311,7 @@ export type ContributionProgress = {
     limit: number;
     used: number | null;
     base?: { state: "off" | "unknown" | "held" | "current" | "review-base" | "out-of-sync"; pin: string; upstream?: string; fork?: string };
-    check?: { source: number; run: number; state: "checking" | "sign-off" | "inspect" };
+    check?: StagedCheck;
   };
   activity: {
     open: number;
@@ -421,7 +442,7 @@ function isRun(value: unknown): value is FactoryRun {
   return record(value) && id(value.id) && id(value.attempt) && date(value.createdAt) && date(value.updatedAt) &&
     (value.event === undefined || value.event === "schedule" || value.event === "workflow_dispatch") &&
     (value.assignment === undefined || (value.event === "workflow_dispatch" && value.branch === "main" &&
-      (value.assignment === 230 || value.assignment === 232 || value.assignment === 233))) &&
+      (value.assignment === 230 || value.assignment === 232 || value.assignment === 233 || value.assignment === 258))) &&
     (value.fork === undefined || (record(value.fork) && (value.assignment === 232 || value.assignment === 233) &&
       (value.fork.kind === "issue" || value.fork.kind === "feedback") && id(value.fork.number) && typeof value.fork.staged === "boolean")) &&
     (value.maintenance === undefined || (typeof value.maintenance === "string" &&
@@ -654,6 +675,11 @@ function isContributionWatch(value: unknown): value is ContributionWatch {
       (common || value.state === "overlap" || value.state === "compare"));
 }
 
+function isStagedCheck(value: unknown): value is StagedCheck {
+  return record(value) && id(value.source) && id(value.run) && value.source !== value.run &&
+    (value.state === "checking" || value.state === "sign-off" || value.state === "inspect");
+}
+
 function isContributionProgress(value: unknown): value is ContributionProgress {
   if (!record(value) || !count(value.assignments) || !charge(value.credits) ||
       (value.id !== "spec-kit" && value.id !== "sentence-transformers")) return false;
@@ -668,8 +694,7 @@ function isContributionProgress(value: unknown): value is ContributionProgress {
         base.state !== (base.fork !== base.upstream ? "out-of-sync" : base.fork !== base.pin ? "review-base" : "current")) return false;
   }
   if (team !== undefined && (!record(team) || typeof team.enabled !== "boolean" || !id(team.limit) || !charge(team.used) ||
-      (team.check !== undefined && (!record(team.check) || !id(team.check.source) || !id(team.check.run) ||
-        (team.check.state !== "checking" && team.check.state !== "sign-off" && team.check.state !== "inspect"))))) return false;
+      (team.check !== undefined && !isStagedCheck(team.check)))) return false;
   const data = value.activity;
   if (data === null) return true;
   return record(data) && count(data.open) && Array.isArray(data.pulls) && data.pulls.length === Math.min(4, data.open) &&
@@ -724,10 +749,16 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
   if (value.projects === undefined) return value.maintenance === undefined && watches === undefined && progress === undefined && benchmark === undefined;
   if (!isProjectList(value.projects)) return false;
   const projects = value.projects;
-  if (benchmark !== undefined && (!record(benchmark) || Object.keys(benchmark).length !== 4 ||
+  if (benchmark !== undefined && (!record(benchmark) || Object.keys(benchmark).length !== (benchmark.check === undefined ? 4 : 5) ||
       benchmark.id !== "livebench" || benchmark.repository !== "LiveBench/LiveBench" || benchmark.issue !== 638 ||
       typeof benchmark.state !== "string" || !Object.keys(benchmarkStates).includes(benchmark.state) ||
       (!value.policy.recurring && benchmark.state !== "paused") || projects.some((p) => p.id === benchmark.id))) return false;
+  if (benchmark?.check !== undefined) {
+    const check = benchmark.check;
+    const source = projects.find((project) => project.id === "portfolio")?.runs.find((run) => run.assignment === 258);
+    if (!isStagedCheck(check) || source?.id !== check.source || source.attempt !== 1 ||
+        source.status !== "completed" || source.conclusion !== "success" || ["unverified", "paused"].includes(String(benchmark.state))) return false;
+  }
   if (projects.some((p) => p.flow?.progress && p.flow.progress.daily[0].at !== value.generatedAt)) return false;
   if (projects.some((p) => p.flow?.controller && p.flow.controller.at !== value.generatedAt)) return false;
   if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||

@@ -50,6 +50,11 @@ function fixture(t, project) {
     writeFileSync(path.join(folder, "README.md"), "Original\n");
     mkdirSync(path.join(repository, "tests/sparse_encoder"));
   }
+  if (project === "livebench") {
+    const grader = path.join(repository, "livebench", "judges", "v1", "data_analysis", "tablereformat");
+    mkdirSync(grader, { recursive: true });
+    writeFileSync(path.join(grader, "utils.py"), "value = 1\n");
+  }
   if (project === "spec-kit" || project === "sentence-transformers") {
     const folder = project === "spec-kit" ? "src/specify_cli" : "sentence_transformers";
     mkdirSync(path.join(repository, folder), { recursive: true });
@@ -263,6 +268,31 @@ test("retrieval writers own only the separate new example and its independent te
   assert.throws(() => inspectReturnPatch(input), /cannot modify/);
   f.write(f.repository, testFile, "replaced\n");
   assert.throws(() => createReviewPatch(f.repository, f.workRoot), /Accepted regression/);
+});
+
+test("benchmark validation isolates the active grader and a single new regression from frozen v1 and other rooms", (t) => {
+  const f = fixture(t, "livebench");
+  const file = "livebench/judges/v1/data_analysis/tablereformat/utils.py";
+  const spec = "tests/test_tablereformat_optimized.py";
+  const base = f.git("rev-parse", "HEAD").trim();
+  assert.throws(() => f.prepare("bad", "builder", [`v1/${file}`]), /Outside/);
+  assert.throws(() => f.prepare("bad", "test-author", ["tests/conftest.py"]), /Outside/);
+  const tests = f.prepare("grades", "test-author", [spec]);
+  const writer = f.prepare("scorer", "builder", [file]);
+  f.write(tests.directory, spec, "independent test\n");
+  f.write(writer.directory, file, "value = 2\n");
+  f.integrate("grades");
+  f.integrate("scorer");
+  const patch = createReviewPatch(f.repository, f.workRoot);
+  for (const phase of ["baseline", "candidate"]) {
+    const repository = path.join(f.workRoot, phase);
+    f.git("worktree", "add", "-q", "--detach", repository, base);
+    const input = { repository, base, file: patch.patchPath, digest: patch.patchDigest };
+    assert.throws(() => inspectForkPatch(input, "spec-kit"), /scope/);
+    materializeFork(input, "livebench", phase);
+    assert.equal(readFileSync(path.join(repository, spec), "utf8"), "independent test\n");
+    assert.equal(readFileSync(path.join(repository, file), "utf8"), phase === "baseline" ? "value = 1\n" : "value = 2\n");
+  }
 });
 
 test("SPLADE verification authenticates both writers but exports only the two recipe files", (t) => {

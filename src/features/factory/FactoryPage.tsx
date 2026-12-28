@@ -5,7 +5,7 @@ import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
 import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
-import { contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
+import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
 const credits = (value: number | null) => value === null ? "Unreported" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -15,7 +15,8 @@ const actionsUrl = `${factoryRepository}/actions/workflows/portfolio-factory.loc
 type WorkRun = Pick<FactoryRun, "id" | "status" | "jobs" | "createdAt" | "event" | "maintenance" | "assignment" | "fork">;
 
 const runLabel = (project: FactoryProjectSnapshot, run: WorkRun) => run.assignment === 232
-  ? contributionNames["spec-kit"] : run.assignment === 233 ? contributionNames["sentence-transformers"] : project.name;
+  ? contributionNames["spec-kit"] : run.assignment === 233 ? contributionNames["sentence-transformers"]
+  : run.assignment === 258 ? benchmarkName : project.name;
 
 function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; run: WorkRun; check?: string }) {
   const url = `${factoryRepository}/actions/runs/${run.id}`;
@@ -23,6 +24,7 @@ function ActiveRun({ project, run, check }: { project: FactoryProjectSnapshot; r
     (run.status === "in_progress" || job.status !== "in_progress"));
   const purpose = check ?? (run.fork ? `Staged fork ${run.fork.kind} #${run.fork.number}` :
     run.assignment === 230 ? "Draft reassessment" : run.assignment === 232 ? "Design review"
+    : run.assignment === 258 ? "Staged grader investigation"
     : run.assignment === 233 ? "Staged example" : run.maintenance ? "Factory maintenance" : project.mode === "staged-review" ? "Read-only pilot"
     : project.mode === "staged-repair" ? "Staged repair"
     : run.event === "schedule" ? "Hourly exploration"
@@ -213,6 +215,7 @@ function FactoryPage() {
             policy={snapshot.policy}
             roomNumber={firstWatchNumber + index} unverified={unverified} />)}
           {snapshot.benchmarkWatch && <BenchmarkWorkshop watch={snapshot.benchmarkWatch}
+            run={portfolio?.runs.find((run) => run.assignment === 258)}
             roomNumber={firstWatchNumber + (snapshot.contributionWatches?.length ?? 0)} unverified={unverified} />}
         </div>}
       </section>

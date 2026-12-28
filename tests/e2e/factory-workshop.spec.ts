@@ -149,6 +149,49 @@ test("the Benchmark Reliability Lab follows LiveBench without reporting a worker
   await expect(summary).not.toContainText("Closed");
 });
 
+test("Room 07 shows a real owner assignment separately from review, CPU checks and upstream release", async ({ page }) => {
+  const run: FactoryProjectSnapshot["runs"][number] = { ...activeRun, assignment: 258, event: "workflow_dispatch", status: "queued" };
+  const benchmark: NonNullable<FactorySnapshot["benchmarkWatch"]> = {
+    id: "livebench", repository: "LiveBench/LiveBench", issue: 638, state: "review"
+  };
+  const payload = { ...watchedSnapshot(), benchmarkWatch: benchmark };
+  payload.projects[0] = { ...portfolio, runs: [run] };
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const lab = page.locator('.factory-project[data-mode="benchmark-watch"]');
+  const summary = lab.locator("summary");
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  await expect(summary).toHaveAttribute("data-activity", "workflow");
+  await expect(lab.locator(".factory-worker")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("Benchmark Reliability Lab");
+  run.status = "in_progress";
+  await refresh.click();
+  await expect(summary).toHaveAttribute("data-activity", "reported");
+  await expect(lab.locator(".factory-worker").first()).toBeVisible();
+  await expect(page.locator('.factory-project__summary[data-activity="reported"]')).toHaveCount(1);
+  Object.assign(run, idleRun);
+  await refresh.click();
+  await expect(summary).toContainText("Awaiting independent check evidence");
+  benchmark.check = { source: run.id, run: run.id + 1, state: "checking" };
+  await refresh.click();
+  await expect(summary).toHaveAttribute("data-activity", "workflow");
+  await expect(lab.locator(".factory-worker")).toHaveCount(0);
+  benchmark.check.state = "sign-off";
+  await refresh.click();
+  await expect(summary).toContainText("Nothing submitted upstream");
+  await summary.click();
+  await expect(lab.getByRole("link", { name: "Order #258" })).toHaveAttribute("href", /issues\/258$/);
+  await expect(lab.getByRole("link", { name: "Independent checks" })).toHaveAttribute("href", new RegExp(`runs/${run.id + 1}$`));
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  payload.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await refresh.click();
+  await expect(summary).toContainText("Unverified");
+  await expect(lab).not.toContainText("Public checks passed");
+  benchmark.check.source--;
+  expect(isFactorySnapshot(payload)).toBe(false);
+});
+
 test("contribution rooms show separate next steps without turning upstream leads into active work", async ({ page }) => {
   const watched = watchedSnapshot();
   await page.route(snapshotUrl, (route) => route.fulfill({ json: watched }));

@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { admitAssignment, approved, spladePin, verifiedControlFeedback } from "../factory-assignment.mjs";
 import { requireCleanAssessment } from "../factory-assignment-check.mjs";
+import { reconcileSource } from "../factory-cycle.mjs";
+import { describeForkTeams, verifyForkSource } from "../factory-forks.mjs";
 import { verifyReassessment } from "../factory-delivery-evidence.mjs";
 import { rejectedInputs, rejection, retrievalInputs, seedReturn, verifyTestRevision } from "../factory-retrieval-return.mjs";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -44,8 +46,107 @@ function assignment(issue) {
     search: { issuesAndPullRequests: async () => ({ data: matches }) }
   } };
   const check = (change = {}, runs = [run]) => admitAssignment(github, context, { ...input, ...change }, runs);
-  return { run, order, proposal, events, matches, heads, check };
+  return { github, run, order, proposal, events, matches, heads, check };
 }
+
+function benchmark() {
+  const f = assignment("258");
+  const { run, order, github, matches, heads, events } = f;
+  const created_at = "2026-12-28T08:00:00Z";
+  Object.assign(run, { created_at, triggering_actor: run.actor });
+  Object.assign(order, { created_at, updated_at: created_at, comments: 0, assignees: [] });
+  const approval = { event: "labeled", label: { name: "factory-pilot-approved" }, actor: { login: owner, type: "User" }, created_at };
+  const upstream = { number: 638, html_url: "https://github.com/LiveBench/LiveBench/issues/638", state: "open",
+    updated_at: "2026-12-25T19:11:50Z", comments: 0, labels: [], assignees: [], locked: false };
+  const parser = { html_url: "https://github.com/LiveBench/LiveBench/pull/624", state: "open",
+    head: { sha: "ad475efe18abc6f537441659ca9d80828e8c4b95" } };
+  heads.LiveBench = approved[258].pin;
+  Object.assign(matches, { total_count: 1, items: [parser] });
+  events.push({ event: "cross-referenced", source: { issue: parser } });
+  github.paginate = () => [approval];
+  github.rest.issues.get = ({ issue_number }) => ({ data: issue_number === 638 ? upstream : order });
+  github.rest.pulls = { get: () => ({ data: parser }) };
+  return { ...f, upstream, parser, approval };
+}
+
+test("Room 07 needs its own unedited owner grant, unchanged scorer and no new competing work", async () => {
+  const { check, run, order, upstream, parser, approval, matches, heads, events } = benchmark();
+  assert.deepEqual(await check(), { ...approved[258], number: 258 });
+  for (const change of [{ issue: "638" }, { publish: true }, { mode: "fork" }, { peer: "1" }, { assignment: context.sha }]) {
+    await assert.rejects(check(change));
+  }
+  await assert.rejects(check({}, [{ ...run, id: 7 }, run]), /fresh/);
+  for (const [obj, key, value] of [
+    [approval.actor, "login", "other"], [order, "updated_at", "2026-12-28T08:01:00Z"],
+    [run, "created_at", "2027-01-04T08:00:00Z"], [upstream, "comments", 1], [upstream, "state", "closed"],
+    [heads, "LiveBench", context.sha], [matches, "incomplete_results", true], [matches, "total_count", 2],
+    [parser.head, "sha", context.sha]
+  ]) {
+    const original = obj[key];
+    obj[key] = value;
+    await assert.rejects(check(), /LiveBench|Benchmark|revision/);
+    obj[key] = original;
+  }
+  events.push({ event: "connected" });
+  await assert.rejects(check(), /competing/);
+  order.labels.pop();
+  await assert.rejects(check(), /approval/);
+});
+
+test("only an owner-staged benchmark gets one automatic CPU comparison; both runners must prove the exact check", async (t) => {
+  const { run, github, order } = benchmark();
+  const env = process.env;
+  t.after(() => { process.env = env; });
+  process.env = { ...env, FACTORY_ENABLED: "true" };
+  Object.assign(run, { status: "completed", conclusion: "success" });
+  const bot = "github-actions[bot]";
+  const digest = "c".repeat(64);
+  const step = (name) => ({ name, conclusion: "success" });
+  const job = (name) => ({ name, status: "completed", conclusion: "success", head_sha: context.sha, run_attempt: 1, steps: [] });
+  const jobs = ["queue", "agent", "detection", "safe_outputs", "conclusion"].map(job);
+  jobs[1].steps = ["Verify the owner assignment", "Retain reviewed benchmark proposal"].map(step);
+  const checks = ["baseline", "candidate"].map((phase) => ({ ...job(`verify (${phase})`),
+    steps: [step("Compare public table grades with and without Python optimization")] }));
+  const validations = [], calls = [];
+  github.rest.actions = {
+    getWorkflowRun: () => ({ data: run }),
+    listJobsForWorkflowRun: ({ run_id }) => {
+      const rows = run_id === run.id ? jobs : checks;
+      return { data: { jobs: rows, total_count: rows.length } };
+    },
+    listWorkflowRunArtifacts: () => ({ data: { total_count: 1, artifacts: [{ name: `factory-fork-258-${digest}`, expired: false }] } }),
+    listWorkflowRuns: () => ({ data: { total_count: validations.length, workflow_runs: validations } }),
+    createWorkflowDispatch: (request) => calls.push(request)
+  };
+  github.rest.repos.getBranch = ({ owner: org }) => ({ data: { commit: { sha: org === owner ? context.sha : approved[258].pin } } });
+  const trigger = () => reconcileSource(github, run, true, []);
+  jobs[1].steps[1].conclusion = "skipped";
+  await trigger();
+  assert.equal(calls.length, 0);
+  jobs[1].steps[1].conclusion = "success";
+  await trigger();
+  assert.deepEqual(calls[0].inputs, { source: String(run.id), digest });
+  assert.equal(calls[0].workflow_id, "factory-fork-checks.yml");
+  const verify = { ...context, runId: run.id + 1, actor: bot, payload: { repository: repo, inputs: calls[0].inputs } };
+  validations.push({ ...run, id: verify.runId, actor: { login: bot }, path: ".github/workflows/factory-fork-checks.yml",
+    display_title: `Check fork ${run.id} at ${digest}` });
+  await trigger();
+  assert.equal(calls.length, 1);
+  assert.deepEqual((await verifyForkSource(github, verify)).task, { ticket: 258, ...approved[258] });
+  const snapshot = { benchmarkWatch: { state: "review" }, contributionProgress: [] };
+  const observe = () => describeForkTeams(github, snapshot, { runs: [
+    { id: run.id, assignment: 258, status: "completed", conclusion: "success", attempt: 1, createdAt: run.created_at }
+  ] });
+  await observe();
+  assert.equal(snapshot.benchmarkWatch.check.state, "sign-off");
+  checks[0].steps[0].conclusion = "skipped";
+  await observe();
+  assert.equal(snapshot.benchmarkWatch.check.state, "inspect");
+  order.labels.pop();
+  await assert.rejects(verifyForkSource(github, verify), /approval/);
+  run.actor = { login: bot };
+  await assert.rejects(verifyForkSource(github, verify), /source/);
+});
 
 test("owner staging is pinned, single-use and separate from pilot watches and automatic delivery", async () => {
   const { check, order, run, heads } = assignment("232");

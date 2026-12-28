@@ -22,6 +22,10 @@ export function retrievalRole(file) {
 }
 
 export function forkRole(project, file) {
+  if (project === "livebench") {
+    if (file === "livebench/judges/v1/data_analysis/tablereformat/utils.py") return "builder";
+    return file === "tests/test_tablereformat_optimized.py" ? "test-author" : null;
+  }
   if (project === "splade") {
     if (/^examples\/sparse_encoder\/training\/nli\/(train_splade_nli\.py|README\.md)$/.test(file)) return "builder";
     return file === "tests/sparse_encoder/check_splade_nli.py" ? "test-author" : null;
