@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T01:48:35.099Z",
+  "generatedAt": "2026-12-28T01:52:40.741Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -1770,6 +1770,11 @@
     {
       "id": 50749108430,
       "attempt": 1,
+      "timing": {
+        "admittedAt": "2026-12-21T07:13:37Z",
+        "startedAt": "2026-12-21T07:16:45Z",
+        "endedAt": "2026-12-21T07:31:25Z"
+      },
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T07:11:38Z",
       "updatedAt": "2026-12-21T07:34:51Z",
@@ -1849,6 +1854,11 @@
     {
       "id": 50738921290,
       "attempt": 1,
+      "timing": {
+        "admittedAt": "2026-12-21T05:57:26Z",
+        "startedAt": "2026-12-21T06:00:05Z",
+        "endedAt": "2026-12-21T06:16:27Z"
+      },
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T05:55:42Z",
       "updatedAt": "2026-12-21T06:19:25Z",
@@ -1928,6 +1938,11 @@
     {
       "id": 50722104687,
       "attempt": 1,
+      "timing": {
+        "admittedAt": "2026-12-21T03:36:23Z",
+        "startedAt": "2026-12-21T03:37:38Z",
+        "endedAt": "2026-12-21T03:52:03Z"
+      },
       "event": "workflow_dispatch",
       "createdAt": "2026-12-21T03:34:36Z",
       "updatedAt": "2026-12-21T03:54:47Z",
@@ -5013,6 +5028,11 @@
         {
           "id": 50749108430,
           "attempt": 1,
+          "timing": {
+            "admittedAt": "2026-12-21T07:13:37Z",
+            "startedAt": "2026-12-21T07:16:45Z",
+            "endedAt": "2026-12-21T07:31:25Z"
+          },
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T07:11:38Z",
           "updatedAt": "2026-12-21T07:34:51Z",
@@ -5092,6 +5112,11 @@
         {
           "id": 50738921290,
           "attempt": 1,
+          "timing": {
+            "admittedAt": "2026-12-21T05:57:26Z",
+            "startedAt": "2026-12-21T06:00:05Z",
+            "endedAt": "2026-12-21T06:16:27Z"
+          },
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T05:55:42Z",
           "updatedAt": "2026-12-21T06:19:25Z",
@@ -5171,6 +5196,11 @@
         {
           "id": 50722104687,
           "attempt": 1,
+          "timing": {
+            "admittedAt": "2026-12-21T03:36:23Z",
+            "startedAt": "2026-12-21T03:37:38Z",
+            "endedAt": "2026-12-21T03:52:03Z"
+          },
           "event": "workflow_dispatch",
           "createdAt": "2026-12-21T03:34:36Z",
           "updatedAt": "2026-12-21T03:54:47Z",
@@ -6570,14 +6600,14 @@
             "number": 249,
             "historyUntil": "2026-12-28T07:11:38.000Z",
             "runId": 50753401253,
-            "postCiMinutes": 9699,
+            "postCiMinutes": 9704,
             "stage": "review"
           },
           {
             "number": 248,
             "historyUntil": "2026-12-28T05:55:42.000Z",
             "runId": 50742822077,
-            "postCiMinutes": 9775,
+            "postCiMinutes": 9779,
             "stage": "review"
           }
         ],
@@ -6586,6 +6616,7 @@
             "number": 245,
             "stage": "deployed",
             "deployment": 50733396986,
+            "deployedAt": "2026-12-21T05:13:20.000Z",
             "claimMinutes": null,
             "deliveryMinutes": 301,
             "credits": null
@@ -6603,18 +6634,180 @@
           "waitingAfterCi": 2,
           "overdueAfterCi": 2,
           "unmeasuredTickets": 0,
-          "oldestPostCiMinutes": 9775,
+          "oldestPostCiMinutes": 9779,
           "deliverySamples": 0,
           "medianDeliveryMinutes": null,
           "creditsPerDelivery": null,
           "firstPassPercent": 100
+        },
+        "controller": {
+          "mode": "observe",
+          "at": "2026-12-28T01:52:40.741Z",
+          "cases": [
+            {
+              "id": "run-50738921290",
+              "root": 248,
+              "item": 249,
+              "run": 50760235852,
+              "attempts": 3,
+              "scope": "portfolio",
+              "asOf": "2026-12-28T01:52:40.741Z",
+              "since": "2026-12-28T01:52:40.741Z",
+              "deadline": "2026-12-28T05:55:42.000Z",
+              "action": "repair",
+              "actor": "controller",
+              "reason": "eligible",
+              "eligibleAt": "2026-12-28T01:52:40.741Z",
+              "alert": true,
+              "urgent": true,
+              "capacitySeconds": 0,
+              "clock": {
+                "inference": 1862,
+                "deployment": 0,
+                "ci": 2983,
+                "preparation": 347,
+                "decision": 0,
+                "blocked": 581045,
+                "review": 2222,
+                "capacity": 0,
+                "unknown": 1655
+              },
+              "admittedAt": "2026-12-21T05:57:26.000Z",
+              "deployedAt": null,
+              "manual": 0,
+              "receipts": [
+                {
+                  "kind": "check",
+                  "number": 248,
+                  "id": 50741890229,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "comment",
+                  "number": 248,
+                  "id": 7904001559,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "review",
+                  "number": 248,
+                  "id": 6436062097,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "inline",
+                  "number": 248,
+                  "id": 4997925967,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "check",
+                  "number": 249,
+                  "id": 50752320983,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "comment",
+                  "number": 249,
+                  "id": 7905546750,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "review",
+                  "number": 249,
+                  "id": 6436833877,
+                  "actor": "unknown"
+                },
+                {
+                  "kind": "inline",
+                  "number": 249,
+                  "id": 4998526713,
+                  "actor": "unknown"
+                }
+              ],
+              "attribution": "unknown",
+              "rejected": true,
+              "recovered": false,
+              "incident": false,
+              "legacyAction": "repair",
+              "comparison": "match"
+            }
+          ],
+          "metrics": {
+            "admitted": 1,
+            "mature": 1,
+            "unknown": 1,
+            "unattended": 0,
+            "unattendedPercent": 0,
+            "interventions": 0,
+            "measuredDeliveries": 0,
+            "interventionsPerDelivery": null,
+            "rejected": 1,
+            "recovered": 0,
+            "recoveryPercent": 0,
+            "expired": 0,
+            "held": 0,
+            "incidents": 0,
+            "capacitySeconds": 0,
+            "seconds": {
+              "inference": 1862,
+              "deployment": 0,
+              "ci": 2983,
+              "preparation": 347,
+              "decision": 0,
+              "blocked": 581045,
+              "review": 2222,
+              "capacity": 0,
+              "unknown": 1655
+            }
+          },
+          "ci": {
+            "completed": 3,
+            "samples": [
+              {
+                "run": 50753401253,
+                "baseline": 52,
+                "suite": 675,
+                "total": 790
+              },
+              {
+                "run": 50742822077,
+                "baseline": 35,
+                "suite": 621,
+                "total": 712
+              },
+              {
+                "run": 50725437395,
+                "baseline": 49,
+                "suite": 593,
+                "total": 726
+              }
+            ]
+          },
+          "releases": {
+            "failures": 0,
+            "incidents": 0,
+            "rollbacks": 0,
+            "corrections": 0,
+            "recovered": 0,
+            "recoverySeconds": 0,
+            "incomplete": false
+          },
+          "comparisons": [
+            {
+              "at": "2026-12-28T01:52:40.741Z",
+              "matched": 1,
+              "different": 0,
+              "unknown": 0
+            }
+          ]
         },
         "progress": {
           "since": "2026-12-28T01:48:35.099Z",
           "deliveries": [],
           "daily": [
             {
-              "at": "2026-12-28T01:48:35.099Z",
+              "at": "2026-12-28T01:52:40.741Z",
               "delivered": 0,
               "recovered": 0,
               "passed": 3,
@@ -6688,7 +6881,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T01:48:58.528Z",
+        "checkedAt": "2026-12-28T01:53:02.783Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -6886,7 +7079,13 @@
       "team": {
         "enabled": true,
         "limit": 2340,
-        "used": 0
+        "used": 0,
+        "base": {
+          "state": "out-of-sync",
+          "pin": "ef49c03881f773da55019f50bc41156a6334ec43",
+          "upstream": "571736d35db0f0611f2faf90bc0703f2eb632670",
+          "fork": "ef49c03881f773da55019f50bc41156a6334ec43"
+        }
       }
     },
     {
@@ -6930,7 +7129,13 @@
       "team": {
         "enabled": true,
         "limit": 2340,
-        "used": 226.71386
+        "used": 226.71386,
+        "base": {
+          "state": "review-base",
+          "pin": "4144e499e9225d5b81a8c9033ce7301bba554f95",
+          "upstream": "127d1dea0ffe09097fcb08c57f71541c637e4e76",
+          "fork": "127d1dea0ffe09097fcb08c57f71541c637e4e76"
+        }
       }
     }
   ],
