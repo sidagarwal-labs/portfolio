@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T03:26:06.573Z",
+  "generatedAt": "2026-12-28T03:41:14.035Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -54,18 +54,7 @@
       "233": 226.71386
     }
   },
-  "backlog": [
-    {
-      "number": 249,
-      "title": "[factory] Phone home: contrast-safe \"Browse projects\" shortcut to the project guide (replaces #248)",
-      "kind": "pull"
-    },
-    {
-      "number": 248,
-      "title": "[factory] Phone home: first-screen \"Browse projects\" shortcut to the project guide",
-      "kind": "pull"
-    }
-  ],
+  "backlog": [],
   "runs": [
     {
       "id": 52212949013,
@@ -2093,31 +2082,12 @@
       "status": "completed",
       "conclusion": "success",
       "branch": "main",
-      "agentCredits": 336.21826,
-      "detectionCredits": 63.09132,
-      "knownCredits": 399.30958,
-      "credits": 399.30958,
-      "models": [
-        {
-          "model": "claude-opus-5.5",
-          "phase": "agent",
-          "requests": 37,
-          "credits": 315.2444
-        },
-        {
-          "model": "claude-opus-5.5",
-          "phase": "detection",
-          "requests": 2,
-          "credits": 63.09132
-        },
-        {
-          "model": "claude-sonnet-5.5",
-          "phase": "agent",
-          "requests": 9,
-          "credits": 20.973860000000002
-        }
-      ],
-      "modelsComplete": true,
+      "agentCredits": null,
+      "detectionCredits": null,
+      "knownCredits": 0,
+      "credits": null,
+      "models": [],
+      "modelsComplete": false,
       "jobs": [
         {
           "id": 156516518418,
@@ -3379,18 +3349,7 @@
         "state": "below-limit",
         "nextEligibleAt": null
       },
-      "backlog": [
-        {
-          "number": 249,
-          "title": "[factory] Phone home: contrast-safe \"Browse projects\" shortcut to the project guide (replaces #248)",
-          "kind": "pull"
-        },
-        {
-          "number": 248,
-          "title": "[factory] Phone home: first-screen \"Browse projects\" shortcut to the project guide",
-          "kind": "pull"
-        }
-      ],
+      "backlog": [],
       "runs": [
         {
           "id": 52212949013,
@@ -5418,31 +5377,12 @@
           "status": "completed",
           "conclusion": "success",
           "branch": "main",
-          "agentCredits": 336.21826,
-          "detectionCredits": 63.09132,
-          "knownCredits": 399.30958,
-          "credits": 399.30958,
-          "models": [
-            {
-              "model": "claude-opus-5.5",
-              "phase": "agent",
-              "requests": 37,
-              "credits": 315.2444
-            },
-            {
-              "model": "claude-opus-5.5",
-              "phase": "detection",
-              "requests": 2,
-              "credits": 63.09132
-            },
-            {
-              "model": "claude-sonnet-5.5",
-              "phase": "agent",
-              "requests": 9,
-              "credits": 20.973860000000002
-            }
-          ],
-          "modelsComplete": true,
+          "agentCredits": null,
+          "detectionCredits": null,
+          "knownCredits": 0,
+          "credits": null,
+          "models": [],
+          "modelsComplete": false,
           "jobs": [
             {
               "id": 156516518418,
@@ -6665,18 +6605,19 @@
         ],
         "advisory": false
       },
-      "repair": {
-        "reason": "review",
-        "evaluation": 50753401253,
-        "round": 2,
-        "state": "stopped",
-        "attempt": 52205578757
-      },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
         "focus": "navigation",
         "intent": "repair",
         "outcomes": [
+          {
+            "number": 249,
+            "outcome": "declined"
+          },
+          {
+            "number": 248,
+            "outcome": "declined"
+          },
           {
             "number": 253,
             "outcome": "merged"
@@ -6718,32 +6659,11 @@
           {
             "number": 218,
             "outcome": "merged"
-          },
-          {
-            "number": 208,
-            "outcome": "resolved"
-          },
-          {
-            "number": 216,
-            "outcome": "declined"
           }
         ]
       },
       "flow": {
-        "tickets": [
-          {
-            "number": 249,
-            "historyUntil": "2026-12-28T07:11:38.000Z",
-            "runId": 50753401253,
-            "stage": "review"
-          },
-          {
-            "number": 248,
-            "historyUntil": "2026-12-28T05:55:42.000Z",
-            "runId": 50742822077,
-            "stage": "review"
-          }
-        ],
+        "tickets": [],
         "changes": [
           {
             "number": 253,
@@ -6770,24 +6690,24 @@
         "checkpoints": [],
         "performance": {
           "delivered": 1,
-          "credits": 1683.91,
-          "recovered": 0,
+          "credits": 1284.6,
+          "recovered": 1,
           "validations": 4,
           "passed": 4
         },
         "metrics": {
           "waitingAfterCi": 0,
           "overdueAfterCi": 0,
-          "unmeasuredTickets": 2,
+          "unmeasuredTickets": 0,
           "oldestPostCiMinutes": null,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
-          "creditsPerDelivery": 1683.91,
+          "creditsPerDelivery": 1284.6,
           "firstPassPercent": 100
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T03:26:06.573Z",
+          "at": "2026-12-28T03:41:14.035Z",
           "cases": [
             {
               "id": "run-50738921290",
@@ -6796,7 +6716,7 @@
               "run": 52205578757,
               "attempts": 4,
               "scope": "portfolio",
-              "asOf": "2026-12-28T03:26:06.573Z",
+              "asOf": "2026-12-28T03:41:14.035Z",
               "since": "2026-12-28T03:26:06.573Z",
               "deadline": "2026-12-28T05:55:42.000Z",
               "action": "done",
@@ -6890,7 +6810,7 @@
               ],
               "attribution": "unknown",
               "rejected": true,
-              "recovered": false,
+              "recovered": true,
               "incident": false,
               "legacyAction": "done",
               "comparison": "match"
@@ -6906,8 +6826,8 @@
             "measuredDeliveries": 0,
             "interventionsPerDelivery": null,
             "rejected": 1,
-            "recovered": 0,
-            "recoveryPercent": 0,
+            "recovered": 1,
+            "recoveryPercent": 100,
             "expired": 0,
             "held": 0,
             "incidents": 0,
@@ -6964,7 +6884,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T03:26:06.573Z",
+              "at": "2026-12-28T03:41:14.035Z",
               "matched": 1,
               "different": 0,
               "unknown": 0
@@ -6983,16 +6903,16 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T03:26:06.573Z",
+              "at": "2026-12-28T03:41:14.035Z",
               "delivered": 1,
-              "recovered": 0,
+              "recovered": 1,
               "passed": 4,
               "validations": 4,
               "waitingAfterCi": 0,
               "overdueAfterCi": 0,
-              "unmeasuredTickets": 2,
+              "unmeasuredTickets": 0,
               "medianDeliveryMinutes": 91,
-              "creditsPerDelivery": 1683.91
+              "creditsPerDelivery": 1284.6
             }
           ]
         },
@@ -7057,7 +6977,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T03:26:26.835Z",
+        "checkedAt": "2026-12-28T03:41:21.669Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7320,10 +7240,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "check-failed",
-        "runId": 52205578757,
-        "since": "2026-12-28T03:26:45.651Z",
-        "probe": 52216742734
+        "state": "watching",
+        "since": "2026-12-28T03:41:41.053Z"
       },
       {
         "id": "reticle",
@@ -7342,6 +7260,15 @@
       }
     ],
     "lessons": [
+      {
+        "id": "portfolio",
+        "state": "check-failed",
+        "since": "2026-12-28T03:26:45.651Z",
+        "until": "2026-12-28T03:41:41.053Z",
+        "next": "watching",
+        "runId": 52205578757,
+        "probe": 52216742734
+      },
       {
         "id": "portfolio",
         "state": "check-failed",
