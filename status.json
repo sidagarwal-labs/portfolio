@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T08:28:22.679Z",
+  "generatedAt": "2026-12-28T08:29:54.158Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -73,7 +73,7 @@
       "assignment": 258,
       "event": "workflow_dispatch",
       "createdAt": "2026-12-28T08:27:30Z",
-      "updatedAt": "2026-12-28T08:27:36Z",
+      "updatedAt": "2026-12-28T08:28:34Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -94,9 +94,18 @@
         {
           "id": 161600779935,
           "name": "queue",
-          "status": "queued",
-          "conclusion": null,
+          "status": "completed",
+          "conclusion": "success",
           "currentSteps": []
+        },
+        {
+          "id": 161601049250,
+          "name": "agent",
+          "status": "in_progress",
+          "conclusion": null,
+          "currentSteps": [
+            "Restore inline skills from activation artifact"
+          ]
         }
       ]
     },
@@ -2146,56 +2155,13 @@
       "status": "completed",
       "conclusion": "failure",
       "branch": "main",
-      "agentCredits": 0,
-      "detectionCredits": 0,
+      "agentCredits": null,
+      "detectionCredits": null,
       "knownCredits": 0,
-      "credits": 0,
+      "credits": null,
       "models": [],
-      "modelsComplete": true,
-      "jobs": [
-        {
-          "id": 156637575756,
-          "name": "activation",
-          "status": "completed",
-          "conclusion": "success",
-          "currentSteps": []
-        },
-        {
-          "id": 156637791693,
-          "name": "queue",
-          "status": "completed",
-          "conclusion": "failure",
-          "currentSteps": []
-        },
-        {
-          "id": 156638004464,
-          "name": "agent",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156638005260,
-          "name": "detection",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156638005328,
-          "name": "safe_outputs",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        },
-        {
-          "id": 156638005914,
-          "name": "conclusion",
-          "status": "completed",
-          "conclusion": "skipped",
-          "currentSteps": []
-        }
-      ]
+      "modelsComplete": false,
+      "jobs": []
     },
     {
       "id": 50749108430,
@@ -3415,7 +3381,7 @@
           "assignment": 258,
           "event": "workflow_dispatch",
           "createdAt": "2026-12-28T08:27:30Z",
-          "updatedAt": "2026-12-28T08:27:36Z",
+          "updatedAt": "2026-12-28T08:28:34Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3436,9 +3402,18 @@
             {
               "id": 161600779935,
               "name": "queue",
-              "status": "queued",
-              "conclusion": null,
+              "status": "completed",
+              "conclusion": "success",
               "currentSteps": []
+            },
+            {
+              "id": 161601049250,
+              "name": "agent",
+              "status": "in_progress",
+              "conclusion": null,
+              "currentSteps": [
+                "Restore inline skills from activation artifact"
+              ]
             }
           ]
         },
@@ -5488,56 +5463,13 @@
           "status": "completed",
           "conclusion": "failure",
           "branch": "main",
-          "agentCredits": 0,
-          "detectionCredits": 0,
+          "agentCredits": null,
+          "detectionCredits": null,
           "knownCredits": 0,
-          "credits": 0,
+          "credits": null,
           "models": [],
-          "modelsComplete": true,
-          "jobs": [
-            {
-              "id": 156637575756,
-              "name": "activation",
-              "status": "completed",
-              "conclusion": "success",
-              "currentSteps": []
-            },
-            {
-              "id": 156637791693,
-              "name": "queue",
-              "status": "completed",
-              "conclusion": "failure",
-              "currentSteps": []
-            },
-            {
-              "id": 156638004464,
-              "name": "agent",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156638005260,
-              "name": "detection",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156638005328,
-              "name": "safe_outputs",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            },
-            {
-              "id": 156638005914,
-              "name": "conclusion",
-              "status": "completed",
-              "conclusion": "skipped",
-              "currentSteps": []
-            }
-          ]
+          "modelsComplete": false,
+          "jobs": []
         },
         {
           "id": 50749108430,
@@ -6700,11 +6632,6 @@
             "runId": 52227821936,
             "cause": "incomplete",
             "remedy": "No integrated checkpoint. Start the independent test author immediately after workspace setup. Reserve time for red/green checks and review. Only the queue can authorize a handoff."
-          },
-          {
-            "runId": 50760235852,
-            "cause": "admission",
-            "remedy": "Backlog preparation failed before the budget check. Inspect the queue evidence and original assignment. Do not replay paid work."
           }
         ],
         "advisory": false
@@ -6785,7 +6712,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 183,
+            "postCiMinutes": 185,
             "stage": "review"
           }
         ],
@@ -6815,7 +6742,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 1,
-          "oldestPostCiMinutes": 183,
+          "oldestPostCiMinutes": 185,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 2950.11,
@@ -6823,7 +6750,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-28T08:28:22.679Z",
+          "at": "2026-12-28T08:29:54.158Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6832,7 +6759,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T08:28:22.679Z",
+              "asOf": "2026-12-28T08:29:54.158Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6849,7 +6776,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 10993,
+                "review": 11085,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6890,7 +6817,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-28T08:28:22.679Z",
+              "asOf": "2026-12-28T08:29:54.158Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6909,7 +6836,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 2144
+                "unknown": 2236
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -6933,7 +6860,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-28T08:28:22.679Z",
+              "asOf": "2026-12-28T08:29:54.158Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -6979,9 +6906,9 @@
               "preparation": 563,
               "decision": 0,
               "blocked": 6083,
-              "review": 10993,
+              "review": 11085,
               "capacity": 0,
-              "unknown": 3230
+              "unknown": 3322
             }
           },
           "ci": {
@@ -7012,7 +6939,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-28T08:28:22.679Z",
+              "at": "2026-12-28T08:29:54.158Z",
               "matched": 2,
               "different": 1,
               "unknown": 0
@@ -7031,7 +6958,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-28T08:28:22.679Z",
+              "at": "2026-12-28T08:29:54.158Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7105,7 +7032,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T08:28:42.897Z",
+        "checkedAt": "2026-12-28T08:30:09.571Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7397,15 +7324,6 @@
         "next": "watching",
         "runId": 52205578757,
         "probe": 52216742734
-      },
-      {
-        "id": "portfolio",
-        "state": "check-failed",
-        "since": "2026-12-21T08:29:48.458Z",
-        "until": "2026-12-28T01:49:11.639Z",
-        "next": "held",
-        "runId": 50760235852,
-        "probe": 50760123612
       },
       {
         "id": "looped-compute-budget",
