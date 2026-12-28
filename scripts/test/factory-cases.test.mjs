@@ -7,6 +7,7 @@ import { repository, buildSnapshot } from "../factory-dashboard.mjs";
 import { notices, notifyOperations } from "../factory-watchdog.mjs";
 import { dispatchTrial, trialContract, verifyTrialRun } from "../factory-trial.mjs";
 import { approvedTicket, availableTickets, verifyTicket } from "../factory-orders.mjs";
+import { decideFactoryAdmission, portfolioRoute } from "../factory-quality-gate.mjs";
 import { nextReassessment } from "../factory-reassessment.mjs";
 import { findRepair, requiredSteps, validationTitle } from "../factory-repair.mjs";
 import { admitPortfolio, requestMissedSlot, runTrial } from "../factory-cycle.mjs";
@@ -351,6 +352,28 @@ test("release incident recovery needs an explicit owner receipt, a closed incide
   assert.equal((await report()).incomplete, true);
   issue.user = bot;
   assert.equal((await report()).incidents, 0);
+});
+
+test("held and supervised reporters remain inventory, never product cases or watchdog notices", async () => {
+  const { github, input } = replay();
+  const issue = { body: "Factory scope: research-reporter", state: "open", user: owner, author_association: "OWNER",
+    labels: ["software-factory", "factory-ready"], locked: false, comments: 0, assignees: [] };
+  const reporters = [{ locked: true }, { labels: ["software-factory"] }, { assignees: [owner] },
+    { labels: [...issue.labels, "factory-hold"] }, { user: { login: "other" }, author_association: "NONE" }]
+    .map((change, index) => ({ ...issue, number: 201 + index, ...change }));
+  const product = { ...issue, number: 210, body: "Factory scope: factory", locked: true };
+  input.items = [...reporters, product];
+  input.tickets = input.items.map((item) => ({ number: item.number, stage: portfolioRoute(item).state }));
+  input.portfolio = { policy, runs: [] };
+  input.runs = input.checks = input.native = [];
+  input.pulls.clear();
+  const controller = await observePortfolio(github, input, null, now);
+  assert.deepEqual(controller.cases.map((row) => row.root), [210]);
+  const alerts = notices({ repository, version: 1, generatedAt: ago(0), projects: [{ id: "portfolio", flow: { controller } }] }, now);
+  assert.deepEqual(alerts.map((alert) => alert.key), [`item-210-hold-${now}`]);
+  assert.deepEqual(await availableTickets(github, reporters, [], now), []);
+  assert.deepEqual(decideFactoryAdmission({ mode: "investigate", publish: true, items: reporters }).blockers,
+    reporters.map((item) => item.number));
 });
 
 test("the watchdog posts once per episode to the owner operations issue only, including when telemetry stops", async () => {

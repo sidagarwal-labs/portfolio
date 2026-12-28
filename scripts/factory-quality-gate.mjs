@@ -57,16 +57,16 @@ export function portfolioRoute(item) {
   const reporter = requested === "research-reporter";
   const trial = requested === "case-writing";
   const scope = reporter ? "factory" : trial ? "writing" : ticketScopes.includes(requested) ? requested : null;
-  if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised" };
+  const kind = { ...(reporter && { reporter }), ...(trial && { trial }) };
+  if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised", ...kind };
   if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
-    return { state: "held", scope };
+    return { state: "held", scope, ...kind };
   }
   if (!scope || !labels.includes("factory-ready") || !labels.every((label) =>
     ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement", "bug"].includes(label))) {
-    return { state: "supervised", scope };
+    return { state: "supervised", scope, ...kind };
   }
-  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope,
-    ...(reporter && { reporter }), ...(trial && { trial }) };
+  return { state: item.comments === 0 && item.assignees?.length === 0 ? "ready" : "held", scope, ...kind };
 }
 
 export function fileContract(file) {

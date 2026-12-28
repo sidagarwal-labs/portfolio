@@ -53,7 +53,12 @@ the learning brief. The rejected-trial replay now also exercises the actual
 heartbeat with the trial variable absent. [CI on 13f4f9ef](https://github.com/sidagarwal-labs/portfolio/actions/runs/52196500707)
 passed 56 proxy, 280 script and 856 browser tests. The [next review](https://github.com/sidagarwal-labs/portfolio/pull/252#discussion_r5069368300)
 identified an owner re-grant that could look unattended; a paid failure and
-renewed order now reproduce that case. Check the current head separately.
+renewed order now reproduce that case. [CI on f2858c3a](https://github.com/sidagarwal-labs/portfolio/actions/runs/52198631849)
+passed 56 proxy, 281 script and 856 browser tests. The [follow-up](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524857310)
+also identified false product alerts before reporter pickup. The regression
+keeps five held or supervised reporters out of product cases while retaining
+the genuine product hold and all discovery blockers. Check the current
+head and outstanding review decisions on #252 before release.
 
 The new pixel-based check was also run against the
 digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
@@ -269,7 +274,8 @@ start persists across refreshes. A failed refresh withdraws current claims.
   not simply an empty room. Timings cover at most the newest 20 completed
   first-attempt draft checks. Missing stage data is not a zero-duration CI run.
 - A staged research reporter and a product UI order both use the Factory
-  file boundary. The [historical lookup](../scripts/factory-orders.mjs)
+  file boundary. A held or supervised reporter still blocks discovery unless
+  parked, but is not a product exception. The [historical lookup](../scripts/factory-orders.mjs)
   matches the original label event and content digest even after closure.
   An edited or unavailable contract leaves product cost unknown. Both kinds
   of order remain in shared usage; history cannot authorize new work.
