@@ -1632,7 +1632,9 @@ This borrows Portfolio's primary team, not its publication rights. No
 permanent worker or new parallel lane. Keep `software-factory` and
 `factory-project:livebench` on the controller issue. Once the work,
 overlap and budget have been reviewed, the owner adds `factory-pilot-approved`
-last. A changed grant, new discussion, assignment, moved baseline or
+last. Match that label's immutable event ID to the unedited issue's final
+timeline entry. GitHub's issue and event timestamps can differ; do not
+relabel to force a match. A changed grant, new discussion, assignment, moved baseline or
 competing PR holds the work. The two reviewed cross-references are the
 unchanged HTML dependency proposal and the original Room 07 display.
 

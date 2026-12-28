@@ -54,8 +54,9 @@ function benchmark() {
   const { run, order, github, matches, heads, events } = f;
   const created_at = "2026-12-28T08:00:00Z";
   Object.assign(run, { created_at, triggering_actor: run.actor });
-  Object.assign(order, { created_at, updated_at: created_at, comments: 0, assignees: [] });
-  const approval = { event: "labeled", label: { name: "factory-pilot-approved" }, actor: { login: owner, type: "User" }, created_at };
+  Object.assign(order, { node_id: "I_lab", created_at, updated_at: created_at, comments: 0, assignees: [] });
+  const approval = { event: "labeled", node_id: "LE_grant", label: { name: "factory-pilot-approved" }, actor: { login: owner, type: "User" }, created_at };
+  const receipt = { id: order.node_id, lastEditedAt: null, timelineItems: { nodes: [{ id: approval.node_id }] } };
   const upstream = { number: 638, html_url: "https://github.com/LiveBench/LiveBench/issues/638", state: "open",
     updated_at: "2026-12-25T19:11:50Z", comments: 0, labels: [], assignees: [], locked: false };
   const parser = { html_url: "https://github.com/LiveBench/LiveBench/pull/624", state: "open",
@@ -64,10 +65,29 @@ function benchmark() {
   Object.assign(matches, { total_count: 1, items: [parser] });
   events.push({ event: "cross-referenced", source: { issue: parser } });
   github.paginate = () => [approval];
+  github.graphql = () => ({ repository: { issue: receipt } });
   github.rest.issues.get = ({ issue_number }) => ({ data: issue_number === 638 ? upstream : order });
   github.rest.pulls = { get: () => ({ data: parser }) };
-  return { ...f, upstream, parser, approval };
+  return { ...f, upstream, parser, approval, receipt };
 }
+
+test("the exact latest owner label survives GitHub's later issue update time, never a newer event or edit", async () => {
+  const { check, run, order, approval, receipt } = benchmark();
+  approval.created_at = "2026-12-28T08:02:31Z";
+  order.updated_at = "2026-12-28T08:02:32Z";
+  run.created_at = "2026-12-28T08:05:00Z";
+  assert.deepEqual(await check(), { ...approved[258], number: 258 });
+  for (const change of [{ id: "other" }, { lastEditedAt: approval.created_at },
+    { timelineItems: { nodes: [{ id: "other" }] } }, { timelineItems: { nodes: [] } }]) {
+    const original = { ...receipt };
+    Object.assign(receipt, change);
+    await assert.rejects(check(), /approval/);
+    Object.assign(receipt, original);
+  }
+  approval.node_id = undefined;
+  receipt.timelineItems.nodes = [{}];
+  await assert.rejects(check(), /approval/);
+});
 
 test("Room 07 needs its own unedited owner grant, unchanged scorer and no new competing work", async () => {
   const { check, run, order, upstream, parser, approval, matches, heads, events } = benchmark();
