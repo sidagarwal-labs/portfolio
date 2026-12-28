@@ -263,6 +263,13 @@ test("the case panel counts a replacement once and withdraws the exception list 
   await expect(panel).toContainText("Incident coverage incomplete");
   await expect(panel.getByRole("table")).toContainText("42s");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  Object.assign(controller.cases[0], { incident: true, incidentRuns: [50733396986], action: "done", actor: "none",
+    reason: "restored", urgent: false, alert: false });
+  controller.metrics.incidents = 1;
+  controller.metrics.expired = 0;
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(panel).toContainText("Recovery confirmed on a later, live-verified deployment");
+  await expect(panel.getByRole("link", { name: "Affected deployment 50733396986" })).toHaveAttribute("href", /runs\/50733396986$/);
   controller.metrics.unattended = 1;
   expect(isFactorySnapshot(payload)).toBe(false);
   await page.getByRole("button", { name: "Refresh data" }).click();

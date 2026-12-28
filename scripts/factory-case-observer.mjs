@@ -2,6 +2,7 @@ import { caseMetrics, compareDecisions, observeCase } from "./factory-cases.mjs"
 import { repository, teamReservation } from "./factory-dashboard.mjs";
 import { ticketForRun } from "./factory-orders.mjs";
 import { portfolioRoute } from "./factory-quality-gate.mjs";
+import { deploymentsFor, stability } from "./factory-releases.mjs";
 import { automaticOrigin, copilot, copilotLogin, deliveryTitle, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -21,7 +22,7 @@ function automatic(run) {
 
 // Rebuild links from first-attempt run identities, not PR titles or the
 // public dashboard. Missing ancestors may be displayed, never authorized.
-export function caseFamilies({ runs, portfolio, pulls, items, changes }, reassessed = new Set(), archived = new Set()) {
+export function caseFamilies({ runs, portfolio, pulls, items, changes, staged }, reassessed = new Set(), archived = new Set()) {
   const families = new Map(), byRun = new Map(), byItem = new Map();
   const charges = new Map(portfolio.runs.map((row) => [row.id, row]));
   function family(id, root = null) {
@@ -45,6 +46,7 @@ export function caseFamilies({ runs, portfolio, pulls, items, changes }, reasses
     if (archived.has(run.id) || (parent && (!byRun.has(parent) || parent >= run.id))) group.incomplete = true;
     if (root && byItem.has(root) && byItem.get(root) !== group) group.incomplete = true;
     if (order) group.scope = order.scope;
+    if (staged?.has(run.id)) group.staged = true;
     if (repair) group.rejected = true;
     if (root && !group.root) group.root = root;
     if (root) byItem.set(root, group);
@@ -176,16 +178,24 @@ function timing(group, checks, native, deployments, now) {
       spans.push(["review", from, to]);
     }
   }
-  const deployment = deployments.find((d) => d.id === group.change?.deployment);
-  if (deployment) add("deployment", deployment.created_at, group.change.deployedAt);
+  for (const deployment of deployments) {
+    const end = deployment.id === group.change.deployment ? group.change.deployedAt
+      : deployment.status === "completed" ? deployment.updated_at : null;
+    add("deployment", deployment.created_at, end);
+  }
   return { spans, admittedAt: group.incomplete ? null : admittedAt, deadline: Number.isFinite(deadline) ? iso(deadline) : null };
 }
 
-function currentFacts(group, input, now, incident) {
-  const { portfolio, tickets, budget, checks, deployments, native, nextSlot } = input;
+function currentFacts(group, input, now, byDeployment) {
+  const { portfolio, tickets, budget, checks, native, nextSlot } = input;
   const last = group.attempts.at(-1);
   const latest = group.pulls.at(-1);
   const change = group.change;
+  const deployments = deploymentsFor(input.pulls.get(change?.number), input.deployments);
+  const incidents = deployments.map((run) => byDeployment.get(run.id)).filter(Boolean);
+  const restoredAt = incidents.length && incidents.every((entry) => entry.restoredAt)
+    ? incidents.map((entry) => entry.restoredAt).sort().at(-1) : null;
+  const incident = incidents.length > 0 || change?.stage === "deploy-failed" || change?.smoke === "failed";
   const item = latest?.number ?? group.items[0]?.number ?? group.root;
   const statuses = tickets.filter((t) => group.items.some((i) => i.number === t.number));
   const ticket = statuses.find((t) => t.number === item);
@@ -213,10 +223,10 @@ function currentFacts(group, input, now, incident) {
     id: group.id, root: group.root, item, scope: group.scope, run: last?.run.id,
     attempts: group.attempts.length,
     ...timing(group, checks, native, deployments, now),
-    deployed, deployedAt: deployed ? change.deployedAt : null, noChange, finishedAt: noChange ? last.run.updated_at : null,
-    incident: !!incident || change?.stage === "deploy-failed" || change?.smoke === "failed",
-    incidentResolved: incident === "resolved" && deployed,
-    rejected: group.rejected || !!repair || gate === "findings", recovered: deployed && input.repairs.has(change.number),
+    deployed, deployedAt: deployed ? change.deployedAt : null, noChange, finishedAt: noChange ? last.run.updated_at : restoredAt,
+    incident, restoredAt, incidentRuns: incidents.map((entry) => entry.id),
+    rejected: group.rejected || !!repair || gate === "findings",
+    recovered: deployed && input.repairs.has(change.number) && (!incident || !!restoredAt),
     held: !portfolio.policy.autoMerge || group.needsGrant || statuses.some((t) => ["held", "supervised", "sign-off"].includes(t.stage)) ||
       gate === "held" || group.items.some((entry) => entry.locked),
     verified: !group.incomplete && (order || !!last),
@@ -270,42 +280,6 @@ async function ciMeasurements(github, checks) {
   return { completed: completed.length, samples };
 }
 
-// Classify incidents only from the deployment result or an explicit owner
-// receipt. Titles, commit messages and a later successful build do not prove recovery.
-export async function stability(github, deployments, changes) {
-  const { data: issues } = await github.rest.issues.listForRepo({ ...repo, labels: "factory-incident", state: "all", per_page: 100 });
-  const incidents = new Set(changes.filter((c) => c.stage === "deploy-failed" && c.deploymentRun).map((c) => c.deploymentRun));
-  const failures = new Set(incidents);
-  const unresolved = new Set();
-  const recovery = new Map();
-  let rollbacks = 0, corrections = 0, unknown = 0;
-  for (const issue of issues) {
-    if (issue.pull_request || issue.user?.login !== repo.owner || issue.author_association !== "OWNER") continue;
-    const match = /^Factory incident: (incident|rollback|correction) ([1-9]\d*)(?: recovered by ([1-9]\d*))?$/m.exec(issue.body);
-    const source = Number(match?.[2]), fix = Number(match?.[3]);
-    if (!match) { unknown++; continue; }
-    if (!changes.some((row) => row.deployment === source || row.deploymentRun === source)) continue;
-    incidents.add(source);
-    if (match[1] === "rollback") rollbacks++;
-    if (match[1] === "correction") corrections++;
-    if (!fix) { unresolved.add(source); continue; }
-    const from = deployments.find((run) => run.id === source);
-    const to = changes.find((row) => row.deployment === fix && row.smoke === "passed");
-    const elapsed = (Date.parse(to?.deployedAt) - Date.parse(from?.updated_at)) / 1000;
-    if (issue.state !== "closed" || source === fix || !(elapsed > 0)) {
-      unresolved.add(source);
-      unknown++;
-      continue;
-    }
-    recovery.set(source, Math.min(elapsed, recovery.get(source) ?? Infinity));
-  }
-  for (const id of unresolved) recovery.delete(id);
-  const byDeployment = new Map([...incidents].map((id) => [id, recovery.has(id) ? "resolved" : "open"]));
-  return { byDeployment, failures: failures.size, incidents: incidents.size, rollbacks, corrections,
-    recovered: recovery.size, recoverySeconds: [...recovery.values()].reduce((a, b) => a + b, 0),
-    incomplete: issues.length >= 100 || unknown > 0 };
-}
-
 export async function observePortfolio(github, input, previous, now) {
   const reassessed = new Set();
   const archived = new Map();
@@ -328,11 +302,10 @@ export async function observePortfolio(github, input, previous, now) {
     if (source?.conclusion === "failure" && await publicationProof(github, source, pr, input.runs)) reassessed.add(pr.number);
   }
   const families = caseFamilies({ ...input, runs: [...archived.values(), ...input.runs] }, reassessed, archived);
-  const { byDeployment, ...releases } = await stability(github, input.deployments, input.changes);
+  const { byDeployment, ...releases } = await stability(github, input.deployments, now);
   const rows = [];
   for (const group of families) {
-    const incident = byDeployment.get(group.change?.deployment ?? group.change?.deploymentRun);
-    const facts = currentFacts(group, input, now, incident);
+    const facts = currentFacts(group, input, now, byDeployment);
     const actors = await attribution(github, group, input);
     facts.deadline = await earliestEvidence(github, group, facts.deadline);
     const old = Array.isArray(previous?.cases) && previous.cases.find((c) => c?.id === group.id);

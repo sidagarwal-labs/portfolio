@@ -2,6 +2,7 @@ import { casePhases, factoryRepository, type CaseReport, type FactoryCase } from
 
 const reasons: Record<FactoryCase["reason"], string> = {
   incident: "Check the deployment and live verification. Do not redeploy automatically.",
+  restored: "Recovery confirmed on a later, live-verified deployment.",
   deployed: "Deployment confirmed.", "no-change": "Investigation completed without a change.",
   hold: "Check the hold and authorization.", expired: "Evidence expired. A new decision is required.",
   unverified: "Verify the publication, assignment and missing evidence.",
@@ -32,6 +33,9 @@ function Outcome({ row }: { row: FactoryCase }) {
     </div>
     <p><strong>{row.action === "done" ? "Complete" : `${row.actor === "ci" ? "CI" : row.actor} · ${row.action}`}</strong>
       {" — "}{reasons[row.reason]}</p>
+    {row.incidentRuns?.map((id) => <p key={id}>
+      <a href={`${factoryRepository}/actions/runs/${id}`}>Affected deployment {id}</a>
+    </p>)}
     {row.action !== "done" && <p>Since {time(row.since)} · Earliest eligibility: {row.eligibleAt ? time(row.eligibleAt) : "unknown"}.
       {" "}Evidence deadline: {row.deadline ? time(row.deadline) : "unknown"}.</p>}
     <small>{row.manual} observed interventions · Attribution: {row.attribution} · Comparison: {row.comparison}

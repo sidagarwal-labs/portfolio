@@ -863,8 +863,11 @@ Open items without a verified post-CI interval are counted separately; they are
 not assumed healthy. Metrics use all collected changes before the twelve-row
 display limit. The separate [case report](factory-3.md#inspect-without-dispatch)
 records observed interventions, uncertain attribution, phase costs, verified
-24-hour completion and production stability. It never treats GPU studies as
-hosted product work.
+24-hour completion and production stability. Staged research-reporter orders
+remain in the shared usage ledger but not product costs or cases, even after
+closure. Local GPU studies never count as hosted product work. A deployment
+failure remains visible across retries; a verified manual correction can end
+an incident but cannot earn a second automatic delivery.
 
 **Factory 3.0 progress** keeps the latest seven-day observation per UTC date
 for 28 calendar days, using the previous public snapshot. The date picker

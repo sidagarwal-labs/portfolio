@@ -810,6 +810,7 @@ test("delivery yield counts unsuccessful work, first validations and only the in
     return { data: { total_count: rows.length, workflow_runs: rows } };
   };
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: 1, jobs: [{ name: "deploy",
+    run_id: deployment.id, run_attempt: 1, status: "completed",
     head_sha: deployment.head_sha, conclusion: "success", completed_at: at(0), steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] }] } });
   github.paginate = () => [native, { ...native, id: 76, head_sha: "e".repeat(40), updated_at: at(-1) }];
   const runs = [70, 71, 75].map((id) => ({ id, attempt: 1, status: "completed", branch: "main",
@@ -824,7 +825,7 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.deepEqual(observed.progress.deliveries, [{ number: 238, deployment: 74, deployedAt: at(0), recovered: false }]);
   github.rest.issues.listForRepo = () => { throw Object.assign(new Error("Incident history unavailable"), { status: 503 }); };
   const unavailable = await portfolioFlow(github, { runs }, [], [], now, flow.progress, {
-    budget: snapshot.budget, previous: null, unavailableSince: at(-30)
+    budget: snapshot.budget, getNextSlot: () => now, previous: null, unavailableSince: at(-30)
   });
   assert.equal(unavailable.controller, undefined, "missing case APIs cannot create a healthy comparison");
   assert.equal(unavailable.observationUnavailableSince, at(-30));
@@ -838,11 +839,75 @@ test("delivery yield counts unsuccessful work, first validations and only the in
   assert.equal((await report()).performance.passed, 0, "a later green does not turn an earlier failure into a first pass");
 });
 
+test("unavailable slot evidence withdraws comparisons but preserves the scorecard and does not restart the outage", async () => {
+  const { github } = client();
+  const portfolio = { runs: [] };
+  const list = github.rest.actions.listWorkflowRuns;
+  github.rest.actions.listWorkflowRuns = (args) => Date.parse(args.created.slice(2)) === slotStart(now)
+    ? { data: { total_count: 1, workflow_runs: [] } } : list(args);
+  const observe = (at, unavailableSince) => portfolioFlow(github, portfolio, [], [], at, null,
+    { budget: snapshot.budget, getNextSlot: async () => await automaticSlot(github, null, at, true) ? at : slotStart(at) + 3600000,
+      unavailableSince });
+  const outage = await observe(now);
+  assert.equal(outage.controller, undefined);
+  assert.equal(outage.observationUnavailableSince, new Date(now).toISOString());
+  assert.equal(outage.performance.credits, 0);
+  assert.equal(outage.progress.daily.length, 1);
+  const later = await observe(now + 60000, outage.observationUnavailableSince);
+  assert.equal(later.observationUnavailableSince, outage.observationUnavailableSince);
+  github.rest.actions.listWorkflowRuns = list;
+  const restored = await observe(now + 120000, outage.observationUnavailableSince);
+  assert.equal(restored.observationUnavailableSince, undefined);
+  assert.equal(restored.controller.comparisons.length, 1);
+});
+
+test("closing a staged reporter does not turn it into an unfinished product order or product spend", async () => {
+  const { github } = client();
+  const at = new Date(now - 7200000).toISOString();
+  const approval = { event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" },
+    id: 39734750208, created_at: at };
+  const issue = { number: 209, state: "open", user: owner, author_association: "OWNER", title: "Report progress",
+    body: "Factory scope: research-reporter", updated_at: at, locked: false, assignees: [], comments: 0,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const other = { ...issue, number: 210, body: "Factory scope: factory" };
+  github.rest.issues.listEvents = () => {};
+  github.paginate = (method) => method === github.rest.issues.listEvents ? [approval] : [];
+  const runs = [];
+  for (const item of [issue, other]) {
+    const order = await approvedTicket(github, item, now);
+    runs.push({ id: item.number + 100, head_sha: "a".repeat(40), run_attempt: 1, status: "completed", actor: bot,
+      head_branch: "main", head_repository: { full_name: repository }, repository: { full_name: repository },
+      event: "workflow_dispatch", path: ".github/workflows/portfolio-factory.lock.yml", created_at: at,
+      conclusion: "success", updated_at: at, display_title: `Portfolio order ${order.key}` });
+    item.state = "closed";
+    item.labels = [];
+  }
+  github.rest.issues.get = ({ issue_number }) => ({ data: issue_number === 209 ? issue : other });
+  github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
+    const rows = workflow_id === "portfolio-factory.lock.yml" ? runs : [];
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const portfolio = { policy: snapshot.policy, runs: runs.map(({ id }) => ({
+    id, status: "completed", attempt: 1, timing: { admittedAt: at }, jobs: [], credits: id === 309 ? 400 : 60
+  })) };
+  const read = () => portfolioFlow(github, portfolio, [], [], now, null, { budget: snapshot.budget, getNextSlot: () => now });
+  const report = await read();
+  assert.deepEqual(report.controller.cases.map((row) => row.root), [210]);
+  assert.equal(report.controller.metrics.admitted, 1);
+  assert.equal(report.performance.credits, 60);
+  assert.equal(portfolio.runs.length, 2, "both receipts remain in shared accounting");
+  issue.body = "Factory scope: factory";
+  const changed = await read();
+  assert.equal(changed.controller, undefined, "edited issue text is not historical authorization");
+  assert.equal(changed.performance.credits, null);
+});
+
 test("an owner-delivered correction with a live check can resolve an incident without crediting automatic delivery", async () => {
   const { github } = client();
   const at = (seconds) => new Date(now - seconds * 1000).toISOString();
   const releases = [44, 45].map((id, i) => ({ id, head_sha: (i ? "b" : "a").repeat(40), path: ".github/workflows/deploy.yml",
-    repository: { full_name: repository }, conclusion: "success", updated_at: at(i ? 10 : 90) }));
+    head_repository: { full_name: repository }, repository: { full_name: repository }, head_branch: "main", event: "push",
+    actor: owner, created_at: at(i ? 60 : 120), status: "completed", run_attempt: 1, conclusion: "success", updated_at: at(i ? 10 : 90) }));
   github.rest.pulls.get = ({ pull_number }) => ({ data: { number: pull_number, user: owner, merged: true,
     base: { ref: "main" }, created_at: at(600), merged_at: at(120), merge_commit_sha: releases[pull_number - 201].head_sha } });
   github.rest.actions.listWorkflowRuns = ({ workflow_id }) => {
@@ -851,21 +916,30 @@ test("an owner-delivered correction with a live check can resolve an incident wi
   };
   github.rest.actions.listJobsForWorkflowRun = ({ run_id }) => {
     const { head_sha } = releases.find((r) => r.id === run_id);
+    const proof = { run_id, run_attempt: 1, head_sha, status: "completed", conclusion: "success" };
     return { data: { total_count: 2, jobs: [
-      { name: "deploy", head_sha, conclusion: "success", completed_at: at(run_id === 45 ? 30 : 100),
+      { ...proof, name: "deploy", completed_at: at(run_id === 45 ? 30 : 100),
         steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] },
-      { name: "verify-live", head_sha, conclusion: "success",
+      { ...proof, name: "verify-live",
         steps: [{ name: "Verify the deployed revision and visitor journey", conclusion: "success" }] }
     ] } };
   };
   github.rest.issues.listForRepo = () => ({ data: [{ user: owner, author_association: "OWNER", state: "closed",
     body: "Factory incident: rollback 44 recovered by 45" }] });
   const outcomes = [201, 202].map((number) => ({ number, outcome: "merged" }));
-  const flow = await portfolioFlow(github, { runs: [] }, [], outcomes, now, null, { budget: snapshot.budget });
+  const observe = () => portfolioFlow(github, { runs: [] }, [], outcomes, now, null, { budget: snapshot.budget, getNextSlot: () => now });
+  const flow = await observe();
   assert.equal(flow.controller.releases.recoverySeconds, 60);
   assert.equal(flow.controller.releases.recovered, 1);
   assert.equal(flow.performance.delivered, 0);
   assert.equal(flow.changes[1].deployedAt, at(30));
+  outcomes.pop();
+  const outside = await observe();
+  assert.equal(outside.changes.length, 1);
+  assert.equal(outside.controller.releases.recoverySeconds, 60, "an owner fix need not be in the factory learning brief");
+  assert.equal(outside.performance.delivered, 0);
+  releases[1].head_repository = { full_name: "different/repo" };
+  assert.equal((await observe()).controller.releases.recovered, 0);
 });
 
 test("improvement metrics expose overdue waits and unknown coverage without inventing delivery or cost samples", () => {
@@ -968,6 +1042,7 @@ test("delivery credits include an ancestor's verified reassessment, never a diff
     return { data: { total_count: rows.length, workflow_runs: rows } };
   };
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: 1, jobs: [{ name: "deploy",
+    run_id: deploy.id, run_attempt: 1, status: "completed",
     head_sha: deploy.head_sha, conclusion: "success", completed_at: at(95), steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] }] } });
   const runs = [fix, supplement, origin].map(({ id }) => ({ id, status: "completed", attempt: 1, credits: id === 51 ? 30 : 100 }));
   const report = () => portfolioFlow(github, { runs }, [], [{ number: 245, outcome: "merged" }], now);

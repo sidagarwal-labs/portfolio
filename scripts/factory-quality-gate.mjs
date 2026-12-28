@@ -40,6 +40,11 @@ export function forkRole(project, file) {
 export const ticketScopes = ["factory", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
 
+export function requestedScope(item) {
+  const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
+  return matches.length === 1 ? matches[0][1] : null;
+}
+
 export function portfolioRoute(item) {
   const labels = labelsOf(item);
   if (item.state !== "open" || !labels.includes("software-factory")) return { state: "unknown" };
@@ -47,8 +52,7 @@ export function portfolioRoute(item) {
   if (item.user?.login === "github-actions[bot]") {
     return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
   }
-  const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
-  const requested = matches.length === 1 ? matches[0][1] : null;
+  const requested = requestedScope(item);
   // Reporter proposals share the Factory room's files, but never its publication authority.
   const reporter = requested === "research-reporter";
   const trial = requested === "case-writing";

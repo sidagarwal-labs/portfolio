@@ -10,7 +10,7 @@ const percentage = (n, total) => total ? Math.round(n * 10000 / total) / 100 : n
 export function nextDecision(facts, now) {
   const decision = (action, actor, reason, eligibleAt = null) => ({ action, actor, reason, eligibleAt });
   const inspect = (reason) => decision("inspect", "owner", reason);
-  if (facts.incident && !facts.incidentResolved) return inspect("incident");
+  if (facts.incident) return facts.restoredAt ? decision("done", "none", "restored") : inspect("incident");
   if (facts.deployed) return decision("done", "none", "deployed");
   if (facts.noChange) return decision("done", "none", "no-change");
   if (facts.held) return inspect("hold");
@@ -77,6 +77,7 @@ export function observeCase(facts, previous, now) {
     admittedAt: measured ? iso(admission) : null, deployedAt: facts.deployedAt ?? null,
     manual: facts.manual, receipts: facts.receipts, attribution: facts.attribution, rejected: facts.rejected === true,
     recovered: facts.recovered === true, incident: facts.incident === true,
+    ...(facts.incidentRuns?.length && { incidentRuns: facts.incidentRuns }),
     legacyAction: facts.legacy ?? null,
     comparison: facts.legacy == null ? "unknown" : facts.legacy === step.action ? "match" : "difference"
   };

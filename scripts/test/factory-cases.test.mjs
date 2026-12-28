@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { caseMetrics, nextDecision, observeCase, phaseTimes } from "../factory-cases.mjs";
-import { observePortfolio, stability } from "../factory-case-observer.mjs";
+import { observePortfolio } from "../factory-case-observer.mjs";
+import { stability } from "../factory-releases.mjs";
 import { repository, buildSnapshot } from "../factory-dashboard.mjs";
 import { notices, notifyOperations } from "../factory-watchdog.mjs";
 import { dispatchTrial, trialContract, verifyTrialRun } from "../factory-trial.mjs";
@@ -126,13 +127,22 @@ function deliveredReplay() {
   input.items = input.tickets = [];
   input.portfolio.repair = null;
   before.state = after.state = "closed";
-  Object.assign(after, { merged: true, merged_at: ago(572950), merged_by: bot });
+  Object.assign(after, { merged: true, merged_at: ago(572950), merged_by: bot, merge_commit_sha: "e".repeat(40) });
   input.changes = [{ number: after.number, source: first.id, stage: "deployed", deployment: 50733396986, deployedAt: ago(572900) }];
   input.repairs.add(after.number);
-  input.deployments = [{ ...origin, id: 50733396986, created_at: ago(572950), updated_at: ago(572890) }];
+  input.deployments = [{ ...origin, id: 50733396986, path: ".github/workflows/deploy.yml", head_sha: after.merge_commit_sha,
+    created_at: ago(572950), updated_at: ago(572890) }];
   input.checks.push({ ...origin, id: 61, display_title: `Resume factory delivery ${after.number} at ${after.head.sha}`,
     created_at: ago(572980), updated_at: ago(572960) });
   return { github, input, first, after, observe: () => observePortfolio(github, input, null, now) };
+}
+
+function liveJobs(run, completed_at) {
+  const proof = { run_id: run.id, run_attempt: run.run_attempt, head_sha: run.head_sha, status: "completed", conclusion: "success" };
+  return [
+    { ...proof, name: "deploy", completed_at, steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }] },
+    { ...proof, name: "verify-live", steps: [{ name: "Verify the deployed revision and visitor journey", conclusion: "success" }] }
+  ];
 }
 
 test("recovered #245 pattern: only verified Pages counts; delegated approvals are not proof of hands-off work", async () => {
@@ -153,10 +163,48 @@ test("recovered #245 pattern: only verified Pages counts; delegated approvals ar
   assert.deepEqual(assisted.cases[0].receipts, [{ kind: "merge", actor: "human", number: 249, id: 249 }]);
   assert.equal(assisted.metrics.unattended, 0);
   input.changes[0] = { number: after.number, source: first.id, stage: "deploy-failed", deploymentRun: 50733396986 };
+  input.deployments[0].conclusion = "failure";
   const red = await observe();
   assert.equal(red.cases[0].reason, "incident");
   assert.equal(red.metrics.recovered, 0);
   assert.equal(red.releases.failures, 1);
+});
+
+test("a green release cannot hide an earlier failure or an open incident on the same revision", async () => {
+  const { github, input, observe } = deliveredReplay();
+  const [green] = input.deployments;
+  const failed = { ...green, id: 50733396985, conclusion: "failure", updated_at: ago(572940) };
+  const unrelated = { ...failed, id: 50733396982, head_sha: "d".repeat(40) };
+  input.deployments.push(failed, unrelated, { ...failed, id: 50733396983, head_branch: "feature" },
+    { ...failed, id: 50733396984, path: ".github/workflows/test-portfolio.yml" });
+  github.rest.issues.listForRepo = () => ({ data: [{ user: owner, author_association: "OWNER", state: "open",
+    body: `Factory incident: rollback ${failed.id}` }] });
+  const report = await observe();
+  assert.equal(report.releases.failures, 2, "also count failed deployments without a factory PR");
+  assert.equal(report.releases.incidents, 2);
+  assert.equal(report.releases.rollbacks, 1);
+  assert.equal(report.cases[0].reason, "incident");
+  assert.deepEqual(report.cases[0].incidentRuns, [failed.id]);
+  assert.equal(report.metrics.unattended, 0);
+  input.deployments = [unrelated, green];
+  assert.equal((await observe()).cases[0].reason, "deployed", "only a matching deployment belongs to this case");
+});
+
+test("a successful manual rerun does not erase a failed first deployment attempt", async () => {
+  const { github, input, observe } = deliveredReplay();
+  const [release] = input.deployments;
+  const failed = { ...release, conclusion: "failure", updated_at: ago(572940) };
+  release.run_attempt = 2;
+  github.rest.actions.getWorkflowRunAttempt = ({ run_id, attempt_number }) => {
+    assert.equal(run_id, failed.id);
+    assert.equal(attempt_number, 1);
+    return { data: failed };
+  };
+  const report = await observe();
+  assert.equal(report.releases.failures, 1);
+  assert.equal(report.cases[0].action, "inspect");
+  failed.head_sha = base;
+  await assert.rejects(observe(), /Unverified deployment attempt/);
 });
 
 test("a Copilot review without the optional review flag cannot prove a service requested it", async () => {
@@ -180,11 +228,17 @@ test("owner incident receipts reopen deployed cases until verified recovery with
   assert.equal(open.metrics.unattended, 0);
   assert.equal(open.releases.corrections, 1);
   issue.body += " recovered by 50733396987";
-  input.changes.push({ number: 250, stage: "deployed", deployment: 50733396987, smoke: "passed", deployedAt: ago(572800) });
+  const fix = { ...input.deployments[0], id: 50733396987, event: "push", actor: owner, head_sha: "f".repeat(40),
+    created_at: ago(572850), updated_at: ago(572790) };
+  input.deployments.push(fix);
+  const list = github.rest.actions.listJobsForWorkflowRun;
+  github.rest.actions.listJobsForWorkflowRun = (args) => args.run_id === fix.id
+    ? { data: { total_count: 2, jobs: liveJobs(fix, ago(572800)) } } : list(args);
   assert.equal((await observe()).cases[0].action, "inspect", "an open report still needs an owner");
   issue.state = "closed";
   const closed = await observe();
   assert.equal(closed.cases[0].action, "done");
+  assert.equal(closed.cases[0].reason, "restored");
   assert.equal(closed.releases.recoverySeconds, 90);
   assert.equal(closed.metrics.unattended, 0);
 });
@@ -225,11 +279,18 @@ test("a readiness recommendation never overrides holds, incomplete evidence, quo
 
 test("release incident recovery needs an explicit owner receipt, a closed incident and a verified later live check", async () => {
   const issue = { user: owner, author_association: "OWNER", state: "closed", body: "Factory incident: rollback 44 recovered by 45" };
-  const github = { rest: { issues: { listForRepo: () => ({ data: [issue] }) } } };
-  const changes = [{ deployment: 44 }, { deployment: 45, smoke: "passed", deployedAt: ago(30) }];
-  const report = () => stability(github, [{ id: 44, updated_at: ago(90) }], changes);
+  const from = { ...origin, id: 44, path: ".github/workflows/deploy.yml", created_at: ago(150), updated_at: ago(90) };
+  const to = { ...from, id: 45, head_sha: "f".repeat(40), created_at: ago(60), updated_at: ago(20) };
+  const jobs = liveJobs(to, ago(30));
+  const github = { rest: { issues: { listForRepo: () => ({ data: [issue] }) },
+    actions: { listJobsForWorkflowRun: () => ({ data: { jobs, total_count: jobs.length } }) } } };
+  const report = () => stability(github, [from, to], now);
   assert.equal((await report()).recoverySeconds, 60);
-  changes[1].smoke = "failed";
+  for (const change of [{ conclusion: "failure" }, { head_sha: from.head_sha }, { run_id: 44 }, { run_attempt: 2 }]) {
+    jobs[1] = { ...liveJobs(to, ago(30))[1], ...change };
+    assert.equal((await report()).recovered, 0);
+  }
+  jobs.pop();
   assert.equal((await report()).recovered, 0);
   assert.equal((await report()).incomplete, true);
   issue.user = bot;
@@ -354,9 +415,11 @@ test("a rejected trial cannot be selected or admitted as an ordinary paid CI rep
   const listJobs = actions.listJobsForWorkflowRun;
   issues.listForRepo = () => {};
   issues.listComments = () => {};
-  github.rest.pulls = { get: () => ({ data: draft }), listReviews() {}, listReviewComments() {} };
+  github.rest.pulls = { get: () => ({ data: draft }), listFiles() {}, listReviews() {}, listReviewComments() {} };
   github.rest.git = { getCommit: () => ({ data: { sha: head, parents: [{ sha: base }] } }) };
-  github.paginate = (method) => method === issues.listForRepo ? items : method === issues.listEvents ? events() : [];
+  github.paginate = (method) => method === issues.listForRepo ? items : method === issues.listEvents ? events()
+    : method === github.rest.pulls.listFiles ? [{ filename: "src/features/writing/Archive.tsx" }] : [];
+  actions.createWorkflowDispatch = () => assert.fail("the legacy dispatcher must not buy a trial repair");
   actions.listJobsForWorkflowRun = (args) => args.run_id === check.id ? { data: { jobs, total_count: jobs.length } } : listJobs(args);
   const runs = [run];
   actions.listWorkflowRuns = ({ workflow_id, created }) => {
@@ -366,6 +429,7 @@ test("a rejected trial cannot be selected or admitted as an ordinary paid CI rep
   const next = now + 3600000;
   assert.equal((await verifyTicket(github, run, items, next)).key, ticket.key, "the original signed order is valid");
   assert.equal(await findRepair(github, items, { now: next, base }), null);
+  assert.match(await requestMissedSlot(github, next, true, true, undefined, true), /Discovery paused/);
   const repair = `ci-${draft.number}-${run.id}-${check.id}-${head}`;
   const attempt = { ...origin, id: 1236, display_title: `Portfolio repair ${repair}`, status: "in_progress", created_at: ago(-3600) };
   runs.push(attempt);

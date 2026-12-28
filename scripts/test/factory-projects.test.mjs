@@ -902,6 +902,7 @@ test("the display cap cannot drop a saved candidate or linked delivery charges f
         return { data: { total_count: rows.length, workflow_runs: rows } };
       },
       listJobsForWorkflowRun: () => ({ data: { total_count: 1, jobs: [{ name: "deploy", conclusion: "success", head_sha: merge,
+        run_id: deployment.id, run_attempt: 1, status: "completed",
         steps: [{ name: "Deploy to GitHub Pages", conclusion: "success" }], completed_at: deployment.updated_at }] } })
     }
   } };

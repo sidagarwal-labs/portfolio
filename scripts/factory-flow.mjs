@@ -1,10 +1,11 @@
 import { repository } from "./factory-dashboard.mjs";
 import { observePortfolio } from "./factory-case-observer.mjs";
-import { approvedTicket, ticketForRun, withContracts } from "./factory-orders.mjs";
+import { approvedTicket, stagedReporterRuns, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { decideFactoryAdmission, portfolioRoute } from "./factory-quality-gate.mjs";
+import { deploymentReceipt, deploymentsFor } from "./factory-releases.mjs";
 import {
   automaticOrigin, completedReassessment, controllerCheck, deliveryTitle, firstAttempt, history,
-  paidAttempts, publicationProof, publishedBy, repairHistoryMs, runJobs, validationTitle
+  paidAttempts, publicationProof, publishedBy, repairHistoryMs, validationTitle
 } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -184,28 +185,18 @@ function afterChecks(pr, checks, native, end) {
 }
 
 async function deployedChange(github, pr, source, runs, costs, deployments, checks, native, review) {
-  const matching = deployments.filter((run) => run.head_sha === pr.merge_commit_sha && run.path === ".github/workflows/deploy.yml" &&
-    run.repository?.full_name === repository && Date.parse(run.updated_at) >= Date.parse(pr.merged_at));
-  const deployment = matching.filter((run) => run.conclusion === "success").sort((a, b) => a.id - b.id)[0];
-  const entry = { number: pr.number, stage: matching[0]?.conclusion === "failure" ? "deploy-failed" : "unconfirmed",
-    ...(matching[0] && { deploymentRun: matching[0].id }), ...(source && { source: source.id }) };
-  if (!deployment) return entry;
-  const jobs = await runJobs(github, deployment.id);
-  const job = jobs.find((job) => job.name === "deploy" && job.conclusion === "success" &&
-    job.head_sha === pr.merge_commit_sha && job.steps.some((step) => step.name === "Deploy to GitHub Pages" && step.conclusion === "success"));
-  if (!job) return entry;
-  const smokes = jobs.filter((item) => item.name === "verify-live");
-  if (smokes.length && (smokes.length !== 1 || smokes[0].conclusion !== "success" ||
-      smokes[0].head_sha !== pr.merge_commit_sha || !smokes[0].steps.some((s) =>
-        s.name === "Verify the deployed revision and visitor journey" && s.conclusion === "success"))) return entry;
-  const result = { number: pr.number, stage: "deployed", deployment: deployment.id,
-    ...(smokes.length === 1 && { smoke: "passed" }),
-    claimMinutes: null, deliveryMinutes: minutes(pr.created_at, job.completed_at), credits: null };
-  if (Date.parse(job.completed_at) >= Date.parse(pr.merged_at)) result.deployedAt = new Date(job.completed_at).toISOString();
+  const matching = deploymentsFor(pr, deployments);
+  const receipt = await deploymentReceipt(github, matching.findLast((run) => run.conclusion === "success"));
+  if (!receipt || Date.parse(receipt.deployedAt) < Date.parse(pr.merged_at)) {
+    return { number: pr.number, stage: ["failure", "timed_out"].includes(matching[0]?.conclusion) ? "deploy-failed" : "unconfirmed",
+      ...(matching[0] && { deploymentRun: matching[0].id }), ...(source && { source: source.id }) };
+  }
+  const result = { number: pr.number, stage: "deployed", ...receipt,
+    claimMinutes: null, deliveryMinutes: minutes(pr.created_at, receipt.deployedAt), credits: null };
   if (!source) return result;
   result.source = source.id;
-  result.deliveryMinutes = minutes(source.created_at, job.completed_at);
-  Object.assign(result, afterChecks(pr, checks, native, job.completed_at));
+  result.deliveryMinutes = minutes(source.created_at, receipt.deployedAt);
+  Object.assign(result, afterChecks(pr, checks, native, receipt.deployedAt));
   const correction = correctionTitle.exec(source.display_title);
   const ticket = ticketForRun(source)?.number ?? (correction && Number(correction[1]));
   if (ticket) {
@@ -213,7 +204,7 @@ async function deployedChange(github, pr, source, runs, costs, deployments, chec
     if (!issue.pull_request) {
       result.ticket = ticket;
       result.claimMinutes = minutes(issue.created_at, source.created_at);
-      result.deliveryMinutes = minutes(issue.created_at, job.completed_at);
+      result.deliveryMinutes = minutes(issue.created_at, receipt.deployedAt);
     }
   }
   const ids = [source.id];
@@ -317,6 +308,9 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     ...repo, workflow_id: validation, created: `>=${since}`, event: "pull_request", per_page: 100
   });
   const queue = await withContracts(github, items);
+  const [contracts] = await Promise.allSettled([stagedReporterRuns(github, queue, allRuns)]);
+  const staged = contracts.status === "fulfilled" ? contracts.value : null;
+  if (!staged) console.warn("Historical order classification unavailable. Portfolio product cost is unknown.");
   const tickets = [];
   const pulls = new Map();
   for (const item of queue) tickets.push(await ticketStatus(github, item, queue, runs, checks, native, now, pulls));
@@ -351,7 +345,7 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   const checkpoints = [];
   let last;
   for (const run of portfolio.runs) {
-    if (run.assignment || run.branch !== "main" || run.attempt !== 1 || Date.parse(run.createdAt) < Date.parse(since)) continue;
+    if (run.assignment || staged?.has(run.id) || run.branch !== "main" || run.attempt !== 1 || Date.parse(run.createdAt) < Date.parse(since)) continue;
     const evidence = checks.filter((entry) => entry.display_title.startsWith(`Validate checkpoint ${run.id} at `));
     const stage = classifyResult(run, evidence);
     if (run.saved && !published.has(run.id)) checkpoints.push({ source: run.id, stage, ...(evidence[0] && { runId: evidence[0].id }) });
@@ -361,12 +355,12 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
     }
   }
   const completed = [...first.values()].filter((check) => check.status === "completed");
-  const product = runs.filter((run) => firstAttempt(run, factory, run.head_sha) &&
+  const product = runs.filter((run) => !staged?.has(run.id) && firstAttempt(run, factory, run.head_sha) &&
     (run.display_title === "Portfolio software factory" || correctionTitle.test(run.display_title) || ticketForRun(run) ||
       /^Portfolio reassess [1-9]\d*-[1-9]\d*-[a-f0-9]{40}$/.test(run.display_title)));
   const costs = new Map(portfolio.runs.filter((run) => run.attempt === 1 && run.status === "completed")
     .map((run) => [run.id, run.credits]));
-  const credits = product.every((run) => Number.isFinite(costs.get(run.id)))
+  const credits = staged && product.every((run) => Number.isFinite(costs.get(run.id)))
     ? Math.round(product.reduce((sum, run) => sum + costs.get(run.id), 0) * 100) / 100 : null;
   const delivered = changes.filter((entry) => entry.stage === "deployed" && product.some((run) => run.id === entry.source))
     .map((change) => ({ ...change, recovered: repairs.has(change.number) }));
@@ -377,10 +371,16 @@ export async function portfolioFlow(github, portfolio, items, outcomes, now = Da
   if (observation) {
     // An unavailable advisory source must not take the independent spend
     // ledger offline. Omit the report and do not issue a trial-day receipt.
-    const [result] = await Promise.allSettled([observePortfolio(github, {
-      portfolio, items: queue, tickets, pulls, checks, native, deployments, changes, repairs,
-      runs: allRuns, budget: observation.budget, nextSlot: observation.nextSlot
-    }, observation.previous, now)]);
+    const observe = async () => {
+      if (!staged) throw contracts.reason;
+      const nextSlot = await observation.getNextSlot();
+      if (!Number.isFinite(nextSlot) || nextSlot < now) throw new Error("Unverified Portfolio slot time.");
+      return observePortfolio(github, {
+        portfolio, items: queue, tickets, pulls, checks, native, deployments, changes, repairs,
+        runs: allRuns, staged, budget: observation.budget, nextSlot
+      }, observation.previous, now);
+    };
+    const [result] = await Promise.allSettled([observe()]);
     if (result.status === "fulfilled") controller = result.value;
     else {
       console.warn(`Portfolio case observation unavailable (${result.reason?.status ?? "incomplete evidence"}).`);

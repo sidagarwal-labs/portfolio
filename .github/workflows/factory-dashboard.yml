@@ -117,9 +117,9 @@ jobs:
               ? previous.projects?.find(project => project.id === 'portfolio') : undefined;
             const prior = lastPortfolio?.delivery;
             const now = Date.parse(snapshot.generatedAt);
-            const nextSlot = await automaticSlot(github, null, now, true) ? now : slotStart(now) + 3600000;
+            const getNextSlot = async () => await automaticSlot(github, null, now, true) ? now : slotStart(now) + 3600000;
             portfolio.flow = await portfolioFlow(github, portfolio, items, outcomes, now, lastPortfolio?.flow?.progress,
-              { budget: snapshot.budget, nextSlot, previous: lastPortfolio?.flow?.controller,
+              { budget: snapshot.budget, getNextSlot, previous: lastPortfolio?.flow?.controller,
                 unavailableSince: lastPortfolio?.flow?.observationUnavailableSince });
             const observation = portfolio.flow.controller?.comparisons[0];
             if (observation) core.setOutput('comparison', JSON.stringify(observation));

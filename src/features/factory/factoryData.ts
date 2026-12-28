@@ -105,7 +105,7 @@ const flowStages = [
 ] as const;
 export type FlowStage = typeof flowStages[number];
 export const casePhases = ["preparation", "inference", "ci", "review", "decision", "blocked", "capacity", "deployment", "unknown"] as const;
-const caseReasons = ["incident", "deployed", "no-change", "hold", "expired", "unverified", "running", "testing",
+const caseReasons = ["incident", "restored", "deployed", "no-change", "hold", "expired", "unverified", "running", "testing",
   "failed", "review-unavailable", "approval", "ready", "review", "spent", "budget", "conflict", "slot", "capacity", "eligible"] as const;
 const caseActions = ["inspect", "done", "wait", "revalidate", "repair", "build"] as const;
 const caseActors = ["owner", "controller", "worker", "ci", "reviewer", "none"] as const;
@@ -136,6 +136,7 @@ export type FactoryCase = {
   rejected: boolean;
   recovered: boolean;
   incident: boolean;
+  incidentRuns?: number[];
   legacyAction?: typeof caseActions[number] | null;
   comparison: "match" | "difference" | "unknown";
 };
@@ -491,6 +492,7 @@ function isCaseReport(value: unknown): value is CaseReport {
     (row.legacyAction == null || caseActions.some((action) => action === row.legacyAction)) &&
     caseReasons.some((reason) => reason === row.reason) && count(row.manual) && count(row.capacitySeconds) &&
     ["alert", "urgent", "rejected", "recovered", "incident"].every((key) => typeof row[key] === "boolean") &&
+    (row.incidentRuns === undefined || (row.incident === true && Array.isArray(row.incidentRuns) && row.incidentRuns.every(id))) &&
     when(row.admittedAt) && when(row.deployedAt) && (row.admittedAt === null ? row.clock === null : clock(row.clock)) &&
     (row.attribution === "human" || row.attribution === "unknown" || (row.attribution === "service" && row.manual === 0)) &&
     (row.receipts === undefined || (Array.isArray(row.receipts) && row.receipts.length <= 12 &&

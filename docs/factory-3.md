@@ -11,7 +11,7 @@ evidence. The [operating limits](factory-limits.md) still govern every run.
 
 ## Milestones
 
-Last reviewed **2026-12-28 UTC**, after the first controller review. Update a row
+Last reviewed **2026-12-28 UTC**, after the second controller review. Update a row
 when the evidence changes. **Implemented** is not a claim that code is live.
 Attach the exact check, Pages run or observation when
 marking an item verified. Keep the remaining steps open if a predecessor fails.
@@ -45,7 +45,12 @@ depends on #251. The [initial hosted check](https://github.com/sidagarwal-labs/p
 passed 56 proxy, 270 script and 856 browser tests. The [independent review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524574121)
 still found five gaps. All five were reproduced before fixing trial re-entry,
 uncertain review attribution, deferred admissions, open incidents and timing
-for owner-delivered corrections. Check the current head separately.
+for owner-delivered corrections. [CI on 7d23de81](https://github.com/sidagarwal-labs/portfolio/actions/runs/52193776025)
+passed 56 proxy, 276 script and 856 browser tests. The [second review](https://github.com/sidagarwal-labs/portfolio/pull/252#pullrequestreview-6524680580)
+led to four more regressions: unavailable slot evidence, a closed reporter,
+a failed deployment obscured by a later green run, and a recovery outside
+the learning brief. The rejected-trial replay now also exercises the actual
+heartbeat with the trial variable absent. Check the current head separately.
 
 The new pixel-based check was also run against the
 digest-verified [retained #249 browser build](https://github.com/sidagarwal-labs/portfolio/actions/runs/50753401253/artifacts/17418355822).
@@ -249,9 +254,10 @@ The [collector](../.github/workflows/factory-dashboard.yml) has read-only
 repository access. It joins trusted run IDs and PR receipts before trimming
 the display, not by title similarity. An isolated writer publishes only that
 run's JSON to `factory-status`. The case projection and comparisons are
-advisory; they cannot admit work. A failure to obtain supplemental evidence
-withdraws the comparison instead of inventing zero spend or blocking the
-independent usage ledger. A failed refresh withdraws current claims.
+advisory; they cannot admit work. A failure to obtain supplemental evidence,
+including slot or incident history, withdraws the comparison instead of
+inventing zero spend or blocking the independent usage ledger. The outage
+start persists across refreshes. A failed refresh withdraws current claims.
 
 - **Portfolio outcomes** shows one row per case. The clock starts at the first
   verified paid admission, even after an unpaid attempt. Phase overlap is
@@ -259,6 +265,11 @@ independent usage ledger. A failed refresh withdraws current claims.
   A capacity wait requires consecutive observations at most 30 minutes apart,
   not simply an empty room. Timings cover at most the newest 20 completed
   first-attempt draft checks. Missing stage data is not a zero-duration CI run.
+- A staged research reporter and a product UI order both use the Factory
+  file boundary. The [historical lookup](../scripts/factory-orders.mjs)
+  matches the original label event and content digest even after closure.
+  An edited or unavailable contract leaves product cost unknown. Both kinds
+  of order remain in shared usage; history cannot authorize new work.
 - Compare the proposed next action with the current controller's case-level
   route. This is not proof a dispatch happened. The latest comparison for up to
   28 UTC days is shown. Use the individual refresh logs and `factory-status`
@@ -274,8 +285,12 @@ independent usage ledger. A failed refresh withdraws current claims.
   123` with the affected deployment run ID; supported types are `incident`,
   `rollback`, `correction`. Close it with `Factory incident: rollback 123
   recovered by 456` only after checking a later successful, revision-verified
-  deployment. Both deployments must be observable in the window. This measures
-  time from the affected deployment's completion, not an inferred detection time.
+  deployment. Both deployments must be observable in the window. The
+  [release reader](../scripts/factory-releases.mjs) checks all owned main
+  deployment runs, not just the PR summaries. It counts a failed deployment
+  ID once, including earlier attempts, and links each affected run to its
+  matching case. A later green run alone is not proof of recovery.
+  Timing starts at the affected deployment's completion, not an inferred detection time.
   An open incident overrides a successful deploy. A verified owner-delivered
   correction can end the incident, but does not earn automatic delivery credit
   or retroactively make the original case unattended.
