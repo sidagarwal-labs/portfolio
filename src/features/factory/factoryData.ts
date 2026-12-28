@@ -256,6 +256,20 @@ type WatchState = "paused" | "unverified" | "review";
 export type ContributionWatch =
   | { id: "spec-kit"; repository: "github/spec-kit"; ticket: 232; state: WatchState | "discussion" | "closed" }
   | { id: "sentence-transformers"; repository: "huggingface/sentence-transformers"; ticket: 233; state: WatchState | "overlap" | "compare" };
+export type BenchmarkWatch = {
+  id: "livebench";
+  repository: "LiveBench/LiveBench";
+  issue: 638;
+  state: WatchState | "open" | "closed";
+};
+export const benchmarkName = "Benchmark Reliability Lab";
+export const benchmarkStates: Record<BenchmarkWatch["state"], [string, string]> = {
+  open: ["Open report", "Check whether Python optimization changes table scores."],
+  review: ["Review", "Check the issue and competing fixes before proposing work."],
+  closed: ["Closed", "Read the upstream resolution before revisiting the grader."],
+  paused: ["Paused", "The LiveBench watch is off."],
+  unverified: ["Unverified", "Wait for a fresh LiveBench check."]
+};
 const reviewStates = ["feedback", "discussion", "conflict", "waiting", "draft", "approved", "unverified"] as const;
 const checkStates = ["inspect", "approval", "running", "passed", "unreported", "unverified"] as const;
 export type UpstreamPull = {
@@ -354,6 +368,7 @@ export type FactorySnapshot = {
   runs: FactoryRun[];
   projects?: FactoryProjectSnapshot[];
   localResearch?: ResearchOrder;
+  benchmarkWatch?: BenchmarkWatch;
   contributionWatches?: ContributionWatch[];
   contributionProgress?: ContributionProgress[];
   maintenance?: MaintenanceReport;
@@ -701,9 +716,14 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
       typeof local.enabled !== "boolean" || (local.enabled && !value.policy.recurring))) return false;
   const watches = value.contributionWatches;
   const progress = value.contributionProgress;
-  if (value.projects === undefined) return value.maintenance === undefined && watches === undefined && progress === undefined;
+  const benchmark = value.benchmarkWatch;
+  if (value.projects === undefined) return value.maintenance === undefined && watches === undefined && progress === undefined && benchmark === undefined;
   if (!isProjectList(value.projects)) return false;
   const projects = value.projects;
+  if (benchmark !== undefined && (!record(benchmark) || Object.keys(benchmark).length !== 4 ||
+      benchmark.id !== "livebench" || benchmark.repository !== "LiveBench/LiveBench" || benchmark.issue !== 638 ||
+      typeof benchmark.state !== "string" || !Object.keys(benchmarkStates).includes(benchmark.state) ||
+      (!value.policy.recurring && benchmark.state !== "paused") || projects.some((p) => p.id === benchmark.id))) return false;
   if (projects.some((p) => p.flow?.progress && p.flow.progress.daily[0].at !== value.generatedAt)) return false;
   if (projects.some((p) => p.flow?.controller && p.flow.controller.at !== value.generatedAt)) return false;
   if (watches !== undefined && (!Array.isArray(watches) || !watches.every(isContributionWatch) ||

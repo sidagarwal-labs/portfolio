@@ -13,7 +13,7 @@ import { approved } from "../factory-assignment.mjs";
 import { prepareFork } from "../factory-assignment-check.mjs";
 import { admitPortfolio, requestMissedSlot } from "../factory-cycle.mjs";
 import { checkFork, describeForkTeams, forkPlans, verifyForkSource } from "../factory-forks.mjs";
-import { admissionMetadata, contributionWatches, fundRoom, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
+import { admissionMetadata, benchmarkWatch, contributionWatches, fundRoom, projectItems, selectPilot, sharedSnapshot, teamAllocation, validateProjects } from "../factory-projects.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
@@ -145,6 +145,37 @@ test("contribution watches are outside both the paid pilot allowlist and the Por
   orders[0].labels.push({ name: "factory-pilot-approved" });
   orders[1].state = "closed";
   assert.deepEqual((await contributionWatches(github, true)).map((w) => w.state), ["paused", "paused"]);
+});
+
+test("the LiveBench room follows one public report, never a funded ticket or an automatic repair", async () => {
+  const target = { id: "livebench", repository: "LiveBench/LiveBench", issue: 638 };
+  for (const change of [{ issue: 639 }, { repository: "other/LiveBench" }, { ticket: 232 }, { paused: "false" }]) {
+    assert.throws(() => validateProjects({ ...catalog, benchmarkWatch: { ...catalog.benchmarkWatch, ...change } }), /benchmark watch/);
+  }
+  assert.throws(() => selectPilot({ catalog, projectId: target.id, issue: "638", items: [] }), /not allowlisted/);
+  assert.deepEqual(await benchmarkWatch({}, false), { ...target, state: "paused" });
+  const { github, proposal, matches, events } = watchClient();
+  const report = { ...proposal, number: 638, html_url: "https://github.com/LiveBench/LiveBench/issues/638" };
+  github.rest.issues.get = async (args) => {
+    assert.deepEqual(args, { owner: "LiveBench", repo: "LiveBench", issue_number: 638 });
+    return { data: report };
+  };
+  const read = () => benchmarkWatch(github, true);
+  assert.deepEqual(await read(), { ...target, state: "open" });
+  matches.total_count = 1;
+  assert.equal((await read()).state, "review");
+  matches.total_count = 0;
+  events.push({ event: "cross-referenced", source: { issue: { pull_request: {} } } });
+  assert.equal((await read()).state, "review");
+  events.pop();
+  matches.incomplete_results = true;
+  assert.equal((await read()).state, "unverified");
+  report.comments++;
+  assert.equal((await read()).state, "review");
+  report.state = "closed";
+  assert.equal((await read()).state, "closed");
+  report.html_url = "https://github.com/other/LiveBench/issues/638";
+  assert.equal((await read()).state, "unverified");
 });
 
 test("Spec Kit requires discussion, and merged weighted fusion is a reference, not a new assignment", async () => {

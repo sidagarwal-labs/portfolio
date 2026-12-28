@@ -86,8 +86,8 @@ test.beforeEach(async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
 });
 
-test("contribution rooms show separate next steps without turning upstream leads into active work", async ({ page }) => {
-  const watched = {
+function watchedSnapshot() {
+  return {
     ...snapshot,
     projects: [portfolio, { ...pilot, id: "reticle", name: "Reticle", repository: "sidagarwal-labs/reticle",
       upstream: "reticlehq/reticle", mode: "staged-repair", runs: [], backlog: [] }, pilot],
@@ -102,6 +102,55 @@ test("contribution rooms show separate next steps without turning upstream leads
       { id: "sentence-transformers", repository: "huggingface/sentence-transformers", ticket: 233, state: "overlap" }
     ]
   };
+}
+
+test("the Benchmark Reliability Lab follows LiveBench without reporting a worker or a verified score", async ({ page }) => {
+  const benchmarkWatch = { id: "livebench", repository: "LiveBench/LiveBench", issue: 638, state: "review" };
+  const watched = { ...watchedSnapshot(), benchmarkWatch };
+  for (const change of [{ issue: 639 }, { repository: "other/LiveBench" }, { state: "working" }, { ticket: 232 }]) {
+    expect(isFactorySnapshot({ ...watched, benchmarkWatch: { ...benchmarkWatch, ...change } })).toBe(false);
+  }
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: watched }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const lab = page.locator('.factory-project[data-mode="benchmark-watch"]');
+  const summary = lab.locator("summary");
+  await expect(page.locator(".factory-project__summary")).toHaveCount(7);
+  await expect(summary).toContainText("Benchmark Reliability Lab");
+  await expect(summary).toContainText("Read-only");
+  await expect(summary).toContainText("Review");
+  await expect(summary).toHaveAttribute("data-activity", "idle");
+  await expect(lab.locator(".factory-worker")).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs");
+  await summary.click();
+  const panel = lab.getByRole("region", { name: "Benchmark Reliability Lab details" });
+  await expect(panel).toContainText("Room 07");
+  await expect(panel.getByRole("link", { name: "LiveBench/LiveBench#638" })).toHaveAttribute("href", "https://github.com/LiveBench/LiveBench/issues/638");
+  await expect(panel).toContainText("JSON and CSV");
+  await expect(panel).toContainText("python -O");
+  await expect(panel).not.toContainText(/Fork team|Agent active|Portfolio #638/);
+  expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await panel.getByRole("button", { name: "Next room" }).click();
+  await expect(page.getByRole("region", { name: "Portfolio details" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  const maintenance = page.locator(".factory-maintenance");
+  await maintenance.locator("summary").click();
+  await expect(maintenance).toContainText("1 to check");
+  await expect(maintenance.locator(".factory-maintenance__rooms > li").last()).toContainText("Benchmark Reliability Lab");
+  const refresh = page.getByRole("button", { name: "Refresh data" });
+  benchmarkWatch.state = "closed";
+  await refresh.click();
+  await expect(summary).toContainText("Closed");
+  await expect(maintenance).toContainText("Monitoring");
+  watched.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await refresh.click();
+  await expect(summary).toContainText("Unverified");
+  await expect(summary).not.toContainText("Closed");
+});
+
+test("contribution rooms show separate next steps without turning upstream leads into active work", async ({ page }) => {
+  const watched = watchedSnapshot();
   await page.route(snapshotUrl, (route) => route.fulfill({ json: watched }));
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("./factory");

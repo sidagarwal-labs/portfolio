@@ -89,6 +89,8 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   [contribution watches](#contribution-watches) check public metadata on
   dashboard refresh. Only a separate [fork team grant](factory-projects/fork-teams.md)
   can commission staged work. Upstream publication remains manual.
+- **[Benchmark Reliability Lab](#benchmark-reliability-lab):** the dashboard
+  checks a public LiveBench grader report. There is no paid team or work order.
 - **Reticle:** [Portfolio #170](factory-projects/reticle.md) controls the
   staged fork repair. Run one no-inference fork baseline per pin.
   Every heartbeat checks eligibility and the dashboard screens recent reports,
@@ -1555,6 +1557,30 @@ and normally at most two open non-draft PRs until three are merged. Neither
 watch can execute a patch, reply, claim work or merge upstream. Recheck the
 current rules and fork revision, including any maintainer edits, before
 authorizing further work.
+
+## Benchmark Reliability Lab
+
+The [catalog](../.github/factory-projects.json) pins `benchmarkWatch` to
+[LiveBench/LiveBench#638](https://github.com/LiveBench/LiveBench/issues/638).
+This number identifies an upstream report, **not** a Portfolio ticket. The
+watch is separate from the paid projects and ticket-based fork teams. Set
+`benchmarkWatch.paused` to `true` or turn off recurring work to stop the reads.
+
+On dashboard refresh, a closed issue is **Closed**, not proof of a fix.
+Locks, assignments, labels, comments, linked PRs or matching open PRs prompt
+**Review**. **Open report** does not rule out competing work. Incomplete
+checks or stale snapshots show **Unverified**. Only the fixed identity,
+issue number and state reach the dashboard. No agent, benchmark run, claim
+or upstream message is triggered.
+
+The proposed check compares the [reported revision](https://github.com/LiveBench/LiveBench/tree/964ac1607a7f0a21505fdb385bba76880cd279ab)
+under normal and optimized Python (`python -O`). For both JSON and CSV,
+expect a correct table to score 1, a changed cell 0 and a table with no
+rows 0. Check [LiveBench/LiveBench#624](https://github.com/LiveBench/LiveBench/pull/624)
+and current work before proposing tests. Require independent review and owner
+approval before sharing anything. Follow the [contribution guide](https://github.com/LiveBench/LiveBench/blob/main/CONTRIBUTING.md):
+only maintainers can measure the effect on the private leaderboard and
+release a scoring change with rescoring.
 
 ## Owner-staged assignments
 
