@@ -185,6 +185,7 @@ function DesktopShell() {
   live.current = { windows, desk, phone, style, note: noteSize };
   const [feedback, setFeedback] = useState<FeedbackContext>();
   const feedbackOpener = useRef<HTMLElement | null>(null);
+  const homeOpener = useRef<HTMLElement | null>(null);
   const now = useClock();
   const retro = style === "retro";
   const calendarStart = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
@@ -314,6 +315,14 @@ function DesktopShell() {
     if (isFolder(folderState.organization, id)) openFolder(id);
     else if (Object.prototype.hasOwnProperty.call(apps, id)) open(id as AppId);
   }, [folderState.organization, openFolder, open]);
+
+  /* Any home control may open a window; remember it for this tick only, so a link or no-op activation can't leave a stale opener. */
+  const homeCandidate = useRef<HTMLElement | null>(null);
+  const noteHomeActivation = useCallback((event: ReactMouseEvent) => {
+    const control = event.target instanceof Element ? event.target.closest<HTMLElement>("button, a") : null;
+    homeCandidate.current = control;
+    setTimeout(() => { if (homeCandidate.current === control) homeCandidate.current = null; }, 0);
+  }, []);
 
   const close = useCallback((id: string) => setWindows((current) => current.filter((win) => win.id !== id)), []);
 
@@ -460,7 +469,20 @@ function DesktopShell() {
   }, [menuOpen, calendarOpen]);
 
   useEffect(() => {
-    if (homeRef.current) homeRef.current.inert = covered;
+    const homeEl = homeRef.current;
+    if (!homeEl) return;
+    homeEl.inert = covered;
+    if (covered) {
+      homeOpener.current = homeCandidate.current;
+      homeCandidate.current = null;
+      return;
+    }
+    /* Back on the home: the app's focused control is gone, so return to the control that opened it (not over a deliberate focus elsewhere). */
+    const opener = homeOpener.current;
+    homeOpener.current = null;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || !!active.closest(".os-win.is-minimized");
+    if (opener && lost && opener.isConnected && homeEl.contains(opener)) opener.focus({ preventScroll: true });
   }, [covered]);
 
   const activeId = useMemo(() => {
@@ -634,7 +656,7 @@ function DesktopShell() {
 
         <div ref={deskRef} className="os-desktop" data-folder-drop="desktop">
           {phone ? (
-            <div ref={homeRef} className="os-home">
+            <div ref={homeRef} className="os-home" onClickCapture={noteHomeActivation}>
               <section className="os-widget" aria-label="About Sid">
                 <img src={labLogo} alt="" width="52" height="52" />
                 <div className="os-widget__who">
