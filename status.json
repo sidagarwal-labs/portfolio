@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-28T01:39:55.953Z",
+  "generatedAt": "2026-12-28T01:48:35.099Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6496,7 +6496,7 @@
           {
             "runId": 50760235852,
             "cause": "admission",
-            "remedy": "Recheck complete usage and the reservation. Do not replay paid work."
+            "remedy": "Backlog preparation failed before the budget check. Inspect the queue evidence and original assignment. Do not replay paid work."
           }
         ],
         "advisory": false
@@ -6505,8 +6505,7 @@
         "reason": "review",
         "evaluation": 50753401253,
         "round": 2,
-        "state": "stopped",
-        "attempt": 50760235852
+        "state": "queued"
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
@@ -6569,14 +6568,16 @@
         "tickets": [
           {
             "number": 249,
+            "historyUntil": "2026-12-28T07:11:38.000Z",
             "runId": 50753401253,
-            "postCiMinutes": 9691,
+            "postCiMinutes": 9699,
             "stage": "review"
           },
           {
             "number": 248,
+            "historyUntil": "2026-12-28T05:55:42.000Z",
             "runId": 50742822077,
-            "postCiMinutes": 9767,
+            "postCiMinutes": 9775,
             "stage": "review"
           }
         ],
@@ -6597,6 +6598,34 @@
           "recovered": 0,
           "validations": 3,
           "passed": 3
+        },
+        "metrics": {
+          "waitingAfterCi": 2,
+          "overdueAfterCi": 2,
+          "unmeasuredTickets": 0,
+          "oldestPostCiMinutes": 9775,
+          "deliverySamples": 0,
+          "medianDeliveryMinutes": null,
+          "creditsPerDelivery": null,
+          "firstPassPercent": 100
+        },
+        "progress": {
+          "since": "2026-12-28T01:48:35.099Z",
+          "deliveries": [],
+          "daily": [
+            {
+              "at": "2026-12-28T01:48:35.099Z",
+              "delivered": 0,
+              "recovered": 0,
+              "passed": 3,
+              "validations": 3,
+              "waitingAfterCi": 2,
+              "overdueAfterCi": 2,
+              "unmeasuredTickets": 0,
+              "medianDeliveryMinutes": null,
+              "creditsPerDelivery": null
+            }
+          ]
         },
         "duplicateCI": 0,
         "last": {
@@ -6659,7 +6688,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-28T01:40:24.112Z",
+        "checkedAt": "2026-12-28T01:48:58.528Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -6910,10 +6939,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "check-failed",
-        "runId": 50760235852,
-        "since": "2026-12-21T08:29:48.458Z",
-        "probe": 50760123612
+        "state": "held",
+        "since": "2026-12-28T01:49:11.639Z"
       },
       {
         "id": "reticle",
@@ -6932,6 +6959,15 @@
       }
     ],
     "lessons": [
+      {
+        "id": "portfolio",
+        "state": "check-failed",
+        "since": "2026-12-21T08:29:48.458Z",
+        "until": "2026-12-28T01:49:11.639Z",
+        "next": "held",
+        "runId": 50760235852,
+        "probe": 50760123612
+      },
       {
         "id": "looped-compute-budget",
         "state": "signal",
