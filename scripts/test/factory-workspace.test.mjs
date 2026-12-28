@@ -192,6 +192,30 @@ test("a newer main preserves changed source as-is and gives only its builder a r
   ]);
 });
 
+test("alternative previews, failed attempts and ambiguous shell commands cannot buy an order handoff", async (t) => {
+  const { spec, records, collect } = writerEvidence(t);
+  const run = (command, success) => {
+    const toolCallId = "shell";
+    records.splice(-1, 0,
+      { type: "tool.execution_start", data: { toolName: "bash", toolCallId, arguments: { command } } },
+      { type: "tool.execution_complete", data: { toolCallId, success } });
+    return collect().finally(() => records.splice(-3, 2));
+  };
+  await run("npm run --silent factory:workspace -- inspect tests", true);
+  for (const command of [
+    "npm run factory:workspace --silent -- check author tests",
+    "npm run factory:workspace -- \\\n  check author tests",
+    `npx --no-install playwright test /tmp/gh-aw/factory-workspaces.abc123/worktrees/tests/${spec}`,
+    `npm run test:e2e -- ${spec}`,
+    "npm run factory:workspace -- inspect tests && npm run factory:workspace -- review",
+    "node scripts/factory-workspace.mjs integrate art",
+    "some-other-runner"
+  ]) {
+    await assert.rejects(run(command, false), /boundary/);
+    await assert.rejects(run(command, true), /boundary/);
+  }
+});
+
 test("reviewed, partially integrated, mismatched, interrupted or unsafe evidence never seeds a paid order", async (t) => {
   const { f, root, file, edit, result, records, collect, verdict } = writerEvidence(t);
   for (const event of [

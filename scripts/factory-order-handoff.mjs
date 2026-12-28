@@ -28,12 +28,29 @@ function original(checkout, base, file) {
   return git(checkout, "show", `${base}:${file}`);
 }
 
+// Do not try to parse alternate npm flags or infer that a failing command
+// never ran. Once a spec exists, only workspace bookkeeping is eligible.
+function inspection(command, hasTests) {
+  if (/^npm run (?:--silent )?factory:workspace -- (?:inspect [a-z][a-z0-9-]*|cleanup)$/.test(command) ||
+      command === "git status --short") return true;
+  if (hasTests || typeof command !== "string" || /[$`]|\\\r?\n/.test(command)) return false;
+  if (/^npm run (?:build(?: 2>&1 \| tail -\d+)?|preview -- --host 127\.0\.0\.1 --port 4176 --strictPort|factory:preview-ready)$/.test(command)) return true;
+  if (/^cd \/tmp\/gh-aw\/factory-workspaces\.[\w-]+\/worktrees\/[\w-]+(?: && (?:git --no-pager diff|cat) [\w ./-]+)+$/.test(command)) return true;
+  if (/\b(?:npm|npx|node)\b|factory[:-]workspace|worktrees|playwright\s+test/.test(command)) return false;
+  // Local baseline captures are separate from Playwright test execution.
+  if (/^playwright-cli (?:open|close|(?:eval|run-code) "(?:[^"\\\n]|\\.)*"|run-code --filename=\/tmp\/gh-aw\/agent\/[\w-]+\.js)$/.test(command) ||
+      /^cat > \/tmp\/gh-aw\/agent\/[\w-]+\.js <<'EOF'\n[^\n]+\nEOF$/.test(command)) return !command.includes(".spec.");
+  const reads = command.replace(/"(?:[^"\\\n]|\\.)*"|'[^'\n]*'/g, "literal").replaceAll("2>/dev/null", "");
+  return !/[\r\n'"\\&<>]/.test(reads) && reads.split(/[;|]/).every((part) =>
+    /^(?:ls|cat|grep|rg|head|tail|sort|uniq|cut|wc|sed -n \d+(?:,\d+)?p)(?: |$)/.test(part.trim()));
+}
+
 // Restore data, never commands, conversations, or a writer's filesystem.
 // Nothing was integrated, so these are provisional inputs, not frozen tests.
 async function writerEdits(root, scope, tree) {
   const preparations = new Map(), tasks = new Map(), pending = new Map(), agents = new Map();
-  const workspaces = new Map(), paths = new Set();
-  let shutdown = false, handoff = false;
+  const workspaces = new Map(), paths = new Set(), unrecognized = new Set();
+  let shutdown = false, handoff = false, hasTests = false;
   for await (const { type, data, agentId } of await session(root)) {
     const id = data.toolCallId;
     if (type === "abort" || type === "subagent.failed") throw new Error("Interrupted order specialist.");
@@ -59,11 +76,17 @@ async function writerEdits(root, scope, tree) {
     if (type === "tool.execution_start") {
       const args = data.arguments;
       if (data.toolName === "bash") {
-        if (writer || /factory:workspace\s+(?:--\s+)?(?:check|integrate|review|resume)\b/.test(args.command)) {
-          throw new Error("Order is past the isolated writer boundary.");
-        }
-        const prep = /^npm run (?:--silent )?factory:workspace -- prepare (.+?)(?: 2>&1)?(?: \| tail -\d+)?$/.exec(args.command);
+        const prep = /^npm run (?:--silent )?factory:workspace -- prepare ([\w ./-]+?)(?: 2>&1)?(?: \| tail -\d+)?$/.exec(args.command);
+        if (writer) throw new Error("Order is past the isolated writer boundary.");
         if (!agentId && prep) preparations.set(id, prep[1]);
+        else if ((workspaces.size || preparations.size || /factory[:-]workspace|worktrees|playwright\s+test/.test(args.command)) &&
+            !inspection(args.command, hasTests)) {
+          if (hasTests || !id || /factory[:-]workspace[^;\n]*\b(?:check|integrate|review|resume)\b|test:e2e|playwright\s+test/.test(args.command)) {
+            throw new Error("Order is past the isolated writer boundary.");
+          }
+          // Only the host's explicit pre-execution denial can clear this.
+          unrecognized.add(id);
+        }
       }
       if (data.toolName === "task" && ["factory-builder", "factory-test-author"].includes(args.agent_type)) {
         const dirs = new Set(args.prompt?.match(/\/tmp\/gh-aw\/factory-workspaces\.[\w-]+\/worktrees\/[a-z0-9-]+/g));
@@ -83,9 +106,13 @@ async function writerEdits(root, scope, tree) {
       if (!id || pending.has(id) || !writer || writer.done || args.path !== `${writer.directory}/${file}` || !writer.files.has(file)) {
         throw new Error("Unowned order draft write.");
       }
+      if (writer.role === "test-author") hasTests = true;
       pending.set(id, { agentId, edits: writer.files.get(file), op: data.toolName, args });
     }
     if (type !== "tool.execution_complete") continue;
+    if (unrecognized.delete(id) && !(data.success === false && data.error?.code === "denied")) {
+      throw new Error("Order is past the isolated writer boundary.");
+    }
     if (tasks.has(id)) {
       const task = tasks.get(id);
       if (agentId || data.success !== true || task.confirmed) throw new Error("Unconfirmed order delegation.");
@@ -117,6 +144,7 @@ async function writerEdits(root, scope, tree) {
     call.edits.push(call.op === "create" ? { create: file_text } : { before: old_str, after: new_str });
     pending.delete(id);
   }
+  if (unrecognized.size) throw new Error("Unconfirmed command at the isolated writer boundary.");
   if (!shutdown || !handoff || pending.size || preparations.size ||
       [...workspaces.values()].some((w) => !w.done || !w.confirmed) || new Set([...agents.values()].map((a) => a.role)).size !== 2) {
     throw new Error("Both isolated writer roles must finish before handoff.");
