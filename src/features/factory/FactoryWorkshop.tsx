@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
 import { benchmarkName, benchmarkStep, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
+import { contributionOutcome } from "./shippedLedger";
 import FactoryRoom, { BenchmarkStation, ResearchStation, type SceneCue, type SceneKind } from "./FactoryRoom";
 import { roomDomId } from "./FactoryFloorMap";
 import { useRoomReader } from "./useRoomReader";
@@ -211,9 +212,10 @@ const researchStates = {
   experimenting: ["Experimenting locally", "Running a local experiment outside the training phase."]
 };
 
-function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, scene, plates, caption, lead = caption, children }: {
+function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, scene, plates, caption, lead = caption, outcome, children }: {
   name: string; roomNumber: number; mode: string; activity: string; mission: string; state: string; pending?: boolean;
-  scene: ReactNode; plates: ReactNode; caption: ReactNode; lead?: ReactNode; children: ReactNode;
+  scene: ReactNode; plates: ReactNode; caption: ReactNode; lead?: ReactNode;
+  outcome?: { text: string; link: ReactNode }; children: ReactNode;
 }) {
   const { room, onToggle, close, switchRoom } = useRoomReader();
   const number = String(roomNumber).padStart(2, "0");
@@ -228,6 +230,7 @@ function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, 
         <span className="factory-project__mission">{mission}</span>
         {scene}
         <span className="factory-project__plates">{plates}</span>
+        {outcome && <span className="factory-project__outcome">{outcome.text}</span>}
         <span className="factory-project__caption">
           <span>{caption}</span>
           <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
@@ -241,6 +244,7 @@ function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, 
           <button type="button" onClick={close} aria-label={`Close ${name} details`}>Close</button>
         </div>
         <p className="factory-project__lead"><strong>{state}</strong> · {lead}</p>
+        {outcome && <p className="factory-project__outcome-link">Upstream outcome: {outcome.link}</p>}
         {children}
       </div>
     </details>
@@ -401,8 +405,10 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
     : activity === null || state === "unverified" ? "unknown" : step && (step.label === "Fork CI" || step.label === "Upstream CI") ? "ci"
     : step?.attention ? "decision" : "idle";
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
+  const merged = contributionOutcome(watch.repository, progress, !unverified);
   return (
     <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
+      outcome={merged ? { text: merged.text, link: <a href={merged.url}>{merged.label}</a> } : undefined}
       mission={spec ? "Keep archived tasks traceable" : "Compare hybrid retrieval weights"} state={stateLabel}
       activity={typing ? "reported" : active ? "workflow" : activity === null ? "unverified" :
         state === "paused" || state === "unverified" ? state : "idle"}

@@ -269,3 +269,66 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 @media (prefers-reduced-motion: reduce) {
   .factory-project__chevron { transition: none; }
 }
+
+/* Showcase layout: hero, shipped ledger, how it works, operator console. */
+.factory-project__outcome { display: block; padding: 7px 16px; border-bottom: 1px solid var(--line); background: var(--cp-surface-soft); color: var(--ink); font-size: 13px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.factory-project__outcome-link { margin: 8px 0 0; }
+.factory-hero, .factory-shipped, .factory-how, .factory-console { margin-bottom: 32px; min-width: 0; overflow-wrap: anywhere; }
+.factory-hero { display: grid; gap: 16px; padding: clamp(18px, 3vw, 28px); border: 1px solid var(--line); border-radius: 16px; background: var(--cp-surface); color: var(--ink); box-shadow: 0 3px 0 var(--line); }
+.factory-hero__chip { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; padding: 7px 14px 7px 11px; border: 1.5px solid var(--ink); border-radius: 999px; background: var(--cp-surface-soft); color: var(--ink); font-size: 16px; font-weight: 700; line-height: 1.25; }
+.factory-hero__chip svg { flex: none; }
+.factory-hero__chip[data-state="running"] { border-color: var(--cp-accent); background: color-mix(in srgb, var(--cp-accent) 14%, var(--cp-surface)); }
+.factory-hero__chip[data-state="unverified"] { border-style: dashed; border-color: var(--cp-warning); background: color-mix(in srgb, var(--cp-warning) 12%, var(--cp-surface)); }
+.factory-hero__chip[data-state="checking"] { border-style: dotted; }
+.factory-hero__detail { margin: 10px 0 0; max-width: 60ch; color: var(--ink); font-size: 16px; line-height: 1.5; }
+.factory-hero__figures { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; margin: 0; }
+.factory-hero__figures > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; gap: 2px; min-width: 0; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--cp-surface-soft); }
+.factory-hero__figures dd { margin: 0; font: 500 clamp(28px, 5vw, 40px)/1.1 "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif; font-variant-numeric: tabular-nums; }
+.factory-hero__figures dt { color: var(--muted); font-size: 13px; font-weight: 600; }
+.factory-hero__note { margin: 0; color: var(--muted); font-size: 13px; }
+.factory-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.factory-hero__actions button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; min-width: 44px; padding: 8px 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--cp-surface); color: var(--ink); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.factory-hero__actions button:hover { background: var(--cp-surface-soft); }
+.factory-hero__actions .factory-hero__primary { border-color: var(--ink); background: var(--ink); color: var(--paper); }
+.factory-hero__actions .factory-hero__primary:hover { background: color-mix(in srgb, var(--ink) 88%, var(--paper)); }
+.factory-hero__actions button:disabled { cursor: wait; opacity: .65; }
+.factory-hero__actions button:focus-visible, .factory-shipped :is(a, summary):focus-visible, .factory-how a:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.factory-shipped h2, .factory-how h2, .factory-console h2, .factory-toolbar h2 { scroll-margin-top: 72px; }
+.factory-shipped h2:focus-visible, .factory-toolbar h2:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.factory-shipped h2, .factory-how h2 { font-size: 28px; }
+.factory-shipped__intro { margin: 6px 0 16px; color: var(--muted); }
+.factory-shipped__feature { display: grid; gap: 6px; margin-bottom: 16px; padding: 18px 20px; border: 1px solid var(--line); border-left: 6px solid var(--cp-accent); border-radius: 14px; background: var(--cp-surface); color: var(--ink); }
+.factory-shipped__feature p { margin: 0; }
+.factory-shipped__kicker { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.factory-shipped__title { font: 500 clamp(19px, 3vw, 24px)/1.3 "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Palatino, serif; }
+.factory-shipped__meta a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; }
+.factory-shipped__list { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--cp-surface); color: var(--ink); list-style: none; overflow: hidden; }
+.factory-shipped__earlier .factory-shipped__list { margin-top: 8px; }
+.factory-shipped__row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 10px 16px; font-size: 14px; }
+.factory-shipped__row + .factory-shipped__row { border-top: 1px solid var(--line); }
+.factory-shipped__row time { color: var(--muted); font-variant-numeric: tabular-nums; }
+.factory-shipped__row a { display: inline-block; min-height: 24px; padding-block: 10px; margin-block: -10px; }
+.factory-shipped__badge { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--cp-surface-soft); color: var(--ink); font-size: 12px; font-weight: 650; white-space: nowrap; }
+.factory-shipped__badge[data-kind="factory"]::before { content: "\25C6\00a0"; }
+.factory-shipped__badge[data-kind="supervised"]::before { content: "\25CF\00a0"; }
+.factory-shipped__badge[data-kind="deployed"]::before { content: "\25B2\00a0"; }
+.factory-shipped__earlier { margin-top: 10px; }
+.factory-shipped__earlier > summary { display: list-item; padding: 12px 4px; cursor: pointer; font-weight: 650; }
+.factory-shipped__foot { margin: 14px 0 0; color: var(--muted); font-size: 13px; }
+.factory-shipped__foot a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+.factory-how { margin-top: 40px; }
+.factory-how__steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 10px; margin: 14px 0 16px; padding: 0; list-style: none; counter-reset: factory-step; }
+.factory-how__steps li { display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--cp-surface); color: var(--ink); font-size: 14px; counter-increment: factory-step; }
+.factory-how__steps li::before { content: counter(factory-step); display: inline-grid; place-items: center; width: 28px; height: 28px; border: 1.5px solid var(--ink); border-radius: 50%; font-weight: 700; font-variant-numeric: tabular-nums; }
+.factory-how__steps strong { font-size: 15px; }
+.factory-how__steps span { color: var(--muted); }
+.factory-how p { margin: 8px 0 0; }
+.factory-how a { display: inline-block; padding-block: 12px; margin-block: -12px; }
+.factory-console { margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--line); }
+.factory-console > h2 { font-size: 20px; }
+.factory-console__intro { margin: 4px 0 8px; color: var(--muted); font-size: 14px; }
+@media (max-width: 560px) {
+  .factory-shipped__row { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+  .factory-shipped__badge { justify-self: start; white-space: normal; }
+  .factory-hero__actions button { flex: 1 1 auto; }
+}

@@ -885,6 +885,28 @@ and the correction run when available. A queued return does not mean an
 agent is running. **Repair stopped** means no new verified correction can
 be assigned. Otherwise an open PR is marked **PR open**.
 
+### Shipped work and the page story
+
+The page reads top to bottom as a visitor story: a status hero (quiet,
+running, unverified or checking), **Active work**, **Shipped work**,
+**Rooms**, **How the factory works** and an **Operator console** that holds
+the evidence panels, maintenance and run history for whoever maintains the
+factory. The hero's status describes hosted Actions runs only; local research
+and open pull requests appear in the rooms.
+
+**Shipped work** is a curated ledger in
+`src/features/factory/shippedLedger.ts`, not live telemetry. It lists merged
+pull requests carrying the `software-factory` label, plus merged upstream
+contributions, each verified against GitHub on the date it records in
+`shippedVerifiedAt`. A "factory" badge means the pull request was opened by
+`github-actions[bot]`; "Finished with Sid" means Sid opened a pull request
+that the factory drove with supervision. Neither badge claims autonomous
+review. When a snapshot is verified, deployed Portfolio changes that the
+ledger lacks appear as extra rows. Add each newly merged change to the ledger,
+refresh `shippedVerifiedAt`, and keep the counts in the hero derived from the
+list. Never list a pull request that is still open; the Spec Kit upstream pull
+request is not shipped until it merges.
+
 ### Improvement scorecard
 
 The maintenance panel publishes a seven-day Portfolio scorecard from the

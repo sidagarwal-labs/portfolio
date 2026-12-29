@@ -1,9 +1,13 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
+import { Activity, ExternalLink, Pause, Play } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
+import FactoryHero, { type HeroState } from "./FactoryHero";
+import FactoryHowItWorks from "./FactoryHowItWorks";
+import FactoryShipped from "./FactoryShipped";
+import { siteChanges, upstreamMerges } from "./shippedLedger";
 import FactoryFloorMap, { type FloorRoom } from "./FactoryFloorMap";
 import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
@@ -165,16 +169,22 @@ function FactoryPage() {
   const noSnapshotMeta = error ? "No factory snapshot is available." : "Loading public factory telemetry.";
   const motionLabel = paused ? "Resume animations" : "Pause animations";
   const refreshLabel = loading ? "Refreshing..." : "Refresh data";
+  const heroState: HeroState = !snapshot ? (error ? "unverified" : "checking") : unverified ? "unverified" : activeRuns.length ? "running" : "quiet";
+  const shippedChanges = siteChanges(portfolio?.flow?.changes, snapshot !== null && !unverified);
+  const configuredRoles = [...new Set((snapshot?.policy.roles ?? []).map(({ role }) => role.replace(/-/g, " ")))];
 
   return (
     <LivePageShell
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
-      lede="Pick a room on the floor map to see what it is working on and what comes next."
+      lede="Sid's factory of AI agents. They explore, test, build and review real changes to this site and to open-source projects, under guardrails Sid sets."
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
+      <FactoryHero state={heroState} running={running} waiting={activeRuns.length - running} shipped={shippedChanges.length}
+        upstream={upstreamMerges().length} rooms={snapshot ? rooms.length : null} loading={loading}
+        refreshLabel={refreshLabel} onRefresh={() => { void refresh(); }} />
       {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
       {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
       {snapshot && <section className="factory-active" aria-labelledby="factory-active-title">
@@ -190,17 +200,16 @@ function FactoryPage() {
         </>}
       </section>}
 
+      <FactoryShipped changes={shippedChanges} />
+
       <section aria-labelledby="factory-projects-title">
         <div className="factory-toolbar">
-          <h2 id="factory-projects-title">Your projects</h2>
+          <h2 id="factory-projects-title" tabIndex={-1}>Rooms</h2>
           {snapshot && !reducedMotion && <button type="button" className="factory-motion" aria-label={motionLabel} title={motionLabel}
             disabled={unverified} onClick={() => setPaused((value) => !value)}>
             {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
             <span>{motionLabel}</span>
           </button>}
-          <button type="button" aria-label={refreshLabel} title={refreshLabel} onClick={() => { void refresh(); }} disabled={loading}>
-            <RefreshCw size={15} aria-hidden="true" /> <span>{refreshLabel}</span>
-          </button>
         </div>
         {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
         {snapshot && rooms.length > 0 && <FactoryFloorMap projects={projectsRef} rooms={rooms} />}
@@ -229,6 +238,11 @@ function FactoryPage() {
         </div>}
       </section>
 
+      <FactoryHowItWorks roles={configuredRoles} />
+
+      {snapshot && <section className="factory-console" aria-labelledby="factory-console-title">
+      <h2 id="factory-console-title">Operator console</h2>
+      <p className="factory-console__intro">Evidence for whoever maintains the factory.</p>
       {!unverified && cases && <FactoryCases report={cases} />}
       {!unverified && portfolio?.flow?.observationUnavailableSince && <p className="factory-notice" role="status">
         Case evidence unavailable since {time(portfolio.flow.observationUnavailableSince)}. No comparison or unattended outcome is assumed.
@@ -313,6 +327,7 @@ function FactoryPage() {
           </section>
         </div>
         </details>}
+      </section>}
     </LivePageShell>
   );
 }

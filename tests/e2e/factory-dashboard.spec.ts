@@ -92,7 +92,7 @@ test("the Factory phone shortcut opens full screen and returns to Home", async (
   await icon.click();
   const win = page.locator('.os-win[data-app="factory"]');
   const frame = win.frameLocator("iframe");
-  await expect(frame.getByRole("region", { name: "Your projects" })).toContainText("Portfolio");
+  await expect(frame.getByRole("region", { name: "Rooms", exact: true })).toContainText("Portfolio");
   expect((await win.boundingBox())?.width).toBe(320);
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(0);
   await win.getByRole("button", { name: "Home", exact: true }).click();
@@ -103,7 +103,7 @@ test("the Factory phone shortcut opens full screen and returns to Home", async (
 test("shows project-level work and aggregate metrics without write controls", async ({ page }) => {
   await page.goto("./factory");
   await expect(page.getByRole("heading", { name: "Software factory", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Your projects", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Rooms", exact: true })).toBeVisible();
   await expect(page.locator(".factory-details")).not.toHaveAttribute("open", "");
   await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs in this snapshot");
   await page.locator(".factory-details > summary").click();
@@ -115,7 +115,7 @@ test("shows project-level work and aggregate metrics without write controls", as
   await expect(page.getByRole("region", { name: "Configured roles" })).toContainText("claude-opus-5.5");
   await expect(page.getByRole("link", { name: "#138 Keyboard focus finding" })).toHaveAttribute("href", "https://github.com/sidagarwal-labs/portfolio/issues/138");
   await expect(page.locator(".factory-runs")).toContainText("failure");
-  const projects = page.getByRole("region", { name: "Your projects" });
+  const projects = page.getByRole("region", { name: "Rooms", exact: true });
   const sdk = projects.locator(".factory-project").filter({ hasText: "MCP TypeScript SDK" });
   await expect(sdk.locator("summary.factory-project__summary")).toContainText("failure");
   await sdk.locator("summary.factory-project__summary").click();

@@ -54,7 +54,7 @@ const small: FactorySnapshot = {
 
 type Scope = Page | FrameLocator;
 const rooms = (scope: Scope) => scope.locator(".factory-project");
-const mapOf = (scope: Scope) => scope.getByRole("region", { name: "Your projects" }).getByRole("navigation", { name: "Factory floor map", exact: true });
+const mapOf = (scope: Scope) => scope.getByRole("region", { name: "Rooms", exact: true }).getByRole("navigation", { name: "Factory floor map", exact: true });
 const readScroll = (scope: Scope) => scope.locator("html").evaluate(() => window.scrollY);
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const onlyAt = (index: number) => names.map((_, i) => (i === index ? "true" : "false"));
@@ -87,7 +87,7 @@ async function load(page: Page, data: FactorySnapshot = fixture, count = names.l
 // Asserts the map exists first so an old page fails with a clear expectation instead of an action timeout.
 async function mapButtons(scope: Scope, count = names.length) {
   const nav = mapOf(scope);
-  expect(await nav.count(), "a navigation landmark named 'Factory floor map' is rendered inside Your projects").toBe(1);
+  expect(await nav.count(), "a navigation landmark named 'Factory floor map' is rendered inside Rooms").toBe(1);
   const buttons = nav.getByRole("button");
   expect(await buttons.count(), "the floor map has one button per room supplied").toBe(count);
   return buttons;
