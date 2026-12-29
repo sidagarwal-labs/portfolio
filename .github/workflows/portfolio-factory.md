@@ -68,9 +68,9 @@ engine:
   args:
     - "--allow-url=http://127.0.0.1:4176"
 runs-on: ubuntu-24.04
-timeout-minutes: 45
-max-turns: 250
-max-ai-credits: 1000
+timeout-minutes: 60
+max-turns: 350
+max-ai-credits: 1500
 max-daily-ai-credits: 10000
 concurrency:
   group: ${{ github.actor == 'github-actions[bot]' && vars.SOFTWARE_FACTORY_ENABLED == 'true' && vars.SOFTWARE_FACTORY_AUTO_MERGE == 'true' && vars.SOFTWARE_FACTORY_PARALLEL == 'true' && (inputs.mode == 'fork' && vars.SOFTWARE_FACTORY_COORDINATED == 'true' && format('software-factory-fork-{0}', inputs.issue) || inputs.peer && 'software-factory-peer') || 'software-factory' }}
@@ -663,7 +663,7 @@ jobs:
   agent:
     needs: [queue]
     if: needs.queue.outputs.allow == 'true'
-    timeout-minutes: 60
+    timeout-minutes: 75
 ---
 
 # Portfolio software factory
@@ -695,8 +695,10 @@ Aim to delegate within five minutes. Once the test workspace is ready, launch
 the author on the **next turn**. Do not hold it idle during design, builder
 planning or visual exploration. Send a short statement of the user outcome,
 constraints and a control. Prefer one focused spec over a speculative matrix.
-Overlap independent work where possible. Reserve the last 15 minutes for
-integration, focused checks, impact assessment, fresh review and publication.
+Overlap independent work where possible. Aim to start the first digest-bound
+review by about 30 minutes, so one bounded correction and a focused re-review
+still fit. Reserve the last 25 minutes for integration, focused checks,
+impact assessment, review, that correction and publication.
 
 For a `resume` order only, read `/tmp/gh-aw/portfolio-handoff.json` first.
 The host already prepared the listed isolated workspaces. Do not prepare them
@@ -1138,9 +1140,10 @@ writing the fix. Available profiles are `factory-thinker`, `factory-builder`,
 instances when warranted. Keep at most eight specialists active; this is a
 coordination instruction, not a claim that CLI billing-mode-dependent
 concurrency settings enforce a hard limit in AWF. All calls share the existing
-1,000-credit job budget and one pooled 250 LLM-invocation cap that counts every
-coordinator and specialist call. Plan to keep about 250 agent credits
-for closing work (review, a correction if needed, verification and output).
+1,500-credit job budget and one pooled 350 LLM-invocation cap that counts every
+coordinator and specialist call. Plan to keep about 500 agent credits
+for closing work (review, one correction with a focused re-review,
+verification and output).
 These are ceilings, not targets. For product work, choose the smallest
 useful next step based on evidence, uncertainty, coupling and impact:
 
@@ -1155,17 +1158,28 @@ useful next step based on evidence, uncertainty, coupling and impact:
   and credits. Use the brief's slow runs or interruptions to plan an earlier
   handoff, not to classify an unrelated task as simple or cut it short.
 
-At 750 estimated credits or 180 pooled calls stop adding scope. At about
-30-35 minutes take stock, not a mandatory stop. Continue a hard problem
+At 1,000 estimated credits or 250 pooled calls stop adding scope. At about
+30-35 minutes take stock, not a mandatory stop; the first review should be
+under way. Continue a hard problem
 within the same scope when the next check can resolve a concrete uncertainty
 and there is still room to close. Otherwise use the appropriate existing
 checkpoint, finding or incomplete result. Do not launch a replacement,
-extend the 45-minute step or spend the reserve on optional work. If required evidence
+extend the 60-minute step or spend the reserve on optional work. If required evidence
 is missing, report the concrete blocker. Pass paths, digests and short assertion summaries,
 not transcripts, screenshots in text or repeated diffs. No specialist may
-recursively delegate. Use foreground calls for focused tests and one strong
-reviewer. Full validation belongs to non-AI CI. A background wait timeout
-can end the session even if the credit and job budgets have time left.
+recursively delegate. Run focused test commands in the foreground.
+
+Keep your prompt cache warm. It expires after about five idle minutes, and
+your next call then re-sends the whole conversation at full price: one
+12-minute foreground review cost an extra ~87 credits. Start a specialist
+likely to need more than about four minutes (test author, reviewer, explorer)
+with `mode: "background"`. Collect it with `read_agent` (`wait: true`,
+`timeout` at most 180 seconds), and do independent work such as candidate
+checks, evidence or the output draft between checks. Never edit a candidate
+under review. Never end your turn to wait for a notification or leave a
+background shell command running. Full validation belongs to non-AI CI.
+A background wait timeout can end the session even if the credit and job
+budgets have time left.
 
 Only on original automatic Portfolio discovery, if a real source and test
 change needs more implementation than the remaining budget permits, finish
@@ -1307,7 +1321,13 @@ Before editing, apply docs/design-engineering.md to the selected change:
    Give a new isolated builder the integrated candidate, digest, failing check,
    expected/actual result and counterexample. Keep accepted tests frozen.
    Require a changed source patch, rerun the regression and the failing check,
-   get a fresh digest-bound review, then hand off to CI. Repeat while the
+   get a fresh digest-bound review, then hand off to CI. Make that re-review
+   focused: give a fresh reviewer the prior findings, the previously reviewed
+   `review-<old digest>.patch` retained beside `patchPath`, the new patch and
+   digest, and the files the correction changed. It verifies each finding,
+   confirms unchanged hunks match the reviewed patch and inspects the changed
+   hunks and their consumers in depth, not the whole design again. It still
+   owns the exact verdict for the whole new digest. Repeat while the
    evidence is actionable, source changes and closing budget remains.
    Stop on repeated revisions or a lack of progress. Never waive a blocker
    or rerun unchanged code for luck.

@@ -74,7 +74,7 @@ separately. Closing/holding its ticket also stops work.
   attempted on that base stays spent even after artifact expiry. The queue
   repeats selection and checks the exact evidence digest before inference.
   One issue start and up to two total starts per project per rolling day;
-  each room also needs its own full reservation inside 2,340 credits and
+  each room also needs its own full reservation inside 3,340 credits and
   the **shared** 10,000. A forum discussion is not a work order.
 - [Independent verification](../../.github/workflows/factory-fork-checks.yml)
   rechecks ownership, detector, evidence and exact patch. Separate Linux

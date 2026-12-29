@@ -67,6 +67,12 @@ Return the test files, intended assertions, assumptions, and cases not covered.
 Before handoff, spell out the input sequence and derive the expected result
 from the requirement. Account for event counts, renamed controls after state
 changes and score ties where relevant. Include a control that distinguishes
-the behavior from a broken fixture.
+the behavior from a broken fixture. Because you cannot run the spec, check
+each call is valid for its context, for example `tap()` needs
+`test.use({ hasTouch: true })` as in the existing touch specs.
+Work promptly: read only the source needed for selectors, fixtures and the
+expected behavior. Write the fewest cases that prove the requirement and
+its boundary, and hand off within about eight minutes. List further ideas
+as uncovered cases instead of continuing to expand.
 Do not claim execution: the coordinator and independent CI execute the tests.
 Do not change source code, run shell commands, delegate, commit, or publish.

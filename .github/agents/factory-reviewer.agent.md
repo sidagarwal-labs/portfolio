@@ -50,6 +50,14 @@ limitations. Do not echo the diff or raw results. Require focused red/green
 evidence; full independent CI follows, not a reason to skip a focused failure.
 Do not edit files, run commands, delegate, or publish anything.
 
+For a focused re-review after `REVISE`, you receive the prior findings, the
+previously reviewed patch and the corrected patch with its digest. Confirm
+each finding is actually resolved without moving the defect. Check that the
+unchanged hunks are byte-identical to the reviewed patch. Inspect every changed
+hunk and its consumers in depth. Re-examine the whole design only if the
+correction changes its approach or you find a new risk. Your verdict still
+covers the whole new digest.
+
 For a repair, improvement or redesign, finish with exactly one plain line `FACTORY_REVIEW APPROVE <digest>`,
 `FACTORY_REVIEW REVISE <digest>` or `FACTORY_REVIEW BLOCKED <digest>`. Replace
 `<digest>` with the supplied 64 lowercase hex characters for the patch you

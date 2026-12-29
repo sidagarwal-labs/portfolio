@@ -50,10 +50,12 @@ Use the factory specialist profiles. You may invoke a profile more than once.
 Keep at most eight specialists active, and keep all inference within the shared
 job budget. Specialists must not recursively delegate or start separate CLI
 sessions. Estimate the time and calls needed for integration, review,
-bounded correction and the safe output; start with about 250 agent credits
+bounded correction and the safe output; start with about 500 agent credits
 in reserve. A simple fix can finish early. Keep working on a difficult,
 evidence-backed step past a planning checkpoint only if closing still fits.
-Never wait on external approval inside a paid job. Send references and concise assertion
+Never wait on external approval inside a paid job. Wait for long-running
+specialists with bounded background checks so your prompt cache stays warm,
+as the workflow describes. Send references and concise assertion
 summaries, not raw logs. Use the scout for routine lookups. Full suites and
 exact-tree attestation run in non-AI CI, never waive them or claim them here.
 
@@ -88,8 +90,8 @@ proceeding. On a reproducible candidate failure or a
 reviewer's REVISE, return the failing check, expected/actual behavior,
 counterexample and current digest to a follow-up builder on the integrated
 candidate. Keep the original test frozen. Ask an independent test author for
-additional boundary coverage when needed. Require a changed digest and fresh
-review, then submit the focused result for independent CI. Do not switch bugs or just rerun the same patch.
+additional boundary coverage when needed. Require a changed digest and a fresh,
+focused review of the correction, then submit the focused result for independent CI. Do not switch bugs or just rerun the same patch.
 Respect the workflow's attempt, time and spending bounds. If interrupted or
 blocked, distinguish an unfinished repair from a successful or empty result.
 

@@ -11,7 +11,7 @@ allowances; this guide explains the other gates. Neither is an account invoice.
 | --- | --- | --- |
 | Paid admission | Only Portfolio checked that a whole job fit | Every paid project needs its own agent + detection + 70-credit margin at dispatch and again in the paid queue. No higher spending limit. |
 | Team size | Up to eight active specialists | The coordinator decides from risk, uncertainty and independent work. No minimum or fixed role count. Eight remains the maximum. |
-| Closing time | Credit and call guidance only | Reassess progress and remaining capacity around 30-35 minutes. Finish early or continue within scope if verification still fits. Never extend the 45-minute agent step. |
+| Closing time | Credit and call guidance only | Reassess progress and remaining capacity around 30-35 minutes. Finish early or continue within scope if verification still fits. Never extend the 60-minute agent step. |
 | Learning | Closed issues/PRs, empty streak and interruptions | Count slow runs too. Record actual reported checks separately from broad topics. **Observation only** by default. No duplicate veto. |
 | Interrupted work | Saved candidate linked from a run | Show the original revision, digest and expiry when known. A local data-only inspector checks the exact bytes and frozen tests. Still unreviewed. |
 | Failed external review | Block delivery | Flag the receipt. An explicitly enabled, verified secondary review can return a finding or satisfy this one gate. No blind retry or automatic approval on failure. |
@@ -50,8 +50,8 @@ midnight reset or three separate budgets. All times here are minutes.
 
 | Hosted lane | Agent credits | Detector credits | Reserved | Maximum prior spend for one team | Agent calls | Agent step / job |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| [Portfolio](../.github/workflows/portfolio-factory.md), including staged assignments and maintenance | 1,000 | 100 | 1,170 | 8,830 | 250 | 45 / 60 |
-| [Spec Kit and Sentence Transformers](factory-projects/fork-teams.md), **each** via Portfolio | 1,000 | 100 | 1,170 | 8,830 | 250 | 45 / 60 |
+| [Portfolio](../.github/workflows/portfolio-factory.md), including staged assignments and maintenance | 1,500 | 100 | 1,670 | 8,330 | 350 | 60 / 75 |
+| [Spec Kit and Sentence Transformers](factory-projects/fork-teams.md), **each** via Portfolio | 1,500 | 100 | 1,670 | 8,330 | 350 | 60 / 75 |
 | [Reticle](../.github/workflows/reticle-factory.md), assignment required | 500 | 30 | 600 | 9,400 | 150 | 45 / 60 |
 | [MCP TypeScript SDK](../.github/workflows/mcp-sdk-factory.md), **paused** | 150 | 30 | 250 | 9,750 | 35 | 35 / 50 |
 
@@ -60,14 +60,14 @@ midnight reset or three separate budgets. All times here are minutes.
   500-call proxy default and much lower credit control. Both generated proxies
   set a five-cache-miss control. Safe-output job timeouts: Portfolio 45, fork
   workflows 15. No new model provider, model change or separate API key.
-- One shared primary paid lane. A Portfolio pair reserves **2,340** (prior spend
-  at most **7,660**); use the larger of the partner's reservation or observed
+- One shared primary paid lane. A Portfolio pair reserves **3,340** (prior spend
+  at most **6,660**); use the larger of the partner's reservation or observed
   charges if it overshoots. Fall back to a single primary if only one fits.
   A peer never gets that discount. Independent non-AI CI can overlap.
 - [Coordinated dispatch](software-factory.md#coordinated-work) can also fund
   one staged Spec Kit and one staged Sentence Transformers team. Four full
-  allowances reserve **4,680** from the shared 10,000, not four separate
-  budgets. Each Python room's rolling allowance is **2,340**, including prior
+  allowances reserve **6,680** from the shared 10,000, not four separate
+  budgets. Each Python room's rolling allowance is **3,340**, including prior
   owner assignments. Up to two automatic starts (one new issue) in 24 hours,
   never the same issue/base or PR/head twice. Isolated baseline and candidate
   validation have 60 minutes each on Linux CPU.
@@ -89,10 +89,14 @@ midnight reset or three separate budgets. All times here are minutes.
   disjoint file ownership, serial integration and IDs of 1-40 lowercase slug
   characters are [enforced](../scripts/factory-workspace.mjs).
 - Portfolio planning: at most a quarter of the agent budget on alternatives,
-  reserve about 250 credits for closing. At **750 estimated agent credits
-  or 180 pooled calls**, stop adding scope. The 30-35 minute time check
+  reserve about 500 credits for closing: review, one correction and a focused
+  re-review. At **1,000 estimated agent credits or 250 pooled calls**, stop
+  adding scope. The 30-35 minute time check
   is not a cutoff. A slow prior run is not a reason to stop an unrelated one.
-  The 1,800-second background-task wait watchdog is separate. Full suites run
+  The 1,800-second background-task wait watchdog is separate. Specialists
+  likely to take more than about four minutes run in the background with
+  `read_agent` checks of at most 180 seconds, because an idle prompt cache
+  expires after about five minutes. Full suites run
   outside paid inference. No artificial target for keeping workers busy.
 
 ## Scheduling, assignment and retry
@@ -102,9 +106,9 @@ midnight reset or three separate budgets. All times here are minutes.
 | [Heartbeat](../.github/workflows/factory-dashboard-heartbeat.yml) | 15-minute environment wait; stop if queued for under 10 minutes. One running and one pending beat. Up to three dispatch attempts with 15-second incremental backoff. Best-effort revival at minute 41 every six hours. Beat and each controller job: five minutes. |
 | [Portfolio slot](../scripts/factory-cycle.mjs) | Hourly at :21 UTC, up to 24 primary slots/day, **not** 24 guaranteed paid jobs. Cron has 30 minutes before missed discovery recovery. Keyed work need not wait. An earlier attempt consumes the slot; reclaim a single cron for keyed work only on verified pre-inference skip. |
 | Queue order | Verified returns, then an eligible read-only reassessment, owner orders, then maintenance or discovery. Any non-parked Portfolio factory item stops discovery. Unknown evidence stops scheduling. Unrelated CI does not reserve a product contract. |
-| [Ordered reassessment](software-factory.md#recovering-an-out-of-order-review) | Recurring AI + automatic delivery + maintenance. One staged bot assignment per published source and PR, bound to its head. Requires a verified late assessment before inference. Uses one normal slot and 1,170-credit reservation. No writers, republishing or waiver of release checks. |
+| [Ordered reassessment](software-factory.md#recovering-an-out-of-order-review) | Recurring AI + automatic delivery + maintenance. One staged bot assignment per published source and PR, bound to its head. Requires a verified late assessment before inference. Uses one normal slot and 1,670-credit reservation. No writers, republishing or waiver of release checks. |
 | [Owner order](../scripts/factory-orders.mjs) | One scope: `factory`, `robotics`, `writing`, or staged `research-reporter` sharing the factory contract. Owner-authored, open, unlocked, no assignees/comments/holds. Owner adds `factory-ready` last. Claim before six days; one keyed first attempt, 90-minute lease. History: seven days. A lease expiring is not a retry grant. |
-| [Order handoff](../scripts/factory-order-handoff.mjs) | Optional, after at least 35 minutes of successful CLI execution and a verified incomplete stop. One new primary lease keyed to the same approval and original run. A separate 1,170-credit reservation inside the existing rolling limit. No peer, extra lane, second continuation or automatic approval. |
+| [Order handoff](../scripts/factory-order-handoff.mjs) | Optional, after at least 35 minutes of successful CLI execution and a verified incomplete stop. One new primary lease keyed to the same approval and original run. A separate 1,670-credit reservation inside the existing rolling limit. No peer, extra lane, second continuation or automatic approval. |
 | Pairing | One eligible disjoint order beside a funded primary order or compatible repair. Check the new primary up to eight times at 15 seconds, then wait for the heartbeat. Same revision, live job, reserved companion and non-conflicting scopes must still agree. |
 | Repair | One funded attempt per verified rejected revision, not one forever per ticket. A distinct, independently rejected digest with complete history may earn another. No unchanged retries, edits to the rejected branch or weakening frozen tests. A proven admission-only failure can defer that key. The first backlog-preparation failure for a repair key can also defer once, only with complete evidence that admission and both inference jobs were skipped; subsequent attempts stay consumed. |
 | [Maintenance](../scripts/factory-maintenance.mjs) | Only with an empty Portfolio queue, in place of a normal slot. Inspect up to 12 ordinary automatic runs from 24 hours. Priorities: one saved pre-review interruption after at least 30 CLI minutes, two install failures, two runs of at least 35 CLI minutes, three consecutive explicit no-change results. Up to five evidence references. |
@@ -206,7 +210,7 @@ midnight reset or three separate budgets. All times here are minutes.
 | [Reticle](factory-projects/reticle.md) | One pinned fork baseline, one staged repair per issue and pin. Sole assignment by another human, not a claim, app or self-assignment. Screen up to five additional reports from the latest 100; one complete 100-event timeline and 24 KiB assigned brief. Check jobs: five minutes authorization, 55 verification, ten publication. One new fork branch only after personal post-validation sign-off at most 24 hours old. No upstream writes. |
 | [MCP TypeScript SDK](factory-projects/mcp-typescript-sdk.md) | Paused; workflow remains registered for accounting. When enrolled, scout every six hours, at most ten eligible bugs per pass, complete 100-event timeline, no competing claims. Owner decision at most 15 minutes old on a candidate at most six hours old; queue approval under 30 minutes. A missing run after 30 minutes blocks. One read-only staged validation, no implementation. |
 | [GitHub Spec Kit and Sentence Transformers](software-factory.md#owner-staged-assignments) | Read-only watches plus separate [staged fork grants](factory-projects/fork-teams.md). One owner assignment per ticket/pin in seven days. Spec Kit: design only. Original retrieval pin retired; one rejected-digest correction. Separate SPLADE NLI pin: two example files plus a CI-only check. No upstream writes or bypass of maintainer approvals. |
-| [Benchmark Reliability Lab](software-factory.md#benchmark-reliability-lab) | Watch only on refresh. Separate #258: one owner-only staged assignment in the first seven days of the ticket, within the shared Portfolio primary allowance (1,170 reserved). One public grader and one new test file, 64 KiB combined. Independent baseline/candidate CPU checks. No parallel grant, private data, fork or upstream writes. |
+| [Benchmark Reliability Lab](software-factory.md#benchmark-reliability-lab) | Watch only on refresh. Separate #258: one owner-only staged assignment in the first seven days of the ticket, within the shared Portfolio primary allowance (1,670 reserved). One public grader and one new test file, 64 KiB combined. Independent baseline/candidate CPU checks. No parallel grant, private data, fork or upstream writes. |
 | [Local LLM research](factory-projects/looped-compute-budget.md) | Not a hosted Copilot job. Separate exact enrollment and two-field public signal. Poll local state once/minute; local state under two minutes old; phase changes immediate, repeated active/idle reports at most every two minutes; eight-minute expiry. Browser signal timeout ten seconds. No GPU control from the site. |
 
 The [contribution observer](software-factory.md#contribution-watches) checks up to

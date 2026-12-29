@@ -1058,11 +1058,12 @@ A coupled change can justify distinct probes, serialized writing and another
 review for a new risk. Both need the same independent authorship and baseline,
 candidate and delivery evidence. After reproduction, tests or review, weigh
 the next check against remaining time, calls, credits and closing costs.
-The 30-35 minute guidance is a progress check, not a stop. After 750 estimated
-agent credits or 180 calls, protect the reserve instead of adding scope.
-Stop early when done, or hand off honestly if the 45-minute step will not fit.
+The 30-35 minute guidance is a progress check, not a stop; the first review
+should be under way so one correction still fits. After 1,000 estimated
+agent credits or 250 calls, protect the reserve instead of adding scope.
+Stop early when done, or hand off honestly if the 60-minute step will not fit.
 Its policy ceiling is eight active specialists; the Portfolio budget is
-1,000 estimated credits shared by the job, not per specialist. Specialists
+1,500 estimated credits shared by the job, not per specialist. Specialists
 have no delegation tools and must not start separate CLI sessions. Their
 scoped tools and explicit shared-contract instructions are in the profiles.
 
@@ -1213,8 +1214,8 @@ Core controls (see the [complete limits reference](factory-limits.md)):
 | Overlap | One primary, one disjoint approved Portfolio peer and up to two separately authorized staged forks; independent CI does not occupy a seat |
 | Backlog | Verified corrections, then approved orders. Discovery waits for an empty non-parked Portfolio queue. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
-| Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
-| Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. |
+| Portfolio agent budget | 60-minute agent step (75-minute job), 350 model invocations and 1,500 estimated AI credits pooled across coordinator and specialists |
+| Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. Long specialists run in the background with bounded checks so the coordinator's prompt cache stays warm. |
 | Threat detection | Separate 100 estimated AI-credit allowance on Portfolio, including owner-staged runs |
 | Shared admission | 10,000 estimated combined agent + detection credits across every allowlisted project over the preceding 24 hours; fail-closed check before any agent job |
 | Output | At most one draft PR and one issue allowed by the framework; prompt requires either, not both |
@@ -1249,7 +1250,7 @@ and ambiguous issue labels fail closed. Keep recurring AI disabled until
 multiple supervised cycles and billing behavior have been reviewed.
 
 Each paid team reserves its configured agent and detection limits plus a
-70-credit margin (Portfolio 1,170, Reticle 600, paused SDK 250). Portfolio
+70-credit margin (Portfolio 1,670, Reticle 600, paused SDK 250). Portfolio
 paired admission covers both reservations;
 the public total stays incomplete while usage is pending. Stop controls can
 overshoot and an admitted run can still take the rolling total above 10,000.
@@ -1333,13 +1334,25 @@ temporary opt-in, and validates CI and deployment in the ordinary PR. This does
 not permit an autonomous repair to evade its trusted-base guards by relabeling.
 
 Portfolio has room for broader exploration, implementation and feedback:
-1,000 estimated agent credits plus the separate 100-credit detection control.
-`max-turns` compiles to one pooled 250-invocation allowance, not 250 per
+1,500 estimated agent credits plus the separate 100-credit detection control.
+`max-turns` compiles to one pooled 350-invocation allowance, not 350 per
 specialist. Reserve most of it for implementation, independent review, focused
 validation and handoff. Reticle stays at 500 agent credits and 150 calls;
 the paused SDK stays at 150 agent credits. The shared 10,000-credit admission
 threshold may stop work well before 24 hourly slots. The nominal controls
 can be exceeded, especially for detection; use actual combined charges.
+
+The allowance rose from 1,000 credits, 250 calls and a 45-minute step after
+three consecutive order runs (about 2,435 estimated credits with detection) stopped incomplete
+with tested or reviewed work. One order received `REVISE`, was corrected and
+then stopped at about 810 credits because a second full review would not fit.
+Its 12-minute foreground review had also expired the coordinator's prompt
+cache, costing about 87 credits for a single call. Both attempts at another
+order were slowed by 14-16 minute test authors, and the resumed attempt was
+then blocked by a frozen test that called `tap()` without touch. The workflow
+therefore budgets for one correction and a focused
+re-review, waits for long specialists in the background and bounds test
+authoring. Revisit the allowance if typical runs approach the new ceiling.
 
 ### Reviewing the website without changing it
 
@@ -1355,7 +1368,7 @@ change the checkout, or advance/close existing repairs. The trusted post-step
 checks HEAD and tracked/untracked changes. Existing findings are cited rather
 than duplicated, so a report-only review is permitted while repair discovery
 remains paused. Its report is retained with the run; it does not certify the
-website or automatically promote proposals into the backlog. The 1,000-credit
+website or automatically promote proposals into the backlog. The 1,500-credit
 agent allowance and manual 10,000-credit admission policy also apply.
 As with other previews, the framework can still open an `[aw]` operational
 failure issue when execution is incomplete; that is not a product finding.
