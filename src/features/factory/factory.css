@@ -304,10 +304,10 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 .factory-shipped__meta a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; }
 .factory-shipped__list { margin: 0; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--cp-surface); color: var(--ink); list-style: none; overflow: hidden; }
 .factory-shipped__earlier .factory-shipped__list { margin-top: 8px; }
-.factory-shipped__row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 10px 16px; font-size: 14px; }
+.factory-shipped__row { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr) auto; align-items: center; gap: 4px 14px; padding: 12px 16px; font-size: 14px; }
 .factory-shipped__row + .factory-shipped__row { border-top: 1px solid var(--line); }
 .factory-shipped__row time { color: var(--muted); font-variant-numeric: tabular-nums; }
-.factory-shipped__row a { display: inline-block; min-height: 24px; padding-block: 10px; margin-block: -10px; }
+.factory-shipped__row a { display: inline-block; padding-block: 12px; margin-block: -12px; }
 .factory-shipped__badge { padding: 3px 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--cp-surface-soft); color: var(--ink); font-size: 12px; font-weight: 650; white-space: nowrap; }
 .factory-shipped__badge[data-kind="factory"]::before { content: "\25C6\00a0"; }
 .factory-shipped__badge[data-kind="supervised"]::before { content: "\25CF\00a0"; }
@@ -331,4 +331,8 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-shipped__row { grid-template-columns: minmax(0, 1fr); padding: 12px; }
   .factory-shipped__badge { justify-self: start; white-space: normal; }
   .factory-hero__actions button { flex: 1 1 auto; }
+  .factory-hero__figures { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .factory-hero__figures > div { padding: 10px 8px; }
+  .factory-hero__figures dd { font-size: 28px; }
+  .factory-hero__figures dt { font-size: 12px; }
 }

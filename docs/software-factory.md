@@ -891,8 +891,11 @@ The page reads top to bottom as a visitor story: a status hero (quiet,
 running, unverified or checking), **Active work**, **Shipped work**,
 **Rooms**, **How the factory works** and an **Operator console** that holds
 the evidence panels, maintenance and run history for whoever maintains the
-factory. The hero's status describes hosted Actions runs only; local research
-and open pull requests appear in the rooms.
+factory. The hero's status describes hosted Actions runs in the latest snapshot
+only, not a live heartbeat; local research and open pull requests appear in
+the rooms. A room's "Merged upstream: #N" line comes from the ledger or from
+the snapshot's most recent merged pull request that Sid authored in that
+repository.
 
 **Shipped work** is a curated ledger in
 `src/features/factory/shippedLedger.ts`, not live telemetry. It lists merged

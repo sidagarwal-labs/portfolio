@@ -26,17 +26,18 @@ const icons: Record<HeroState, ReactNode> = {
 };
 
 const details: Partial<Record<HeroState, string>> = {
-  quiet: "No hosted runs are active. Local research and open pull requests are shown in the rooms.",
+  quiet: "No hosted runs are active. Local research and open pull requests are shown in the rooms. This reflects the latest snapshot, not a live heartbeat.",
   unverified: "Check GitHub Actions for what is running."
 };
 
-/** Scrolls to a section heading and moves focus to it. Buttons avoid hash navigation in embedded windows. */
+/** Scrolls this document to a section heading and moves focus to it. window.scrollTo keeps an embedding Lab OS page still, which scrollIntoView would not. */
 function useGoTo() {
   const reduced = usePrefersReducedMotion();
   return (id: string) => {
     const target = document.getElementById(id);
     if (!target) return;
-    target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+    const margin = parseFloat(getComputedStyle(target).scrollMarginTop) || 0;
+    window.scrollTo({ top: Math.max(0, target.getBoundingClientRect().top + window.scrollY - margin), behavior: reduced ? "auto" : "smooth" });
     target.focus({ preventScroll: true });
   };
 }
@@ -44,7 +45,7 @@ function useGoTo() {
 export default function FactoryHero({ state, running, waiting, shipped, upstream, rooms, loading, refreshLabel, onRefresh }: Props) {
   const goTo = useGoTo();
   const status = state === "quiet" ? "Quiet right now"
-    : state === "running" ? `${running} running${waiting > 0 ? `, ${waiting} waiting` : ""}`
+    : state === "running" ? [running > 0 && `${running} running`, waiting > 0 && `${waiting} waiting`].filter(Boolean).join(", ")
     : state === "unverified" ? "Status unverified" : "Checking status";
   return (
     <section className="factory-hero" aria-label="Factory status" data-state={state}>
@@ -57,7 +58,7 @@ export default function FactoryHero({ state, running, waiting, shipped, upstream
         <div><dt>Merged upstream</dt><dd>{upstream}</dd></div>
         {rooms !== null && <div><dt>Rooms</dt><dd>{rooms}</dd></div>}
       </dl>
-      <p className="factory-hero__note">Counts from the shipped list below, verified against GitHub on {shippedVerifiedLabel}.</p>
+      <p className="factory-hero__note">Counts from the shipped list below. Curated entries were verified against GitHub on {shippedVerifiedLabel}.</p>
       <div className="factory-hero__actions">
         <button type="button" className="factory-hero__primary" onClick={() => goTo("factory-shipped")}>See what shipped</button>
         <button type="button" onClick={() => goTo("factory-projects-title")}>Tour the rooms</button>

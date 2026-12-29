@@ -205,6 +205,7 @@ test("a verified snapshot with no hosted runs reads Quiet right now without aler
   await expect(hero).toHaveAttribute("data-state", "quiet");
   await expect(hero.getByText("Quiet right now", { exact: true })).toBeVisible();
   await expect(hero).toContainText("No hosted runs are active. Local research and open pull requests are shown in the rooms.");
+  await expect(hero).toContainText("This reflects the latest snapshot, not a live heartbeat.");
   await expect(hero.getByRole("alert")).toHaveCount(0);
   await expect(hero.locator("[aria-live]")).toHaveCount(0);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -223,6 +224,16 @@ test("running work reads {n} running plus waiting only when something waits", as
   await expect(hero.getByText("1 running", { exact: true })).toBeVisible();
   await expect(hero).toHaveAttribute("data-state", "running");
   await expect(hero).not.toContainText(/\d+ waiting/);
+});
+
+test("queued-only work reads {n} waiting without a misleading '0 running'", async ({ page }) => {
+  await serve(page, () => make({ runs: [openRun(1001, "queued"), openRun(1002, "queued")] }));
+  await page.goto("./factory");
+  const hero = heroOf(page);
+  await expect(hero).toHaveAttribute("data-state", "running");
+  await expect(hero.getByText("2 waiting", { exact: true })).toBeVisible();
+  await expect(hero).not.toContainText(/\b0 running/);
+  await expect(hero).not.toContainText("Quiet right now");
 });
 
 test("a stale snapshot is Status unverified, never quiet or running, with its notice directly under the hero", async ({ page }) => {
@@ -287,7 +298,7 @@ test("hero figures equal the rendered Shipped and Rooms counts and carry their s
   await expect(figure(hero, "Merged into this site")).toHaveText(new RegExp(`^${sites}\\b`));
   await expect(figure(hero, "Merged upstream")).toHaveText(new RegExp(`^${upstream}\\b`));
   await expect(figure(hero, "Rooms")).toHaveText(new RegExp(`^${rooms}\\b`));
-  await expect(hero).toContainText("Counts from the shipped list below, verified against GitHub on Dec 28, 2026.");
+  await expect(hero).toContainText("Counts from the shipped list below. Curated entries were verified against GitHub on Dec 28, 2026.");
 });
 
 for (const [action, target] of [["See what shipped", "Shipped work"], ["Tour the rooms", "Rooms"]] as const) {
@@ -308,6 +319,22 @@ for (const [action, target] of [["See what shipped", "Shipped work"], ["Tour the
     await expect(heading).toBeInViewport();
   });
 }
+
+test("Shipped row links are at least 44px tall and the phone hero shows its figures in one row", async ({ page }) => {
+  await page.goto("./factory");
+  await expect(heroOf(page)).toHaveAttribute("data-state", "quiet");
+  const links = siteChangeLinks(shippedOf(page));
+  const visible = await links.evaluateAll((nodes) => nodes.filter((node) => node.getClientRects().length > 0).map((node) => node.getBoundingClientRect().height));
+  expect(visible.length).toBeGreaterThan(0);
+  for (const height of visible) expect(height).toBeGreaterThanOrEqual(44);
+
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const tops = await heroOf(page).locator(".factory-hero__figures > div").evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)));
+    expect(tops, `${width}px hero figures`).toHaveLength(3);
+    expect(new Set(tops).size, `${width}px hero figures share one row`).toBe(1);
+  }
+});
 
 test("Refresh data lives in the hero, announces Refreshing... and refetches the snapshot", async ({ page }) => {
   let current = make();
@@ -474,6 +501,9 @@ test("How the factory works lists the five steps in order, the configured roles,
   await expect(how.getByRole("heading", { name: "How the factory works", exact: true, level: 2 })).toBeVisible();
   await expect(how.locator("ol")).toHaveCount(1);
   await expect(how.locator("ol > li")).toHaveText([/^Explore/, /^Write tests first/, /^Build/, /^Independent review/, /^Checks and delivery/]);
+  await expect(how).toContainText("When the coordinator assigns one, a separate agent writes the checks the fix must pass.");
+  await expect(how).toContainText("The coordinator decides which roles each change needs, so not every change uses every step.");
+  await expect(how).not.toContainText("before any code exists");
   for (const role of ["coordinator", "thinker", "builder", "test author", "reviewer", "scout", "design critic"]) {
     await expect(how, role).toContainText(role);
   }
@@ -574,6 +604,26 @@ test("the embedded Factory window shows the hero and one Shipped list without a 
   await expect(frame.getByRole("button", { name: "Refresh data", exact: true })).toHaveCount(1);
   await expect(frame.locator(".market-bar, .view-switcher")).toHaveCount(0);
   expect(await frame.locator("html").evaluate((root) => root.scrollWidth - root.clientWidth)).toBeLessThanOrEqual(0);
+});
+
+test("hero actions inside the embedded Factory window scroll only the frame and focus the target heading", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./");
+  await page.getByRole("list", { name: "Desktop" }).getByRole("button", { name: "Factory", exact: true }).click();
+  const win = page.locator('.os-win[data-app="factory"]');
+  const frame = win.frameLocator('iframe[title="Software factory"]');
+  const hero = frame.getByRole("region", { name: "Factory status", exact: true });
+  await expect(hero).toHaveAttribute("data-state", "quiet");
+  const parentScrolled = () => page.evaluate(() => [...document.querySelectorAll("*")].filter((node) => node.scrollTop > 0).length + window.scrollY);
+  expect(await parentScrolled()).toBe(0);
+  const rooms = frame.getByRole("heading", { name: "Rooms", exact: true, level: 2 });
+  await expect(rooms).not.toBeInViewport();
+  await hero.getByRole("button", { name: "Tour the rooms", exact: true }).click();
+  await expect(rooms).toBeFocused();
+  await expect(rooms).toBeInViewport();
+  await hero.getByRole("button", { name: "See what shipped", exact: true }).click();
+  await expect(frame.getByRole("heading", { name: "Shipped work", exact: true })).toBeFocused();
+  expect(await parentScrolled()).toBe(0);
 });
 
 test("the Factory phone shortcut at 320px opens the hero and Shipped work without sideways scrolling", async ({ page }) => {
