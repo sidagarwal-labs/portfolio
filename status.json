@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-29T13:40:42.260Z",
+  "generatedAt": "2026-12-29T13:42:26.310Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 897.1745,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
@@ -72,25 +72,58 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2026-12-29T13:39:57Z",
-      "updatedAt": "2026-12-29T13:40:01Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2026-12-29T13:40:52Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 162530261108,
           "name": "activation",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Inventory installed skills"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 162530643450,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 162530810172,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 162530810723,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 162530811666,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 162530813163,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
         }
       ]
     },
@@ -3430,8 +3463,8 @@
       },
       "budget": {
         "knownCredits": 897.1745,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [
@@ -3452,25 +3485,58 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2026-12-29T13:39:57Z",
-          "updatedAt": "2026-12-29T13:40:01Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2026-12-29T13:40:52Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 162530261108,
               "name": "activation",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Inventory installed skills"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 162530643450,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 162530810172,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 162530810723,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 162530811666,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 162530813163,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
             }
           ]
         },
@@ -6861,7 +6927,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 1936,
+            "postCiMinutes": 1937,
             "stage": "review"
           }
         ],
@@ -6892,7 +6958,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 1,
-          "credits": null,
+          "credits": 3847.28,
           "recovered": 1,
           "validations": 2,
           "passed": 2
@@ -6901,15 +6967,15 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 1,
-          "oldestPostCiMinutes": 1936,
+          "oldestPostCiMinutes": 1937,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
-          "creditsPerDelivery": null,
+          "creditsPerDelivery": 3847.28,
           "firstPassPercent": 100
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-29T13:40:42.260Z",
+          "at": "2026-12-29T13:42:26.310Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6918,7 +6984,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-29T13:40:42.260Z",
+              "asOf": "2026-12-29T13:42:26.310Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6935,7 +7001,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 116133,
+                "review": 116237,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6976,7 +7042,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-29T13:40:42.260Z",
+              "asOf": "2026-12-29T13:42:26.310Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6995,7 +7061,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 107284
+                "unknown": 107388
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -7026,7 +7092,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2026-12-29T13:40:42.260Z",
+              "asOf": "2026-12-29T13:42:26.310Z",
               "since": "2026-12-28T19:22:52.693Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "inspect",
@@ -7045,7 +7111,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 66323
+                "unknown": 66427
               },
               "admittedAt": "2026-12-28T18:38:29.000Z",
               "deployedAt": null,
@@ -7065,7 +7131,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-29T13:40:42.260Z",
+              "asOf": "2026-12-29T13:42:26.310Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -7111,9 +7177,9 @@
               "preparation": 758,
               "decision": 0,
               "blocked": 6083,
-              "review": 116133,
+              "review": 116237,
               "capacity": 0,
-              "unknown": 174693
+              "unknown": 174901
             }
           },
           "ci": {
@@ -7144,7 +7210,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-29T13:40:42.260Z",
+              "at": "2026-12-29T13:42:26.310Z",
               "matched": 3,
               "different": 1,
               "unknown": 0
@@ -7169,7 +7235,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-29T13:40:42.260Z",
+              "at": "2026-12-29T13:42:26.310Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7178,7 +7244,7 @@
               "overdueAfterCi": 1,
               "unmeasuredTickets": 1,
               "medianDeliveryMinutes": 91,
-              "creditsPerDelivery": null
+              "creditsPerDelivery": 3847.28
             },
             {
               "at": "2026-12-28T23:56:19.874Z",
@@ -7196,8 +7262,8 @@
         },
         "duplicateCI": 0,
         "last": {
-          "runId": 52532775753,
-          "stage": "working"
+          "runId": 52359779942,
+          "stage": "incomplete"
         }
       }
     },
@@ -7255,7 +7321,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-29T13:40:58.169Z",
+        "checkedAt": "2026-12-29T13:42:44.879Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -7515,9 +7581,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 52532775753,
-        "since": "2026-12-29T13:41:21.886Z"
+        "state": "held",
+        "since": "2026-12-29T13:43:11.045Z"
       },
       {
         "id": "reticle",
