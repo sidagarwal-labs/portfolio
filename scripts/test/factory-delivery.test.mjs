@@ -3,8 +3,8 @@ import { test } from "node:test";
 import { deliveryTarget, deliverPortfolio, promotePortfolio, verifyOrigin } from "../factory-delivery.mjs";
 import { verifyReassessment, verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, reconcileValidation, requestMissedSlot } from "../factory-cycle.mjs";
-import { deliveryPlan, externalGate, requestHandoff } from "../factory-handoff.mjs";
-import { findRepair, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
+import { deliveryPlan, externalGate, followupMarker, handoffActs, publishFollowup, requestHandoff } from "../factory-handoff.mjs";
+import { findRepair, publishedBy, repairStatus, replacementParent, reviewFeedback } from "../factory-repair.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
 
 const name = "sidagarwal-labs/portfolio";
@@ -320,7 +320,10 @@ test("an approval-required PR gets one notice and one explicit review request, t
   assert.equal(calls[1][1], "@codex review");
   native.conclusion = "success";
   native.run_attempt = 2;
-  assert.equal((await tick()).status.state, "review-needed");
+  const waiting = await tick();
+  assert.equal(waiting.status.state, "review-needed");
+  assert.equal(handoffActs(waiting.handoff, false), false, "an unanswered bot request is not live work and can be parked");
+  assert.equal(handoffActs(waiting.handoff, true), true, "the delegated owner can still ask once");
   review.status = "running";
   assert.equal((await tick()).status.state, "review");
   review.status = "completed";
@@ -412,6 +415,92 @@ test("a secondary request needs an actual failed app receipt, green native CI an
   f.decision.timelineItems.nodes = [];
   f.native.conclusion = "failure";
   assert.equal((await f.plan()).handoff, undefined);
+});
+
+test("an inconclusive Copilot verdict earns one evidence-backed follow-up round, never an approval", async (t) => {
+  const f = alternate(t);
+  const pages = f.github.paginate;
+  f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f535} Needs a closer look\n\n" +
+    "Runtime proof for @someone is <b>Chromium</b>-only; see #12.\n\n**No open issues**\n";
+  const { handoff, status } = await f.plan();
+  assert.equal(status.state, "review-failed");
+  assert.equal(handoff.secondary, 123);
+  assert.equal(handoff.round, 2);
+  assert.deepEqual(handoff.followup, { review: 45, heading: "\u{1f535} Needs a closer look",
+    concern: "Runtime proof for @someone is Chromium -only; see #12." });
+  const graphql = f.github.graphql;
+  f.github.graphql = (query, params) => {
+    if (!query.includes("requestReviews(")) return graphql(query, params);
+    f.calls.push(params.input);
+    f.decision.timelineItems.nodes.push({ ...f.request, createdAt: "2026-12-14T14:00:00Z" });
+  };
+  await assert.rejects(requestHandoff(f.github, handoff, true), /follow-up context/);
+  f.github.rest.pulls.update = ({ body }) => {
+    f.calls.push(["update"]);
+    f.pr.body = body;
+  };
+  assert.match(await publishFollowup(f.github, handoff), /Published review follow-up 2 on #21/);
+  assert.match(await publishFollowup(f.github, handoff), /already published/);
+  assert.deepEqual(f.calls, [["update"]]);
+  for (const evidence of [followupMarker(head, 2), "## Independent review follow-up (round 2)",
+    `[run 33](https://github.com/${name}/actions/runs/33)`, `[run 88](https://github.com/${name}/actions/runs/88)`,
+    "@\u200bsomeone", "#\u200b12", "Chromium only"]) {
+    assert.ok(f.pr.body.includes(evidence), evidence);
+  }
+  assert.equal(publishedBy(f.pr), target.source, "the publication record survives the follow-up");
+  await requestHandoff(f.github, handoff, true);
+  assert.deepEqual(f.calls.at(-1), { pullRequestId: f.pr.node_id, botIds: ["BOT_kgDOCnlnWA"], union: true });
+  assert.equal((await f.plan()).handoff, undefined, "an unanswered request waits");
+  const second = { ...f.alternate, id: 46, node_id: "PRR_46", submitted_at: "2026-12-14T14:05:00Z" };
+  f.reviews.push(second);
+  f.decision.reviews = { totalCount: 2, nodes: [f.record, { ...f.record, id: second.node_id, submittedAt: second.submitted_at }] };
+  const exhausted = await externalGate(f.github, target, Date.parse("2026-12-14T19:05:00Z"));
+  assert.equal(exhausted.state, "review-failed");
+  assert.deepEqual(exhausted.handoff, { ...target, codexRetry: 1 }, "a second inconclusive round is never re-requested; Codex is retried");
+  second.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nThe diff is covered.\n\n**No open issues** \u{1f389}\n";
+  assert.equal((await f.gate()).state, "clear");
+});
+
+test("a failed Codex review is retried as the owner after a cooldown, at most twice, never over a human review", async (t) => {
+  const f = alternate(t);
+  delete process.env.FACTORY_SECONDARY_REVIEW;
+  const hour = 3_600_000;
+  const start = Date.parse("2026-12-14T13:00:00Z");
+  const at = (time) => new Date(time).toISOString();
+  const receipts = [];
+  const receipt = (id, time, review) => ({ id, created_at: at(time), updated_at: at(time),
+    user: f.app, performed_via_github_app: { slug: "chatgpt-codex-connector" },
+    body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: { ...f.review, ...review } })} -->` });
+  const ask = (id, time) => ({ id, user: { login: "sidagarwal-labs", type: "User" }, body: "@codex review",
+    created_at: at(time), updated_at: at(time) });
+  const pages = f.github.paginate;
+  f.github.paginate = (method) => method === f.github.rest.issues.listComments
+    ? [...pages(method).map((c) => c.id === 123 ? { ...c, created_at: at(start) } : c), ...receipts] : pages(method);
+  const gate = (time) => externalGate(f.github, target, time);
+  const retry = async (time) => (await gate(time)).handoff?.codexRetry;
+  assert.equal(await retry(start + 6 * hour - 1), undefined);
+  const { handoff } = await gate(start + 6 * hour);
+  assert.equal(handoff.codexRetry, 1);
+  await requestHandoff(f.github, handoff, false);
+  assert.deepEqual(f.calls, [], "only the delegated owner can retry");
+  await requestHandoff(f.github, handoff, true);
+  assert.deepEqual(f.calls, [["comment", "@codex review"]]);
+  f.comments.splice(-1, 1, ask(501, start + 7 * hour));
+  assert.equal(await retry(start + 13 * hour - 1), undefined, "the cooldown restarts at the request");
+  assert.equal(await retry(start + 13 * hour), 2);
+  receipts.push(receipt(124, start + 14 * hour, { status: "failed" }));
+  assert.equal(await retry(start + 20 * hour - 1), undefined, "a newer failure restarts the cooldown");
+  assert.equal(await retry(start + 20 * hour), 2);
+  f.reviews.push({ id: 47, state: "COMMENTED", user: { type: "User", login: "friend" } });
+  assert.equal(await retry(start + 20 * hour), undefined, "a human review is never bypassed");
+  f.reviews.pop();
+  f.comments.push(ask(502, start + 21 * hour));
+  assert.equal(await retry(start + 30 * 24 * hour), undefined, "two retries are the cap");
+  receipts.push(receipt(125, start + 22 * hour, { status: "completed", has_any_findings: false, has_unresolved_findings: false }));
+  assert.equal((await gate(start + 23 * hour)).state, "clear", "a successful retry replaces the failures");
+  receipts.push(receipt(126, start + 24 * hour, { status: "failed" }));
+  assert.equal((await gate(start + 30 * hour)).state, "held", "a failure never supersedes a completed review");
 });
 
 test("only authenticated exact-head affirmative secondary evidence clears a failed primary; never override a hold or finding", async (t) => {

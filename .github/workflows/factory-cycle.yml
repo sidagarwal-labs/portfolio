@@ -107,7 +107,7 @@ jobs:
     permissions:
       contents: read
       actions: write
-      issues: read
+      issues: write
       pull-requests: write
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -123,6 +123,7 @@ jobs:
           PARALLEL: ${{ vars.SOFTWARE_FACTORY_PARALLEL == 'true' }}
           MAINTENANCE: ${{ vars.SOFTWARE_FACTORY_MAINTENANCE == 'true' }}
           CASE_TRIAL: ${{ vars.SOFTWARE_FACTORY_CASE_TRIAL }}
+          FACTORY_HANDOFF_DELEGATED: ${{ secrets.FACTORY_HANDOFF_TOKEN != '' }}
         with:
           script: |
             const root = require('node:url').pathToFileURL(process.cwd());
@@ -141,6 +142,15 @@ jobs:
               : await reconcilePortfolio(github, Date.now(), process.env.AUTO_REPAIR === 'true', process.env.PARALLEL === 'true', upkeep, trial);
             if (result.handoff) core.setOutput('handoff', JSON.stringify(result.handoff));
             core.info(typeof result === 'string' ? result : `Portfolio delivery: ${JSON.stringify(result.status)}`);
+      - name: Publish independent review follow-up context
+        if: steps.cycle.outputs.handoff != ''
+        uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
+        env:
+          ORDER: ${{ steps.cycle.outputs.handoff }}
+        with:
+          script: |
+            const { publishFollowup } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-handoff.mjs`);
+            core.info(await publishFollowup(github, JSON.parse(process.env.ORDER)));
       - name: Request missing checks and independent review on the verified PR
         if: steps.cycle.outputs.handoff != ''
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7

@@ -2,7 +2,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, publicationProof, controllerCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
+  appReviews, publicationProof, controllerCheck, currentReview, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
   publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
@@ -51,18 +51,35 @@ export async function verifyHandoff(github, target) {
   }
 }
 
-export async function externalGate(github, target) {
+export const codexRetries = 2;
+export const codexCooldownMs = 6 * 3_600_000;
+export const followupMarker = (head, round) => `<!-- factory-review-followup:${head}:${round} -->`;
+const retryRequest = (comment) => comment.user?.login === repo.owner && comment.user.type === "User" &&
+  comment.created_at === comment.updated_at && comment.body?.trim() === "@codex review";
+
+// A quota or service failure is retried as the owner, with a cooldown and a
+// hard cap. Never while a human review exists or a request is unanswered.
+function codexRetry(comments, reviews, decisions, now) {
+  const first = comments.find((comment) => comment.id === reviews[0]?.receipt?.id);
+  const latest = reviews.at(-1).receipt;
+  if (!Number.isFinite(Date.parse(first?.created_at)) || !latest || decisions.some((review) => review.user?.type !== "Bot")) return null;
+  const requests = comments.filter((comment) => retryRequest(comment) && Date.parse(comment.created_at) > Date.parse(first.created_at));
+  if (requests.length >= codexRetries) return null;
+  const quiet = Math.max(Date.parse(latest.at), ...requests.map((comment) => Date.parse(comment.created_at)));
+  return now - quiet >= codexCooldownMs ? requests.length + 1 : null;
+}
+
+export async function externalGate(github, target, now = Date.now()) {
   const { number, head } = target;
   const comments = await github.paginate(github.rest.issues.listComments, { ...repo, issue_number: number, per_page: 100 });
   const reviews = appReviews(comments, head);
-  if (comments.some(humanHold) || reviews.length > 1) return { state: "held" };
+  const review = currentReview(reviews);
+  if (comments.some(humanHold) || (reviews.length && !review)) return { state: "held" };
   const decisions = await github.paginate(github.rest.pulls.listReviews, { ...repo, pull_number: number, per_page: 100 });
   if (decisions.some((review) => review.state === "CHANGES_REQUESTED")) return { state: "held" };
-  const [review] = reviews;
   // The app can set both finding flags when a quota error prevents any review.
   const failed = review?.status === "failed";
-  const secondary = failed && await secondaryReview(github, target, review.receipt, decisions);
-  if (failed && secondary.state === "held") return { state: "review-failed", receipt: review.receipt };
+  const secondary = failed && await secondaryReview(github, target, reviews[0].receipt, decisions);
   if (failed && secondary.state === "findings") return { state: "findings" };
   if (review?.status === "completed" && (review.has_any_findings || review.has_unresolved_findings)) {
     return { state: "findings" };
@@ -70,11 +87,16 @@ export async function externalGate(github, target) {
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
   if (failed) {
-    if (native.status !== "completed" || native.conclusion !== "success") return { state: "review-failed", receipt: review.receipt };
-    if (secondary.state === "request") return { state: "review-failed", receipt: review.receipt,
-      handoff: { ...target, secondary: review.receipt.id } };
-    if (secondary.state !== "clear") return { state: "held" };
-    return { state: "clear", secondary: true };
+    const stuck = { state: "review-failed", receipt: review.receipt };
+    if (native.status !== "completed" || native.conclusion !== "success") return stuck;
+    if (secondary.state === "clear") return { state: "clear", secondary: true };
+    if (secondary.state === "request") return { ...stuck, handoff: { ...target, secondary: review.receipt.id } };
+    if (secondary.state === "followup") {
+      const { round, heading, concern } = secondary;
+      return { ...stuck, handoff: { ...target, secondary: review.receipt.id, round, followup: { review: secondary.review, heading, concern } } };
+    }
+    const retry = secondary.reason !== "pending" && codexRetry(comments, reviews, decisions, now);
+    return retry ? { ...stuck, handoff: { ...target, codexRetry: retry } } : stuck;
   }
   const approval = needsApproval(native);
   const missing = !reviews.length;
@@ -97,33 +119,43 @@ export async function externalGate(github, target) {
   return { state: "clear" };
 }
 
+// Whether requestHandoff will write anything for this order. Discovery treats
+// only such handoffs as live; an exhausted or unanswered request can be parked.
+export function handoffActs(order, delegated) {
+  if (order.secondary || order.codexRetry) return Boolean(delegated);
+  const request = delegated ? order.ownerRequest : order.reviewRequest;
+  return Boolean(request || (order.approval && (delegated || order.notice)));
+}
+
 // Called only in the trusted controller, after proving the exact bot PR
 // passed test + attest. Never use the agent or merge token for approvals.
 export async function requestHandoff(github, order, delegated) {
   const { number, head, approval, reviewRequest, ownerRequest, notice } = order;
   const request = delegated ? ownerRequest : reviewRequest;
-  if (order.secondary && !delegated) {
-    console.warn("A secondary Copilot request needs the delegated owner or a manual owner review request.");
+  const owned = order.secondary || order.codexRetry;
+  if (owned && !delegated) {
+    console.warn("A secondary Copilot request or primary review retry needs the delegated owner.");
     return;
   }
-  if (!order.secondary && !request && !(approval && (delegated || notice))) return;
+  if (!handoffActs(order, delegated)) return;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
-  if (pr.draft !== false || !eligibleProposal(pr, order) || pr.requested_reviewers?.length || pr.requested_teams?.length) {
+  if (pr.draft !== false || pr.locked === true || !eligibleProposal(pr, order) || pr.requested_reviewers?.length || pr.requested_teams?.length) {
     throw new Error("PR changed or was held before requesting checks.");
   }
   if (delegated) {
     const { data: actor } = await github.rest.users.getAuthenticated();
     if (actor.login !== repo.owner || actor.type !== "User") throw new Error("Unexpected handoff identity.");
   }
-  if (order.secondary) {
-    const gate = await externalGate(github, order);
-    if (gate.handoff?.secondary !== order.secondary) throw new Error("Secondary review eligibility changed.");
+  const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
+  if (owned) {
+    await requireLiveHandoff(github, order);
+    if (order.codexRetry) return comment("@codex review");
+    if (order.round > 1 && !pr.body?.includes(followupMarker(head, order.round))) throw new Error("Missing review follow-up context.");
     await github.graphql(`mutation($input:RequestReviewsInput!) {
       requestReviews(input:$input) { pullRequest { number } }
     }`, { input: { pullRequestId: pr.node_id, botIds: [copilot], union: true } });
     return;
   }
-  const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
   if (approval && delegated) {
     const native = await nativeCheck(github, order);
     if (native?.id !== approval || native.head_branch !== pr.head.ref || !needsApproval(native) ||
@@ -137,6 +169,57 @@ export async function requestHandoff(github, order, delegated) {
       "The factory will pick this up automatically after checks and independent review pass.");
   }
   if (request) await comment("@codex review");
+}
+
+// Recompute the gate from a clean target, so a stale order can't carry fields.
+async function requireLiveHandoff(github, order) {
+  const { number, head, base, originalBase, source } = order;
+  const live = (await externalGate(github, { number, head, base, originalBase, source })).handoff ?? {};
+  if (!(order.secondary || order.codexRetry) || live.secondary !== order.secondary || live.round !== order.round ||
+      live.codexRetry !== order.codexRetry) {
+    throw new Error("Independent review eligibility changed.");
+  }
+  return live;
+}
+
+const plain = (text) => text.replaceAll("<", "&lt;").replace(/[@#](?=\w)/g, "$&\u200b");
+
+// Runs with the repository token before the owner's re-request. Copilot code
+// review reads the description, never PR comments, so the evidence goes there.
+export async function publishFollowup(github, order) {
+  if (!order.followup || !(order.round > 1)) return "No review follow-up.";
+  const { number, head, round } = order;
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  if (pr.draft !== false || pr.locked === true || !eligibleProposal(pr, order)) throw new Error("PR changed or was held before review follow-up.");
+  const mark = followupMarker(head, round);
+  if (pr.body?.includes(mark)) return `Review follow-up ${round} already published on #${number}.`;
+  const { followup } = await requireLiveHandoff(github, order);
+  const checks = (await history(github, workflow, pr.created_at))
+    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(number, head) && run.conclusion === "success");
+  const native = await nativeCheck(github, order);
+  const link = (id) => `[run ${id}](https://github.com/${repository}/actions/runs/${id})`;
+  const evidence = [
+    checks.length === 1 && `- Trusted controller validation passed in ${link(checks[0].id)}: build, data-script tests, the Playwright suite, ` +
+      "and an independent check that each new regression spec fails on the unfixed source and passes on this commit.",
+    native?.conclusion === "success" && `- Pull-request CI passed in ${link(native.id)}.`,
+    "- Automated browser tests run on Chromium only. WebKit, Firefox and real devices are not covered."
+  ].filter(Boolean);
+  const section = [
+    mark,
+    `## Independent review follow-up (round ${round})`,
+    "",
+    `The previous automated review of \`${head.slice(0, 7)}\` ended with **${plain(followup.heading)}** and no inline comments:`,
+    "",
+    `> ${plain(followup.concern) || "No summary was provided."}`,
+    "",
+    "Evidence the Factory verified for this exact commit:",
+    ...evidence,
+    "",
+    "Reviewer: please give a decisive assessment of the diff. File each remaining concern as an inline comment on the line it affects, " +
+      "naming the behavior at risk and the check that would settle it, or state that no concerns remain."
+  ].join("\n");
+  await github.rest.pulls.update({ ...repo, pull_number: number, body: `${pr.body ?? ""}\n\n${section}\n` });
+  return `Published review follow-up ${round} on #${number}.`;
 }
 
 // Permit one more integration only for a different base, never for a failed

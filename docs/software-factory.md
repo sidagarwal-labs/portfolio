@@ -282,10 +282,20 @@ full CI and verified delivery. If none qualifies but any non-parked Portfolio
 `software-factory` issue or PR remains open, **do not discover more work**.
 Both the dispatch controller and the queue immediately before inference
 enforce this, including for failed, exhausted, held and supervised work.
-Do not retry an unchanged failure. Finish it under supervision or explicitly
-mark it `parked` to defer it. Parking neither grants approval nor releases
-reserved files to another writer. Other project controllers, ordinary ideas
-and deliberately requested read-only assessments remain independent.
+Do not retry an unchanged failure. Finish it under supervision or mark it
+`parked` to defer it. Discovery waits, but not forever. After **12 quiet
+hours** with no Portfolio dispatch, active Portfolio run or controller check,
+and no live handoff or pending automatic correction, the heartbeat parks each
+blocker unchanged for 12 hours, then discovery resumes on the next heartbeat.
+A bot PR gets a short explanatory comment. A finding or owner order gets only
+the label, because a comment would change its repair or approval evidence. An
+owner order is parked only after its approval expired or was spent, never
+while a conflict merely delays it. An owner `hold` or `factory-hold` label is
+an explicit decision: it still pauses discovery and is never parked
+automatically. Remove `parked` to resume review and delivery. Parking neither
+grants approval nor releases reserved files to another writer. Other project
+controllers, ordinary ideas and deliberately requested read-only assessments
+remain independent.
 
 `software-factory` is inventory. It is **not** permission to execute issue
 text, and it does not claim a worker. Controller, cross-repository, telemetry,
@@ -754,7 +764,8 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    waiting for an external service or report a merge. The [heartbeat
    controller](../scripts/factory-handoff.mjs) revisits Ready proposals and
    recognizes earlier timed-out promotions with the same verified evidence.
-   It requests a missing Codex review once, checks the separate native PR run
+   It requests a missing Codex review once, retries a failed one within the
+   [bounded policy](#github-approval-and-review-requests), checks the separate native PR run
    and keeps checking for late results. A request is **not** a verdict.
 4. With a completed finding-free app review on the exact head, successful
    native CI and a clean merge, the controller requests one fresh validation
@@ -804,8 +815,12 @@ manual merge is needed when these signals arrive.
 
 **Review unavailable** means the app reported a failed review on this
 commit, not that the patch needs changes. For example, a quota error can
-set both finding flags without producing a verdict. Inspect the PR before
-requesting another review. A failure neither commissions a repair nor
+set both finding flags without producing a verdict. With green native CI,
+the delegated owner retries it automatically: an exact `@codex review`
+after a six-hour cooldown from the latest receipt or retry, at most twice
+per head. It never retries over a human review or while a secondary request
+is unanswered. A newer receipt supersedes only failures; a completed review
+is never replaced. A failure neither commissions a repair nor
 authorizes delivery. A completed, clean review on the same head can still
 resume the normal checks. Without explicit opt-in, a separate GitHub Copilot
 recommendation is for supervised review only.
@@ -816,12 +831,12 @@ on a newly observed failure receipt; refreshing does not request a reviewer.
 ### Secondary review after an execution failure
 
 `SOFTWARE_FACTORY_SECONDARY_REVIEW=copilot` applies to eligible bot Portfolio
-PRs only. A unique failed Codex app receipt on the exact head can request
-one GitHub Copilot review after trusted draft attestation and green native
-checks. The delegated owner requests it or the owner uses GitHub's reviewer
-picker. A missing, pending or negative primary verdict cannot take this path.
-The review service has its own usage rules; it is not an additional worker
-in the gh-aw ledger.
+PRs only. A failed Codex app receipt on the exact head can request a GitHub
+Copilot review, plus one follow-up round, after trusted draft attestation and
+green native checks. The delegated owner requests it or the owner uses
+GitHub's reviewer picker. A missing, pending or negative primary verdict
+cannot take this path. The review service has its own usage rules; it is
+not an additional worker in the gh-aw ledger.
 
 The controller verifies the owner request after failure, the immutable
 Copilot bot identity, GitHub's native Copilot review flag, unedited exact-head
@@ -835,6 +850,50 @@ correction. If main advanced, the prior successful validation must be an
 ancestor and the reviewed patch must replay exactly. The original PR is
 not modified. A new proposal still needs independent approval and full CI.
 The secondary path does not grant approval on an upstream project.
+
+An inconclusive first answer, such as "Needs a closer look" with no inline
+comments or an unrecognized format, earns exactly one follow-up round on the
+same head. Copilot code review reads the diff and PR description, not PR
+comments, and a literal `@copilot` mention would start the coding agent
+instead. So the repository token first appends a marked **Independent review
+follow-up** section to the PR description. It quotes the previous heading and
+summary as escaped plain text and links the trusted validation and native CI
+runs for that commit. It also states the Chromium-only browser coverage and
+asks for a decisive verdict with inline comments. Only then does the delegated
+owner re-request Copilot. Each round must answer its own owner request, made
+after the previous round. A second inconclusive answer ends the secondary path;
+Codex retries and automatic parking then apply. The
+[review instructions](../.github/instructions/factory-review.instructions.md)
+ask for the same decisive format on branches created after they merged.
+
+### Autonomy rule review
+
+Every rule that left work waiting for a person was reviewed against one test:
+does waiting protect correctness, identity, budget or an explicit owner
+decision? If not, the Factory now resolves it, or parks it so the queue moves.
+
+| # | Rule | Decision |
+| --- | --- | --- |
+| 1 | Discovery waits for every non-parked Portfolio item | **Changed**: stalled items are parked after 12 quiet hours |
+| 2 | An owner order gets one paid attempt per approval | Deferred: retry keys need new idempotency; parking frees the queue |
+| 3 | Edited or commented orders need renewed approval | Kept: approval is bound to the exact text |
+| 4 | "Needs a closer look" holds forever | **Changed**: one evidence-backed follow-up round |
+| 5 | A failed Codex review is never re-requested | **Changed**: two owner retries with a six-hour cooldown |
+| 6 | A secondary request without the delegated token waits | **Changed**: no live exemption, so it can be parked |
+| 7 | A pending external request has no timeout | **Changed**: covered by automatic parking |
+| 8 | A correction key gets one attempt | Deferred: as rule 2 |
+| 9 | Ambiguous repair evidence stops the whole queue | **Changed**: it holds only that item |
+| 10 | Validation infrastructure failure is not retried | Deferred: needs verified transient classification |
+| 11 | A failed delivery run is not retried | Deferred: merge and deploy idempotency first |
+| 12 | Base drift allows one re-integration | Kept: bounded and already automatic |
+| 13 | A reassessment runs once per head | Deferred: as rule 2 |
+| 14–18 | Exact head, identity, provenance, atomic refs and budgets | Kept: safety rails |
+| 19 | A human comment holds the item | Kept: an explicit human signal |
+| 20 | Red native CI is not rerun | Deferred: flaky reruns could hide failures |
+| 21 | Supervised and held work blocks discovery | **Changed**: parked after 12 quiet hours, except owner holds |
+
+Never relaxed: no merge on red CI, no self-approval, no delivery without an
+affirmative independent review, exact-head pins and atomic `updateRefs`.
 
 Before transferring secondary feedback, the controller matches GitHub's
 global node IDs across REST and GraphQL. It freshly verifies
@@ -1219,7 +1278,7 @@ Core controls (see the [complete limits reference](factory-limits.md)):
 | Schedule when enabled | Hourly at :21 UTC (up to 24 slots/day); GitHub may delay scheduled runs |
 | Manual default | Preview; no issue/PR writes |
 | Overlap | One primary, one disjoint approved Portfolio peer and up to two separately authorized staged forks; independent CI does not occupy a seat |
-| Backlog | Verified corrections, then approved orders. Discovery waits for an empty non-parked Portfolio queue. Other projects have separate queues |
+| Backlog | Verified corrections, then approved orders. Discovery waits for an empty non-parked Portfolio queue; stalled items are parked after 12 quiet hours. Other projects have separate queues |
 | Agent team | Coordinator chooses roles/order/parallelism; policy ceiling of eight active specialists |
 | Portfolio agent budget | 45-minute agent step (60-minute job), 250 model invocations and 1,000 estimated AI credits pooled across coordinator and specialists |
 | Copilot background work | 1,800-second wait limit inside the existing agent budget. Reserve closing credits; full tests run outside inference. |

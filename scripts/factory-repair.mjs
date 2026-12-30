@@ -270,11 +270,43 @@ function secondaryLine(thread, head, reviewId) {
   return line;
 }
 
-// A service failure is not a verdict. Require the actual owner request,
-// immutable reviewer identity and exact revision in both GitHub APIs.
+// A retried primary review posts a new receipt. Only failures can be superseded.
+export function currentReview(reviews) {
+  return reviews.slice(0, -1).every((review) => review.status === "failed") ? reviews.at(-1) : null;
+}
+
+export const secondaryRounds = 2;
+const overview = /^<!-- ccr-overview-v2 -->\n\n### (\u{1F7E2} Approval recommended|\u{1F7E1} Changes recommended|\u{1F535} Needs a closer look)\n/u;
+
+// The reviewer's own summary, as plain text, for the next round's context.
+export function reviewConcern(body) {
+  const [title = "", summary = ""] = (body ?? "").replaceAll("\r\n", "\n").replace(/<!--[\s\S]*?-->/g, "")
+    .split(/\n\s*\n/).map((part) => part.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  return { heading: title.replace(/^#+\s*/, "").slice(0, 80) || "Unrecognized review", concern: summary.slice(0, 500) };
+}
+
+function ownerRequest(request) {
+  return request.__typename === "ReviewRequestedEvent" && request.actor?.login === repo.owner &&
+    request.actor.__typename === "User" && request.requestedReviewer?.id === copilot;
+}
+
+function copilotDecision(review, record, request, { number, head }) {
+  return positive(review.id) && review.is_copilot_code_review === true && review.user?.type === "Bot" &&
+    review.user.node_id === copilot && review.user.login === copilotLogin && review.commit_id === head &&
+    review.pull_request_url === `https://api.github.com/repos/${repository}/pulls/${number}` &&
+    Date.parse(review.submitted_at) >= Date.parse(request.createdAt) && review.state === "COMMENTED" &&
+    record?.author?.id === copilot && typeof record.id === "string" && !!record.id && record.id === review.node_id &&
+    record.commit?.oid === head && record.lastEditedAt === null && record.state === review.state &&
+    record.submittedAt === review.submitted_at;
+}
+
+// A service failure is not a verdict. Require each actual owner request,
+// immutable reviewer identity and exact revision in both GitHub APIs. An
+// inconclusive summary earns one follow-up round, never an approval.
 export async function secondaryReview(github, { number, head }, receipt, decisions) {
-  const held = { state: "held" };
-  if (process.env.FACTORY_SECONDARY_REVIEW !== "copilot" || !receipt || decisions.length > 1) return held;
+  const held = (reason) => ({ state: "held", reason });
+  if (process.env.FACTORY_SECONDARY_REVIEW !== "copilot" || !receipt) return held("disabled");
+  if (decisions.length > secondaryRounds) return held("exhausted");
   const { repository: { pullRequest: pr } } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
     repository(owner:$owner, name:$repo) {
       pullRequest(number:$number) {
@@ -288,44 +320,49 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
             actor { login __typename } requestedReviewer { ... on Bot { id } } createdAt
           } }
         }
-        reviews(last:2) { totalCount nodes { id state lastEditedAt submittedAt author { ... on Bot { id } } commit { oid } } }
+        reviews(last:3) { totalCount nodes { id state lastEditedAt submittedAt author { ... on Bot { id } } commit { oid } } }
       }
     }
   }`, { ...repo, number });
   if (pr?.state !== "OPEN" || pr.isDraft !== false || pr.locked !== false || pr.headRefOid !== head ||
       ![null, "APPROVED"].includes(pr.reviewDecision) || pr.reviewThreads.totalCount !== pr.reviewThreads.nodes.length ||
-      pr.reviewRequests.totalCount !== 0 || pr.timelineItems.pageInfo.hasPreviousPage !== false ||
-      pr.reviews.totalCount !== decisions.length || pr.reviews.nodes.length !== decisions.length) return held;
+      pr.timelineItems.pageInfo.hasPreviousPage !== false ||
+      pr.reviews.totalCount !== decisions.length || pr.reviews.nodes.length !== decisions.length) return held("invalid");
   const requests = pr.timelineItems.nodes;
   const threads = pr.reviewThreads.nodes;
-  if (!requests.length && !decisions.length && !threads.length) return { state: "request" };
-  const [request] = requests;
-  const [review] = decisions;
-  const [record] = pr.reviews.nodes;
-  if (requests.length !== 1 || request.__typename !== "ReviewRequestedEvent" || request.actor?.login !== repo.owner ||
-      request.actor.__typename !== "User" || request.requestedReviewer?.id !== copilot ||
-      !(Date.parse(request.createdAt) >= Date.parse(receipt.at)) || !review || !positive(review.id) ||
-      review.is_copilot_code_review !== true || review.user?.type !== "Bot" || review.user.node_id !== copilot ||
-      review.user.login !== copilotLogin || review.commit_id !== head ||
-      review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
-      !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
-      record.author?.id !== copilot || typeof record.id !== "string" || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
-      record.lastEditedAt !== null || record.state !== review.state || record.submittedAt !== review.submitted_at) return held;
+  if (!requests.length && !decisions.length && !threads.length && pr.reviewRequests.totalCount === 0) return { state: "request" };
+  if (requests.length !== decisions.length && requests.length !== decisions.length + 1) return held("invalid");
+  // Each round answers its own request, made after the failed primary or the previous round.
+  let since = receipt.at;
+  for (const [i, request] of requests.entries()) {
+    if (!ownerRequest(request) || !(Date.parse(request.createdAt) >= Date.parse(since))) return held("invalid");
+    if (i === decisions.length) break;
+    if (!copilotDecision(decisions[i], pr.reviews.nodes[i], request, { number, head })) return held("invalid");
+    since = decisions[i].submitted_at;
+  }
+  if (requests.length > decisions.length || pr.reviewRequests.totalCount !== 0) return held("pending");
+  const review = decisions.at(-1);
+  const record = pr.reviews.nodes.at(-1);
   const body = review.body?.replaceAll("\r\n", "\n") ?? "";
-  if (threads.length && /^<!-- ccr-overview-v2 -->\n\n### \u{1F7E1} Changes recommended\n/u.test(body)) {
+  const kind = overview.exec(body)?.[1];
+  // Inline comments are concrete, addressable findings under either cautionary heading.
+  if (threads.length && kind && !kind.endsWith("Approval recommended")) {
     const ids = [];
     for (const thread of threads) {
       const line = secondaryLine(thread, head, record.id);
-      if (!line || ids.includes(line.id)) return held;
+      if (!line || ids.includes(line.id)) return held("invalid");
       ids.push(line.id);
     }
     return { state: "findings", review: review.id, reviewNode: record.id, ids };
   }
-  // "Needs a closer look" can also have zero issues. Unknown formats,
-  // incomplete coverage and even one resolved thread require supervision.
-  if (threads.length || !/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) ||
-      /files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) return held;
-  return { state: "clear" };
+  // Unknown formats, incomplete coverage and even one resolved thread never clear.
+  if (threads.length) return held("invalid");
+  if (/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) &&
+      !/files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) {
+    return { state: "clear" };
+  }
+  if (decisions.length >= secondaryRounds) return held("exhausted");
+  return { state: "followup", round: decisions.length + 1, review: review.id, ...reviewConcern(body) };
 }
 
 async function failedEvaluation(github, item, base, comments, sourceBase) {
@@ -343,8 +380,9 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
   if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)))) return null;
   const check = resumed[0] ?? initial;
   const reviews = appReviews(comments, head);
-  const fallback = !pr.draft && !resumed.length && check.conclusion === "success" && reviews.length === 1 &&
-    reviews[0].status === "failed" && process.env.FACTORY_SECONDARY_REVIEW === "copilot";
+  const review = currentReview(reviews);
+  const fallback = !pr.draft && !resumed.length && check.conclusion === "success" && review?.status === "failed" &&
+    process.env.FACTORY_SECONDARY_REVIEW === "copilot";
   const validated = fallback ? check.head_sha : base;
   if (!firstAttempt(check, validation, validated) ||
       !(check.conclusion === "failure" || (!pr.draft && check.conclusion === "success"))) return null;
@@ -366,12 +404,12 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
         !step(test, suite, "failure") || test.steps.some((s) => s.conclusion === "failure" && s.name !== suite) ||
         !step(attest, "Verify candidate assertion failures")) return null;
   } else {
-    if (!verifiedHandoff(jobs, validated) || reviews.length !== 1) return null;
+    if (!verifiedHandoff(jobs, validated) || !review) return null;
     if (fallback) {
       const decisions = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
       secondary = await secondaryReview(github, { number, head }, reviews[0].receipt, decisions);
       if (secondary.state !== "findings") return null;
-    } else if (reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
+    } else if (review.status !== "completed" || review.has_any_findings !== true) return null;
   }
   if (!await reviewsPermitRepair(github, ref, head, !red && !secondary)) return null;
   const { data: commit } = await github.rest.git.getCommit({ ...repo, commit_sha: head });
@@ -541,7 +579,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     const key = `${failure.reason}-${root}-${origin.id}-${failure.evaluation}-${failure.revision}`;
     const attempts = runs.filter((r) => r.display_title === prefix + key && (!currentId || r.id < currentId) &&
       r.event === "workflow_dispatch" && r.actor?.login === bot);
-    if (attempts.length > 1) throw new Error("Ambiguous repair attempts.");
+    if (attempts.length > 1) throw new OrderHold("Ambiguous repair attempts.");
     const [attempt] = attempts;
     // Linking a draft can change updated_at, but not the pinned finding digest.
     if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;

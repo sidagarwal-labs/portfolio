@@ -43,6 +43,9 @@ export function forkRole(project, file) {
 // A ticket grants a single existing feature boundary, never a user-supplied glob.
 export const ticketScopes = ["factory", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
+// An owner hold pauses that item and, unlike `parked`, waits for the owner.
+export const holdLabels = ["parked", "hold", "factory-hold"];
+export const onHold = (item) => labelsOf(item).some((label) => holdLabels.includes(label));
 
 export function requestedScope(item) {
   const matches = [...(item.body ?? "").matchAll(/^Factory scope: (.+)$/gm)];
@@ -54,7 +57,7 @@ export function portfolioRoute(item) {
   if (item.state !== "open" || !labels.includes("software-factory")) return { state: "unknown" };
   if (item.pull_request) return { state: "proposal" };
   if (item.user?.login === "github-actions[bot]") {
-    return { state: item.locked || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label)) ? "held" : "finding" };
+    return { state: item.locked || onHold(item) ? "held" : "finding" };
   }
   const requested = requestedScope(item);
   // Reporter proposals share the Factory room's files, but never its publication authority.
@@ -63,7 +66,7 @@ export function portfolioRoute(item) {
   const scope = reporter ? "factory" : trial ? "writing" : ticketScopes.includes(requested) ? requested : null;
   const kind = { ...(reporter && { reporter }), ...(trial && { trial }) };
   if (item.user?.login !== "sidagarwal-labs" || item.author_association !== "OWNER") return { state: "supervised", ...kind };
-  if (item.locked !== false || item.assignees?.length || labels.some((label) => ["parked", "hold", "factory-hold"].includes(label))) {
+  if (item.locked !== false || item.assignees?.length || onHold(item)) {
     return { state: "held", scope, ...kind };
   }
   if (!scope || !labels.includes("factory-ready") || !labels.every((label) =>

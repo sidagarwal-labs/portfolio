@@ -446,6 +446,78 @@ test("a missed slot and a native cron both wait for unfinished Portfolio work, e
   assert.deepEqual(calls.map((entry) => entry.inputs), [{ mode: "investigate", publish: "true" }]);
 });
 
+function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
+  const runs = [];
+  const writes = [];
+  const events = [];
+  const { github, calls } = client({ items });
+  const { issues, pulls, actions } = github.rest;
+  Object.assign(issues, { listEvents() {}, addLabels: ({ issue_number, labels }) => writes.push(["label", issue_number, ...labels]),
+    createComment: ({ issue_number }) => writes.push(["comment", issue_number]) });
+  pulls.listFiles = () => {};
+  github.paginate = (method) => method === issues.listEvents ? events : method === pulls.listFiles ? files.map((filename) => ({ filename })) : items;
+  actions.listWorkflowRuns = ({ workflow_id, created }) => {
+    const rows = runs.filter((run) => run.path.endsWith(workflow_id) && Date.parse(run.created_at) >= Date.parse(created.slice(2)));
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const tick = (exempt = null) => requestMissedSlot(github, now, true, false, undefined, false, undefined, exempt);
+  return { github, calls, runs, writes, events, tick };
+}
+
+test("stalled Portfolio work is parked after a quiet grace period, never live work, owner holds or a busy room", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const work = { state: "open", user: bot, labels: [{ name: "software-factory" }], body: "", updated_at: at(13) };
+  const pr = { ...work, number: 198, title: "[factory] Retry focus", pull_request: {} };
+  const finding = { ...work, number: 199, title: "[factory] Contrast finding" };
+  const held = { ...work, number: 200, title: "Wait for me", user: owner, author_association: "OWNER",
+    labels: [...work.labels, { name: "factory-hold" }] };
+  const { calls, runs, writes, tick } = stalledRoom([pr, finding, held]);
+  const repo = { full_name: repository };
+  const check = { id: 70, run_attempt: 1, event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40),
+    path: ".github/workflows/test-portfolio.yml", repository: repo, head_repository: repo, status: "completed", created_at: at(2) };
+  const dispatch = { ...check, id: 71, path: ".github/workflows/portfolio-factory.lock.yml", conclusion: "success",
+    display_title: "Portfolio reassess 198-1" };
+  for (const busy of [check, dispatch, { ...dispatch, event: "schedule", status: "in_progress", conclusion: null }]) {
+    runs.splice(0, runs.length, busy);
+    assert.match(await tick(), /Discovery paused/);
+  }
+  runs.splice(0, runs.length, { ...dispatch, event: "schedule", display_title: "Portfolio software factory" });
+  assert.match(await tick(198), /Parked stalled Portfolio work #199;/);
+  assert.deepEqual(writes, [["label", 199, "parked"]], "a finding gets no comment, an exempt PR is left alone");
+  writes.length = 0;
+  pr.updated_at = finding.updated_at = at(11);
+  assert.match(await tick(), /Discovery paused/);
+  pr.updated_at = at(13);
+  assert.match(await tick(), /Parked stalled Portfolio work #198;/);
+  assert.deepEqual(writes, [["label", 198, "parked"], ["comment", 198]]);
+  assert.deepEqual(calls, [], "parking never starts paid work in the same tick");
+});
+
+test("an owner order is parked only after its approval expired or was spent, never while a conflict delays it", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const order = { number: 210, state: "open", title: "Archive filters", user: owner, author_association: "OWNER", locked: false,
+    assignees: [], comments: 0, body: "Factory scope: writing", updated_at: at(13),
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const pr = { number: 211, state: "open", title: "[factory] Archive", user: bot, pull_request: {}, body: "", updated_at: at(2),
+    labels: [{ name: "software-factory" }] };
+  const { runs, writes, events, tick, github } = stalledRoom([order, pr], ["src/features/writing/Archive.tsx"]);
+  events.push({ id: 9, event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, created_at: order.updated_at });
+  assert.match(await tick(), /Discovery paused: .*210, 211/);
+  assert.deepEqual(writes, []);
+  const { key } = await approvedTicket(github, order, now, { claiming: true });
+  const repo = { full_name: repository };
+  runs.push({ id: 72, display_title: `Portfolio order ${key}`, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
+    actor: bot, head_branch: "main", head_sha: "a".repeat(40), repository: repo, head_repository: repo, run_attempt: 1,
+    status: "completed", conclusion: "success", created_at: at(30), updated_at: at(29) });
+  assert.match(await tick(), /Parked stalled Portfolio work #210;/);
+  assert.deepEqual(writes, [["label", 210, "parked"]]);
+  runs.length = writes.length = 0;
+  order.updated_at = events[0].created_at = at(7 * 24);
+  assert.match(await tick(), /Parked stalled Portfolio work #210;/);
+});
+
 test("a single team needs its whole reservation, not just a below-limit snapshot", async () => {
   const ledger = structuredClone(snapshot);
   const { github, calls } = client({ status: ledger });
