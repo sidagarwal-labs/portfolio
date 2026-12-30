@@ -280,6 +280,78 @@ test("highlights separate public merges and deployments from readiness and unver
   await expect(highlights).toContainText("#4792");
 });
 
+test("the story groups recovered changes and keeps history separate from the rolling deployment feed", async ({ page }) => {
+  const flow = { tickets: [], checkpoints: [], duplicateCI: 0, changes: [
+    { number: 253, stage: "deployed", deployment: 11, credits: null, deployedAt: "2026-12-11T02:00:00Z" },
+    { number: 322, stage: "deployed", deployment: 12, credits: null, deployedAt: "2026-12-12T02:00:00Z" },
+    { number: 350, stage: "deployed", deployment: 13, credits: null, smoke: "failed" }
+  ] };
+  const data = { ...snapshot, projects: [{ ...portfolio, flow }] };
+  expect(isFactorySnapshot(data)).toBe(true);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: data }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const story = page.getByRole("region", { name: "What the factory shipped" });
+  const highlights = page.getByRole("region", { name: "Factory highlights" });
+  await expect(highlights).toContainText("Deployed · #322");
+  await highlights.getByRole("link", { name: /Portfolio story/ }).click();
+  await expect(story.getByRole("heading", { level: 2 })).toBeInViewport();
+  await expect(story.getByRole("link", { name: /#322/ })).toBeVisible();
+  await expect(story).not.toContainText("#350");
+  await story.locator("summary").first().click();
+  const recovered = story.getByRole("listitem").filter({ hasText: "#203" });
+  await expect(recovered.getByRole("link", { name: /Original/ })).toHaveAttribute("href", /\/pull\/192$/);
+  await expect(story.locator('a[href$="/pull/253"]')).toHaveCount(1);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 503 }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(story).not.toContainText("#322");
+  await expect(recovered).toBeVisible();
+  await page.goto("about:blank");
+  await page.goto("./factory#factory-story");
+  await expect(page.getByRole("alert")).toBeVisible();
+  await expect(story.getByRole("heading", { level: 2 })).toBeInViewport();
+});
+
+test("shared fork stations reflect the Portfolio configuration, not an assignment or a skipped queue check", async ({ page }) => {
+  const team = { enabled: true, limit: 2340, used: 0 };
+  const progress = { id: "sentence-transformers", assignments: 0, credits: 0, team,
+    activity: { open: 0, pulls: [], leads: [] } };
+  const skipped = { ...idleRun, event: "schedule", jobs: [{ name: "agent", status: "completed", conclusion: "skipped", currentSteps: [] }] };
+  const data = { ...watchedSnapshot(), projects: [{ ...portfolio, runs: [skipped],
+    flow: { tickets: [{ number: 155, stage: "inspect", runId: 42 }], last: { runId: 42, stage: "incomplete" },
+      changes: [], checkpoints: [], duplicateCI: 0 },
+    policy: { ...policy, roles: [{ role: "builder", model: "shared-builder" }, { role: "scout", model: "scout-only" }] } }],
+    contributionProgress: [progress], maintenance: undefined };
+  expect(isFactorySnapshot(data)).toBe(true);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: data }));
+  await page.goto("./factory");
+  await page.locator("#factory-room-1 > summary").click();
+  const reader = page.getByRole("region", { name: "Portfolio details" });
+  await expect(reader).toContainText("Agent skipped");
+  await expect(reader.getByRole("link", { name: "Last attempt" })).toHaveAttribute("href", /runs\/42$/);
+  await expect(reader).toContainText("Incomplete");
+  await expect(page.getByRole("region", { name: "Active work" })).toContainText("#155");
+  await page.keyboard.press("Escape");
+  const room = page.locator("#factory-room-6");
+  await room.locator(":scope > summary").click();
+  await expect(room.locator(":scope > summary")).toHaveAttribute("data-activity", "idle");
+  await room.getByText(/Configured stations · Shared/).click();
+  const stations = room.getByRole("list", { name: "Configured agent stations" });
+  await expect(stations).toContainText("shared-builder");
+  await expect(stations).not.toContainText("scout-only");
+  data.generatedAt = new Date(+now - 31 * 60000).toISOString();
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(room).not.toContainText("Configured stations");
+  await expect(page.getByRole("region", { name: "Active work" })).not.toContainText("#155");
+  data.generatedAt = now.toISOString();
+  team.enabled = false;
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(room).not.toContainText("Configured stations");
+  await expect(room).toContainText("Fork team: off");
+});
+
 test("upstream rooms keep scouting through approval, review and merge without inventing workers or double billing", async ({ page }) => {
   const submission = { number: 5920, head: "a".repeat(40), draft: false, review: "waiting", checks: "approval", approvals: 4 };
   const progress = { id: "spec-kit", assignments: 1, credits: 295.66, activity: {
@@ -301,6 +373,7 @@ test("upstream rooms keep scouting through approval, review and merge without in
   const details = page.getByRole("region", { name: "GitHub Spec Kit details" });
   await expect(details.getByRole("link", { name: "github/spec-kit#5920" })).toHaveAttribute("href", "https://github.com/github/spec-kit/pull/5920");
   await expect(details).toContainText("4 workflows need maintainer approval");
+  await details.getByText("Fork usage and limits").click();
   await expect(details).toContainText("295.66 estimated credits");
   await expect(details).toContainText("1,170 reserved");
   await expect(details.getByRole("link", { name: "github/spec-kit#44" })).toHaveAttribute("href", "https://github.com/github/spec-kit/issues/44");
@@ -388,6 +461,7 @@ test("the case panel counts a replacement once and withdraws the exception list 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("./factory");
   const panel = page.getByRole("region", { name: "Portfolio outcomes" });
+  await expect(panel.getByText("Verified unattended in 24 h")).not.toBeVisible();
   await expect(panel).toContainText("Observation only");
   await expect(panel).toContainText("of 1 observed cases");
   await expect(panel).toContainText("Evidence expired");
@@ -395,6 +469,7 @@ test("the case panel counts a replacement once and withdraws the exception list 
   await expect(panel.getByRole("link", { name: "order (unknown)" })).toHaveAttribute("href", /\/issues\/248#event-39734750208$/);
   await expect(panel.getByRole("button")).toHaveCount(0);
   await panel.locator("summary").click();
+  await expect(panel.getByText("Verified unattended in 24 h")).toBeVisible();
   await expect(panel).toContainText("1 differed");
   await expect(panel).toContainText("Incident coverage incomplete");
   await expect(panel.getByRole("table")).toContainText("42s");

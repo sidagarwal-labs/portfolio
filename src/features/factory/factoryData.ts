@@ -231,6 +231,12 @@ export type FactoryRun = {
   modelsComplete: boolean;
   jobs: { id?: number; name: string; status: string; conclusion: string | null; currentSteps: string[] }[];
 };
+
+export function skippedAgent(run: FactoryRun) {
+  return run.status === "completed" && run.jobs.some((job) =>
+    job.name === "agent" && job.status === "completed" && job.conclusion === "skipped");
+}
+
 export type FactoryProjectSnapshot = {
   id: string;
   name: string;
@@ -335,7 +341,7 @@ export function contributionStep(progress: ContributionProgress) {
   if (progress.team?.check?.state === "inspect") return check("Check failed", "Inspect the isolated fork checks. Nothing was published.");
   if (progress.team?.check?.state === "checking") return wait("Fork CI", "Separate runners are checking the baseline and candidate.");
   if (progress.team?.base?.state === "unknown") return check("Base unverified", "Recheck both repositories. Missing evidence blocks new fork work.");
-  if (progress.team?.base?.state === "out-of-sync") return check("Fork out of sync", "Owner: compare the fork and upstream main before reviewing a new base.");
+  if (progress.team?.base?.state === "out-of-sync") return check("Fork out of sync", "Before new work, compare the fork and upstream main.");
   if (progress.team?.base?.state === "review-base") return check("Review base", "Owner: both branches moved. A new automatic grant requires review.");
   if (progress.team?.base?.state === "held") return check("Grant held", "Check the owner ticket and labels. No automatic work is authorized.");
   if (pulls.some((pr) => pr.review === "feedback" || pr.review === "discussion")) {

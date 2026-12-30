@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock3, Inbox, MessageSquare, MousePointerClick, Pause, Radar } from "lucide-react";
-import { benchmarkName, benchmarkStep, calibrationRepository, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, researchUpdateUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ResearchUpdate, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
+import { benchmarkName, benchmarkStep, calibrationRepository, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, researchUpdateUrl, skippedAgent, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ResearchUpdate, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
 import FactoryRoom, { BenchmarkStation, ResearchStation, type SceneCue, type SceneKind } from "./FactoryRoom";
 import { useRoomReader } from "./useRoomReader";
 
@@ -14,6 +14,26 @@ type Props = {
 
 const roleName = (value: string) => value.split("-").map((part) =>
   part === "oss" ? "OSS" : part.charAt(0).toUpperCase() + part.slice(1)).join(" ");
+
+function ConfiguredStations({ roles, label, shared = false }: {
+  roles: FactoryProjectSnapshot["policy"]["roles"]; label: string; shared?: boolean;
+}) {
+  const stations = shared ? roles.filter(({ role }) =>
+    ["coordinator", "test-author", "builder", "reviewer", "thinker"].includes(role)) : roles;
+  if (!stations.length) return null;
+  return <details className="factory-stations">
+    <summary>Configured stations · {label}</summary>
+    <p className="factory-muted">These roles describe the setup, not who is working. {shared && "Fork work uses the Portfolio workflow."}</p>
+    <ul className="factory-workshop__stations" aria-label="Configured agent stations">
+      {stations.map(({ role, model }, index) => (
+        <li key={`${role}:${index}`}>
+          <strong>{roleName(role)}{shared && role === "thinker" && " (optional)"}</strong>
+          <span>{model}</span>
+        </li>
+      ))}
+    </ul>
+  </details>;
+}
 
 const scoutLabels = {
   watching: ["Watching", "No action needed"],
@@ -62,7 +82,7 @@ function DeliveryHistory({ flow }: { flow: PortfolioFlow }) {
   const stranded = flow.checkpoints.filter((entry) => entry.stage === "stranded" || entry.stage === "sign-off").length;
   return (
     <>
-      <h4>Delivery · last 7 days</h4>
+      <h4>Factory delivery · last 7 days</h4>
       <p className="factory-muted">{flow.duplicateCI ?? "Unknown"} repeated same-head PR checks · {stranded} stranded candidates</p>
       {flow.checkpoints.map((entry) => <p className="factory-decision" key={entry.source}>
         {run(entry.source, "Saved candidate")} · {flowLabels[entry.stage][1]} {entry.runId && run(entry.runId, "CI evidence")}
@@ -70,7 +90,7 @@ function DeliveryHistory({ flow }: { flow: PortfolioFlow }) {
       {flow.changes.length > 0 && <ul className="factory-project__list">{flow.changes.map((change) =>
         <li key={change.number}>
           <a href={`${factoryRepository}/pull/${change.number}`}>#{change.number}</a>{" · "}
-          {change.deployment ? run(change.deployment, "Deployed") : change.stage === "deploy-failed"
+          {change.deployment ? run(change.deployment, change.smoke === "failed" ? "Live check failed" : "Deployed") : change.stage === "deploy-failed"
             ? "Deployment failed. Inspect Pages." : "Merged, deployment not verified."}
           {change.ticket && <> · <a href={`${factoryRepository}/issues/${change.ticket}`}>#{change.ticket}</a></>}
           {change.claimMinutes != null && <> · {change.claimMinutes} min to first claim</>}
@@ -78,7 +98,7 @@ function DeliveryHistory({ flow }: { flow: PortfolioFlow }) {
           {change.postCiMinutes != null && <> · {change.postCiMinutes} min from both checks passing to live</>}
           {change.deployment && <> · {change.credits == null ? "Cost unknown" : `${change.credits.toLocaleString()} credits`}</>}
         </li>)}</ul>}
-      <p className="factory-muted">Recent accepted factory changes only. Credits include linked attempts with complete usage; missing evidence is not zero.</p>
+      <p className="factory-muted">Only tracked factory proposals, not every site update. Missing costs are unknown, not zero.</p>
     </>
   );
 }
@@ -93,7 +113,7 @@ const deliveryLabels: Record<DeliveryStatus["state"], [string, string]> = {
   approval: ["CI approval", "GitHub has not started the PR checks."],
   "review-needed": ["Review needed", "No independent GitHub review yet."],
   review: ["In review", "Waiting for a completed review of this commit."],
-  "review-failed": ["Review unavailable", "No verdict was returned. Check the review app's message on the PR before retrying."],
+  "review-failed": ["Review unavailable", "No verdict cleared the review gate. The proposal needs a maintainer's review."],
   checks: ["Checking", "Waiting for GitHub checks and the latest merge."],
   ready: ["Ready to test", "The next cycle will validate the current merge."],
   validating: ["Rechecking", "Testing the reviewed patch against current main."],
@@ -105,7 +125,7 @@ function DeliveryDecision({ delivery }: { delivery: DeliveryStatus }) {
   const { state, number, runId } = delivery;
   return (
     <div className="factory-decision">
-      <p><strong>Delivery of <a href={`${factoryRepository}/pull/${number}`}>#{number}</a></strong> · {deliveryLabels[state][1]}</p>
+      <p><strong>Delivery of <a href={`${factoryRepository}/pull/${number}`}>#{number}</a></strong> · {deliveryLabels[state][0]}</p>
       {delivery.receipt && <p><a href={`${factoryRepository}/pull/${number}#issuecomment-${delivery.receipt.id}`}>Reviewer notice</a>
         {" "}· {new Date(delivery.receipt.at).toLocaleString()}</p>}
       {state === "approval" && <p>Without delegated approval, a repository writer must select <strong>Approve workflows to run</strong> on the PR. The factory checks again automatically.</p>}
@@ -424,9 +444,10 @@ const checks: Record<UpstreamPull["checks"], string> = {
   passed: "Checks passed", unreported: "No confirmed CI result", unverified: "CI unverified"
 };
 
-export function ContributionWorkshop({ watch, run, progress, policy, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & {
+export function ContributionWorkshop({ watch, run, progress, policy, roles, roomNumber, unverified }: Pick<Props, "roomNumber" | "unverified"> & {
   watch: ContributionWatch; run?: FactoryProjectSnapshot["runs"][number];
   progress?: ContributionProgress; policy: FactoryProjectSnapshot["policy"];
+  roles?: FactoryProjectSnapshot["policy"]["roles"];
 }) {
   const state = unverified ? "unverified" : watch.state;
   const activity = progress?.activity;
@@ -450,6 +471,14 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
     : outcome?.attention ? "decision" : "idle";
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
   const thread = activity?.pulls[0] ?? activity?.last;
+  const ideaTitle = spec ? "Idea: archive completed tasks" : "Idea: weighted hybrid retrieval";
+  const idea = spec ? <p>
+    <a href={`${url}/issues/5909`}>github/spec-kit#5909</a> proposes moving completed tasks out of the active list
+    without losing requirement coverage or the files already changed. Maintainer agreement comes first.
+  </p> : <p>
+    Use {pull(4623)} to compare equal, dense and sparse weighting with NDCG@10 and MRR@10.
+    Check document IDs in {pull(4407)} and duplicate ranks in {pull(4518)}.
+  </p>;
   return (
     <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
       mission={spec ? "Task traceability" : "Hybrid retrieval"} state={stateLabel} run={run}
@@ -457,61 +486,63 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
       activity={typing ? "reported" : active ? "workflow" : activity === null ? "unverified" :
         state === "paused" || state === "unverified" ? state : "idle"}
       scene={<FactoryRoom kind={spec ? "blueprint-archive" : "search-library"} cue={cue} night={spec} />}
-      caption={!active && upstream && upstream.label !== label ? <>{upstream.reason} <strong>{label}.</strong> {next}</> : caption}
+      caption={!active && upstream && upstream.label !== label ? <>
+        {upstream.label !== "Merged" && `${upstream.reason} `}<strong>{label}.</strong> {next}
+      </> : caption}
       plates={<>
-        <span><Radar size={14} aria-hidden="true" />{team?.enabled ? "Fork team" : active && !spec ? "Staged" : "Read-only"}</span>
+        <span><Radar size={14} aria-hidden="true" />{unverified ? "Team unverified" : team?.enabled ? "Shared fork team" : active && !spec ? "Staged" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
       </>}>
+      {team?.enabled && roles && <ConfiguredStations roles={roles} label="Shared with Portfolio" shared />}
       {activity && <>
-        <h3>Upstream contributions</h3>
-        <p>{activity.open} open{activity.open > activity.pulls.length && " · showing four recent PRs"}. {spec
-          ? "At three open PRs, another submission requires personal permission."
-          : "The default limit is two non-draft PRs until three are merged."}</p>
+        <h3>Upstream · {activity.open} open</h3>
+        {activity.open > activity.pulls.length && <p>Showing four recent PRs.</p>}
         {activity.pulls.map((pr) => <p key={pr.number}>
           {pull(pr.number)} · <a href={`${url}/commit/${pr.head}`}>{pr.head.slice(0, 7)}</a>
           {" "}· {reviews[pr.review]} · {checks[pr.checks]}
           {!!pr.approvals && <> · {pr.approvals} {pr.approvals === 1 ? "workflow needs" : "workflows need"} maintainer approval</>}
         </p>)}
-        {activity.last && <p>Last updated closed PR: {pull(activity.last.number)} · {activity.last.merged ? "Merged" : "Closed without merge"}</p>}
-        <h4>Next issues to check</h4>
+        {activity.last && <p>{pull(activity.last.number)} · {activity.last.merged ? "Merged" : "Closed without merge"}</p>}
+        <h4>Leads, not assignments</h4>
         {activity.leads.length ? <ul className="factory-project__list">{activity.leads.map((lead) => <li key={lead.number}>
           <a href={`${url}/issues/${lead.number}`}>{watch.repository}#{lead.number}</a> · {lead.invited ? "Help requested" : "Unassigned"}
           {lead.comments > 0 && <> · {lead.comments} {lead.comments === 1 ? "comment" : "comments"}</>}
         </li>)}</ul> : <p>No leads in the recent sample.</p>}
-        <p className="factory-muted">Check discussion, competing work and project rules before starting. A lead is not an assignment.</p>
       </>}
-      <h3>{spec ? "Archived tasks" : "Weighted hybrid retrieval"}</h3>
-      {spec ? <p>
-        <a href={`${url}/issues/5909`}>github/spec-kit#5909</a> proposes moving completed tasks out of the active list
-        without losing requirement coverage or the files already changed. Maintainer agreement comes first.
-      </p> : <p>
-        Hugging Face added weighting in {pull(4623)}. Our idea is a worked example, not a new evaluator:
-        compare equal weights with an emphasis on dense or sparse retrieval using NDCG@10 and MRR@10.
-        Check document IDs in {pull(4407)} and duplicate ranks in {pull(4518)}.
-      </p>}
+      {activity ? <details className="factory-project__more">
+        <summary>{ideaTitle}</summary>
+        {idea}
+      </details> : <><h3>{ideaTitle}</h3>{idea}</>}
       <div className="factory-decision">
         {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>{run.fork ? "Fork assignment" : "Owner assignment"} {run.id}</a>
           {!unverified && <> · {run.conclusion ?? run.status.replace(/_/g, " ")}. Not an upstream submission.</>}</p>}
         {active && <p><strong>{label}.</strong> {next}</p>}
-        {progress && <p>Last 7 days: {progress.assignments} staged {progress.assignments === 1 ? "run" : "runs"} · {progress.credits == null
-          ? "cost unknown" : `${progress.credits.toLocaleString()} estimated credits`}, counted in Portfolio.
-          {" "}Watching costs no AI credits. Each staged grant uses {policy.jobLimit} agent + {policy.detectionLimit} detection limits
-          {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}.</p>}
-        {team && <p>Fork team: {team.enabled ? "enabled" : "off"} · {team.used == null ? "Unknown usage" : team.used.toLocaleString()}
-          {" / "}{team.limit.toLocaleString()} credits over 24 hours, within the shared limit.</p>}
-        {team?.base && <p>Automatic base: <a href={`${url}/commit/${team.base.pin}`}>{team.base.pin.slice(0, 8)}</a>
-          {team.base.upstream && team.base.fork && <> · upstream <a href={`${url}/commit/${team.base.upstream}`}>{team.base.upstream.slice(0, 8)}</a>
-            {" "}· owned fork <a href={`https://github.com/sidagarwal-labs/${watch.id}/commit/${team.base.fork}`}>{team.base.fork.slice(0, 8)}</a>
-            {team.base.pin !== team.base.upstream && <> · <a href={`${url}/compare/${team.base.pin}...${team.base.upstream}`}>Compare for review</a></>}</>}.
-          {" "}An owner assignment does not advance this grant.</p>}
+        {team?.base?.upstream && team.base.fork && team.base.pin !== team.base.upstream &&
+          <p><a href={`${url}/compare/${team.base.pin}...${team.base.upstream}`}>Compare for review</a></p>}
         {team?.check && <p><a href={`${factoryRepository}/actions/runs/${team.check.source}`}>Staged proposal</a> ·
           {" "}<a href={`${factoryRepository}/actions/runs/${team.check.run}`}>Independent fork checks</a></p>}
         <p><a href={`${factoryRepository}/issues/${watch.ticket}`}>Portfolio #{watch.ticket}</a>
           {" · "}<a href={url}>Upstream</a>{" · "}<a href={`${url}/blob/main/CONTRIBUTING.md`}>Contribution guide</a></p>
       </div>
       <p className="factory-muted">{team?.enabled
-        ? "Only an eligible invited bug or verified maintainer revision can start isolated work. No automatic submission, reply or merge."
-        : "This watch only reads public metadata. It never starts an agent, claims work or posts upstream."}</p>
+        ? "No automatic submission, reply or merge."
+        : unverified ? "Refresh to verify the fork team." : "The watch only reads public metadata. It does not start agents."}</p>
+      {progress && <details className="factory-project__more">
+        <summary>Fork usage and limits</summary>
+        {team?.enabled && <p>Only an eligible invited bug or verified maintainer revision can start automatic fork work.</p>}
+        {team?.base && <p>Automatic base: <a href={`${url}/commit/${team.base.pin}`}>{team.base.pin.slice(0, 8)}</a>
+          {team.base.upstream && team.base.fork && <> · upstream <a href={`${url}/commit/${team.base.upstream}`}>{team.base.upstream.slice(0, 8)}</a>
+            {" "}· owned fork <a href={`https://github.com/sidagarwal-labs/${watch.id}/commit/${team.base.fork}`}>{team.base.fork.slice(0, 8)}</a></>}.
+          {" "}An owner assignment does not advance this grant.</p>}
+        {activity && <p>{spec ? "At three open PRs, another submission requires personal permission."
+          : "The default limit is two non-draft PRs until three are merged."}</p>}
+        <p>Last 7 days: {progress.assignments} staged {progress.assignments === 1 ? "run" : "runs"} · {progress.credits == null
+          ? "cost unknown" : `${progress.credits.toLocaleString()} estimated credits`}, counted in Portfolio.
+          {" "}Watching costs no AI credits. Each staged grant uses {policy.jobLimit} agent + {policy.detectionLimit} detection limits
+          {policy.runtime && <> ({policy.runtime.reservation.toLocaleString()} reserved)</>}.</p>
+        {team && <p>Fork team: {team.enabled ? "enabled" : "off"} · {team.used == null ? "Unknown usage" : team.used.toLocaleString()}
+          {" / "}{team.limit.toLocaleString()} credits over 24 hours, within the shared limit.</p>}
+      </details>}
     </RoomShell>
   );
 }
@@ -536,6 +567,8 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     .filter((job) => job.status === "in_progress").map((job) => ({ job, run })));
   const current = runningJobs.find(({ job }) => job.name === "agent") ?? runningJobs[0];
   const run = current?.run ?? activeRuns[0] ?? productRuns[0];
+  const attempt = flow?.last;
+  const attemptTime = attempt && productRuns.find((entry) => entry.id === attempt.runId)?.updatedAt;
   const job = current?.job;
   const activity = unverified ? "unverified" : job?.name === "agent" ? "reported"
     : activeRuns.length || order?.check || delivery?.check ? "workflow" : paused ? "paused" : "idle";
@@ -568,6 +601,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : repair ? repairReasons[repair.reason]
     : decision ? decision[1]
     : pilotCaption ? pilotCaption
+    : run && skippedAgent(run) ? "The last workflow skipped the agent job."
     : run ? `Last run: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`
     : "No runs recorded";
 
@@ -613,6 +647,12 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               : "No active workflow reported by Actions."}
           </p>
           {activity === "reported" && <p className="factory-muted">Specialist-by-specialist status is unavailable in the current telemetry.</p>}
+          {run && <p>{run.event === "schedule" && "Scheduled check · "}<a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a>
+            {" "}· Updated {new Date(run.updatedAt).toLocaleString()}{!unverified && skippedAgent(run) && " · Agent skipped"}</p>}
+          {attempt && attempt.runId !== run?.id && <p>
+            <a href={`${factoryRepository}/actions/runs/${attempt.runId}`}>Last attempt</a> · {flowLabels[attempt.stage][0]}
+            {attemptTime && ` · ${new Date(attemptTime).toLocaleString()}`}
+          </p>}
           {scout && !overdue && <PilotDecision scout={scout} />}
           {order && <ReticleDecision order={order} />}
           {delivery && <DeliveryDecision delivery={delivery} />}
@@ -623,24 +663,6 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           </div>}
           {pilot && activity === "idle" && (!scout || overdue) && <p>No verified scout decision is available. Check the pilot ticket for updates.</p>}
           {pilot && !paused && <p className="factory-muted">Scouting uses no AI. The pilot only checks the fork and never sends upstream comments or pull requests.</p>}
-          {scheduled && !unverified && <>
-            {project.learning?.goal && <p className="factory-decision"><strong>Primary goal:</strong> {project.learning.goal}</p>}
-            <p className="factory-muted">Each hour, builders prioritize verified repairs and approved tickets. Only when the active backlog is empty does the explorer look for new fixes, capabilities and redesigns.</p>
-            <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
-              {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass. Failures block delivery. Each new verified rejection goes back to a builder. Budget waits do not spend a repair attempt."
-                : "Changes stay in draft for a maintainer to review."}</p>
-          </>}
-          {scheduled && activity === "idle" && !repair && !delivery && <p className="factory-muted">{queued ? "Open work must be finished or parked before discovery. A ticket alone does not start a builder." : "GitHub can delay or skip scheduled runs."}</p>}
-          {flow && <DeliveryHistory flow={flow} />}
-          {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
-            <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
-            {project.learning.intent && <p>{project.learning.intent === "improve" ? "Explore a new capability or redesign." : "Look for a reproducible defect."}</p>}
-            <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
-            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.filter((item, index) => index < 4 || item.replacement).map(({ number, outcome, replacement }) =>
-              <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {replacement
-                ? <>superseded by <a href={`${factoryRepository}/pull/${replacement}`}>#{replacement}</a></> : outcome}</li>)}</ul>}
-          </div>}
-          {run && <p><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}{!unverified && `: ${(run.conclusion ?? run.status).replace(/_/g, " ")}`}</a> · Updated {new Date(run.updatedAt).toLocaleString()}</p>}
           <h4>{unverified ? "Queue at last refresh" : paused ? "Retained tickets" : pilot ? "Pilot checklist" : "Queued work"}</h4>
           {queued ? <ul className="factory-project__list">{project.backlog.map((item) => {
             const ticket = flow?.tickets.find((entry) => entry.number === item.number);
@@ -652,16 +674,25 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
               {ticket?.postCiMinutes != null && <> · {ticket.postCiMinutes} min since both checks passed</>}
             </li>;
           })}</ul> : <p>{repair ? "No published ticket. See the failed evaluation above." : "No open factory work."}</p>}
-          <h4>Configured stations</h4>
-          <p className="factory-muted">Typing represents an active agent job, not individual assignments. Coffee breaks are just decoration.</p>
-          <ul className="factory-workshop__stations" aria-label="Configured agent stations">
-            {project.policy.roles.map((role, index) => (
-              <li key={`${role.role}:${index}`}>
-                <strong>{roleName(role.role)}</strong>
-                <span>{role.model}</span>
-              </li>
-            ))}
-          </ul>
+          {scheduled && !unverified && <>
+            {project.learning?.goal && <p className="factory-decision"><strong>Primary goal:</strong> {project.learning.goal}</p>}
+            <p className="factory-muted">Each hour, repairs and approved tickets come first. The explorer looks for fixes and redesigns only after open work is finished or parked.</p>
+            <p><strong>Automatic delivery {automaticDelivery ? "on" : "off"}.</strong>{" "}
+              {automaticDelivery ? "Eligible changes merge and deploy after independent review and tests pass."
+                : "Changes stay in draft for a maintainer to review."}</p>
+          </>}
+          {scheduled && activity === "idle" && !repair && !delivery && !queued && <p className="factory-muted">GitHub can delay or skip scheduled runs.</p>}
+          {flow && <DeliveryHistory flow={flow} />}
+          {project.learning && !unverified && !repair && !delivery && <div className="factory-decision">
+            <p><strong>Suggested focus:</strong> {project.learning.focus}</p>
+            {project.learning.intent && <p>{project.learning.intent === "improve" ? "Explore a new capability or redesign." : "Look for a reproducible defect."}</p>}
+            <p className="factory-muted">The factory rotates areas and favors those with fewer recent decisions.</p>
+            {project.learning.outcomes.length > 0 && <ul className="factory-project__list">{project.learning.outcomes.filter((item, index) => index < 4 || item.replacement).map(({ number, outcome, replacement }) =>
+              <li key={number}><a href={`${factoryRepository}/issues/${number}`}>#{number}</a> · {replacement
+                ? <>superseded by <a href={`${factoryRepository}/pull/${replacement}`}>#{replacement}</a></> : outcome}</li>)}</ul>}
+          </div>}
+          <ConfiguredStations roles={project.policy.roles} label={unverified ? "Last snapshot" : paused ? "Paused"
+            : order?.state === "unassigned" ? "Awaiting assignment" : "Project workflow"} />
         </section>
         {children}
     </RoomShell>

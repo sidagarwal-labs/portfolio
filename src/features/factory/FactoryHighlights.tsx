@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
+import { PortfolioHighlight } from "./FactoryStory";
 import {
-  contributionNames, factoryRepository, isResearchUpdate, researchUpdateUrl,
+  contributionNames, isResearchUpdate, researchUpdateUrl,
   type FactorySnapshot, type PortfolioFlow, type ResearchUpdate
 } from "./factoryData";
 
@@ -38,8 +39,9 @@ export function useResearchUpdate(refreshAt: number | undefined, url = researchU
   return update;
 }
 
-export default function FactoryHighlights({ snapshot, flow, unverified, update, calibration }: {
-  snapshot: FactorySnapshot; flow?: PortfolioFlow; unverified: boolean; update: ResearchUpdate | null; calibration: ResearchUpdate | null;
+export default function FactoryHighlights({ snapshot, deployments, unverified, update, calibration }: {
+  snapshot: FactorySnapshot; deployments: PortfolioFlow["changes"]; unverified: boolean;
+  update: ResearchUpdate | null; calibration: ResearchUpdate | null;
 }) {
   const contributions = unverified ? [] : snapshot.contributionWatches?.flatMap((watch) => {
     const last = snapshot.contributionProgress?.find((entry) => entry.id === watch.id)?.activity?.last;
@@ -48,26 +50,18 @@ export default function FactoryHighlights({ snapshot, flow, unverified, update, 
       {contributionNames[watch.id]} #{last.number} · Merged
     </a>];
   });
-  const deployed = unverified ? [] : flow?.changes.filter((change) => change.stage === "deployed" && change.smoke !== "failed") ?? [];
   return (
     <section className="factory-highlights" id="factory-highlights" aria-label="Factory highlights">
       <span className="live-label">Merged upstream · Dec 28, 2026</span>
       <h3>Better training pairs for search</h3>
-      <p>My fix to the Sentence Transformers example keeps contradictions out of the positive training pairs.</p>
+      <p>I stopped the SPLADE example from treating contradictions as positive training pairs.</p>
       <a href="https://github.com/huggingface/sentence-transformers/pull/4792">Sentence Transformers #4792 ↗</a>
       {contributions}
-      <div>
-        <span className="live-label">Portfolio</span>
-        <a href={`${factoryRepository}/pull/253`}>Better contrast on the phone launcher · #253</a>
-        <p>Factory-built · Merged Dec 28, 2026{deployed.some(({ number }) => number === 253) && " · Deployed"}</p>
-        {deployed.filter(({ number }) => number !== 253).map(({ number }) =>
-          <a key={number} href={`${factoryRepository}/pull/${number}`}>{number === 261 && "Room navigation · "}Deployed · #{number}</a>)}
-        <a href={`${factoryRepository}/pulls?q=is%3Apr+is%3Amerged+label%3Asoftware-factory`}>All merged factory PRs ↗</a>
-      </div>
+      <PortfolioHighlight deployments={deployments} />
       {snapshot.localResearch && <div>
         <span className="live-label">Looped Transformers{update && ` · ${update.date}`}</span>
-        {update && <p>{update.experiment}</p>}
         <p>{update?.learning ?? "Published findings unavailable."}</p>
+        {update && <details><summary>Experiment setup</summary><p>{update.experiment}</p></details>}
         <a href={`https://github.com/${snapshot.localResearch.repository}/blob/main/docs/log.md`}>Experiment log ↗</a>
       </div>}
       {snapshot.calibrationReport && <div>

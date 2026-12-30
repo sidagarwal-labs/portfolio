@@ -15,6 +15,7 @@
 .factory-active__head h2 { display: inline-flex; align-items: center; gap: 7px; font: 650 15px/1.5 var(--live-sans); }
 .factory-active__head span { color: var(--muted); }
 .factory-active__head a { margin-left: auto; font-size: 13px; }
+.factory-attention { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-top: 8px; }
 .factory-active a { display: inline-flex; align-items: center; gap: 4px; }
 .factory-active ul { margin: 10px 0; padding: 0; list-style: none; }
 .factory-work { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 6px 18px; padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
@@ -46,6 +47,7 @@
 .factory-highlights h3 { margin: 10px 0; font-size: clamp(25px, 2.2vw, 34px); line-height: 1.08; letter-spacing: -.025em; }
 .factory-highlights > div { padding-top: 12px; margin-top: 12px; border-top: 1px solid var(--line); }
 .factory-highlights a { display: block; padding: 5px 0; font-weight: 650; }
+.factory-highlights summary { padding: 10px 0; cursor: pointer; font-weight: 600; }
 .factory-jump { display: none; }
 .factory-highlights .live-label { margin-bottom: 4px; }
 .factory-projects {
@@ -134,8 +136,8 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 .factory-project__reader button:hover { background: var(--cp-surface-soft); }
 .factory-project__body h3 { margin-bottom: 6px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 20px; }
 .factory-project__body h4 { margin: 16px 0 4px; font-size: 14px; }
-.factory-project__more { margin-top: 14px; border-top: 1px solid var(--line); }
-.factory-project__more > summary { padding: 12px 0; color: var(--muted); cursor: pointer; font-weight: 600; }
+.factory-project__more, .factory-stations { margin-top: 14px; border-top: 1px solid var(--line); }
+.factory-project__more > summary, .factory-stations > summary { padding: 12px 0; color: var(--muted); cursor: pointer; font-weight: 600; }
 .factory-project__list { margin: 0; padding-left: 20px; }
 .factory-project__list li + li { margin-top: 6px; }
 .factory-decision { margin: 12px 0; padding: 12px; background: var(--cp-surface-soft); border-left: 3px solid var(--link); border-radius: 6px; }
@@ -194,22 +196,31 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 @keyframes factory-type { 50% { transform: translateY(2px); } }
 @keyframes factory-belt-scroll { to { stroke-dashoffset: -18; } }
 @keyframes factory-bot { 50% { transform: translateY(-2px); } }
-.factory-details { margin-top: 24px; padding: 0 18px; border: 1px solid var(--line); border-radius: 14px; background: var(--cp-surface); }
+.factory-story { margin: 30px 0; scroll-margin-top: 72px; overflow-wrap: anywhere; }
+.factory-story h2 { font-size: clamp(26px, 3vw, 34px); }
+.factory-chapters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 14px; margin: 14px 0; }
+.factory-chapters:has(details[open]) { align-items: start; }
+.factory-chapters article { display: flex; flex-direction: column; border-top: 4px solid var(--cp-accent); padding: 14px 16px 4px; background: var(--cp-surface-soft); font-size: 14px; }
+.factory-chapters details { margin-top: auto; }
+.factory-chapters h3 { font-size: 22px; margin-bottom: 5px; }
+.factory-chapters summary { padding: 12px 0; cursor: pointer; font-weight: 650; }
+.factory-chapters ul { margin: 0; padding: 0; list-style: none; }
+.factory-chapters li { padding: 10px 0; border-top: 1px solid var(--line); }
+.factory-chapters small { display: block; margin-top: 3px; font-size: 13px; color: var(--muted); }
+.factory-details { margin-top: 12px; padding: 0 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--cp-surface); }
 .factory-details[open] { padding-bottom: 18px; }
-.factory-details > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 0; cursor: pointer; font-weight: 650; }
-.factory-details__hint { color: var(--muted); font-size: 13px; font-weight: 400; text-align: right; }
-.factory-maintenance.live-card { margin-top: 20px; padding: 0 16px; overflow-wrap: anywhere; font-size: 14px; }
-.factory-maintenance[open] { padding-bottom: 16px; }
-.factory-maintenance > summary { padding: 14px 0; cursor: pointer; font-weight: 650; }
+.factory-details > summary { padding: 14px 0; cursor: pointer; font-size: 14px; font-weight: 650; }
+.factory-details__hint { display: inline-block; margin-left: 12px; color: var(--muted); font-size: 13px; font-weight: 400; }
+.factory-maintenance.live-card, .factory-cases.live-card { margin-top: 12px; padding: 0 16px; overflow-wrap: anywhere; font-size: 14px; }
+.factory-maintenance[open], .factory-cases details[open] { padding-bottom: 16px; }
+.factory-maintenance > summary, .factory-cases summary { padding: 14px 0; cursor: pointer; font-weight: 650; }
 .factory-maintenance > summary span { display: inline-flex; align-items: center; gap: 7px; vertical-align: middle; }
-.factory-maintenance small { color: var(--muted); font-size: 13px; }
-.factory-maintenance > summary small { margin-left: 12px; }
+.factory-maintenance small, .factory-cases summary small { color: var(--muted); font-size: 13px; }
+.factory-maintenance > summary small, .factory-cases summary small { margin-left: 12px; white-space: nowrap; }
 .factory-maintenance__rooms { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 10px; margin: 12px 0; padding: 0; list-style: none; }
 .factory-maintenance__rooms li { padding: 12px; background: var(--cp-surface-soft); border-radius: 8px; }
 .factory-maintenance__rooms p { margin: 4px 0; }
 .factory-maintenance h3 { margin: 16px 0 6px; font-size: 16px; }
-.factory-cases.live-card { margin-top: 20px; padding: 16px; font-size: 14px; overflow-wrap: anywhere; }
-.factory-cases summary { cursor: pointer; font-weight: 650; padding: 8px 0; }
 .factory-cases h3 { font-size: 16px; margin: 16px 0 6px; }
 .factory-cases p { margin: 6px 0; }
 .factory-cases .factory-stats { gap: 10px; margin: 14px 0; }
@@ -341,6 +352,5 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-stats { gap: 8px; }
   .factory-stats > div { padding: 12px; }
   .factory-details { padding-right: 12px; padding-left: 12px; }
-  .factory-details > summary { align-items: flex-start; flex-direction: column; }
-  .factory-details__hint { text-align: left; }
+  .factory-details__hint { display: block; margin: 4px 0 0; }
 }

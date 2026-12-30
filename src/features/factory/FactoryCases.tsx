@@ -59,25 +59,22 @@ function Outcome({ row }: { row: FactoryCase }) {
 export default function FactoryCases({ report }: { report: CaseReport }) {
   const { cases, metrics, comparisons, ci, releases } = report;
   const exceptions = cases.filter((row) => row.alert);
-  const others = cases.filter((row) => !row.alert);
+  const urgent = cases.filter((row) => row.urgent || (row.incident && row.action !== "done"));
+  const others = cases.filter((row) => !urgent.includes(row));
   const latest = comparisons[0];
-  return <section className="factory-cases live-card" aria-labelledby="factory-cases-title">
-    <div className="factory-section-head">
-      <h2 id="factory-cases-title">Portfolio outcomes</h2>
-      <span className="factory-badge">Observation only</span>
-    </div>
-    <p>One outcome can span several proposals. Recommendations do not schedule work or approve release.</p>
-    <dl className="factory-stats">
-      <div><dt>Needs attention</dt><dd>{exceptions.length}</dd><small>of {cases.length} observed cases</small></div>
-      <div><dt>Verified unattended in 24 h</dt><dd>{percent(metrics.unattendedPercent)}</dd>
-        <small>{metrics.unattended} of {metrics.mature} mature · {metrics.unknown} with uncertain attribution</small></div>
-      <div><dt>Recovery</dt><dd>{percent(metrics.recoveryPercent)}</dd>
-        <small>{metrics.recovered} of {metrics.rejected} rejected outcomes delivered</small></div>
-      <div><dt>Capacity wait</dt><dd>{duration(metrics.capacitySeconds)}</dd><small>Measured between consecutive observations</small></div>
-    </dl>
-    {exceptions.length > 0 && <ul className="factory-outcomes">{exceptions.map((row) => <Outcome key={row.id} row={row} />)}</ul>}
+  return <section className="factory-cases live-card" aria-label="Portfolio outcomes">
+    {urgent.length > 0 && <ul className="factory-outcomes">{urgent.map((row) => <Outcome key={row.id} row={row} />)}</ul>}
     <details>
-      <summary>Case history and measurement details</summary>
+      <summary>Portfolio outcomes &amp; case history <small>{exceptions.length} to check</small></summary>
+      <p>Observation only. One outcome can span several proposals. Recommendations do not schedule work or approve release.</p>
+      <dl className="factory-stats">
+        <div><dt>Needs attention</dt><dd>{exceptions.length}</dd><small>of {cases.length} observed cases</small></div>
+        <div><dt>Verified unattended in 24 h</dt><dd>{percent(metrics.unattendedPercent)}</dd>
+          <small>{metrics.unattended} of {metrics.mature} mature · {metrics.unknown} with uncertain attribution</small></div>
+        <div><dt>Recovery</dt><dd>{percent(metrics.recoveryPercent)}</dd>
+          <small>{metrics.recovered} of {metrics.rejected} rejected outcomes delivered</small></div>
+        <div><dt>Capacity wait</dt><dd>{duration(metrics.capacitySeconds)}</dd><small>Measured between consecutive observations</small></div>
+      </dl>
       {others.length > 0 && <ul className="factory-outcomes">{others.map((row) => <Outcome key={row.id} row={row} />)}</ul>}
       <h3>Last seven days</h3>
       <p>{metrics.admitted} admitted · {metrics.held} held · {metrics.expired} expired · {metrics.interventions} observed interventions.
