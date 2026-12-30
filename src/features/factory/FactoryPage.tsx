@@ -6,8 +6,9 @@ import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
 import FactoryFloorMap from "./FactoryFloorMap";
 import FactoryHighlights, { useResearchUpdate } from "./FactoryHighlights";
+import FactoryStory from "./FactoryStory";
 import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
-import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
+import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, skippedAgent, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
 const credits = (value: number | null) => value === null ? "Unreported" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -152,6 +153,11 @@ function FactoryPage() {
   const portfolio = projectSnapshots.find((project) => project.id === "portfolio");
   const controls = portfolio?.policy;
   const cases = portfolio?.flow?.controller;
+  const reviewFailure = !unverified && portfolio?.delivery?.state === "review-failed" ? portfolio.delivery : undefined;
+  const stoppedOrders = unverified ? [] : portfolio?.flow?.tickets.filter((ticket) => ticket.stage === "inspect") ?? [];
+  const deployments = unverified ? [] : (portfolio?.flow?.changes ?? [])
+    .filter((change) => change.stage === "deployed" && change.smoke !== "failed")
+    .sort((a, b) => (b.deployedAt ? Date.parse(b.deployedAt) : 0) - (a.deployedAt ? Date.parse(a.deployedAt) : 0));
   const models = observedModels(recentRuns.map(({ run }) => run));
   const budgetState = unverified ? "Recheck usage" : snapshot?.budget.state === "over-limit" ? "Admission paused"
     : snapshot?.budget.state === "below-limit" ? "Below threshold" : "Usage incomplete";
@@ -188,7 +194,7 @@ function FactoryPage() {
     floor.push(<ContributionWorkshop key={watch.id} watch={watch}
       run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
       progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
-      policy={snapshot.policy} roomNumber={spec ? 5 : 6} unverified={unverified} />);
+      policy={snapshot.policy} roles={controls?.roles} roomNumber={spec ? 5 : 6} unverified={unverified} />);
   });
   if (snapshot?.benchmarkWatch) modelsFloor.push(<BenchmarkWorkshop key="livebench" watch={snapshot.benchmarkWatch}
     run={portfolio?.runs.find((run) => run.assignment === 258)} roomNumber={7} unverified={unverified} />);
@@ -222,7 +228,7 @@ function FactoryPage() {
         {snapshot && <div className="factory-tour">
           <FactoryFloorMap studio={studio} tools={tools} models={modelsFloor}
             motion={reducedMotion || unverified ? "off" : paused ? "paused" : "on"} />
-          <FactoryHighlights snapshot={snapshot} flow={portfolio?.flow} unverified={unverified} update={researchUpdate} />
+          <FactoryHighlights snapshot={snapshot} deployments={deployments} unverified={unverified} update={researchUpdate} />
         </div>}
       </section>
 
@@ -237,8 +243,14 @@ function FactoryPage() {
             <ActiveRun project={project} run={run} check={check} key={`${project.id}:${run.id}`} />)}</ul>
           <p className="factory-muted">Snapshot only. Open a run for live progress.</p>
         </>}
+        {(reviewFailure || stoppedOrders.length > 0) && <p className="factory-attention">
+          <strong>Portfolio needs review</strong>
+          {reviewFailure && <a href={`${factoryRepository}/pull/${reviewFailure.number}`}>#{reviewFailure.number} · Review unavailable</a>}
+          {stoppedOrders.map(({ number }) => <a key={number} href={`${factoryRepository}/issues/${number}`}>#{number} · Inspect attempt</a>)}
+        </p>}
       </section>}
 
+      {(snapshot || error) && <FactoryStory deployments={deployments} />}
       {!unverified && cases && <FactoryCases report={cases} />}
       {!unverified && portfolio?.flow?.observationUnavailableSince && <p className="factory-notice" role="status">
         Case evidence unavailable since {time(portfolio.flow.observationUnavailableSince)}. No comparison or unattended outcome is assumed.
@@ -296,7 +308,7 @@ function FactoryPage() {
           <p className="live-section__intro">Workflow outcomes are not website-quality verdicts. Failed and staged runs still consume credits. Open a run for its report, tests, and retained evidence.</p>
           <ol className="factory-runs">{recentRuns.slice(0, 20).map(({ project, run }) => <li key={`${project.id}:${run.id}`}>
             <div><a href={`${factoryRepository}/actions/runs/${run.id}`}>Run {run.id}</a><small>{runLabel(project, run)} / Updated {time(run.updatedAt)} / {run.branch} / attempt {run.attempt}</small></div>
-            <span className="factory-badge" data-outcome={run.conclusion}>{(run.conclusion ?? run.status).replace(/_/g, " ")}</span>
+            <span className="factory-badge" data-outcome={run.conclusion}>{(run.conclusion ?? run.status).replace(/_/g, " ")}{skippedAgent(run) && " · agent skipped"}</span>
             <div className="factory-run-credits"><strong>{credits(run.credits)}</strong><small>agent {credits(run.agentCredits)} + detection {credits(run.detectionCredits)}{run.attempt > 1 ? "; rerun total unverified" : ""}</small></div>
           </li>)}</ol>
           {!recentRuns.length && <p className="live-empty">No factory runs have been recorded.</p>}
@@ -315,7 +327,7 @@ function FactoryPage() {
           </section>
           <section className="live-card" aria-labelledby="factory-roles-title">
             <h2 className="live-card__title" id="factory-roles-title">Configured roles</h2>
-            <p className="factory-muted">The coordinator chooses team size, order, and parallelism. This configuration is not proof that every role ran.</p>
+            <p className="factory-muted">These are workflow settings, not active workers. Enabled fork teams share Portfolio roles.</p>
             <dl className="factory-roles">{projectSnapshots.map((project) => <div key={project.id}>
               <dt>{project.name}</dt>
               <dd>{project.policy.roles.map((role) => `${role.role.replace(/-/g, " ")}: ${role.model}`).join("; ")}</dd>

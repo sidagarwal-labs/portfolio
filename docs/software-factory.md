@@ -1333,6 +1333,23 @@ keeps the fork decision, links to public discussions and displays reported
 job steps, not private chats. [Research notes](factory-projects/looped-compute-budget.md#published-research-notes)
 are refreshed separately from the local activity signal.
 
+**What the factory shipped** is a curated visitor history, not a count of
+autonomous deliveries. [The chapters](../src/features/factory/FactoryStory.tsx)
+link to merged PRs with UTC merge dates. Check the [labeled merges](https://github.com/sidagarwal-labs/portfolio/pulls?q=is%3Apr+is%3Amerged+label%3Asoftware-factory)
+and any supervised follow-ups when adding entries. Mark who opened the final
+PR and group a recovered draft with its completion (for example, #192 and
+#203). Keep owner-led milestones such as the building (#263) separate from
+the seven-day factory delivery metric. New confirmed deployments outside the
+archive appear from the fresh snapshot; they roll off unless documented.
+
+The snapshot time, review notice, workflow update and deployment are different
+events. A successful queue check with a skipped agent is not a build.
+Configured stations describe available roles, not running workers. Enabled
+[fork teams](factory-projects/fork-teams.md) share the Portfolio workflow;
+their base and assignment gates remain independent. Case history, maintenance
+and usage are optional disclosures. Urgent cases and unresolved incidents
+remain visible without opening the history.
+
 Future design previews use a query-gated route named in the approved issue. They preserve the
 default UI and all accepted tests while independently testing and reviewing the
 opt-in proposal. Source/new-test ownership, 24-file/256 KiB limits, and full
