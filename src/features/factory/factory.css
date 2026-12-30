@@ -70,6 +70,7 @@
 .factory-project[data-mode="contribution-watch"] { --room-accent: #b6df96; --room-offset: -2s; }
 .factory-project[data-mode="benchmark-watch"] { --room-accent: #ffda94; }
 .factory-project[data-mode="local-research"] { --room-accent: #e1b8ff; }
+.factory-project[data-mode="calibration"] { --room-accent: #99e5ef; }
 .factory-project__mission, .factory-project__history { padding: 0 9px 4px; color: var(--room-accent); font-size: 13px; }
 .factory-project__history { color: #ebedf8; }
 .factory-project__lead { margin: 10px 0 0; font-size: 15px; line-height: 1.4; }

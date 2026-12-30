@@ -4,7 +4,7 @@ import {
   type FactorySnapshot, type PortfolioFlow, type ResearchUpdate
 } from "./factoryData";
 
-export function useResearchUpdate(refreshAt: number | undefined) {
+export function useResearchUpdate(refreshAt: number | undefined, url = researchUpdateUrl) {
   const [update, setUpdate] = useState<ResearchUpdate | null>(null);
   useEffect(() => {
     if (refreshAt === undefined) {
@@ -16,7 +16,7 @@ export function useResearchUpdate(refreshAt: number | undefined) {
     let disposed = false;
     async function load() {
       try {
-        const response = await fetch(`${researchUpdateUrl}?minute=${Math.floor(Date.now() / 60000)}`, {
+        const response = await fetch(`${url}?minute=${Math.floor(Date.now() / 60000)}`, {
           credentials: "omit", signal: controller.signal
         });
         if (!response.ok) throw new Error(`Research update returned HTTP ${response.status}.`);
@@ -34,12 +34,12 @@ export function useResearchUpdate(refreshAt: number | undefined) {
     }
     void load();
     return () => { disposed = true; controller.abort(); clearTimeout(timeout); };
-  }, [refreshAt]);
+  }, [refreshAt, url]);
   return update;
 }
 
-export default function FactoryHighlights({ snapshot, flow, unverified, update }: {
-  snapshot: FactorySnapshot; flow?: PortfolioFlow; unverified: boolean; update: ResearchUpdate | null;
+export default function FactoryHighlights({ snapshot, flow, unverified, update, calibration }: {
+  snapshot: FactorySnapshot; flow?: PortfolioFlow; unverified: boolean; update: ResearchUpdate | null; calibration: ResearchUpdate | null;
 }) {
   const contributions = unverified ? [] : snapshot.contributionWatches?.flatMap((watch) => {
     const last = snapshot.contributionProgress?.find((entry) => entry.id === watch.id)?.activity?.last;
@@ -69,6 +69,11 @@ export default function FactoryHighlights({ snapshot, flow, unverified, update }
         {update && <p>{update.experiment}</p>}
         <p>{update?.learning ?? "Published findings unavailable."}</p>
         <a href={`https://github.com/${snapshot.localResearch.repository}/blob/main/docs/log.md`}>Experiment log ↗</a>
+      </div>}
+      {snapshot.calibrationReport && <div>
+        <span className="live-label">Fourteen Nights{calibration && ` · ${calibration.date} UTC`}</span>
+        <p>{calibration?.learning ?? "Published scores unavailable."}</p>
+        <a href={`https://github.com/${snapshot.calibrationReport}/tree/main/results`}>Matched games and charts ↗</a>
       </div>}
     </section>
   );

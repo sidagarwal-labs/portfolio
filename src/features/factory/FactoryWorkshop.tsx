@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Clock3, Inbox, MessageSquare, MousePointerClick, Pause, Radar } from "lucide-react";
-import { benchmarkName, benchmarkStep, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, researchUpdateUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ResearchUpdate, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
+import { benchmarkName, benchmarkStep, calibrationRepository, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, researchUpdateUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ResearchUpdate, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
 import FactoryRoom, { BenchmarkStation, ResearchStation, type SceneCue, type SceneKind } from "./FactoryRoom";
 import { useRoomReader } from "./useRoomReader";
 
@@ -342,6 +342,31 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now, update }:
             {" · "}<a href={`${repo}/tree/main/results`}>Results</a></p>
         </div>
         <p className="factory-muted">One local worker reports only its phase and time. Reports expire after eight minutes. GitHub does not run training.</p>
+    </RoomShell>
+  );
+}
+
+export function CalibrationWorkshop({ update }: { update: ResearchUpdate | null }) {
+  const repo = `https://github.com/${calibrationRepository}`;
+  return (
+    <RoomShell name="Fourteen Nights" roomNumber={8} mode="calibration" mission="Test decisions"
+      activity={update ? "idle" : "unverified"} state={update ? "Published" : "Unverified"}
+      scene={<FactoryRoom kind="observatory" cue={update ? "idle" : "unknown"} night />}
+      caption={update ? `Results from ${update.date} UTC. Not live activity.` : "Published scores unavailable. Check the repository."}
+      plates={<>
+        <a href={`${repo}/tree/main/results`}>Scores and charts ↗</a>
+        <a href={repo}>How it works ↗</a>
+      </>}>
+      <h3>Four checks, eight bookings</h3>
+      <p>Can a model find a telescope clock error without changing bookings that were already right?</p>
+      {update && <div className="factory-research-note">
+        <p>{update.experiment}</p>
+        <p><strong>What I learned.</strong> {update.learning}</p>
+        <p><strong>Next question.</strong> {update.next}</p>
+      </div>}
+      <h3>Why it matters</h3>
+      <p>Think of choosing four browser tests, then predicting which other setups break. Compare against fixed tests and doing nothing before trusting a proposed change.</p>
+      <p className="factory-muted">A local runner calls the OpenAI API. This room reads published measurements only. It cannot start a run or see the private transcripts.</p>
     </RoomShell>
   );
 }

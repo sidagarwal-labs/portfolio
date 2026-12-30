@@ -2,6 +2,8 @@ export const factoryRepository = "https://github.com/sidagarwal-labs/portfolio";
 export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json";
 export const researchSignalUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/research.json";
 export const researchUpdateUrl = "https://raw.githubusercontent.com/sidagarwal-labs/looped-compute-budget/main/docs/factory-update.json";
+export const calibrationRepository = "sidagarwal-labs/fourteen-nights";
+export const calibrationUpdateUrl = `https://raw.githubusercontent.com/${calibrationRepository}/main/results/factory-update.json`;
 export type ResearchUpdate = { date: string; experiment: string; learning: string; next: string };
 export type ResearchSignal = { phase: "training" | "experimenting" | "waiting" | "completed" | "stopped" | "unreported"; reportedAt: string };
 
@@ -392,6 +394,7 @@ export type FactorySnapshot = {
   runs: FactoryRun[];
   projects?: FactoryProjectSnapshot[];
   localResearch?: ResearchOrder;
+  calibrationReport?: typeof calibrationRepository;
   benchmarkWatch?: BenchmarkWatch;
   contributionWatches?: ContributionWatch[];
   contributionProgress?: ContributionProgress[];
@@ -749,6 +752,7 @@ export function isFactorySnapshot(value: unknown): value is FactorySnapshot {
       !date(value.generatedAt) || !isPolicy(value.policy) || !isBudget(value.budget) ||
       !Array.isArray(value.backlog) || !value.backlog.every(isBacklogItem) ||
       !Array.isArray(value.runs) || !value.runs.every(isRun)) return false;
+  if (value.calibrationReport !== undefined && value.calibrationReport !== calibrationRepository) return false;
   const local = value.localResearch;
   if (local !== undefined && (!record(local) || local.id !== "looped-compute-budget" ||
       local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
