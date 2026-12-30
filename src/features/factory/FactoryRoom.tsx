@@ -1,12 +1,25 @@
 import { useId } from "react";
 import "./factory-scene.css";
 
-export type SceneKind = "phone-bench" | "inspection-jig" | "plug-board" | "blueprint-archive" | "search-library" | "grading-bench" | "workshop";
+export type SceneKind = "phone-bench" | "inspection-jig" | "plug-board" | "blueprint-archive" | "search-library" | "grading-bench" | "observatory" | "workshop";
 export type SceneCue = "work" | "queued" | "ci" | "decision" | "idle" | "paused" | "unknown";
 
 /** Room-specific prop, drawn in the left wall area (x 8-43, y 8-36). */
 function Prop({ kind }: { kind: SceneKind }) {
   switch (kind) {
+    case "observatory":
+      return (
+        <g className="factory-scene__prop">
+          <path fill="#171e36" d="M8 8h35v27H8z" />
+          <path fill="#ffe7ac" d="M13 13h2v2h-2zM21 11h1v1h-1zM36 22h2v2h-2zM16 21h1v1h-1z" />
+          <path fill="none" stroke="#7ec8d2" strokeWidth="2" d="M19 33l7-11 7 11M26 22v11" />
+          <g transform="rotate(-28 26 20)">
+            <path fill="#c2d9fa" d="M17 17h19v6H17z" />
+            <path fill="#ffbf88" d="M32 15h5v10h-5zM13 18h5v4h-5z" />
+            <path fill="#88e3d5" d="M37 16h2v8h-2z" />
+          </g>
+        </g>
+      );
     case "grading-bench":
       return (
         <g className="factory-scene__prop">
