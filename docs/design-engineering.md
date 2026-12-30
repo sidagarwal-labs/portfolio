@@ -4,7 +4,7 @@ This is the review contract for portfolio changes, including software-factory
 proposals. The Portfolio factory may redesign the default UI, improve a
 journey or add a capability, not just repair defects. Preserve the product's
 capabilities and distinct views rather than imposing a new component library
-or making every view look alike. The [README](../README.md) describes the
+or making every view look alike. The [portfolio guide](portfolio-guide.md) describes the
 intended behavior; code and tests below are the implementation reference.
 Changes to this contract require human review, not an autonomous exception.
 
