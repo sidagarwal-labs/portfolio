@@ -120,7 +120,11 @@ test("control: the benchmark watch is the seventh room card when its snapshot fi
 });
 
 test("the occupied floors fit above the ticker and the side reader stays usable on a short laptop", async ({ page }) => {
-  await load(page, { ...withBenchmark, calibrationReport: calibrationRepository }, 8);
+  await load(page, {
+    ...withBenchmark, calibrationReport: calibrationRepository,
+    localResearch: { id: "looped-compute-budget", repository: "sidagarwal-labs/looped-compute-budget", ticket: 177, enabled: true }
+  }, 8);
+  await expect(page.locator("#factory-room-4 summary")).toContainText("Activity not reported");
   const last = rooms(page).last().locator(".factory-project__summary");
   const tickerTop = () => page.locator(".market-bar").evaluate((el) => el.getBoundingClientRect().top);
   for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {

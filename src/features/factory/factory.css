@@ -327,6 +327,7 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-project__mission, .factory-workshop__state { padding-bottom: 2px; }
   .factory-roof { height: 22px; }
   .factory-workshop__scene { max-height: 42px; }
+  .factory-projects:has([data-mode="calibration"]) .factory-project__summary .factory-workshop__scene { max-height: 34px; }
 }
 @media (max-width: 380px) {
   .factory-toolbar { gap: 6px; }
