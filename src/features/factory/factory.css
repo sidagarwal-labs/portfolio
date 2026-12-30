@@ -306,6 +306,11 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-workshop__state { gap: 4px; }
   .factory-workshop__state::before { width: 6px; height: 6px; border-width: 1px; }
   .factory-workshop__scene { height: auto; max-height: 88px; }
+  /* With three studio rooms, reserve space for wrapped labels and the ticker
+     before sharing the remaining height between the three illustrations. */
+  .factory-projects:has([data-mode="calibration"]) .factory-project__summary .factory-workshop__scene {
+    max-height: clamp(30px, calc((100dvh - 680px) / 3), 88px);
+  }
   .factory-toolbar { margin-bottom: 6px; }
   .factory-toolbar h2 { font-size: 20px; }
 }
@@ -327,7 +332,6 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-project__mission, .factory-workshop__state { padding-bottom: 2px; }
   .factory-roof { height: 22px; }
   .factory-workshop__scene { max-height: 42px; }
-  .factory-projects:has([data-mode="calibration"]) .factory-project__summary .factory-workshop__scene { max-height: 34px; }
 }
 @media (max-width: 380px) {
   .factory-toolbar { gap: 6px; }
