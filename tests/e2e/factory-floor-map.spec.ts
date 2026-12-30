@@ -1,5 +1,5 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
-import { isFactorySnapshot, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
+import { calibrationRepository, calibrationUpdateUrl, isFactorySnapshot, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 // #255: reach any room in one tap. The native disclosures now form the building itself.
 
@@ -120,13 +120,17 @@ test("control: the benchmark watch is the seventh room card when its snapshot fi
 });
 
 test("the occupied floors fit above the ticker and the side reader stays usable on a short laptop", async ({ page }) => {
-  await load(page, withBenchmark, 7);
+  await load(page, {
+    ...withBenchmark, calibrationReport: calibrationRepository,
+    localResearch: { id: "looped-compute-budget", repository: "sidagarwal-labs/looped-compute-budget", ticket: 177, enabled: true }
+  }, 8);
+  await expect(page.locator("#factory-room-4 summary")).toContainText("Activity not reported");
   const last = rooms(page).last().locator(".factory-project__summary");
   const tickerTop = () => page.locator(".market-bar").evaluate((el) => el.getBoundingClientRect().top);
-  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+  for (const [width, height] of [[1440, 900], [390, 844], [390, 800], [320, 640]]) {
     await page.setViewportSize({ width, height });
     await expect(last).toBeInViewport({ ratio: 1 });
-    expect(await last.evaluate((el) => el.getBoundingClientRect().bottom), `${width}px: last scene clears ticker`).toBeLessThanOrEqual(await tickerTop());
+    expect(await last.evaluate((el) => el.getBoundingClientRect().bottom), `${width}x${height}: last scene clears ticker`).toBeLessThanOrEqual(await tickerTop());
   }
   await page.setViewportSize({ width: 960, height: 640 });
   for (const trigger of [rooms(page).first().locator(".factory-project__summary"), last]) {
@@ -139,6 +143,37 @@ test("the occupied floors fit above the ticker and the side reader stays usable 
     expect(await reader.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(await tickerTop() + 1);
     await page.keyboard.press("Escape");
   }
+});
+
+test("Room 08 shows only a dated score report beside the independent GPU room", async ({ page }) => {
+  const enrolled = { ...withBenchmark, calibrationReport: calibrationRepository };
+  expect(isFactorySnapshot({ ...enrolled, calibrationReport: "other/repo" })).toBe(false);
+  await routes(page, enrolled);
+  const note = { date: "2026-12-27", experiment: "235 completed games.", learning: "Compare against no change.", next: "Try fresh pairs." };
+  let data: unknown = note;
+  await page.route(`${calibrationUpdateUrl}*`, (route) => route.fulfill({ json: data }));
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("./factory");
+  const studio = mapOf(page).getByRole("region", { name: /My projects/ });
+  await expect(studio.locator("summary strong")).toHaveText(["Portfolio", "LLM research", "Fourteen Nights"]);
+  const room = studio.locator("#factory-room-8");
+  const summary = room.locator("summary");
+  await expect(summary).toContainText("Published");
+  await expect(summary.locator("svg")).toHaveAttribute("data-kind", "observatory");
+  await expect(summary.locator("svg")).toHaveAttribute("data-cue", "idle");
+  await summary.click();
+  const reader = room.getByRole("region", { name: "Fourteen Nights details" });
+  for (const value of Object.values(note)) await expect(reader).toContainText(value);
+  await expect(reader.getByRole("link", { name: /Scores and charts/ })).toHaveAttribute("href", `https://github.com/${calibrationRepository}/tree/main/results`);
+  await expect(reader).toContainText("Not live activity");
+  await expect(studio.locator("#factory-room-4 summary")).toHaveAttribute("data-activity", "paused");
+  await page.keyboard.press("Escape");
+  expect(await overflow(page)).toBeLessThanOrEqual(0);
+  data = { ...note, phase: "training" };
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(summary).toContainText("Unverified");
+  await expect(room).not.toContainText(note.learning);
+  await expect(summary.locator("svg")).toHaveAttribute("data-cue", "unknown");
 });
 
 test.describe("touch navigation across different room sets", () => {

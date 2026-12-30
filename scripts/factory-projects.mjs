@@ -46,6 +46,10 @@ export function validateProjects(catalog) {
     repositories.add(project.repository);
   }
   if (!ids.has("portfolio")) throw new Error("The shared ledger must retain the portfolio.");
+  if (catalog.calibrationReport !== undefined && (catalog.calibrationReport !== "sidagarwal-labs/fourteen-nights" ||
+      ids.has("fourteen-nights") || repositories.has(catalog.calibrationReport))) {
+    throw new Error("Invalid read-only calibration report.");
+  }
   const local = catalog.localResearch;
   if (local !== undefined && (local?.id !== "looped-compute-budget" ||
       local.repository !== "sidagarwal-labs/looped-compute-budget" || local.ticket !== 177 ||
@@ -283,6 +287,7 @@ export function sharedSnapshot({ catalog, snapshots, items = [], now = Date.now(
   }));
   return {
     ...portfolio,
+    ...(catalog.calibrationReport ? { calibrationReport: catalog.calibrationReport } : {}),
     ...(catalog.localResearch ? { localResearch: observationOrder(catalog.localResearch, items, portfolio.policy.recurring) } : {}),
     generatedAt: new Date(now).toISOString(),
     budget,

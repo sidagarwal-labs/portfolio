@@ -7,8 +7,8 @@ import FactoryCases from "./FactoryCases";
 import FactoryFloorMap from "./FactoryFloorMap";
 import FactoryHighlights, { useResearchUpdate } from "./FactoryHighlights";
 import FactoryStory from "./FactoryStory";
-import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
-import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, skippedAgent, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
+import FactoryWorkshop, { BenchmarkWorkshop, CalibrationWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
+import { benchmarkName, calibrationUpdateUrl, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, skippedAgent, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
 
 const credits = (value: number | null) => value === null ? "Unreported" : value.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -64,6 +64,7 @@ function FactoryPage() {
   const [clock, setClock] = useState(Date.now);
   const request = useRef<AbortController>();
   const researchUpdate = useResearchUpdate(snapshot?.localResearch ? clock : undefined);
+  const calibration = useResearchUpdate(snapshot?.calibrationReport ? clock : undefined, calibrationUpdateUrl);
 
   // The standalone ticker can grow a horizontal scrollbar. Embedded windows omit it.
   useLayoutEffect(() => {
@@ -170,7 +171,7 @@ function FactoryPage() {
   const tools: ReactNode[] = [];
   const modelsFloor: ReactNode[] = [];
   // Room numbers are permanent addresses, independent of floor order and enrollment.
-  let extraNumber = 8;
+  let extraNumber = 9;
   for (const project of projectSnapshots) {
     const number = project.id === "portfolio" ? 1 : project.id === "reticle" ? 2 : project.id === "mcp-typescript-sdk" ? 3 : extraNumber++;
     const floor = project.upstream ? tools : studio;
@@ -188,6 +189,7 @@ function FactoryPage() {
   }
   if (snapshot?.localResearch) studio.push(<ResearchWorkshop key="research" order={snapshot.localResearch}
     update={researchUpdate} roomNumber={4} unverified={unverified} now={clock} />);
+  if (snapshot?.calibrationReport) studio.push(<CalibrationWorkshop key="fourteen-nights" update={calibration} />);
   snapshot?.contributionWatches?.forEach((watch) => {
     const spec = watch.id === "spec-kit";
     const floor = spec ? tools : modelsFloor;
@@ -228,7 +230,7 @@ function FactoryPage() {
         {snapshot && <div className="factory-tour">
           <FactoryFloorMap studio={studio} tools={tools} models={modelsFloor}
             motion={reducedMotion || unverified ? "off" : paused ? "paused" : "on"} />
-          <FactoryHighlights snapshot={snapshot} deployments={deployments} unverified={unverified} update={researchUpdate} />
+          <FactoryHighlights snapshot={snapshot} deployments={deployments} unverified={unverified} update={researchUpdate} calibration={calibration} />
         </div>}
       </section>
 

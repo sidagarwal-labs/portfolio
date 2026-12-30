@@ -1,6 +1,7 @@
 {
   "version": 1,
   "dailyLimit": 10000,
+  "calibrationReport": "sidagarwal-labs/fourteen-nights",
   "localResearch": {
     "id": "looped-compute-budget",
     "repository": "sidagarwal-labs/looped-compute-budget",

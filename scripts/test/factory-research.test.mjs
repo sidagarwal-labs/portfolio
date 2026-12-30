@@ -31,6 +31,15 @@ test("the local GPU order is distinct from paid workflows, repairs and fork pilo
   }
 });
 
+test("the calibration report is a fixed public source, never a worker or GPU order", () => {
+  const before = snapshot([item]);
+  assert.equal(before.calibrationReport, "sidagarwal-labs/fourteen-nights");
+  assert.equal(snapshot([], false).calibrationReport, before.calibrationReport);
+  assert.equal(before.projects.some((p) => p.repository === before.calibrationReport), false);
+  assert.throws(() => validateProjects({ ...catalog, calibrationReport: "someone/other" }), /calibration report/);
+  assert.throws(() => selectPilot({ catalog, projectId: "fourteen-nights", issue: "177", items: [item] }), /not allowlisted/);
+});
+
 test("local work is held on disable, closure, untrusted ownership, PRs or ambiguous labels", () => {
   assert.equal(snapshot([item], false).localResearch.enabled, false);
   assert.equal(snapshot([]).localResearch.enabled, false);

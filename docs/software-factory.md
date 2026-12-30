@@ -110,6 +110,14 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   uses the dashboard heartbeat to signal eligibility to a local GPU worker.
   Only fresh, separately published local observations indicate activity.
   It is not an Actions runner, a Portfolio repair or a hosted agent job.
+- **Fourteen Nights (Room 08):** [blind calibration](https://github.com/sidagarwal-labs/fourteen-nights)
+  is an independent local benchmark. `calibrationReport` enrolls only its public,
+  dated [findings](https://github.com/sidagarwal-labs/fourteen-nights/tree/main/results).
+  The room reads `results/factory-update.json` using the same four-field note
+  validator as Looped Transformers. A note is not a worker heartbeat or permission
+  to spend. The PC owns admission, scheduling, pause, credentials and checkpoints;
+  neither the browser nor Actions can issue commands. No hosted budget, GPU order,
+  self-hosted runner or new paid workflow is involved.
 
 The workflow source is
 [portfolio-factory.md](../.github/workflows/portfolio-factory.md).
