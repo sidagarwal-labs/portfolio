@@ -32,7 +32,7 @@ async function expectWaiting(room: Locator) {
   await expect(summary).toContainText("Waiting locally");
   await expect(summary).toHaveAttribute("data-activity", "waiting");
   await expect(summary).not.toContainText("Last report");
-  await expect(room.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
+  await expect(summary.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
 }
 
 async function expectNoOverflow(page: Page, widths: number[]) {
@@ -75,7 +75,7 @@ test("a fresh waiting report is a calm, non-active local wait and completed is d
   await expect(summary).toHaveAttribute("data-activity", "completed");
   await expect(summary).not.toContainText("Stopped");
   await expect(summary).not.toContainText("Waiting locally");
-  await expect(room.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
+  await expect(summary.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
   await expect(room.locator(".factory-worker, .factory-worker__cup")).toHaveCount(0);
 
   state.signal = { phase: "stopped", reportedAt: now.toISOString() };
@@ -130,7 +130,7 @@ test("a waiting report is only as fresh as the newest observation and then becom
     await expect(summary).toContainText("Current state unknown");
     await expect(summary).not.toContainText("Waiting locally");
     await expect(summary.locator(`time[datetime="${minutes(5)}"]`)).toHaveCount(1);
-    await expect(room.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
+    await expect(summary.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
   };
   await expired();
   await refresh.click();
@@ -161,7 +161,7 @@ test("a waiting report yields to every later state, held research and a stale sn
   };
 
   await leaveTo({ phase: "training", reportedAt: now.toISOString() }, "Training locally");
-  await expect(room.locator(".factory-research__network")).not.toHaveCSS("animation-name", "none");
+  await expect(room.locator("summary .factory-research__network")).not.toHaveCSS("animation-name", "none");
   await backToWaiting();
   await leaveTo({ phase: "completed", reportedAt: now.toISOString() }, "Completed locally");
   await backToWaiting();
@@ -205,7 +205,7 @@ test("the waiting state fits every viewport, reduced motion and the embedded Lab
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(room.locator("summary")).toContainText("Waiting locally");
-  await expect(room.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
+  await expect(room.locator("summary .factory-research__network")).toHaveCSS("animation-name", "none");
 
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.setViewportSize({ width: 320, height: 640 });

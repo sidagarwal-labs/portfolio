@@ -1,6 +1,8 @@
 export const factoryRepository = "https://github.com/sidagarwal-labs/portfolio";
 export const factorySnapshotUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/status.json";
 export const researchSignalUrl = "https://raw.githubusercontent.com/sidagarwal-labs/portfolio/factory-status/research.json";
+export const researchUpdateUrl = "https://raw.githubusercontent.com/sidagarwal-labs/looped-compute-budget/main/docs/factory-update.json";
+export type ResearchUpdate = { date: string; experiment: string; learning: string; next: string };
 export type ResearchSignal = { phase: "training" | "experimenting" | "waiting" | "completed" | "stopped" | "unreported"; reportedAt: string };
 
 type ModelUsage = { model: string; phase: string; requests: number; credits: number | null };
@@ -404,6 +406,14 @@ const date = (value: unknown) => typeof value === "string" && Number.isFinite(Da
 const charge = (value: unknown) => value === null || numeric(value);
 const nullableText = (value: unknown) => value === null || typeof value === "string";
 const repositoryName = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(value);
+
+export function isResearchUpdate(value: unknown): value is ResearchUpdate {
+  if (!record(value) || Object.keys(value).length !== 4 || typeof value.date !== "string" ||
+      !/^\d{4}-\d{2}-\d{2}$/.test(value.date) || !date(value.date) ||
+      new Date(value.date).toISOString().slice(0, 10) !== value.date || Date.parse(value.date) > Date.now()) return false;
+  return [value.experiment, value.learning, value.next].every((line) =>
+    typeof line === "string" && line.trim().length > 0 && line.length <= 260 && !/[\u0000-\u001f\u007f]/.test(line));
+}
 
 export function isResearchSignal(value: unknown): value is ResearchSignal {
   return record(value) && Object.keys(value).length === 2 &&

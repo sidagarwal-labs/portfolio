@@ -62,3 +62,17 @@ and promise no start time. Network errors, silence or cached data cannot renew
 a report: after eight minutes the room shows the last report as history with
 the current state unknown. A held order or unverified snapshot overrides any
 signal. Allow for GitHub caching.
+
+### Published research notes
+
+The page also reads [the latest research note](https://github.com/sidagarwal-labs/looped-compute-budget/blob/main/docs/factory-update.json)
+from the research repository's `main` branch on each dashboard refresh. After
+publishing results, update that file with exactly `date` (UTC evidence date,
+`YYYY-MM-DD`, not in the future), `experiment`, `learning` and `next`. Use
+nonempty plain text of at most 260 characters per text field. Include the
+comparison, its limits and the next question. Keep private chats and local
+logs out of this publication.
+
+This is manually maintained evidence, not a live experiment identifier.
+Missing or invalid notes leave the research log accessible and never change
+the activity signal, enrollment or permission to run experiments.

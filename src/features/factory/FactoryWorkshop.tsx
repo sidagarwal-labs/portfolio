@@ -1,8 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronLeft, ChevronRight, Clock3, Inbox, MousePointerClick, Pause, Radar } from "lucide-react";
-import { benchmarkName, benchmarkStep, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
+import { ChevronLeft, ChevronRight, Clock3, Inbox, MessageSquare, MousePointerClick, Pause, Radar } from "lucide-react";
+import { benchmarkName, benchmarkStep, contributionNames, contributionStep, factoryRepository, isResearchSignal, researchSignalUrl, researchUpdateUrl, type BenchmarkWatch, type ContributionProgress, type ContributionWatch, type DeliveryStatus, type FactoryProjectSnapshot, type FactoryRun, type FlowStage, type PilotScout, type PortfolioFlow, type ResearchOrder, type ResearchSignal, type ResearchUpdate, type ReticleWorkOrder, type UpstreamPull } from "./factoryData";
 import FactoryRoom, { BenchmarkStation, ResearchStation, type SceneCue, type SceneKind } from "./FactoryRoom";
-import { roomDomId } from "./FactoryFloorMap";
 import { useRoomReader } from "./useRoomReader";
 
 type Props = {
@@ -211,43 +210,54 @@ const researchStates = {
   experimenting: ["Experimenting locally", "Running a local experiment outside the training phase."]
 };
 
-function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, scene, plates, caption, lead = caption, children }: {
+function RoomShell({ name, roomNumber, mode, activity, mission, state, pending, scene, plates, caption, history, discussion, run, children }: {
   name: string; roomNumber: number; mode: string; activity: string; mission: string; state: string; pending?: boolean;
-  scene: ReactNode; plates: ReactNode; caption: ReactNode; lead?: ReactNode; children: ReactNode;
+  scene: ReactNode; plates: ReactNode; caption: ReactNode; history?: ReactNode; discussion?: string; run?: FactoryRun; children: ReactNode;
 }) {
-  const { room, onToggle, close, switchRoom } = useRoomReader();
+  const { room, open, onToggle, close, switchRoom } = useRoomReader();
   const number = String(roomNumber).padStart(2, "0");
+  const steps = activity !== "unverified" && run?.status === "in_progress"
+    ? run.jobs.filter((job) => job.status === "in_progress") : [];
   return (
-    <details className="factory-project live-card" id={roomDomId(roomNumber)} data-mode={mode} name="factory-room" ref={room} onToggle={onToggle}>
+    <details className="factory-project" id={`factory-room-${roomNumber}`} data-mode={mode} name="factory-room" ref={room} onToggle={onToggle}>
       <summary className="factory-project__summary" data-activity={activity}>
         <span className="factory-project__heading">
-          <span className="factory-project__number" aria-hidden="true">{number}</span>
+          <span className="factory-project__number"><span className="factory-sr">Room </span>{number}</span>{" "}
           <strong>{name}</strong>
-          <span className="factory-workshop__state" data-pending={pending}>{state}</span>
         </span>
         <span className="factory-project__mission">{mission}</span>
+        <span className="factory-workshop__state" data-pending={pending}>{state}</span>
+        {history && <span className="factory-project__history">{history}</span>}
         {scene}
-        <span className="factory-project__plates">{plates}</span>
-        <span className="factory-project__caption">
-          <span>{caption}</span>
-          <span>Details <ChevronDown className="factory-project__chevron" size={16} aria-hidden="true" /></span>
-        </span>
       </summary>
-      <div className="factory-project__body" role="region" aria-label={`${name} details`} tabIndex={-1}>
-        <div className="factory-project__reader">
-          <span id={`room-reader-${number}`}>Room {number} · {name}</span>
-          <button type="button" data-room-step="-1" onClick={() => switchRoom(-1)} aria-label="Previous room" aria-describedby={`room-reader-${number}`}><ChevronLeft size={18} aria-hidden="true" /></button>
-          <button type="button" data-room-step="1" onClick={() => switchRoom(1)} aria-label="Next room" aria-describedby={`room-reader-${number}`}><ChevronRight size={18} aria-hidden="true" /></button>
-          <button type="button" onClick={close} aria-label={`Close ${name} details`}>Close</button>
+      <div className="factory-project__dock">
+        <div className="factory-project__body" role="region" aria-label={`${name} details`} tabIndex={-1}>
+          <div className="factory-project__reader">
+            <span id={`room-reader-${number}`}>Room {number} · {name}</span>
+            <button type="button" data-room-step="-1" onClick={() => switchRoom(-1)} aria-label="Previous room" aria-describedby={`room-reader-${number}`}><ChevronLeft size={18} aria-hidden="true" /></button>
+            <button type="button" data-room-step="1" onClick={() => switchRoom(1)} aria-label="Next room" aria-describedby={`room-reader-${number}`}><ChevronRight size={18} aria-hidden="true" /></button>
+            <button type="button" onClick={close} aria-label={`Close ${name} details`}>Close</button>
+          </div>
+          <p className="factory-project__lead"><strong>{state}</strong> · {caption}</p>
+          <div className="factory-project__plates">
+            {discussion && <a href={discussion}><MessageSquare size={14} aria-hidden="true" />Public discussion</a>}
+            {plates}
+          </div>
+          {run && steps.map((job, index) => <p className="factory-step" key={job.id ?? index}>
+            <a href={`${factoryRepository}/actions/runs/${run.id}${job.id ? `/job/${job.id}` : ""}`}>{job.name} job</a>
+            {" · "}{job.currentSteps.join(", ") || "In progress"}
+          </p>)}
+          {open && <div className="factory-closeup" data-activity={activity}>{scene}</div>}
+          {children}
         </div>
-        <p className="factory-project__lead"><strong>{state}</strong> · {lead}</p>
-        {children}
       </div>
     </details>
   );
 }
 
-export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Props, "roomNumber" | "unverified" | "now"> & { order: ResearchOrder }) {
+export function ResearchWorkshop({ order, roomNumber, unverified, now, update }: Pick<Props, "roomNumber" | "unverified" | "now"> & {
+  order: ResearchOrder; update: ResearchUpdate | null;
+}) {
   const repo = `https://github.com/${order.repository}`;
   const [report, setReport] = useState<ResearchSignal | "invalid" | null>(null);
   useEffect(() => {
@@ -306,12 +316,20 @@ export function ResearchWorkshop({ order, roomNumber, unverified, now }: Pick<Pr
     : activity === "idle" ? "No report from the local worker." : idleCaption;
   return (
     <RoomShell name="LLM research" roomNumber={roomNumber} mode="local-research" activity={activity}
-      mission="Measure accuracy per GPU-hour" state={label} scene={<ResearchStation cue={researchCue} />} caption={caption}
-      lead={history && reportedDate ? <>Last worker report: {history.phase}, <time dateTime={history.reportedAt}>{reportedDate.toLocaleString()}</time>. It expired after eight minutes, so the current state is unknown.</> : undefined}
+      mission="Looped Transformers" state={label} scene={<ResearchStation cue={researchCue} />}
+      discussion={`${factoryRepository}/issues/${order.ticket}`} history={history ? caption : activity === "waiting" ? "Waiting between runs. Nothing is training." : null}
+      caption={history && reportedDate ? <>Last worker report: {history.phase}, <time dateTime={history.reportedAt}>{reportedDate.toLocaleString()}</time>. It expired after eight minutes, so the current state is unknown.</> : caption}
       plates={<>
         <span><Radar size={14} aria-hidden="true" />Local GPU</span>
         <span><Inbox size={14} aria-hidden="true" />Order #{order.ticket}</span>
       </>}>
+        <h3>Published findings</h3>
+        {update ? <div className="factory-research-note">
+          <a href={researchUpdateUrl}>Research update · {update.date}</a>
+          <p><strong>Experiment.</strong> {update.experiment}</p>
+          <p><strong>What I learned.</strong> {update.learning}</p>
+          <p><strong>Next question.</strong> {update.next}</p>
+        </div> : <p>Published findings unavailable. See the research log for previous experiments.</p>}
         <h3>Research cycle</h3>
         <p>How much accuracy can a looped model gain per GPU-hour? Compare models, evaluate them on fresh seeds and use the result to choose the next test.</p>
         <div className="factory-decision">
@@ -335,7 +353,7 @@ export function BenchmarkWorkshop({ watch, run, roomNumber, unverified }: Pick<P
     : activity === "workflow" ? (label === "Checking" ? "ci" : "queued") : attention ? "decision" : "idle";
   return (
     <RoomShell name={benchmarkName} roomNumber={roomNumber} mode="benchmark-watch" activity={activity}
-      mission="Compare table grades in both Python modes" state={label}
+      mission="LiveBench table grading" state={label} run={run} discussion={`${repo}/issues/${watch.issue}`}
       scene={activity === "reported" ? <FactoryRoom kind="grading-bench" cue="work" night /> : <BenchmarkStation cue={cue} />} caption={reason}
       plates={<>
         <span><Radar size={14} aria-hidden="true" />{run ? "Staged only" : "Read-only"}</span>
@@ -396,17 +414,25 @@ export function ContributionWorkshop({ watch, run, progress, policy, roomNumber,
   const caption = active ? run.fork ? `Stage a reviewed change for ${run.fork.kind === "feedback" ? "PR" : "issue"} #${run.fork.number}.`
     : spec ? "Review the proposal without implementation." : "Prepare and review an isolated retrieval example." : next;
   const url = `https://github.com/${watch.repository}`;
-  const stateLabel = typing ? "Agent active" : active ? "Workflow" : label;
+  // An open PR or a merged contribution is separate from permission to start new fork work.
+  const upstream = progress && activity && team?.base && !team.check && (activity.open || activity.last?.merged)
+    ? contributionStep({ ...progress, team: undefined }) : undefined;
+  const outcome = upstream ?? step;
+  const stateLabel = typing ? "Agent active" : active ? `Workflow: ${run.status.replace(/_/g, " ")}`
+    : outcome?.label === "Merged" && activity?.last?.merged ? `Merged #${activity.last.number}` : outcome?.label ?? label;
   const cue: SceneCue = typing ? "work" : active ? "queued" : state === "paused" ? "paused"
-    : activity === null || state === "unverified" ? "unknown" : step && (step.label === "Fork CI" || step.label === "Upstream CI") ? "ci"
-    : step?.attention ? "decision" : "idle";
+    : activity === null || state === "unverified" ? "unknown" : outcome?.label === "Fork CI" || outcome?.label === "Upstream CI" ? "ci"
+    : outcome?.attention ? "decision" : "idle";
   const pull = (number: number) => <a href={`${url}/pull/${number}`}>{watch.repository}#{number}</a>;
+  const thread = activity?.pulls[0] ?? activity?.last;
   return (
     <RoomShell name={contributionNames[watch.id]} roomNumber={roomNumber} mode="contribution-watch"
-      mission={spec ? "Keep archived tasks traceable" : "Compare hybrid retrieval weights"} state={stateLabel}
+      mission={spec ? "Task traceability" : "Hybrid retrieval"} state={stateLabel} run={run}
+      discussion={thread ? `${url}/pull/${thread.number}` : `${factoryRepository}/issues/${watch.ticket}`}
       activity={typing ? "reported" : active ? "workflow" : activity === null ? "unverified" :
         state === "paused" || state === "unverified" ? state : "idle"}
-      scene={<FactoryRoom kind={spec ? "blueprint-archive" : "search-library"} cue={cue} night={spec} />} caption={caption}
+      scene={<FactoryRoom kind={spec ? "blueprint-archive" : "search-library"} cue={cue} night={spec} />}
+      caption={!active && upstream && upstream.label !== label ? <>{upstream.reason} <strong>{label}.</strong> {next}</> : caption}
       plates={<>
         <span><Radar size={14} aria-hidden="true" />{team?.enabled ? "Fork team" : active && !spec ? "Staged" : "Read-only"}</span>
         <span><Inbox size={14} aria-hidden="true" />Watch #{watch.ticket}</span>
@@ -499,7 +525,8 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     unverified: "Unverified",
     paused: "Paused",
     reported: "Agent active",
-    workflow: order?.check ? reticleStates[order.state][0] : delivery?.check ? deliveryLabels[delivery.state][0] : "Workflow",
+    workflow: order?.check ? reticleStates[order.state][0] : delivery?.check ? deliveryLabels[delivery.state][0]
+      : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}` : "Workflow",
     idle: idleState
   }[activity];
   const queueLabel = paused ? "History kept" : order ? `Issue ${order.candidate}` : repair?.reason === "finding" ? "Follow-up"
@@ -508,8 +535,8 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : flow && queued ? `${queued} open`
     : !queued ? "Queue empty" : pilot ? `${queued} open item${queued === 1 ? "" : "s"}` : `${queued} queued`;
   const caption = unverified ? "Check Actions for updates"
-    : job ? job.currentSteps.join(", ") || `In progress: ${job.name}`
-    : activeRuns.length ? `Workflow: ${run.status.replace(/_/g, " ")}`
+    : job ? `GitHub Actions is running the ${job.name} job.`
+    : activeRuns.length ? "Waiting for job details from GitHub Actions."
     : paused ? "No new work scheduled"
     : order ? reticleStates[order.state][1]
     : delivery ? `#${delivery.number}: ${deliveryLabels[delivery.state][1]}`
@@ -529,13 +556,17 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
     : waitingForWorker ? "queued" : "idle";
   const kind: SceneKind = project.id === "portfolio" ? "phone-bench" : project.id === "reticle" ? "inspection-jig"
     : project.id === "mcp-typescript-sdk" ? "plug-board" : "workshop";
-  const mission = project.id === "portfolio" ? "Keep agarwal-labs.com easy to explore"
-    : project.id === "reticle" ? "Check live form values" : project.id === "mcp-typescript-sdk" ? "Find a safe first SDK fix"
+  const mission = project.id === "portfolio" ? "Interactive web design"
+    : project.id === "reticle" ? "Browser inspection" : project.id === "mcp-typescript-sdk" ? "Agent protocols"
     : pilot ? "Read-only readiness checks" : staged ? "Prepare fork fixes for owner approval" : "Ship tested fixes and redesigns";
+  const ticket = project.backlog[0];
+  const discussion = order ? `https://github.com/reticlehq/reticle/issues/${order.candidate}`
+    : delivery ? `${factoryRepository}/pull/${delivery.number}`
+    : ticket ? `${factoryRepository}/${ticket.kind}/${ticket.number}` : undefined;
 
   return (
     <RoomShell name={project.name} roomNumber={roomNumber} mode={project.mode} activity={activity}
-      mission={mission} state={state}
+      mission={mission} state={state} discussion={discussion} run={run}
       pending={activity === "idle" && (queued > 0 || !!repair) && (!pilot || review || scout?.state === "candidate")}
       scene={<FactoryRoom kind={kind} cue={cue} night={pilot || staged} />} caption={caption}
       plates={<>
@@ -549,7 +580,7 @@ function FactoryWorkshop({ project, roomNumber, unverified, now, children }: Pro
           <h3 id={`${project.id}-workshop-title`}>Factory floor</h3>
           <p role="status">
             {unverified ? "Activity is unverified. Recheck Actions before treating this project as idle."
-              : activity === "reported" ? <>Agent job reported by Actions · {caption}</>
+              : activity === "reported" ? <>Agent job reported by Actions · {job?.currentSteps.join(", ") || "In progress"}</>
               : activeRuns.length ? <>{caption}. No running agent job reported.</>
               : order?.check ? "Automated fork workflow reported by Actions. No AI agent is running."
               : delivery?.check ? "Independent checks reported by Actions. No AI agent is running."
