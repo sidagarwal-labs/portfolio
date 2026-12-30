@@ -329,6 +329,7 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
 }
 @media (max-width: 380px) {
   .factory-toolbar { gap: 6px; }
+  .factory-project__heading, .factory-project__mission, .factory-project__history, .factory-workshop__state { padding-inline: 3px; }
   .factory-project__heading { font-size: 12px; }
   .factory-project__mission, .factory-workshop__state { font-size: 11px; }
   .factory-stats { gap: 8px; }
