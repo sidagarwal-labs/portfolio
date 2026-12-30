@@ -33,7 +33,7 @@ async function expectHistory(page: Page, room: Locator, phase: RegExp, reportedA
   await expect(summary).toContainText(phase);
   await expect(summary).toContainText("Current state unknown");
   await expect(summary.locator(`time[datetime="${reportedAt}"]`)).toHaveCount(1);
-  await expect(room.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
+  await expect(summary.locator(".factory-research__network")).toHaveCSS("animation-name", "none");
 }
 
 async function expectNoHistory(room: Locator, label: string) {

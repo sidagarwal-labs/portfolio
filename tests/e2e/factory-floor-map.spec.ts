@@ -1,16 +1,7 @@
 import { expect, test, type FrameLocator, type Locator, type Page } from "@playwright/test";
 import { isFactorySnapshot, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
-// Issue #255: a visitor on a phone should reach any Factory room from a floor map placed before the first
-// room, instead of scrolling past every other room card (about 2,270 px to the sixth room at 390x844).
-//
-// Input sequence for the phone tests: fresh load at scrollY 0 -> bring the LAST map button into view ->
-// one tap. Expected: that room's <details> has `open`, its "<name> details" region is visible, the map
-// button reports aria-expanded="true" (all others "false") and the page never scrolled past the first room
-// card (the whole point: no scrolling through the other rooms).
-// Dismissing with Escape / Close returns focus to the same map button and keeps scrollY where it was.
-// The map assumes its room buttons are visible in the landmark (one activation reaches a room, which is
-// within the "at most two activations" requirement). A map hidden behind a disclosure is not covered.
+// #255: reach any room in one tap. The native disclosures now form the building itself.
 
 const now = new Date("2026-12-28T06:00:00Z");
 const snapshotUrl = "**/factory-status/status.json*";
@@ -21,14 +12,13 @@ const budget = { knownCredits: 100, complete: true, state: "below-limit" as cons
 const project = (id: string, name: string, extra: Partial<FactoryProjectSnapshot> = {}): FactoryProjectSnapshot => ({
   id, name, repository: `sidagarwal-labs/${id}`, upstream: null, mode: "reviewed-repair", policy, budget, backlog: [], runs: [], ...extra
 });
-// Room order on the page: projects, the local research room, then the contribution watches.
-const names = ["Portfolio", "Reticle", "MCP TypeScript SDK", "LLM research", "GitHub Spec Kit", "Sentence Transformers"];
+const names = ["Portfolio", "LLM research", "Reticle", "MCP TypeScript SDK", "GitHub Spec Kit", "Sentence Transformers"];
 const fixture: FactorySnapshot = {
   version: 1, repository: "sidagarwal-labs/portfolio", generatedAt: now.toISOString(), policy, budget, backlog: [], runs: [],
   projects: [
     project("portfolio", names[0]),
-    project("reticle", names[1], { repository: "sidagarwal-labs/reticle", upstream: "reticlehq/reticle", mode: "staged-repair" }),
-    project("mcp-typescript-sdk", names[2], {
+    project("reticle", names[2], { repository: "sidagarwal-labs/reticle", upstream: "reticlehq/reticle", mode: "staged-repair" }),
+    project("mcp-typescript-sdk", names[3], {
       repository: "sidagarwal-labs/typescript-sdk", upstream: "modelcontextprotocol/typescript-sdk", mode: "staged-review"
     })
   ],
@@ -54,11 +44,11 @@ const small: FactorySnapshot = {
 
 type Scope = Page | FrameLocator;
 const rooms = (scope: Scope) => scope.locator(".factory-project");
-const mapOf = (scope: Scope) => scope.getByRole("region", { name: "Your projects" }).getByRole("navigation", { name: "Factory floor map", exact: true });
+const mapOf = (scope: Scope) => scope.getByRole("region", { name: "Explore the rooms" }).getByRole("navigation", { name: "Factory floor map", exact: true });
 const readScroll = (scope: Scope) => scope.locator("html").evaluate(() => window.scrollY);
 const overflow = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
 const onlyAt = (index: number) => names.map((_, i) => (i === index ? "true" : "false"));
-const expandedStates = (buttons: Locator) => buttons.evaluateAll((items) => items.map((item) => item.getAttribute("aria-expanded")));
+const expandedStates = (buttons: Locator) => buttons.evaluateAll((items) => items.map((item) => String(item.closest("details")?.open)));
 
 async function expectHeld(scope: Scope, before: number, message: string) {
   // Several round trips rather than a timer: a late scroll jump is caught without waiting for a fixed time.
@@ -87,8 +77,8 @@ async function load(page: Page, data: FactorySnapshot = fixture, count = names.l
 // Asserts the map exists first so an old page fails with a clear expectation instead of an action timeout.
 async function mapButtons(scope: Scope, count = names.length) {
   const nav = mapOf(scope);
-  expect(await nav.count(), "a navigation landmark named 'Factory floor map' is rendered inside Your projects").toBe(1);
-  const buttons = nav.getByRole("button");
+  expect(await nav.count(), "the floor map is the project navigation landmark").toBe(1);
+  const buttons = nav.locator("summary.factory-project__summary");
   expect(await buttons.count(), "the floor map has one button per room supplied").toBe(count);
   return buttons;
 }
@@ -100,23 +90,20 @@ test("control: the six room cards render in order with their names and nothing i
   expect(await overflow(page), "no horizontal overflow on the unchanged page").toBeLessThanOrEqual(0);
 });
 
-test("a floor map sits above the first room with one named button per room, in room order", async ({ page }) => {
+test("three themed floors are the only map, with one named disclosure per room", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await load(page);
   const buttons = await mapButtons(page);
   for (const [index, name] of names.entries()) {
     await expect(buttons.nth(index), `map button ${index + 1} names its room`).toHaveAccessibleName(new RegExp(name));
   }
-  const placement = await mapOf(page).evaluate((nav) => {
-    const first = document.querySelector(".factory-project");
-    if (!first) return null;
-    return {
-      domBefore: Boolean(nav.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING),
-      gap: first.getBoundingClientRect().top - nav.getBoundingClientRect().bottom
-    };
-  });
-  expect(placement?.domBefore, "the map precedes the first room card in the DOM").toBe(true);
-  expect(placement?.gap ?? -1, "the map ends above the first room card (px)").toBeGreaterThanOrEqual(-1);
+  const map = mapOf(page);
+  await expect(map.getByRole("region", { name: /My projects & local ML/ }).locator("summary.factory-project__summary strong")).toHaveText(names.slice(0, 2));
+  await expect(map.getByRole("region", { name: /Developer tools/ }).locator("summary.factory-project__summary strong")).toHaveText(names.slice(2, 5));
+  await expect(map.getByRole("region", { name: /Search & evaluation/ }).locator("summary.factory-project__summary strong")).toHaveText(names.slice(5));
+  await expect(map.locator(".factory-workshop__scene")).toHaveCount(names.length);
+  await expect(map.getByRole("button")).toHaveCount(0);
+  await expect(map.locator(".factory-project__number")).toHaveText(["Room 01", "Room 04", "Room 02", "Room 03", "Room 05", "Room 06"]);
   // Comfortable touch targets: the existing reader buttons are 40 px, so the map is held to the same size.
   for (const [index, name] of names.entries()) {
     const box = await buttons.nth(index).boundingBox();
@@ -130,6 +117,28 @@ test("control: the benchmark watch is the seventh room card when its snapshot fi
   await load(page, withBenchmark, names.length + 1);
   await expect(rooms(page).last().locator("summary").first()).toContainText(benchmarkRoom);
   await expect(rooms(page).last()).toHaveAttribute("data-mode", "benchmark-watch");
+});
+
+test("the occupied floors fit above the ticker and the side reader stays usable on a short laptop", async ({ page }) => {
+  await load(page, withBenchmark, 7);
+  const last = rooms(page).last().locator(".factory-project__summary");
+  const tickerTop = () => page.locator(".market-bar").evaluate((el) => el.getBoundingClientRect().top);
+  for (const [width, height] of [[1440, 900], [390, 844], [320, 640]]) {
+    await page.setViewportSize({ width, height });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    expect(await last.evaluate((el) => el.getBoundingClientRect().bottom), `${width}px: last scene clears ticker`).toBeLessThanOrEqual(await tickerTop());
+  }
+  await page.setViewportSize({ width: 960, height: 640 });
+  for (const trigger of [rooms(page).first().locator(".factory-project__summary"), last]) {
+    await trigger.click();
+    const reader = page.locator(".factory-project[open] .factory-project__body");
+    await expect(reader.getByRole("button", { name: /Close/ })).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => reader.evaluate((el) => el.getBoundingClientRect().top)).toBeGreaterThanOrEqual(
+      await page.locator(".live-top").evaluate((el) => el.getBoundingClientRect().bottom)
+    );
+    expect(await reader.evaluate((el) => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(await tickerTop() + 1);
+    await page.keyboard.press("Escape");
+  }
 });
 
 test.describe("touch navigation across different room sets", () => {
@@ -218,7 +227,7 @@ test.describe("phone 390x844 selection state", () => {
 
     await buttons.nth(1).tap();
     await expect(rooms(page).nth(1)).toHaveAttribute("open", "");
-    await expect.poll(() => expandedStates(buttons), { message: "opening Reticle from the map" }).toEqual(onlyAt(1));
+    await expect.poll(() => expandedStates(buttons), { message: "opening local research from the map" }).toEqual(onlyAt(1));
 
     await page.getByRole("region", { name: `${names[1]} details` }).getByRole("button", { name: "Next room" }).tap();
     await expect(rooms(page).nth(2)).toHaveAttribute("open", "");
@@ -235,7 +244,7 @@ test.describe("phone 390x844 selection state", () => {
     await page.keyboard.press("Escape");
     await expect(page.locator(".factory-project[open]"), "Escape dismisses the room").toHaveCount(0);
     await expect.poll(() => expandedStates(buttons), { message: "after dismissing with Escape" }).toEqual(names.map(() => "false"));
-    await expect(buttons.nth(1), "focus returns to the original opener, not the room selected last").toBeFocused();
+    await expect(buttons.first(), "focus returns to the selected room on the map").toBeFocused();
 
     await rooms(page).nth(3).locator("summary").first().tap();
     await expect(rooms(page).nth(3)).toHaveAttribute("open", "");
@@ -266,18 +275,9 @@ test.describe("phone 320x640 dismissal", () => {
     async function expectDismissed(index: number, button: Locator, before: number, how: string) {
       await expect(rooms(page).nth(index), `${how}: the room closes`).not.toHaveAttribute("open", "");
       await expect(page.locator(".factory-project[open]")).toHaveCount(0);
-      await expect(button).toHaveAttribute("aria-expanded", "false");
-      // Focus return must keep working: the map button that opened the room and the room's own summary (today's
-      // target) are both acceptable, <body> is not. Scroll restoration is an existing contract and is held either way.
-      await expect.poll(() => focusTarget(index), { message: `${how}: focus returns to the map button or the room's summary` })
-        .not.toBe("elsewhere");
+      await expect(button).toBeFocused();
       await expectHeld(page, before, `${how}: scroll px after dismissing`);
     }
-    const focusTarget = (index: number) => buttons.nth(index).evaluate((node, position) => {
-      const active = document.activeElement;
-      const summary = document.querySelectorAll(".factory-project")[position]?.querySelector(":scope > summary");
-      return active === node ? "map" : active === summary ? "summary" : "elsewhere";
-    }, index);
 
     const escaped = await openFromMap(2, "tap");
     await page.keyboard.press("Escape");

@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
-import FactoryFloorMap, { type FloorRoom } from "./FactoryFloorMap";
+import FactoryFloorMap from "./FactoryFloorMap";
+import FactoryHighlights, { useResearchUpdate } from "./FactoryHighlights";
 import FactoryWorkshop, { BenchmarkWorkshop, ContributionWorkshop, ResearchWorkshop } from "./FactoryWorkshop";
 import { benchmarkName, contributionNames, factoryRepository, factorySnapshotUrl, isFactorySnapshot, observedModels, type FactoryProjectSnapshot, type FactoryRun, type FactorySnapshot } from "./factoryData";
 import "./factory.css";
@@ -61,7 +62,7 @@ function FactoryPage() {
   const reducedMotion = usePrefersReducedMotion();
   const [clock, setClock] = useState(Date.now);
   const request = useRef<AbortController>();
-  const projectsRef = useRef<HTMLDivElement>(null);
+  const researchUpdate = useResearchUpdate(snapshot?.localResearch ? clock : undefined);
 
   // The standalone ticker can grow a horizontal scrollbar. Embedded windows omit it.
   useLayoutEffect(() => {
@@ -128,13 +129,6 @@ function FactoryPage() {
     }]
     : [];
   const runEntries = projectSnapshots.flatMap((project) => project.runs.map((run) => ({ project, run })));
-  // One ordered room list feeds both the floor map and each room's number.
-  const rooms: FloorRoom[] = [];
-  const addRoom = (name: string, mode: string) => rooms.push({ number: rooms.length + 1, name, mode });
-  const projectNumbers = projectSnapshots.map((project) => addRoom(project.name, project.mode));
-  const researchNumber = snapshot?.localResearch ? addRoom("LLM research", "local-research") : 0;
-  const watchNumbers = (snapshot?.contributionWatches ?? []).map((watch) => addRoom(contributionNames[watch.id], "contribution-watch"));
-  const benchmarkNumber = snapshot?.benchmarkWatch ? addRoom(benchmarkName, "benchmark-watch") : 0;
   const recentRuns = [...runEntries].sort((left, right) =>
     Number(right.run.status !== "completed") - Number(left.run.status !== "completed") ||
     Date.parse(right.run.updatedAt) - Date.parse(left.run.updatedAt));
@@ -166,33 +160,55 @@ function FactoryPage() {
   const motionLabel = paused ? "Resume animations" : "Pause animations";
   const refreshLabel = loading ? "Refreshing..." : "Refresh data";
 
+  const studio: ReactNode[] = [];
+  const tools: ReactNode[] = [];
+  const modelsFloor: ReactNode[] = [];
+  // Room numbers are permanent addresses, independent of floor order and enrollment.
+  let extraNumber = 8;
+  for (const project of projectSnapshots) {
+    const number = project.id === "portfolio" ? 1 : project.id === "reticle" ? 2 : project.id === "mcp-typescript-sdk" ? 3 : extraNumber++;
+    const floor = project.upstream ? tools : studio;
+    floor.push(
+      <FactoryWorkshop project={project} roomNumber={number} unverified={unverified} now={clock} key={project.id}>
+        <details className="factory-project__more">
+          <summary>Project usage and setup</summary>
+          <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "fork repair with personal sign-off" : "reviewed fixes and redesigns"}</p>
+          {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
+          {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
+          <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
+        </details>
+      </FactoryWorkshop>
+    );
+  }
+  if (snapshot?.localResearch) studio.push(<ResearchWorkshop key="research" order={snapshot.localResearch}
+    update={researchUpdate} roomNumber={4} unverified={unverified} now={clock} />);
+  snapshot?.contributionWatches?.forEach((watch) => {
+    const spec = watch.id === "spec-kit";
+    const floor = spec ? tools : modelsFloor;
+    floor.push(<ContributionWorkshop key={watch.id} watch={watch}
+      run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
+      progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
+      policy={snapshot.policy} roomNumber={spec ? 5 : 6} unverified={unverified} />);
+  });
+  if (snapshot?.benchmarkWatch) modelsFloor.push(<BenchmarkWorkshop key="livebench" watch={snapshot.benchmarkWatch}
+    run={portfolio?.runs.find((run) => run.assignment === 258)} roomNumber={7} unverified={unverified} />);
+
   return (
     <LivePageShell
       section="factory"
       title="Software factory"
       documentTitle="Software factory"
-      lede="Pick a room on the floor map to see what it is working on and what comes next."
+      lede="I use AI agents to improve this site, test language models locally and contribute to open source."
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
       {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
       {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
-      {snapshot && <section className="factory-active" aria-labelledby="factory-active-title">
-        <div className="factory-active__head">
-          <h2 id="factory-active-title"><Activity size={17} aria-hidden="true" /> Active work</h2>
-          <span aria-live="polite">{activity}</span>
-          <a href={`${factoryRepository}/actions`}>GitHub Actions <ExternalLink size={13} aria-hidden="true" /></a>
-        </div>
-        {activeRuns.length > 0 && <>
-          <ul>{activeRuns.map(({ project, run, check }) =>
-            <ActiveRun project={project} run={run} check={check} key={`${project.id}:${run.id}`} />)}</ul>
-          <p className="factory-muted">Snapshot only. Open a run for live progress.</p>
-        </>}
-      </section>}
-
       <section aria-labelledby="factory-projects-title">
         <div className="factory-toolbar">
-          <h2 id="factory-projects-title">Your projects</h2>
+          <h2 id="factory-projects-title">Explore the rooms</h2>
+          {snapshot && <a className="factory-jump" href="#factory-highlights">Merged work &amp; findings ↓</a>}
+          {activeRuns.length > 0 && <a href="#factory-active-title">GitHub: {activity}</a>}
           {snapshot && !reducedMotion && <button type="button" className="factory-motion" aria-label={motionLabel} title={motionLabel}
             disabled={unverified} onClick={() => setPaused((value) => !value)}>
             {paused ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
@@ -203,31 +219,25 @@ function FactoryPage() {
           </button>
         </div>
         {!snapshot && !error && <p className="live-empty" role="status">Loading factory activity...</p>}
-        {snapshot && rooms.length > 0 && <FactoryFloorMap projects={projectsRef} rooms={rooms} />}
-        {snapshot && <div className="factory-projects" ref={projectsRef} data-motion={reducedMotion ? "off" : paused ? "paused" : "on"}>
-          {projectSnapshots.map((project, index) => (
-            <FactoryWorkshop project={project} roomNumber={projectNumbers[index]} unverified={unverified} now={clock} key={project.id}>
-              <details className="factory-project__more">
-                <summary>Project usage and setup</summary>
-                <p><a href={`https://github.com/${project.repository}`}>{project.repository}</a> · {project.mode === "staged-review" ? "read-only pilot" : project.mode === "staged-repair" ? "fork repair with personal sign-off" : "reviewed fixes and redesigns"}</p>
-                {project.upstream && <p>Upstream: <a href={`https://github.com/${project.upstream}`}>{project.upstream}</a></p>}
-                {project.baseline && <p>Approved baseline: <code>{project.baseline}</code></p>}
-                <p>Project usage: {credits(project.budget.knownCredits)} known / {credits(project.policy.dailyLimit)} threshold · {project.budget.complete ? "complete" : "incomplete"} coverage</p>
-              </details>
-            </FactoryWorkshop>
-          ))}
-          {snapshot.localResearch && <ResearchWorkshop order={snapshot.localResearch}
-            roomNumber={researchNumber} unverified={unverified} now={clock} />}
-          {snapshot.contributionWatches?.map((watch, index) => <ContributionWorkshop key={watch.id} watch={watch}
-            run={recentRuns.find(({ run }) => run.assignment === watch.ticket)?.run}
-            progress={unverified ? undefined : snapshot.contributionProgress?.find((row) => row.id === watch.id)}
-            policy={snapshot.policy}
-            roomNumber={watchNumbers[index]} unverified={unverified} />)}
-          {snapshot.benchmarkWatch && <BenchmarkWorkshop watch={snapshot.benchmarkWatch}
-            run={portfolio?.runs.find((run) => run.assignment === 258)}
-            roomNumber={benchmarkNumber} unverified={unverified} />}
+        {snapshot && <div className="factory-tour">
+          <FactoryFloorMap studio={studio} tools={tools} models={modelsFloor}
+            motion={reducedMotion || unverified ? "off" : paused ? "paused" : "on"} />
+          <FactoryHighlights snapshot={snapshot} flow={portfolio?.flow} unverified={unverified} update={researchUpdate} />
         </div>}
       </section>
+
+      {snapshot && <section className="factory-active" aria-labelledby="factory-active-title">
+        <div className="factory-active__head">
+          <h2 id="factory-active-title"><Activity size={17} aria-hidden="true" /> Active work</h2>
+          <span aria-live="polite">GitHub Actions: {activity}</span>
+          <a href={`${factoryRepository}/actions`}>GitHub Actions <ExternalLink size={13} aria-hidden="true" /></a>
+        </div>
+        {activeRuns.length > 0 && <>
+          <ul>{activeRuns.map(({ project, run, check }) =>
+            <ActiveRun project={project} run={run} check={check} key={`${project.id}:${run.id}`} />)}</ul>
+          <p className="factory-muted">Snapshot only. Open a run for live progress.</p>
+        </>}
+      </section>}
 
       {!unverified && cases && <FactoryCases report={cases} />}
       {!unverified && portfolio?.flow?.observationUnavailableSince && <p className="factory-notice" role="status">

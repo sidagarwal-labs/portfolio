@@ -309,7 +309,7 @@ export function BenchmarkStation({ cue }: { cue: SceneCue }) {
         <path fill="#87dadc" d="M4 4h68v4H4zM7 11h11v3H7zM7 18h7v3H7zM7 25h13v3H7zM69 33h3v1h-3z" />
         <path stroke="#537297" d="M23 8v23M39 8v23M55 8v23M4 16h68M4 23h68" />
         <path fill="#b5c6ef" d="M27 11h9v3h-9zM43 11h7v3h-7zM59 11h9v3h-9zM27 18h6v3h-6zM59 18h5v3h-5zM27 25h9v3h-9zM43 25h9v3h-9zM59 25h8v3h-8z" />
-        <rect x="41" y="17" width="13" height="5" fill={index ? "#ff957b" : "#92efbd"} />
+        <rect className="factory-cell" x="41" y="17" width="13" height="5" fill={index ? "#ff957b" : "#92efbd"} />
       </g>)}
       {!SIGNAL_CUES.includes(cue) && <path fill="#ffda94" d="M96 43h8v2h-8zM96 48h8v2h-8zM101 40h2v3h-2zM99 45h2v3h-2zM97 50h2v3h-2z" />}
       <CueProp cue={cue} />
@@ -346,7 +346,7 @@ export function ResearchStation({ cue }: { cue: SceneCue }) {
         <path fill="#353c5c" d="M138 18h37v19h-37zM138 42h37v17h-37zM178 21h5v39h-5z" />
         {[147, 165].map((x) => <g key={x} transform={`translate(${x} 50)`}>
           <path fill="#171c31" d="M-7-4h3v-3h8v3h3v8H4v3h-8V4h-3z" />
-          <path fill="currentColor" d="M-2-5h4v4h3v3H1v3h-3V1h-3v-3h3z" />
+          <path className="factory-fan" fill="currentColor" d="M-2-5h4v4h3v3H1v3h-3V1h-3v-3h3z" />
           <path fill="#29304a" d="M-1-1h2v2h-2z" />
         </g>)}
         <path fill="currentColor" d="M142 22h13v11h-13zM160 22h3v10h-3zM166 22h3v10h-3zM179 16h3v3h-3zM140 61h33v1h-33z" />
@@ -367,13 +367,55 @@ export function ResearchStation({ cue }: { cue: SceneCue }) {
   );
 }
 
+function BackWall({ kind, night }: { kind: SceneKind; night: boolean }) {
+  if (kind === "search-library") return (
+    <g transform="translate(48 5)">
+      <path fill="#392635" d="M0 0h104v32H0z" />
+      {[2, 17].map((y) => <g key={y} transform={`translate(0 ${y})`}>
+        {Array.from({ length: 20 }, (_, i) => (
+          <rect key={i} x={3 + i * 5} y={i % 4} width="4" height={12 - i % 4}
+            fill={["#cb7977", "#f8cc8c", "#75bba9", "#9982b5", "#94b4d6"][i % 5]} />
+        ))}
+        <path fill="#c38761" d="M0 12h104v2H0z" />
+      </g>)}
+    </g>
+  );
+  if (kind === "blueprint-archive") return (
+    <g transform="translate(47 4)">
+      <path fill="#276589" stroke="#b1ced6" strokeWidth="2" d="M0 0h106v32H0z" />
+      <path fill="none" stroke="#9dcce3" d="M4 5h21v21H4zM14 26V15h11M32 5h40v9H32zM52 14v5M37 25v-6h31v6M80 4v24h20V4z" />
+      <path fill="#ffd894" d="M34 23h7v6h-7zm30 0h7v6h-7zM84 8h12v2H84zm0 5h8v2h-8z" />
+    </g>
+  );
+  if (kind === "plug-board") return (
+    <g transform="translate(48 5)">
+      <path fill="#162936" stroke="#607e95" strokeWidth="2" d="M0 0h104v30H0z" />
+      {[0, 1, 2, 3].map((i) => <g key={i} transform={`translate(${5 + 24 * i} 4)`}>
+        <path fill="#58768b" d="M0 0h20v22H0z" />
+        <path fill="#102435" d="M2 3h16v6H2zm0 10h16v6H2z" />
+        <path fill="#99ddd3" d="M4 4h3v3H4zm5 0h3v3H9zm5 0h3v3h-3z" />
+      </g>)}
+      <path fill="none" stroke="#f5b570" strokeWidth="2" d="M10 20v8h47v-8m-24 0v13h58V20" />
+    </g>
+  );
+  if (kind === "inspection-jig") return (
+    <g transform="translate(49 5)">
+      <path fill="#21474b" stroke="#9ec9bd" strokeWidth="2" d="M0 0h102v31H0z" />
+      <path fill="#83c5af" d="M5 5h21v20H5zM33 5h60v4H33zm0 9h40v3H33zm0 7h46v3H33z" />
+      <path fill="#21474b" d="M8 8h15v14H8z" />
+      <path fill="none" stroke="#ffca84" strokeWidth="2" d="m10 15 4 4 7-9M84 15h13v10H84z" />
+    </g>
+  );
+  return <Skyline night={night} />;
+}
+
 export default function FactoryRoom({ kind, cue, night = false }: { kind: SceneKind; cue: SceneCue; night?: boolean }) {
   const wall = useId();
   return (
     <svg className="factory-workshop__scene" viewBox="0 0 200 94" shapeRendering="crispEdges" aria-hidden="true" data-kind={kind} data-cue={cue}>
       <defs>
         <pattern id={wall} width="28" height="16" patternUnits="userSpaceOnUse">
-          <rect width="28" height="16" fill={night ? "#46516b" : "#655970"} />
+          <rect width="28" height="16" fill={kind === "search-library" ? "#855350" : kind === "inspection-jig" ? "#40635e" : night ? "#46516b" : "#655970"} />
           <path fill="#17182b" opacity=".25" d="M0 0h28v1H0zM0 8h28v1H0zM2 1h1v7H2zM16 9h1v7h-1z" />
           <path fill="#fff" opacity=".08" d="M3 1h23v1H3zM0 9h14v1H0zM17 9h11v1H17z" />
         </pattern>
@@ -384,7 +426,7 @@ export default function FactoryRoom({ kind, cue, night = false }: { kind: SceneK
       <path fill="#382e46" d="M0 68h200v26H0z" />
       <path fill="#51475e" d="M4 69h192v4H4zM4 74h192v5H4zM4 80h192v5H4zM4 86h192v4H4z" />
       <path fill="#ffe8af" d="M12 3h24v1H12zM164 3h24v1h-24z" />
-      <Skyline night={night} />
+      <BackWall kind={kind} night={night} />
       <WallDecor night={night} kind={kind} />
       <path className="factory-scene__cone" d="M12 4h24l10 62H2zM164 4h24l10 62h-44z" />
       <Desk night={night} right={false} steam={cue === "idle"} />

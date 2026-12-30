@@ -25,7 +25,7 @@ const snapshotOf = (projects: FactoryProjectSnapshot[], extra: Partial<FactorySn
   version: 1, repository: "sidagarwal-labs/portfolio", generatedAt: stamp(), policy, budget, backlog: [], runs: [], projects, ...extra
 });
 
-// Six known rooms, in page order: three projects, the local research room, then two contribution watches.
+// Enrollment order is independent of floor order.
 const sha = (letter: string) => letter.repeat(40);
 const sixRooms = () => snapshotOf([
   project("portfolio", "Portfolio", { flow: { tickets: [], checkpoints: [{ source: 41, stage: "sign-off" }], changes: [], duplicateCI: 0 } }),
@@ -49,12 +49,11 @@ const sixRooms = () => snapshotOf([
     team: { enabled: true, limit: 2340, used: 312, base: { state: "out-of-sync", pin: sha("a"), upstream: sha("b"), fork: sha("a") } }
   }]
 });
-const names = ["Portfolio", "Reticle", "MCP TypeScript SDK", "LLM research", "GitHub Spec Kit", "Sentence Transformers"];
+const names = ["Portfolio", "LLM research", "Reticle", "MCP TypeScript SDK", "GitHub Spec Kit", "Sentence Transformers"];
 const missions = [
-  "Keep agarwal-labs.com easy to explore", "Check live form values", "Find a safe first SDK fix",
-  "Measure accuracy per GPU-hour", "Keep archived tasks traceable", "Compare hybrid retrieval weights"
+  "Interactive web design", "Looped Transformers", "Browser inspection", "Agent protocols", "Task traceability", "Hybrid retrieval"
 ];
-const kinds = ["phone-bench", "inspection-jig", "plug-board", "gpu-rack", "blueprint-archive", "search-library"];
+const kinds = ["phone-bench", "gpu-rack", "inspection-jig", "plug-board", "blueprint-archive", "search-library"];
 
 type Server = { snapshot: FactorySnapshot; failing: boolean; signal: unknown };
 async function serve(page: Page, snapshot: FactorySnapshot, reducedMotion: "reduce" | "no-preference" = "reduce"): Promise<Server> {
@@ -232,7 +231,7 @@ test("a waiting order or repair has a ticket without an active worker, and an ow
 test("rooms awaiting an owner decision are cued as decisions and each known room has its own prop", async ({ page }) => {
   await serve(page, sixRooms());
   const rooms = await open(page, names.length);
-  for (const index of [0, 1, 2]) {
+  for (const index of [0, 2, 3]) {
     expect(await cue(rooms.nth(index), names[index]), `${names[index]}: waiting for the owner`).toBe("decision");
     await expect(label(rooms.nth(index))).toHaveText(/\S/);
   }

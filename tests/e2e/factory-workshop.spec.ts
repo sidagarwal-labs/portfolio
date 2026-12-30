@@ -117,13 +117,13 @@ test("the Benchmark Reliability Lab follows LiveBench without reporting a worker
   const summary = lab.locator("summary");
   await expect(page.locator(".factory-project__summary")).toHaveCount(7);
   await expect(summary).toContainText("Benchmark Reliability Lab");
-  await expect(summary).toContainText("Read-only");
   await expect(summary).toContainText("Review");
   await expect(summary).toHaveAttribute("data-activity", "idle");
   await expect(lab.locator(".factory-worker")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs");
   await summary.click();
   const panel = lab.getByRole("region", { name: "Benchmark Reliability Lab details" });
+  await expect(panel).toContainText("Read-only");
   await expect(panel).toContainText("Room 07");
   await expect(panel.getByRole("link", { name: "LiveBench/LiveBench#638" })).toHaveAttribute("href", "https://github.com/LiveBench/LiveBench/issues/638");
   await expect(panel).toContainText("JSON and CSV");
@@ -172,15 +172,18 @@ test("Room 07 shows a real owner assignment separately from review, CPU checks a
   await expect(page.locator('.factory-project__summary[data-activity="reported"]')).toHaveCount(1);
   Object.assign(run, idleRun);
   await refresh.click();
-  await expect(summary).toContainText("Awaiting independent check evidence");
+  await expect(summary).toContainText("Staged");
+  await summary.click();
+  const reader = lab.getByRole("region", { name: "Benchmark Reliability Lab details" });
+  await expect(reader).toContainText("Awaiting independent check evidence");
   benchmark.check = { source: run.id, run: run.id + 1, state: "checking" };
   await refresh.click();
   await expect(summary).toHaveAttribute("data-activity", "workflow");
   await expect(lab.locator(".factory-worker")).toHaveCount(0);
   benchmark.check.state = "sign-off";
   await refresh.click();
-  await expect(summary).toContainText("Nothing submitted upstream");
-  await summary.click();
+  await expect(summary).toContainText("Owner review");
+  await expect(reader).toContainText("Nothing submitted upstream");
   await expect(lab.getByRole("link", { name: "Order #258" })).toHaveAttribute("href", /issues\/258$/);
   await expect(lab.getByRole("link", { name: "Independent checks" })).toHaveAttribute("href", new RegExp(`runs/${run.id + 1}$`));
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -199,7 +202,7 @@ test("contribution rooms show separate next steps without turning upstream leads
   await page.goto("./factory");
   const rooms = page.locator(".factory-project__summary");
   await expect(rooms).toHaveCount(6);
-  await expect(rooms.nth(3)).toContainText("LLM research");
+  await expect(rooms.nth(1)).toContainText("LLM research");
   await expect(page.getByRole("region", { name: "Active work" })).toContainText("No active runs");
   const spec = rooms.nth(4);
   const hf = rooms.nth(5);
@@ -236,6 +239,45 @@ test("contribution rooms show separate next steps without turning upstream leads
   watched.contributionWatches[0].repository = "another/target";
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect(page.getByRole("alert")).toContainText("unsupported or incomplete");
+});
+
+test("highlights separate public merges and deployments from readiness and unverified work", async ({ page }) => {
+  const progress = {
+    id: "spec-kit", assignments: 1, credits: 1, activity: { open: 0, pulls: [], leads: [], last: { number: 5919, merged: true } },
+    team: { enabled: true, limit: 2340, used: 1, base: { state: "out-of-sync", pin: "a".repeat(40), fork: "a".repeat(40), upstream: "b".repeat(40) } }
+  };
+  const flow = { tickets: [], checkpoints: [], duplicateCI: 0, changes: [
+    { number: 330, stage: "deployed", deployment: 12, credits: 30, smoke: "passed" },
+    { number: 329, stage: "deployed", deployment: 11, credits: 20, smoke: "failed" },
+    { number: 328, stage: "unconfirmed" }
+  ] };
+  const watched = watchedSnapshot();
+  const data = { ...watched, projects: [{ ...portfolio, flow }, ...watched.projects.slice(1)], contributionProgress: [progress] };
+  expect(isFactorySnapshot(data)).toBe(true);
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: data }));
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("./factory");
+  const highlights = page.getByRole("region", { name: "Factory highlights" });
+  const spec = page.locator("#factory-room-5 > summary");
+  await expect(spec).toContainText("Merged #5919");
+  await expect(highlights.getByRole("link", { name: /Sentence Transformers #4792/ })).toHaveAttribute("href", "https://github.com/huggingface/sentence-transformers/pull/4792");
+  await expect(highlights.getByRole("link", { name: /#5919.*Merged/ })).toHaveAttribute("href", "https://github.com/github/spec-kit/pull/5919");
+  await expect(highlights).toContainText("Deployed · #330");
+  await expect(highlights).not.toContainText(/#328|#329/);
+  await spec.click();
+  const panel = page.getByRole("region", { name: "GitHub Spec Kit details" });
+  await expect(panel.locator(".factory-project__lead")).toContainText("Fork out of sync");
+  await expect(panel.getByRole("link", { name: "Public discussion" })).toHaveAttribute("href", "https://github.com/github/spec-kit/pull/5919");
+  await expect(panel.locator(".factory-closeup")).toBeInViewport();
+  expect((await panel.boundingBox())!.x).toBeGreaterThan((await spec.boundingBox())!.x);
+  await page.keyboard.press("Escape");
+  progress.activity.last = { number: 5921, merged: false };
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(highlights).not.toContainText(/#5919|#5921/);
+  await page.route(snapshotUrl, (route) => route.fulfill({ status: 500 }));
+  await page.getByRole("button", { name: "Refresh data" }).click();
+  await expect(highlights).not.toContainText("#330");
+  await expect(highlights).toContainText("#4792");
 });
 
 test("upstream rooms keep scouting through approval, review and merge without inventing workers or double billing", async ({ page }) => {
@@ -534,7 +576,7 @@ test("a staged assignment counts once and lights only its own room while the age
   await expect(rooms.last()).toHaveAttribute("data-activity", "unverified");
 });
 
-test("closed rooms distinguish current work and scheduling from past outcomes", async ({ page }) => {
+test("rooms distinguish current work on the floor from scheduling and past outcomes inside", async ({ page }) => {
   const empty = { ...portfolio, backlog: [], runs: [{ ...idleRun, conclusion: "skipped" }] };
   await page.route(snapshotUrl, (route) => route.fulfill({ json: { ...snapshot, projects: [empty, pilot] } }));
   await page.setViewportSize({ width: 320, height: 900 });
@@ -543,22 +585,24 @@ test("closed rooms distinguish current work and scheduling from past outcomes", 
   const regular = rooms.filter({ hasText: "Portfolio" });
   const manual = rooms.filter({ hasText: pilot.name });
   await expect(regular.getByText("Idle", { exact: true })).toBeVisible();
-  await expect(regular).toContainText("Hourly");
-  await expect(regular).toContainText("Last run: skipped");
   await expect(manual.getByText("Pilot open", { exact: true })).toBeVisible();
-  await expect(manual).toContainText("Manual only");
-  await expect(manual).toContainText("1 open item");
   await expect(manual).not.toContainText(/queued|review/i);
-  await expect(manual).toContainText("Last run: failure");
   for (const room of [regular, manual]) await expect(room.locator(".factory-workshop__scene")).toBeVisible();
   await expect(page.locator(".factory-project[open]")).toHaveCount(0);
   await manual.click();
+  const pilotReader = page.getByRole("region", { name: `${pilot.name} details` });
+  await expect(pilotReader).toContainText("Manual only");
+  await expect(pilotReader).toContainText("1 open item");
+  await expect(pilotReader).toContainText("Last run: failure");
+  await expect(pilotReader).not.toContainText("Hourly");
   await expect(page.getByRole("link", { name: "#146 Readiness review" })).toBeVisible();
   await expect(page.getByRole("region", { name: "Factory floor" })).toContainText("No verified scout decision");
   await expect(page.getByRole("region", { name: "Factory floor" })).not.toContainText("/factory approve-sdk");
   await regular.click();
+  const regularReader = page.getByRole("region", { name: "Portfolio details" });
+  await expect(regularReader).toContainText("Hourly");
+  await expect(regularReader).toContainText("Last run: skipped");
   await expect(page.getByText(/each hour.*explorer.*redesigns/i)).toBeVisible();
-  await expect(manual).not.toContainText("Hourly");
   await expect(page.getByText("Automatic delivery off.", { exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
 });
@@ -632,8 +676,8 @@ test("a real return explains the rejected evaluation, the bounded retry and when
   const project = await openPortfolio(page);
   const summary = project.locator(".factory-project__summary");
   await expect(summary).toContainText("Repair queued");
-  await expect(summary).toContainText("1 retry left");
-  await expect(summary).not.toContainText("Queue empty");
+  await expect(project.locator(".factory-project__plates")).toContainText("1 retry left");
+  await expect(project.locator(".factory-project__plates")).not.toContainText("Queue empty");
   await expect(project).toContainText("next eligible slot");
   await expect(project.getByRole("link", { name: "Failed evaluation" })).toHaveAttribute("href", /\/actions\/runs\/170$/);
   await expect(project.getByRole("link", { name: "Correction run" })).toHaveCount(0);
@@ -644,7 +688,7 @@ test("a real return explains the rejected evaluation, the bounded retry and when
   await expect(project).not.toContainText("Failed evaluation");
   await show({ ...failure, state: "requested", attempt: 203 });
   await refresh.click();
-  await expect(summary).toContainText("Retry 1 of 1");
+  await expect(project.locator(".factory-project__plates")).toContainText("Retry 1 of 1");
   await expect(summary).toHaveAttribute("data-activity", "idle");
   await expect(project.getByRole("link", { name: "Correction run" })).toHaveAttribute("href", /\/actions\/runs\/203$/);
   await show({ ...failure, state: "stopped", attempt: 203 });
@@ -668,8 +712,8 @@ test("the scout asks the owner only about a fresh lead and sends them to the exa
   await page.goto("./factory");
   const summary = page.locator(".factory-project__summary");
   await expect(summary).toContainText("Watching");
-  await expect(summary).toContainText("No action needed");
   await summary.click();
+  await expect(page.locator(".factory-project__lead")).toContainText("No action needed");
   const room = page.getByRole("region", { name: "Factory floor" });
   await expect(room).not.toContainText("/factory approve-sdk");
   const refresh = page.getByRole("button", { name: "Refresh data" });
@@ -684,7 +728,7 @@ test("the scout asks the owner only about a fresh lead and sends them to the exa
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   await show({ ...scout, checkedAt: "2026-12-12T23:59:00Z", state: "candidate", candidate: 1234 });
   await refresh.click();
-  await expect(summary).toContainText("Scan out of date");
+  await expect(page.locator(".factory-project__lead")).toContainText("Scan out of date");
   await expect(room).not.toContainText("/factory approve-sdk");
   await show({ ...scout, state: "report", candidate: 1234, runId: 777 });
   await refresh.click();
@@ -885,7 +929,6 @@ test("only a fresh, reported agent job makes the workers type and the conveyor m
   const summary = project.locator(".factory-project__summary");
   const belt = summary.locator(".factory-workshop__belt");
   await expect(summary).toContainText("Agent active");
-  await expect(summary).toContainText("Run Copilot");
   await expect(belt).toHaveCSS("animation-duration", "1.2s");
   const work = page.getByRole("region", { name: "Active work" });
   await expect(work).toContainText("1 running");
@@ -896,6 +939,7 @@ test("only a fresh, reported agent job makes the workers type and the conveyor m
   for (const hand of await hands.all()) await expect(hand).not.toHaveCSS("animation-name", "none");
   await expect(summary.locator(".factory-worker__cup").first()).toHaveCSS("animation-name", "none");
   await summary.click();
+  await expect(project.locator(".factory-step")).toContainText("Run Copilot");
   const floor = project.getByRole("region", { name: "Factory floor" });
 
   await expect(floor).toHaveAttribute("data-activity", "reported");
@@ -911,6 +955,7 @@ test("only a fresh, reported agent job makes the workers type and the conveyor m
   await page.getByRole("button", { name: "Refresh data" }).click();
   await expect(summary).toContainText("Unverified");
   await expect(summary).not.toContainText(/Agent active|Run Copilot|active workflow/i);
+  await expect(project.locator(".factory-step")).toHaveCount(0);
   await expect(belt).toHaveCSS("animation-name", "none");
   await expect(work).toContainText("Unverified");
   await expect(work).not.toContainText(/Run Copilot|No active runs/);
@@ -927,7 +972,7 @@ test("a workflow with a queued agent shows its status without animating", async 
   const project = await openPortfolio(page);
   await expect(project.locator(".factory-project__summary")).toContainText("Workflow: queued");
   await expect(project.getByRole("region", { name: "Factory floor" })).toHaveAttribute("data-activity", "workflow");
-  await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await expect(project.locator("summary .factory-workshop__belt")).toHaveCSS("animation-name", "none");
   await expect(project.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
   // Run metadata and its jobs are fetched separately and can straddle a transition.
   const mixed = { ...waiting, jobs: activeRun.jobs };
@@ -957,7 +1002,7 @@ test("stale activity never animates and the workshop fits narrow screens", async
   await expect(floor).toHaveAttribute("data-activity", "unverified");
   await expect(floor).toContainText("Activity is unverified");
   await expect(project.locator(".factory-project__summary")).not.toContainText(/Run Copilot|active workflow/i);
-  await expect(project.locator(".factory-workshop__belt")).toHaveCSS("animation-name", "none");
+  await expect(project.locator("summary .factory-workshop__belt")).toHaveCSS("animation-name", "none");
   await expect(page.getByRole("region", { name: "Active work" })).not.toContainText(/Run Copilot|No active runs/);
   await expect(project.locator(".factory-worker__typing").first()).toHaveCSS("animation-name", "none");
 

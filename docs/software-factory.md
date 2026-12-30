@@ -1318,8 +1318,22 @@ budget check, manually dispatch `mode=design-preview`, that issue number, and
 `publish=false` on `main`. Admission requires that approval on the selected issue;
 other repair findings stay queued and are not closed or relabeled.
 
-The project-first workshop is part of the default `/factory` view. Future design
-previews use a query-gated route named in the approved issue. They preserve the
+The `/factory` building is the room map. Personal projects and local ML share
+one floor; developer tools and search/evaluation each have an open-source
+floor. Only enrolled rooms appear. The original seven room numbers stay
+stable; Previous and Next follow the visible floors. Use Close or Escape to
+return to the selected room. Pause and reduced motion apply to the whole
+building, including the enlarged room.
+
+Highlights distinguish dated, linked merge examples from snapshot evidence:
+the last updated closed upstream PR counts only if merged, and a Portfolio
+deployment must be confirmed without a failed smoke check. An out-of-sync
+fork can block new work without reversing an upstream merge. The room reader
+keeps the fork decision, links to public discussions and displays reported
+job steps, not private chats. [Research notes](factory-projects/looped-compute-budget.md#published-research-notes)
+are refreshed separately from the local activity signal.
+
+Future design previews use a query-gated route named in the approved issue. They preserve the
 default UI and all accepted tests while independently testing and reviewing the
 opt-in proposal. Source/new-test ownership, 24-file/256 KiB limits, and full
 validation still apply. Existing telemetry is the only activity source:
