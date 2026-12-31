@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback } from "react";
 import { ArrowLeft, ArrowRight, Download, ExternalLink, FileText, Lock, RotateCw } from "lucide-react";
 import { profileContent } from "../../../content/siteContent";
+import { deploymentRevision, factoryEntryUrl } from "../../factory/factoryRelease";
 import { siteViews } from "../siteViews";
 import { contactLinks, roleLine } from "../viewData";
 import { apps, type AppId } from "./apps";
@@ -173,7 +174,9 @@ function AppBody({ id, app, folderId, src, target, active, phone, actions }: App
   const frameRef = useCallback((frame: HTMLIFrameElement | null) => actions.registerFrame(id, frame), [actions, id]);
 
   if (def.kind === "site" && def.view) {
-    return <iframe ref={frameRef} className="os-frame" name={frameName(def.view)} src={src} title={def.title} />;
+    const release = app === "factory" ? deploymentRevision(document) : null;
+    const entry = release && src ? factoryEntryUrl(src, release) : src;
+    return <iframe ref={frameRef} className="os-frame" name={frameName(def.view)} src={entry} title={def.title} />;
   }
   if (def.kind === "pdf") return <ResumeViewer />;
   if (def.kind === "note") return <Readme actions={actions} />;

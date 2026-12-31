@@ -1,5 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { existsSync } from "node:fs";
+import { factorySnapshotUrl } from "../../src/features/factory/factoryData";
 
 const live = process.env.FACTORY_LIVE_SHA;
 const hasShortcutContract = existsSync("tests/e2e/phone-home-guide-shortcut.spec.ts");
@@ -8,7 +9,8 @@ async function visit(page: Page, path = "./") {
   const baseURL = test.info().project.use.baseURL;
   if (!baseURL) throw new Error("Missing journey target.");
   const { origin } = new URL(baseURL);
-  await page.route((url) => url.origin !== origin, (route) => route.abort());
+  await page.route((url) => url.origin !== origin &&
+    !(live && path === "./factory" && url.origin + url.pathname === factorySnapshotUrl), (route) => route.abort());
   if (live) {
     // Wait only for propagation. Never rerun a failed behavior check.
     const url = new URL(path, baseURL);
@@ -122,6 +124,13 @@ test("writing-journey opens a note archive and exposes a real source", async ({ 
   await archive.locator("summary").click();
   await expect(archive.getByRole("link").first()).toBeVisible();
   await expect(archive.getByRole("link").first()).toHaveAttribute("href", /^https:\/\/github\.com\/sidagarwal-labs\/models\/blob\/main\/notes\//);
+});
+
+if (live) test("the deployed factory renders a room from the public snapshot", async ({ page }) => {
+  await visit(page, "./factory");
+  const map = page.getByRole("navigation", { name: "Factory floor map" });
+  await expect(map.getByText("Portfolio", { exact: true })).toBeVisible({ timeout: 20000 });
+  await expect(page.getByRole("alert")).toHaveCount(0);
 });
 
 if (!live) test("the rendered contrast check catches the reported translucent Retro hover over Tiles", async ({ page }) => {

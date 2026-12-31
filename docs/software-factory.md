@@ -1095,6 +1095,16 @@ code from `main`, never a run's untrusted head revision or downloaded agent code
 Failures leave the old snapshot to become visibly stale; they do not publish
 invented healthy or zero-usage states.
 
+Before upload, the read-only job uses Node 24 to run the
+[browser validator](../src/features/factory/factoryData.ts) on the serialized
+snapshot. Keep that module importable without a browser or an npm install.
+For new case scopes, deploy reader support **before** enabling the producer:
+the data branch can update independently of Pages. The
+[contract test](../tests/e2e/factory-workshop.spec.ts) exercises every allowed
+order scope plus `portfolio`. The [live journey](../tests/e2e/factory-journey.spec.ts)
+checks that a fresh visit to `/factory` renders the Portfolio room using the
+public snapshot. A failed live check signals an incident, not a rollback.
+
 Rolling usage counts reported agent credits **plus separately observed detection
 charges** for runs **active or updated** within the preceding 24 hours, across
 branches and including failures. Whole-run costs remain until 24 hours after
@@ -1454,6 +1464,17 @@ fork can block new work without reversing an upstream merge. The room reader
 keeps the fork decision, links to public discussions and displays reported
 job steps, not private chats. [Research notes](factory-projects/looped-compute-budget.md#published-research-notes)
 are refreshed separately from the local activity signal.
+
+**Snapshot time is not the application version.** A minimized Lab OS window retains
+its document, so it can show new telemetry using an old room layout. Lab OS opens
+Factory with a release-specific Pages URL. On data refresh, deployed views check
+the same-origin Pages revision independently of the snapshot. A different valid
+release offers **Reload Factory**; only that view reloads, keeping its query and
+hash, not the surrounding desktop. In older builds use the circular Reload
+control beside the app address, not Refresh data. A failed version check does
+not invalidate the dashboard.
+Deployment smoke checks compare direct and embedded clients with the same
+controlled eight-room snapshot. A local test simulates a deploy while minimized.
 
 **What the factory shipped** is a curated visitor history, not a count of
 autonomous deliveries. [The chapters](../src/features/factory/FactoryStory.tsx)
