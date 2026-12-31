@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-31T06:21:00.970Z",
+  "generatedAt": "2026-12-31T06:22:32.550Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6749,12 +6749,12 @@
         "tickets": [
           {
             "number": 270,
-            "stage": "supervised"
+            "stage": "ready"
           },
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 4376,
+            "postCiMinutes": 4377,
             "stage": "review"
           }
         ],
@@ -6794,7 +6794,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 1,
-          "oldestPostCiMinutes": 4376,
+          "oldestPostCiMinutes": 4377,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 3847.28,
@@ -6802,7 +6802,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-31T06:21:00.970Z",
+          "at": "2026-12-31T06:22:32.550Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -6811,7 +6811,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-31T06:21:00.970Z",
+              "asOf": "2026-12-31T06:22:32.550Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -6828,7 +6828,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 262551,
+                "review": 262643,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -6869,7 +6869,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-31T06:21:00.970Z",
+              "asOf": "2026-12-31T06:22:32.550Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -6888,7 +6888,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 253702
+                "unknown": 253794
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -6919,7 +6919,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2026-12-31T06:21:00.970Z",
+              "asOf": "2026-12-31T06:22:32.550Z",
               "since": "2026-12-28T19:22:52.693Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "inspect",
@@ -6938,7 +6938,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 212741
+                "unknown": 212833
               },
               "admittedAt": "2026-12-28T18:38:29.000Z",
               "deployedAt": null,
@@ -6965,42 +6965,13 @@
               "comparison": "match"
             },
             {
-              "id": "item-270",
-              "root": 270,
-              "item": 270,
-              "run": null,
-              "attempts": 0,
-              "scope": "portfolio",
-              "asOf": "2026-12-31T06:21:00.970Z",
-              "since": "2026-12-31T06:09:42.380Z",
-              "deadline": null,
-              "action": "inspect",
-              "actor": "owner",
-              "reason": "hold",
-              "eligibleAt": null,
-              "alert": true,
-              "urgent": false,
-              "capacitySeconds": 0,
-              "clock": null,
-              "admittedAt": null,
-              "deployedAt": null,
-              "manual": 0,
-              "receipts": [],
-              "attribution": "unknown",
-              "rejected": false,
-              "recovered": false,
-              "incident": false,
-              "legacyAction": "inspect",
-              "comparison": "match"
-            },
-            {
               "id": "run-50749108430",
               "root": 248,
               "item": 253,
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-31T06:21:00.970Z",
+              "asOf": "2026-12-31T06:22:32.550Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -7021,6 +6992,35 @@
               "incident": false,
               "legacyAction": "done",
               "comparison": "match"
+            },
+            {
+              "id": "item-270",
+              "root": 270,
+              "item": 270,
+              "run": null,
+              "attempts": 0,
+              "scope": "live",
+              "asOf": "2026-12-31T06:22:32.550Z",
+              "since": "2026-12-31T06:22:32.550Z",
+              "deadline": null,
+              "action": "build",
+              "actor": "controller",
+              "reason": "eligible",
+              "eligibleAt": "2026-12-31T06:22:32.550Z",
+              "alert": false,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": null,
+              "admittedAt": null,
+              "deployedAt": null,
+              "manual": 0,
+              "receipts": [],
+              "attribution": "unknown",
+              "rejected": false,
+              "recovered": false,
+              "incident": false,
+              "legacyAction": "build",
+              "comparison": "match"
             }
           ],
           "metrics": {
@@ -7036,7 +7036,7 @@
             "recovered": 1,
             "recoveryPercent": 100,
             "expired": 0,
-            "held": 1,
+            "held": 0,
             "incidents": 0,
             "capacitySeconds": 0,
             "seconds": {
@@ -7046,9 +7046,9 @@
               "preparation": 758,
               "decision": 0,
               "blocked": 6083,
-              "review": 262551,
+              "review": 262643,
               "capacity": 0,
-              "unknown": 467529
+              "unknown": 467713
             }
           },
           "ci": {
@@ -7079,7 +7079,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-31T06:21:00.970Z",
+              "at": "2026-12-31T06:22:32.550Z",
               "matched": 4,
               "different": 1,
               "unknown": 0
@@ -7116,7 +7116,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-31T06:21:00.970Z",
+              "at": "2026-12-31T06:22:32.550Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7226,7 +7226,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-31T06:21:16.009Z",
+        "checkedAt": "2026-12-31T06:22:49.586Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
