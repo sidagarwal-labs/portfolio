@@ -1347,9 +1347,10 @@ are refreshed separately from the local activity signal.
 its document, so it can show new telemetry using an old room layout. Lab OS opens
 Factory with a release-specific Pages URL. On data refresh, deployed views check
 the same-origin Pages revision independently of the snapshot. A different valid
-release offers **Reload Factory**; only that view reloads, not the surrounding
-desktop. In older builds use the circular Reload control beside the app address,
-not Refresh data. A failed version check does not invalidate the dashboard.
+release offers **Reload Factory**; only that view reloads, keeping its query and
+hash, not the surrounding desktop. In older builds use the circular Reload
+control beside the app address, not Refresh data. A failed version check does
+not invalidate the dashboard.
 Deployment smoke checks compare direct and embedded clients with the same
 controlled eight-room snapshot. A local test simulates a deploy while minimized.
 

@@ -69,9 +69,13 @@ for (const width of [1440, 390]) {
     }
     expect(await verifyRooms(frame)).toEqual(await verifyRooms(direct));
     await context.route(`${calibrationUpdateUrl}*`, route => route.fulfill({ status: 404 }));
-    await frame.getByRole("button", { name: "Refresh data" }).click();
-    await expect(frame.locator("#factory-room-8 summary")).toContainText("Unverified");
-    await expect(frame.getByRole("region", { name: "Factory highlights" })).toContainText("Published scores unavailable");
+    for (const view of [direct, frame]) {
+      await view.getByRole("button", { name: "Refresh data" }).click();
+      await expect(view.locator("#factory-room-8 summary")).toContainText("Unverified");
+      const highlights = view.getByRole("region", { name: "Factory highlights" });
+      await expect(highlights).toContainText("Published scores unavailable");
+      await expect(highlights).not.toContainText(finding);
+    }
   });
 }
 
@@ -126,7 +130,7 @@ if (!live) {
       await route.fulfill({ response, body });
     });
     const checked = page.waitForEvent("console", message => message.text().includes("Could not check the published Factory version."));
-    await page.goto("./factory?source=link&section=results#factory-highlights");
+    await page.goto("./factory?source=one~and~two&section=results#factory-highlights");
     await checked;
     await verifyRooms(page);
     const update = page.getByRole("button", { name: "Reload Factory" });
@@ -135,7 +139,10 @@ if (!live) {
     await page.getByRole("button", { name: "Refresh data" }).click();
     await update.click();
     await expect(page.locator('meta[name="portfolio-revision"]')).toHaveAttribute("content", next);
-    await expect(page).toHaveURL(/\/factory\?source=link&section=results#factory-highlights$/);
     await verifyRooms(page);
+    await expect.poll(() => {
+      const url = new URL(page.url());
+      return [url.pathname, url.searchParams.get("source"), url.searchParams.get("section"), url.hash];
+    }).toEqual(["/factory", "one~and~two", "results", "#factory-highlights"]);
   });
 }
