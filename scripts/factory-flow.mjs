@@ -169,15 +169,16 @@ export function rolloutProgress(previous, now, deployments, performance, metrics
 // This interval includes review, decisions, merge and deployment. It is not reviewer latency.
 function afterChecks(pr, checks, native, end) {
   if (pr.user.login !== bot || !pr.head?.ref?.startsWith("factory/") || native.length >= 1000) return {};
-  const initial = checks.filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha));
+  const [initial] = checks.filter((run) => run.display_title === validationTitle(pr.number, pr.head.sha)).sort((a, b) => b.id - a.id);
   const matching = native.filter((run) => run.head_sha === pr.head.sha && run.head_branch === pr.head.ref &&
     run.path === `.github/workflows/${validation}` && run.event === "pull_request" &&
     run.repository?.full_name === repository && run.head_repository?.full_name === repository);
   // GitHub drops the PR references from native runs after the branch closes.
-  if (initial.length !== 1 || !matching.length || matching.some((run) =>
+  // A retried check has the same title; the newest one is the result.
+  if (!initial || !matching.length || matching.some((run) =>
     !((pr.merged && run.pull_requests?.length === 0) ||
       (run.pull_requests?.length === 1 && run.pull_requests[0].number === pr.number)))) return {};
-  const both = [...initial, ...matching];
+  const both = [initial, ...matching];
   if (both.some((run) => run.status !== "completed" || run.conclusion !== "success")) return {};
   const latest = Math.max(...both.map((run) => Date.parse(run.updated_at)));
   if (!(latest >= Date.parse(pr.created_at) && latest <= Date.parse(end))) return {};

@@ -78,6 +78,7 @@ jobs:
             core.setOutput('tree', tree);
 
       - name: Verify the factory draft from trusted main
+        id: guard
         if: github.event_name == 'workflow_dispatch' && env.FACTORY_PR == 'true' && inputs.factory_candidate == ''
         uses: actions/github-script@v7
         env:
@@ -111,6 +112,8 @@ jobs:
               if (pr.draft !== false || head.parents.length !== 1 || !eligibleProposal(pr, { ...target, originalBase: head.parents[0].sha }) ||
                   pr.mergeable !== true || pr.mergeable_state !== 'clean') throw new Error('The ready proposal or merge changed.');
             } else if (!factoryDraft(pr) || (!context.payload.inputs.factory_run && pr.base.sha !== context.sha) || pr.head.sha !== process.env.HEAD_SHA) {
+              // Only the same draft on a newer main is drift the controller may revalidate once.
+              if (factoryDraft(pr) && pr.head.sha === process.env.HEAD_SHA) core.setOutput('moved', 'true');
               throw new Error('Factory draft identity or revision changed.');
             }
 
@@ -127,14 +130,24 @@ jobs:
             git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$FACTORY_BASE_SHA"
             export MERGE_SHA="${MERGE_SHA:-$(git rev-parse FETCH_HEAD)}"
             merge=$(node --input-type=module -e '
+              import { appendFileSync } from "node:fs";
               import { prepareIntegration } from "./scripts/factory-delivery-evidence.mjs";
               const { FACTORY_BASE_SHA: base, HEAD_SHA: head, MERGE_SHA: preview } = process.env;
-              console.log(prepareIntegration({ base, head, preview }).merge);')
+              try {
+                console.log(prepareIntegration({ base, head, preview }).merge);
+              } catch (error) {
+                if (error.baseMoved === true) appendFileSync(process.env.GITHUB_OUTPUT, "moved=true\n");
+                throw error;
+              }')
           else
             git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
             merge=$(git rev-parse FETCH_HEAD)
           fi
-          test "$(git rev-parse "$merge^1")" = "$FACTORY_BASE_SHA"
+          parent=$(git rev-parse "$merge^1")
+          if [ "$(git rev-parse "$merge^2")" = "$HEAD_SHA" ] && [ "$parent" != "$FACTORY_BASE_SHA" ]; then
+            echo "moved=true" >> "$GITHUB_OUTPUT"
+          fi
+          test "$parent" = "$FACTORY_BASE_SHA"
           test "$(git rev-parse "$merge^2")" = "$HEAD_SHA"
           if [ -n "${FACTORY_RECHECK_DIGEST:-}" ]; then
             test "$(git diff --binary --full-index --no-renames "$FACTORY_BASE_SHA" "$merge" -- | sha256sum | cut -d' ' -f1)" = "$FACTORY_RECHECK_DIGEST"
@@ -142,6 +155,10 @@ jobs:
           fi
           git switch --detach "$merge"
           echo "tree=$(git rev-parse HEAD^{tree})" >> "$GITHUB_OUTPUT"
+
+      - name: Report that main moved before validation
+        if: failure() && (steps.guard.outputs.moved == 'true' || steps.integration.outputs.moved == 'true')
+        run: echo "::notice::main moved after this check was dispatched; the controller may revalidate once on the new base."
 
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -390,6 +407,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Recheck the reviewed merge, deliver and confirm Pages
+        id: deliver
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PROOF: ${{ needs.attest.outputs.proof }}
@@ -397,5 +415,14 @@ jobs:
         with:
           script: |
             const { deliveryTarget, deliverPortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            const result = await deliverPortfolio(github, { ...deliveryTarget(context), proof: JSON.parse(process.env.PROOF) });
-            core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);
+            try {
+              const result = await deliverPortfolio(github, { ...deliveryTarget(context), proof: JSON.parse(process.env.PROOF) });
+              core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);
+            } catch (error) {
+              // Only a failed base comparison may earn one revalidation on the new base.
+              if (error.baseMoved === true) core.setOutput('moved', 'true');
+              throw error;
+            }
+      - name: Report that main moved before delivery
+        if: failure() && steps.deliver.outputs.moved == 'true'
+        run: echo "::notice::Main moved after validation and no refs were updated. The next factory cycle may revalidate once."

@@ -256,9 +256,10 @@ function timing(group, checks, native, deployments, now, ticket) {
     for (const c of [...draft, ...release, ...visible]) {
       add("ci", c.run_started_at ?? c.created_at, c.status === "completed" ? c.updated_at : null);
     }
-    if (draft.length === 1 && draft[0].conclusion === "success" && visible.length && visible.every((c) => c.conclusion === "success")) {
-      const from = Math.max(...[...draft, ...visible].map((r) => Date.parse(r.updated_at)));
-      const next = group.attempts.find(({ repair }) => Number(repair?.[3]) === draft[0].id);
+    const [decided] = [...draft].sort((a, b) => b.id - a.id);
+    if (decided?.conclusion === "success" && visible.length && visible.every((c) => c.conclusion === "success")) {
+      const from = Math.max(...[decided, ...visible].map((r) => Date.parse(r.updated_at)));
+      const next = group.attempts.find(({ repair }) => Number(repair?.[3]) === decided.id);
       const to = Math.min(now, ...release.map((r) => Date.parse(r.created_at)),
         ...[next?.run.created_at, pr.merged_at, pr.closed_at].filter(Boolean).map(Date.parse));
       spans.push(["review", from, to]);

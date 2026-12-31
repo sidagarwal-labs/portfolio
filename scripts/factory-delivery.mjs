@@ -119,13 +119,41 @@ async function readyToMerge(github, target, baseTree) {
   return tree.sha;
 }
 
+// Raised only by a failed base comparison. The workflow reports it, and only
+// that report lets the controller revalidate once on the new base.
+const baseMoved = () => Object.assign(new Error("Main moved after validation. No refs updated."), { baseMoved: true });
+
+// GitHub answers a stale beforeOid only with its generic GraphQL failure, with
+// no type, path or code. A typed or explicit refusal, such as a permission or
+// ruleset rejection, or a lost response, is the real error whatever main did.
+const staleRejection = (error) => Array.isArray(error?.errors) && error.errors.length > 0 &&
+  error.errors.every((entry) => /^Something went wrong while executing your query\b/.test(entry?.message ?? "") &&
+    !entry.type && !entry.path && !entry.extensions?.code);
+
+// The transaction also rejects a moved head or replaced branch; only main alone is drift.
+// main's log must show another push replacing the base before GitHub answered: a lost
+// response after our own update, or a push after an unrelated error, is not drift.
+async function staleBase(github, target, parent, merge, by) {
+  const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
+  if (main.commit.sha === target.base || main.commit.sha === merge) return false;
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
+  if (pr.head.sha !== target.head) return false;
+  for (const { branch, revision } of parent?.branches ?? []) {
+    const { data } = await github.rest.repos.getBranch({ ...repo, branch });
+    if (data.commit.sha !== revision) return false;
+  }
+  const { data: log } = await github.request("GET /repos/{owner}/{repo}/activity", { ...repo, ref: "refs/heads/main", per_page: 100 });
+  const left = Array.isArray(log) ? log.filter((entry) => entry.ref === "refs/heads/main" && entry.before === target.base) : [];
+  return left.every((entry) => entry.after !== merge) && left.some((entry) => Date.parse(entry.timestamp) <= by);
+}
+
 async function mergeValidatedTree(github, target, run, pause, finding) {
   const { data: config } = await github.rest.repos.get(repo);
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
-  if (config.full_name !== repository || config.default_branch !== "main" || !config.allow_merge_commit ||
-      main.protected !== false || main.commit.sha !== target.base) {
-    throw new Error("Main changed, is protected or does not allow regular merge commits. No automatic update.");
+  if (config.full_name !== repository || config.default_branch !== "main" || !config.allow_merge_commit || main.protected !== false) {
+    throw new Error("Main is protected or does not allow regular merge commits. No automatic update.");
   }
+  if (main.commit.sha !== target.base) throw baseMoved();
   const { data: head } = await github.rest.git.getCommit({ ...repo, commit_sha: target.head });
   if (head.sha !== target.head || head.parents.length !== 1 || head.parents[0].sha !== target.originalBase) {
     throw new Error("The validated head must descend directly from the publication base.");
@@ -146,19 +174,25 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
   const parent = await replacementParent(github, run, { ...target, base: run.head_sha });
   await verifyProposalScope(github, run, pr, parent);
   const id = `factory-${target.validation}`;
-  const { updateRefs } = await github.graphql(`mutation($input:UpdateRefsInput!) {
-    updateRefs(input:$input) { clientMutationId }
-  }`, { input: {
-    repositoryId: config.node_id, clientMutationId: id,
-    refUpdates: [
-      { name: `refs/heads/${pr.head.ref}`, beforeOid: target.head, afterOid: target.head, force: false },
-      ...(parent?.branches ?? []).map(({ branch, revision }) => ({
-        name: `refs/heads/${branch}`, beforeOid: revision, afterOid: revision, force: false
-      })),
-      { name: "refs/heads/main", beforeOid: target.base, afterOid: merge.sha, force: false }
-    ]
-  } });
-  if (updateRefs?.clientMutationId !== id) throw new Error("GitHub did not confirm the atomic update.");
+  let updated;
+  try {
+    updated = await github.graphql(`mutation($input:UpdateRefsInput!) {
+      updateRefs(input:$input) { clientMutationId }
+    }`, { input: {
+      repositoryId: config.node_id, clientMutationId: id,
+      refUpdates: [
+        { name: `refs/heads/${pr.head.ref}`, beforeOid: target.head, afterOid: target.head, force: false },
+        ...(parent?.branches ?? []).map(({ branch, revision }) => ({
+          name: `refs/heads/${branch}`, beforeOid: revision, afterOid: revision, force: false
+        })),
+        { name: "refs/heads/main", beforeOid: target.base, afterOid: merge.sha, force: false }
+      ]
+    } });
+  } catch (error) {
+    if (staleRejection(error) && await staleBase(github, target, parent, merge.sha, Date.now())) throw baseMoved();
+    throw error;
+  }
+  if (updated?.updateRefs?.clientMutationId !== id) throw new Error("GitHub did not confirm the atomic update.");
   for (let attempt = 0; attempt < 12; attempt++) {
     const { data: result } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
     if (result.merged && result.head.sha === target.head && result.base.ref === "main") {

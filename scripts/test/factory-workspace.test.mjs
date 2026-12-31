@@ -670,6 +670,26 @@ test("delivery binds the published commit and independent verdict to the actual 
   assert.deepEqual(integrationProof(rebuilt, tree, f.repository), { tree, entries, preview, staleBase: base });
   f.git("fetch", ".", integration.merge);
   assert.deepEqual(integrationProof(rebuild(), tree, f.repository), { tree, preview: integration.merge });
+  // GitHub refreshed the preview for the same head on a newer main than the one being validated.
+  assert.throws(() => rebuild({ base }), (error) => error.baseMoved === true && /Main moved/.test(error.message));
+  // The workflow's checkout reports that drift, so the controller can spend its one revalidation.
+  const yml = readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), "../../.github/workflows/test-portfolio.yml"), "utf8")
+    .replaceAll("\r\n", "\n");
+  const [, snippet] = /merge=\$\(node --input-type=module -e '\n([\s\S]+?)'\)\n/.exec(yml);
+  const evidence = new URL("../factory-delivery-evidence.mjs", import.meta.url).href;
+  const checkout = (env) => {
+    const output = path.join(f.workRoot, "github-output");
+    writeFileSync(output, "");
+    const result = spawnSync(process.execPath, ["--input-type=module", "-e",
+      snippet.replace("./scripts/factory-delivery-evidence.mjs", evidence)],
+    { cwd: f.repository, encoding: "utf8", env: { ...process.env, HEAD_SHA: head, MERGE_SHA: preview, GITHUB_OUTPUT: output, ...env } });
+    return { status: result.status, stdout: result.stdout.trim(), output: readFileSync(output, "utf8") };
+  };
+  assert.deepEqual(checkout({ FACTORY_BASE_SHA: current }), { status: 0, stdout: integration.merge, output: "" });
+  const moved = checkout({ FACTORY_BASE_SHA: base });
+  assert.deepEqual([moved.status !== 0, moved.output], [true, "moved=true\n"]);
+  const unrelated = checkout({ FACTORY_BASE_SHA: current, HEAD_SHA: base });
+  assert.deepEqual([unrelated.status !== 0, unrelated.output], [true, ""], "a changed head is not drift");
   assert.equal(await verifyDeliveryEvidence(f.workRoot, { ...target, integration }, f.repository), patchDigest);
   await assert.rejects(verifyDeliveryEvidence(f.workRoot, { ...target, integration: { ...integration, base } }, f.repository), /parents/);
   f.git("switch", "-qc", "changed-integration", current);

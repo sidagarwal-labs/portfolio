@@ -8,7 +8,7 @@ import { nativeCheck } from "./factory-handoff.mjs";
 import { publicationBase, verifyProposalScope } from "./factory-orders.mjs";
 import { inspectReturnPatch, OrderHold } from "./factory-quality-gate.mjs";
 import {
-  controllerCheck, eligibleProposal, history, publishedBy, reassessments, reassessmentTitle, replacementParent,
+  controllerCheck, eligibleProposal, history, paidRetry, publishedBy, reassessments, reassessmentTitle, replacementParent,
   reviewGap, validationTitle
 } from "./factory-repair.mjs";
 
@@ -16,19 +16,24 @@ const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
 const bot = "github-actions[bot]";
 const git = (...args) => execFileSync("git", args);
 
-// One read-only pass on a published revision. Never another writer lease.
-export async function nextReassessment(github, items, runs, current) {
+// One read-only pass on a published revision. Never another writer lease,
+// and another pass only after a verified empty attempt.
+export async function nextReassessment(github, items, runs, current, now = Date.now()) {
   for (const item of items) {
     if (!item.pull_request || item.user?.login !== bot) continue;
     const source = publishedBy(item);
     const run = runs.find((r) => r.id === source);
-    if (run?.conclusion !== "failure" || reassessments(runs, item.number, source).some((r) => r.id !== current?.id)) continue;
+    if (run?.conclusion !== "failure") continue;
+    const prior = reassessments(runs, item.number, source).filter((r) => r.id !== current?.id);
+    if (prior.length && !await paidRetry(github, prior, now)) continue;
     const ref = { ...repo, pull_number: item.number };
     const { data: pr } = await github.rest.pulls.get(ref);
     if (!pr.draft || pr.comments !== 0 || pr.review_comments !== 0 || pr.requested_reviewers?.length ||
         pr.requested_teams?.length || !await reviewGap(github, run, pr)) continue;
     const head = pr.head.sha;
     const number = item.number;
+    // A retry keeps the exact assignment; a prior attempt on another head cannot fund this one.
+    if (prior.some((r) => r.display_title !== reassessmentTitle(number, source, head))) continue;
     if (current && current.display_title !== reassessmentTitle(number, source, head)) continue;
     const reviews = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
     if (reviews.length) continue;

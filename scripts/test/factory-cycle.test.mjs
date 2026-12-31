@@ -226,6 +226,60 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
   assert.equal(await approvedTicket(github, item, now), null);
 });
 
+test("an order attempt whose agent never ran is offered once more after an hour, and only then admitted", async () => {
+  const { github } = client();
+  const minute = 60_000;
+  const created = new Date(now - 10 * minute).toISOString();
+  const item = { number: 201, user: owner, state: "open", author_association: "OWNER", comments: 0, assignees: [],
+    locked: false, title: "New reader", body: "Factory scope: writing", updated_at: created,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const event = { event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, id: 77, created_at: created };
+  github.rest.issues.listEvents = () => {};
+  github.paginate = (method) => method === github.rest.issues.listEvents ? [event] : [item];
+  const base = "a".repeat(40);
+  const ticket = await approvedTicket(github, item, now);
+  const lost = { id: 501, path: ".github/workflows/portfolio-factory.lock.yml", display_title: `Portfolio order ${ticket.key}`,
+    created_at: created, updated_at: new Date(now + 10 * minute).toISOString(), repository: { full_name: repository },
+    head_repository: { full_name: repository }, run_attempt: 1, status: "completed", conclusion: "failure",
+    head_sha: base, head_branch: "main", event: "workflow_dispatch", actor: bot };
+  const runs = [lost];
+  github.rest.actions.listWorkflowRuns = ({ created: since }) => {
+    const rows = runs.filter((run) => !since || Date.parse(run.created_at) >= Date.parse(since.slice(2)));
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const jobs = [
+    { name: "queue", conclusion: "success", steps: [{ name: "Enforce shared paid admission", conclusion: "success" }] },
+    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" },
+      { name: "Install locked dependencies", conclusion: "failure" }] },
+    { name: "detection", conclusion: "skipped", steps: [] }
+  ].map((job) => ({ ...job, head_sha: base, run_attempt: 1, status: "completed" }));
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
+  const at = now + 90 * minute;
+  const offer = (time = at) => availableTickets(github, [item], runs, time);
+  assert.deepEqual(await offer(now + 60 * minute), [], "wait out the quiet hour");
+  assert.deepEqual((await offer()).map((entry) => [entry.key, entry.retry]), [[ticket.key, 1]]);
+  const retry = { ...lost, id: 502, created_at: new Date(at - minute).toISOString(), status: "in_progress", conclusion: null };
+  runs.push(retry);
+  const context = { sha: base, ref: "refs/heads/main", runId: retry.id, eventName: "workflow_dispatch", actor: bot.login };
+  const options = { mode: "investigate", publish: true, autoMerge: true, issue: "201", order: ticket.key };
+  assert.equal((await admitPortfolio(github, context, options, at)).lease.key, ticket.key);
+  assert.deepEqual(await offer(), [], "the retry holds the lease");
+  Object.assign(retry, { status: "completed", conclusion: "failure", updated_at: new Date(at).toISOString() });
+  assert.deepEqual(await offer(at + 2 * 60 * minute), [], "one retry per approval");
+  runs.pop();
+  for (const [record, property, value] of [[jobs[1].steps[0], "conclusion", "success"], [jobs[1].steps[0], "conclusion", "failure"],
+    [jobs[2], "conclusion", "failure"],
+    [lost, "conclusion", "cancelled"], [item, "updated_at", new Date(now).toISOString()]]) {
+    const old = record[property];
+    record[property] = value;
+    assert.deepEqual(await offer(), [], `${property}: ${value}`);
+    record[property] = old;
+  }
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 1, artifacts: [{ name: "factory-rejected-candidate" }] } });
+  assert.deepEqual(await offer(), [], "a retained candidate is a result");
+});
+
 async function interruptedOrder(t, scope = "factory") {
   const previous = process.env.FACTORY_ORDER_HANDOFFS;
   process.env.FACTORY_ORDER_HANDOFFS = "true";
@@ -444,6 +498,148 @@ test("a missed slot and a native cron both wait for unfinished Portfolio work, e
   const { github, calls } = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }] }] });
   await requestMissedSlot(github, now, true);
   assert.deepEqual(calls.map((entry) => entry.inputs), [{ mode: "investigate", publish: "true" }]);
+  for (const hold of ["hold", "factory-hold"]) {
+    const held = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }, { name: hold }] }] });
+    assert.match(await requestMissedSlot(held.github, now, true), /198/, "an owner hold outranks parking");
+    assert.deepEqual(held.calls, []);
+  }
+});
+
+function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
+  const runs = [];
+  const writes = [];
+  const events = [];
+  const { github, calls } = client({ items });
+  const { issues, pulls, actions } = github.rest;
+  const drafts = new Set();
+  const live = new Map();
+  Object.assign(issues, { listEvents() {}, addLabels: ({ issue_number, labels }) => writes.push(["label", issue_number, ...labels]),
+    createComment: ({ issue_number }) => writes.push(["comment", issue_number]),
+    get: ({ issue_number }) => ({ data: live.get(issue_number) ?? items.find((item) => item.number === issue_number) }) });
+  pulls.listFiles = () => {};
+  pulls.get = ({ pull_number }) => ({ data: { number: pull_number, draft: drafts.has(pull_number),
+    created_at: new Date(now - 48 * 3_600_000).toISOString(), head: { sha: String(pull_number % 10).repeat(40) } } });
+  github.paginate = (method) => method === issues.listEvents ? events : method === pulls.listFiles ? files.map((filename) => ({ filename })) : items;
+  actions.listWorkflowRuns = ({ workflow_id, created, head_sha }) => {
+    const rows = runs.filter((run) => run.path.endsWith(workflow_id) && (!created || Date.parse(run.created_at) >= Date.parse(created.slice(2))) &&
+      (!head_sha || run.head_sha === head_sha));
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  actions.getWorkflowRun = ({ run_id }) => {
+    const data = runs.find((run) => run.id === run_id);
+    if (!data) throw Object.assign(new Error("Not Found"), { status: 404 });
+    return { data };
+  };
+  const tick = (exempt) => requestMissedSlot(github, now, true, false, undefined, false, undefined, exempt);
+  return { github, calls, runs, writes, events, drafts, live, tick };
+}
+
+test("stalled Portfolio work is parked after a quiet grace period, never live work, owner holds or a busy room", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const work = { state: "open", user: bot, labels: [{ name: "software-factory" }], body: "", updated_at: at(13) };
+  const pr = { ...work, number: 198, title: "[factory] Retry focus", pull_request: {} };
+  const finding = { ...work, number: 199, title: "[factory] Contrast finding" };
+  const held = { ...work, number: 200, title: "Wait for me", user: owner, author_association: "OWNER",
+    labels: [...work.labels, { name: "factory-hold" }] };
+  const { calls, runs, writes, drafts, live, tick } = stalledRoom([pr, finding, held]);
+  const repo = { full_name: repository };
+  const check = { id: 70, run_attempt: 1, event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40),
+    path: ".github/workflows/test-portfolio.yml", repository: repo, head_repository: repo, status: "completed", created_at: at(2) };
+  const dispatch = { ...check, id: 71, path: ".github/workflows/portfolio-factory.lock.yml", conclusion: "success",
+    display_title: "Portfolio reassess 198-1" };
+  for (const busy of [check, dispatch, { ...dispatch, event: "schedule", status: "in_progress", conclusion: null }]) {
+    runs.splice(0, runs.length, busy);
+    assert.match(await tick(), /Discovery paused/);
+  }
+  runs.splice(0, runs.length, { ...dispatch, event: "schedule", display_title: "Portfolio software factory" });
+  assert.match(await tick([198]), /Parked stalled Portfolio work #199;/);
+  assert.deepEqual(writes, [["label", 199, "parked"]], "a finding gets no comment, an exempt PR is left alone");
+  writes.length = 0;
+  pr.updated_at = finding.updated_at = at(11);
+  assert.match(await tick(), /Discovery paused/);
+  pr.updated_at = at(13);
+  const native = { ...check, id: 73, event: "pull_request", head_branch: "factory/retry-focus", head_sha: "8".repeat(40),
+    status: "in_progress", conclusion: null, created_at: at(20) };
+  runs.push(native);
+  assert.match(await tick(), /Discovery paused/, "a running (or re-run) PR check is progress, whatever its creation time");
+  assert.deepEqual(writes, []);
+  Object.assign(native, { status: "completed", conclusion: "failure" });
+  const queued = { ...check, id: 74, display_title: `Validate factory draft 198 at ${"8".repeat(40)}`, status: "queued",
+    created_at: at(20) };
+  runs.push(queued);
+  assert.match(await tick(), /Discovery paused/, "a trusted draft check queued before the grace period is progress too");
+  assert.deepEqual(writes, []);
+  Object.assign(queued, { status: "completed", conclusion: "failure" });
+  for (const current of [{ ...pr, labels: [...pr.labels, { name: "hold" }] }, { ...pr, updated_at: at(1) }, { ...pr, state: "closed" }]) {
+    live.set(198, current);
+    assert.match(await tick(), /Discovery paused/, "a hold, new activity or closure since the queue snapshot wins");
+    assert.deepEqual(writes, []);
+  }
+  live.clear();
+  assert.match(await tick(), /Parked stalled Portfolio work #198;/);
+  assert.deepEqual(writes, [["label", 198, "parked"], ["comment", 198]]);
+  writes.length = 0;
+  drafts.add(198);
+  assert.match(await tick(), /Parked stalled Portfolio work #198;/);
+  assert.deepEqual(writes, [["label", 198, "parked"]], "a draft is parked silently, so it stays eligible for reassessment");
+  assert.deepEqual(calls, [], "parking never starts paid work in the same tick");
+});
+
+test("an order or finding an open Factory pull request still needs is not parked until that pull request is", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const marker = (id) => `<!-- gh-aw-execution: ${JSON.stringify({
+    repository, aw_workflow_id: "portfolio-factory", run_attempt: "1", run_id: String(id) })} -->`;
+  const work = { state: "open", user: bot, labels: [{ name: "software-factory" }], updated_at: at(13) };
+  const finding = { ...work, number: 199, title: "[factory] Contrast finding", body: marker(37) };
+  const older = { ...work, number: 198, title: "[factory] Contrast", pull_request: {}, body: marker(38) };
+  const repair = { ...work, number: 201, title: "[factory] Contrast again", pull_request: {}, body: marker(80), updated_at: at(2) };
+  const { runs, writes, tick } = stalledRoom([finding, older, repair]);
+  const repo = { full_name: repository };
+  runs.push({ id: 80, display_title: `Portfolio repair revise-199-38-38-${"c".repeat(64)}`, path: ".github/workflows/portfolio-factory.lock.yml",
+    event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40), repository: repo, head_repository: repo,
+    run_attempt: 1, status: "completed", conclusion: "success", created_at: at(30), updated_at: at(29) });
+  assert.match(await tick(), /Discovery paused/);
+  assert.deepEqual(writes, [], "the open repair still needs its finding and the pull request it replaces");
+  repair.labels = [...repair.labels, { name: "parked" }];
+  assert.match(await tick(), /Parked stalled Portfolio work #199, #198;/);
+});
+
+test("an owner order is parked only after its approval expired or was spent, never while a conflict delays it", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const order = { number: 210, state: "open", title: "Archive filters", user: owner, author_association: "OWNER", locked: false,
+    assignees: [], comments: 0, body: "Factory scope: writing", updated_at: at(13),
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const pr = { number: 211, state: "open", title: "[factory] Archive", user: bot, pull_request: {}, body: "", updated_at: at(2),
+    labels: [{ name: "software-factory" }] };
+  const { runs, writes, events, tick, github } = stalledRoom([order, pr], ["src/features/writing/Archive.tsx"]);
+  events.push({ id: 9, event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, created_at: order.updated_at });
+  assert.match(await tick(), /Discovery paused: .*210, 211/);
+  assert.deepEqual(writes, []);
+  const { key } = await approvedTicket(github, order, now, { claiming: true });
+  const repo = { full_name: repository };
+  const claim = { id: 72, display_title: `Portfolio order ${key}`, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
+    actor: bot, head_branch: "main", head_sha: "a".repeat(40), repository: repo, head_repository: repo, run_attempt: 1,
+    status: "completed", conclusion: "failure", created_at: at(30), updated_at: at(29) };
+  runs.push(claim);
+  const job = (name, conclusion, steps = []) => ({ name, conclusion, steps, head_sha: claim.head_sha, run_attempt: 1, status: "completed" });
+  github.rest.actions.listJobsForWorkflowRun = () => {
+    const jobs = [job("queue", "success"), job("agent", "failure", [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" },
+      { name: "Install locked dependencies", conclusion: "failure" }]),
+      job("detection", "skipped")];
+    return { data: { total_count: jobs.length, jobs } };
+  };
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
+  assert.match(await tick(), /Discovery paused/, "a verified empty claim keeps its same-key retry while the conflict delays it");
+  assert.deepEqual(writes, []);
+  claim.conclusion = "success";
+  assert.match(await tick(), /Parked stalled Portfolio work #210;/);
+  assert.deepEqual(writes, [["label", 210, "parked"]]);
+  runs.length = writes.length = 0;
+  order.updated_at = events[0].created_at = at(7 * 24);
+  assert.match(await tick(), /Parked stalled Portfolio work #210;/);
 });
 
 test("a single team needs its whole reservation, not just a below-limit snapshot", async () => {
@@ -627,7 +823,11 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
   const base = "b".repeat(40);
   repos.getBranch = () => ({ data: { commit: { sha: base } } });
   issues.listComments = () => {};
-  github.paginate = (method) => method === issues.listComments ? [] : [item];
+  issues.listEventsForTimeline = () => {};
+  const record = { lastEditedAt: null };
+  const timeline = [];
+  github.graphql = () => ({ repository: { issue: record } });
+  github.paginate = (method) => method === issues.listComments ? [] : method === issues.listEventsForTimeline ? timeline : [item];
   const attempts = [];
   actions.listWorkflowRuns = ({ created }) => {
     const found = Date.parse(created.slice(2)) === slotStart(now) ? attempts : [run, ...attempts];
@@ -636,10 +836,23 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
   actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
   actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
   const find = (change) => findRepair(github, [{ ...item, ...change }], { now });
-  for (const change of [{ updated_at: run.updated_at }, { locked: true }, { comments: 1 },
+  for (const change of [{ locked: true }, { comments: 1 },
     { body: item.body.replace("88", "89") }, { body: `Factory return: tests ${"c".repeat(64)}\n${item.body}` }]) {
     assert.equal(await find(change), null);
   }
+  // Parking and unparking move updated_at without touching the finding; anything else needs supervision.
+  const touched = { updated_at: run.updated_at };
+  timeline.push({ event: "labeled", label: { name: "parked" } }, { event: "unlabeled", label: { name: "parked" } });
+  assert.equal((await find(touched))?.reason, "finding");
+  for (const [entry, edited] of [[{ event: "renamed" }, null], [{ event: "labeled", label: { name: "hold" } }, null],
+    [{ event: "assigned" }, null], [null, "2026-12-14T12:00:00Z"]]) {
+    if (entry) timeline.push(entry);
+    record.lastEditedAt = edited;
+    assert.equal(await find(touched), null, JSON.stringify(entry ?? edited));
+    if (entry) timeline.pop();
+    record.lastEditedAt = null;
+  }
+  timeline.length = 0;
   const freshSlot = slotStart(now) + 5 * 60_000;
   repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify({ ...snapshot, generatedAt: new Date(freshSlot).toISOString() })).toString("base64") } });
   await requestMissedSlot(github, freshSlot, true);
@@ -1292,6 +1505,7 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
     { ...draft, number: 11, user: owner }, { ...draft, number: 12, head: { ...draft.head, repo: { full_name: "other/project" } } },
     { ...draft, number: 13, created_at: "2026-12-13T04:00:00Z" }, { ...draft, number: 14, body: `${draft.body}0` }, draft
   ] });
+  github.rest.pulls.get = ({ pull_number }) => ({ data: [draft].find((pr) => pr.number === pull_number) });
   await checkNewDraft(github, { ...run, conclusion: "failure" });
   assert.equal(calls.length, 0);
   const history = [{ ...run, id: 38, created_at: "2026-12-14T05:00:00Z", updated_at: "2026-12-14T05:30:00Z" }, run];

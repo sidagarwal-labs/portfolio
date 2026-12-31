@@ -164,13 +164,25 @@ export async function availableTickets(github, items, runs, now, { currentId, tr
         claim.expiresAt > now && (claim.scope === ticket.scope || claim.number === ticket.number))) continue;
     if (!decideFactoryAdmission({ mode: "investigate", issue: String(item.number), publish: true, items }).allow) continue;
     const attempts = claimed.filter((claim) => claim.key === ticket.key);
-    if (!attempts.length) ready.push(ticket);
-    else if (allowHandoff && attempts.length === 1) {
-      const source = prior.find((run) => run.id === attempts[0].runId);
-      if (!(Date.parse(source.created_at) >= Date.parse(item.updated_at))) continue;
-      const handoff = await orderHandoff(github, ticket, source, now);
-      if (handoff) ready.push({ ...ticket, handoff });
+    if (!attempts.length) {
+      ready.push(ticket);
+      continue;
     }
+    const sources = attempts.map((claim) => prior.find((run) => run.id === claim.runId));
+    // Any edit, label or comment after the first claim needs a fresh approval.
+    if (sources.some((run) => !(Date.parse(run.created_at) >= Date.parse(item.updated_at)))) continue;
+    if (allowHandoff && attempts.length === 1) {
+      const handoff = await orderHandoff(github, ticket, sources[0], now);
+      if (handoff) {
+        ready.push({ ...ticket, handoff });
+        continue;
+      }
+    }
+    // Repair imports this module; load it lazily to keep the cycle out of startup.
+    // A case trial is single-attempt by contract, and a reporter is supervised.
+    if (ticket.contract || ticket.reporter) continue;
+    const { paidRetry } = await import("./factory-repair.mjs");
+    if (await paidRetry(github, sources, now)) ready.push({ ...ticket, retry: attempts.length });
   }
   return ready;
 }

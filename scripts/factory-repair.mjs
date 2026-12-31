@@ -105,14 +105,14 @@ export function appReviews(comments, head) {
   return reviews;
 }
 
-export async function history(github, file, since, { includeUnpaid = false } = {}) {
+export async function history(github, file, since, { includeUnpaid = false, event } = {}) {
   // Seven hourly days exceed one API page. Never lose an earlier keyed attempt.
   const runs = [];
   const seen = new Set();
   let total;
   for (let page = 1; page <= 10; page++) {
     const { data } = await github.rest.actions.listWorkflowRuns({
-      ...repo, workflow_id: file, branch: "main", created: `>=${since}`, per_page: 100, page
+      ...repo, workflow_id: file, branch: "main", ...(event && { event }), created: `>=${since}`, per_page: 100, page
     });
     if (page === 1) total = data.total_count;
     if (data.total_count !== total || !Number.isSafeInteger(total) || total < 0 || total > 1000 ||
@@ -207,25 +207,31 @@ export function reassessments(runs, number, source) {
     run.display_title?.startsWith(reassessmentTitle(number, source, "")));
 }
 
+// A retry keeps the title. The newest attempt is the review; each earlier one
+// must have failed and is proven empty by publicationProof before use.
 export function completedReassessment(runs, source, number, head) {
-  const attempts = reassessments(runs, number, source.id);
-  const [review] = attempts;
-  if (attempts.length !== 1 || !positive(review.id) || review.id <= source.id ||
+  const [review, ...earlier] = reassessments(runs, number, source.id).sort((a, b) => b.id - a.id);
+  if (!review || earlier.length > paidRetries || !positive(review.id) || review.id <= source.id ||
+      earlier.some((run) => run.display_title !== review.display_title || !["failure", "timed_out"].includes(run.conclusion)) ||
       !sha.test(review.head_sha) || !firstAttempt(review, factory, review.head_sha) || review.conclusion !== "success" ||
       !(Date.parse(review.created_at) >= Date.parse(source.updated_at)) ||
       review.display_title !== reassessmentTitle(number, source.id, head)) return null;
   return review;
 }
 
-// An ordinary failed run is never a successful origin. A separate, unique
-// staged review can complete its proof; attest replays both sessions.
+// An ordinary failed run is never a successful origin. A separate staged
+// review can complete its proof; attest replays both sessions.
 export async function publicationProof(github, run, item, runs) {
   if (automaticOrigin(run, item, run.head_sha)) return {};
   if (run.conclusion !== "failure" || !automaticPublication(run, item, run.head_sha) ||
       publishedBy(item) !== run.id || (!item.head && !item.pull_request)) return null;
   const pr = item.head ? item : (await github.rest.pulls.get({ ...repo, pull_number: item.number })).data;
-  const review = completedReassessment(runs ?? await history(github, factory, run.created_at), run, pr.number, pr.head.sha);
+  const ledger = runs ?? await history(github, factory, run.created_at);
+  const review = completedReassessment(ledger, run, pr.number, pr.head.sha);
   if (!review || !await reviewGap(github, run, pr)) return null;
+  for (const prior of reassessments(ledger, pr.number, run.id)) {
+    if (prior.id !== review.id && !await emptyAttempt(github, prior)) return null;
+  }
   const jobs = await runJobs(github, review.id);
   const queue = finishedJob(jobs, "queue", review.head_sha);
   const agent = finishedJob(jobs, "agent", review.head_sha);
@@ -240,11 +246,115 @@ export function humanHold(comment) {
     comment.created_at === comment.updated_at && comment.body?.trim() === "@codex review");
 }
 
+const promotion = "Promote the verified draft for heartbeat review";
+
+// Promotion is the handoff. A runner cleanup failure after it cannot undo the
+// Ready PR, and the draft reconciler no longer sees it, so accept that job.
+function promotedDraft(jobs, base) {
+  if (finishedJob(jobs, "handoff", base)) return true;
+  const job = finishedJob(jobs, "handoff", base, "failure");
+  return Boolean(step(job, promotion) && job.steps.every((s) => ["success", "skipped"].includes(s.conclusion) ||
+    /^Post /.test(s.name) || s.name === "Complete job"));
+}
+
 export function verifiedHandoff(jobs, base) {
   const test = finishedJob(jobs, "test", base);
   // Older releases promoted the draft and then timed out in the same job.
-  const promoted = finishedJob(jobs, "handoff", base) || finishedJob(jobs, "deliver", base, "failure");
+  const promoted = promotedDraft(jobs, base) || finishedJob(jobs, "deliver", base, "failure");
   return Boolean(promoted && finishedJob(jobs, "attest", base) && test && requiredSteps.every((name) => step(test, name)));
+}
+
+export const checkRetries = 1;
+export const paidRetries = 1;
+export const paidRetryMs = 3_600_000;
+// Promotion and delivery also run gates, so their failures are results.
+const serviceSteps = new Set([
+  "Set up job", "Complete job", "Checkout", "Setup Node", "Install dependencies", "Install Chromium",
+  "Upload factory baseline evidence", "Upload browser-check build", "Upload failure artifacts",
+  "Download the source run's publication and reviewer evidence"
+]);
+const serviceStep = (name) => serviceSteps.has(name) || /^(Post |Run actions\/(checkout|setup-node|upload-artifact|download-artifact)@)/.test(name);
+
+// Runner, network, artifact or GitHub API failures around the evidence. A
+// failed verification, guard, baseline, suite, attestation, promotion or
+// delivery is a result, even when the job later timed out uploading it.
+// A cancelled run may be a person stopping the work and is never retried.
+export function transientCheck(run, jobs) {
+  if (!controllerCheck(run) || !firstAttempt(run, validation, run.head_sha) ||
+      !["failure", "timed_out"].includes(run.conclusion) ||
+      jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
+  const failed = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion));
+  return failed.length > 0 && failed.every((job) => {
+    // A recorded promotion is the handoff even when cleanup then failed; a new check could only hide it.
+    if (job.name === "handoff" && step(job, promotion)) return false;
+    const steps = Array.isArray(job.steps) ? job.steps : [];
+    const broken = steps.filter((s) => s.conclusion === "failure");
+    if (broken.some((s) => !serviceStep(s.name))) return false;
+    const timedOut = job.conclusion === "timed_out" ||
+      (job.conclusion === "failure" && !broken.length && steps.some((s) => s.conclusion === "cancelled"));
+    if (timedOut) return ["test", "deliver"].includes(job.name);
+    return job.conclusion === "failure" && broken.length > 0;
+  });
+}
+
+// The newest check with a title decides. Each earlier one must be a verified
+// service failure, so a retry can never replace a red or attested result.
+export async function decisiveCheck(github, checks) {
+  const [latest, ...earlier] = [...checks].sort((a, b) => b.id - a.id);
+  if (!latest || earlier.length > checkRetries) return null;
+  for (const run of earlier) if (!transientCheck(run, await runJobs(github, run.id))) return null;
+  return latest;
+}
+
+// An admitted paid attempt whose agent session never started: the Copilot CLI
+// step was skipped, so no publication, retained candidate or detection
+// verdict exists. A failed CLI step may still have recorded a no-op or an
+// incomplete report, and the controller cannot read artifacts, so it stands.
+// So does any completed session, a hold raised before inference or a cancellation.
+// Only runner, network and install failures before the session are empty: the
+// baseline, staging and integrity gates that also precede the CLI are results.
+export const agentSetupSteps = new Set([
+  "Set up job", "Setup Scripts", "Set runtime paths", "Checkout repository (gh-aw default)", "Create gh-aw temp directory",
+  "Download activation artifact", "Setup Node", "Configure Git credentials", "Checkout PR branch", "Install GitHub Copilot CLI",
+  "Install AWF binary", "Install Playwright CLI", "Install Playwright browsers", "Install Playwright CLI skills",
+  "Download container images", "Start MCP Gateway", "Mount MCP servers as CLIs", "Install locked dependencies",
+  "Install the test suite's Chromium"
+]);
+const agentSetup = (name) => agentSetupSteps.has(name) || name === "Complete job" ||
+  /^(Post |Run actions\/(checkout|setup-node|download-artifact)@)/.test(name);
+export async function emptyAttempt(github, run) {
+  if (!firstAttempt(run, factory, run.head_sha) || !sha.test(run.head_sha) ||
+      !["failure", "timed_out"].includes(run.conclusion)) return false;
+  const jobs = await runJobs(github, run.id);
+  const agent = jobs.filter((job) => job.name === "agent");
+  const detection = jobs.filter((job) => job.name === "detection");
+  const cli = Array.isArray(agent[0]?.steps) ? agent[0].steps.filter((s) => s.name === "Execute GitHub Copilot CLI") : [];
+  const stopped = Array.isArray(agent[0]?.steps) ? agent[0].steps.filter((s) => ["failure", "cancelled"].includes(s.conclusion)) : [];
+  if (!finishedJob(jobs, "queue", run.head_sha) || agent.length !== 1 || detection.length > 1 ||
+      !["failure", "timed_out"].includes(agent[0].conclusion) || cli.length !== 1 || cli[0].conclusion !== "skipped" ||
+      !stopped.length || !stopped.every((s) => agentSetup(s.name)) ||
+      (detection[0] && !["success", "skipped"].includes(detection[0].conclusion)) ||
+      jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
+  const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
+  if (data.total_count !== data.artifacts.length || data.artifacts.some((a) => a.name.startsWith("factory-"))) return false;
+  const published = await github.paginate(github.rest.issues.listForRepo, {
+    ...repo, state: "all", creator: bot, since: run.created_at, per_page: 100
+  });
+  return !published.some((item) => publishedBy(item) === run.id);
+}
+
+// One more paid attempt for the same key, after a quiet period, only when
+// every earlier attempt is verified empty and the cap is not reached.
+export async function paidRetry(github, attempts, now) {
+  const [latest] = [...attempts].sort((a, b) => b.id - a.id);
+  return Boolean(latest && now - Date.parse(latest.updated_at) >= paidRetryMs) && await retryRemains(github, attempts);
+}
+
+// The same check without the quiet period: whether the key is not yet spent.
+export async function retryRemains(github, attempts) {
+  if (!attempts.length || attempts.length > paidRetries || attempts.some((run) => run.status !== "completed")) return false;
+  for (const run of attempts) if (!await emptyAttempt(github, run)) return false;
+  return true;
 }
 
 async function reviewsPermitRepair(github, ref, head, requireFinding) {
@@ -270,11 +380,61 @@ function secondaryLine(thread, head, reviewId) {
   return line;
 }
 
-// A service failure is not a verdict. Require the actual owner request,
-// immutable reviewer identity and exact revision in both GitHub APIs.
+// A retried primary review posts a new receipt. Only failures can be superseded.
+export function currentReview(reviews) {
+  return reviews.slice(0, -1).every((review) => review.status === "failed") ? reviews.at(-1) : null;
+}
+
+export const secondaryRounds = 2;
+const overview = /^<!-- ccr-overview-v2 -->\n\n### (\u{1F7E2} Approval recommended|\u{1F7E1} Changes recommended|\u{1F535} Needs a closer look)\n/u;
+const verdict = (review) => overview.exec(review.body?.replaceAll("\r\n", "\n") ?? "")?.[1];
+// Only a round that neither rejected the commit nor used an unknown format
+// can be superseded by a later approval of the same commit.
+const supersedable = (review) => ["\u{1F535} Needs a closer look", "\u{1F7E2} Approval recommended"].includes(verdict(review));
+// Any other Copilot review of this exact commit stands against it. Only the
+// Copilot app can post one, and here it can only withhold a clearance.
+export const copilotRejected = (decisions, head) => decisions.some((review) => review.is_copilot_code_review === true &&
+  review.user?.node_id === copilot && review.commit_id === head && !supersedable(review));
+
+// An inline comment is a concrete finding on the commit. Resolving its thread
+// changes no code, so it stands against a primary retry or a clean primary verdict.
+export async function copilotFindings(github, number, decisions, head) {
+  const ids = new Set(decisions.filter((review) => review.is_copilot_code_review === true &&
+    review.user?.node_id === copilot && review.commit_id === head).map((review) => review.id));
+  if (!ids.size) return false;
+  const lines = await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: number, per_page: 100 });
+  return lines.some((line) => ids.has(line.pull_request_review_id));
+}
+
+// The reviewer's own summary, as plain text, for the next round's context.
+export function reviewConcern(body) {
+  const [title = "", summary = ""] = (body ?? "").replaceAll("\r\n", "\n").replace(/<!--[\s\S]*?-->/g, "")
+    .split(/\n\s*\n/).map((part) => part.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  return { heading: title.replace(/^#+\s*/, "").slice(0, 80) || "Unrecognized review", concern: summary.slice(0, 500) };
+}
+
+function ownerRequest(request) {
+  return request.__typename === "ReviewRequestedEvent" && request.actor?.login === repo.owner &&
+    request.actor.__typename === "User" && request.requestedReviewer?.id === copilot;
+}
+
+function copilotDecision(review, record, request, { number, head }) {
+  return positive(review.id) && review.is_copilot_code_review === true && review.user?.type === "Bot" &&
+    review.user.node_id === copilot && review.user.login === copilotLogin && review.commit_id === head &&
+    review.pull_request_url === `https://api.github.com/repos/${repository}/pulls/${number}` &&
+    Date.parse(review.submitted_at) >= Date.parse(request.createdAt) && review.state === "COMMENTED" &&
+    record?.author?.id === copilot && typeof record.id === "string" && !!record.id && record.id === review.node_id &&
+    record.commit?.oid === head && record.lastEditedAt === null && record.state === review.state &&
+    record.submittedAt === review.submitted_at;
+}
+
+// A service failure is not a verdict. Require each actual owner request,
+// immutable reviewer identity and exact revision in both GitHub APIs. An
+// inconclusive summary earns one follow-up round, never an approval.
 export async function secondaryReview(github, { number, head }, receipt, decisions) {
-  const held = { state: "held" };
-  if (process.env.FACTORY_SECONDARY_REVIEW !== "copilot" || !receipt || decisions.length > 1) return held;
+  const held = (reason) => ({ state: "held", reason });
+  if (process.env.FACTORY_SECONDARY_REVIEW !== "copilot" || !receipt) return held("disabled");
+  if (decisions.length > secondaryRounds) return held("exhausted");
   const { repository: { pullRequest: pr } } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
     repository(owner:$owner, name:$repo) {
       pullRequest(number:$number) {
@@ -288,44 +448,53 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
             actor { login __typename } requestedReviewer { ... on Bot { id } } createdAt
           } }
         }
-        reviews(last:2) { totalCount nodes { id state lastEditedAt submittedAt author { ... on Bot { id } } commit { oid } } }
+        reviews(last:3) { totalCount nodes { id state lastEditedAt submittedAt author { ... on Bot { id } } commit { oid } } }
       }
     }
   }`, { ...repo, number });
   if (pr?.state !== "OPEN" || pr.isDraft !== false || pr.locked !== false || pr.headRefOid !== head ||
       ![null, "APPROVED"].includes(pr.reviewDecision) || pr.reviewThreads.totalCount !== pr.reviewThreads.nodes.length ||
-      pr.reviewRequests.totalCount !== 0 || pr.timelineItems.pageInfo.hasPreviousPage !== false ||
-      pr.reviews.totalCount !== decisions.length || pr.reviews.nodes.length !== decisions.length) return held;
+      pr.timelineItems.pageInfo.hasPreviousPage !== false ||
+      pr.reviews.totalCount !== decisions.length || pr.reviews.nodes.length !== decisions.length) return held("invalid");
   const requests = pr.timelineItems.nodes;
   const threads = pr.reviewThreads.nodes;
-  if (!requests.length && !decisions.length && !threads.length) return { state: "request" };
-  const [request] = requests;
-  const [review] = decisions;
-  const [record] = pr.reviews.nodes;
-  if (requests.length !== 1 || request.__typename !== "ReviewRequestedEvent" || request.actor?.login !== repo.owner ||
-      request.actor.__typename !== "User" || request.requestedReviewer?.id !== copilot ||
-      !(Date.parse(request.createdAt) >= Date.parse(receipt.at)) || !review || !positive(review.id) ||
-      review.is_copilot_code_review !== true || review.user?.type !== "Bot" || review.user.node_id !== copilot ||
-      review.user.login !== copilotLogin || review.commit_id !== head ||
-      review.pull_request_url !== `https://api.github.com/repos/${repository}/pulls/${number}` ||
-      !(Date.parse(review.submitted_at) >= Date.parse(request.createdAt)) || review.state !== "COMMENTED" ||
-      record.author?.id !== copilot || typeof record.id !== "string" || !record.id || record.id !== review.node_id || record.commit?.oid !== head ||
-      record.lastEditedAt !== null || record.state !== review.state || record.submittedAt !== review.submitted_at) return held;
+  if (!requests.length && !decisions.length && !threads.length && pr.reviewRequests.totalCount === 0) return { state: "request" };
+  if (requests.length !== decisions.length && requests.length !== decisions.length + 1) return held("invalid");
+  // Each round answers its own request. A later round must follow the previous
+  // answer; the first may predate the failed primary, as it reviews the same exact head.
+  let since = null;
+  for (const [i, request] of requests.entries()) {
+    if (!ownerRequest(request) || (since !== null && !(Date.parse(request.createdAt) >= Date.parse(since)))) return held("invalid");
+    if (i === decisions.length) break;
+    if (!copilotDecision(decisions[i], pr.reviews.nodes[i], request, { number, head })) return held("invalid");
+    since = decisions[i].submitted_at;
+  }
+  if (requests.length > decisions.length || pr.reviewRequests.totalCount !== 0) return held("pending");
+  const review = decisions.at(-1);
+  const record = pr.reviews.nodes.at(-1);
   const body = review.body?.replaceAll("\r\n", "\n") ?? "";
-  if (threads.length && /^<!-- ccr-overview-v2 -->\n\n### \u{1F7E1} Changes recommended\n/u.test(body)) {
+  const kind = verdict(review);
+  // Inline comments are concrete, addressable findings under either cautionary heading.
+  if (threads.length && kind && !kind.endsWith("Approval recommended")) {
     const ids = [];
     for (const thread of threads) {
       const line = secondaryLine(thread, head, record.id);
-      if (!line || ids.includes(line.id)) return held;
+      if (!line || ids.includes(line.id)) return held("invalid");
       ids.push(line.id);
     }
     return { state: "findings", review: review.id, reviewNode: record.id, ids };
   }
-  // "Needs a closer look" can also have zero issues. Unknown formats,
-  // incomplete coverage and even one resolved thread require supervision.
-  if (threads.length || !/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) ||
-      /files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) return held;
-  return { state: "clear" };
+  // Unknown formats, incomplete coverage and even one resolved thread never clear.
+  if (threads.length) return held("invalid");
+  if (/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) &&
+      !/files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) {
+    // A summary-only rejection is still a rejection: a later approval cannot clear it.
+    return decisions.slice(0, -1).every(supersedable) ? { state: "clear" } : held("rejected");
+  }
+  // A summary-only rejection can still ask for inline findings, which lead to a repair or a hold, never to clear.
+  // Once the rounds are spent, a rejection in either one still stands: no primary retry may replace it.
+  if (decisions.length >= secondaryRounds) return held(decisions.every(supersedable) ? "exhausted" : "rejected");
+  return { state: "followup", round: decisions.length + 1, review: review.id, ...reviewConcern(body) };
 }
 
 async function failedEvaluation(github, item, base, comments, sourceBase) {
@@ -336,15 +505,21 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
   const originalBase = await publicationBase(github, head, sourceBase, base);
   if (!eligibleProposal(pr, { number, head, base, originalBase }) || pr.requested_reviewers?.length || pr.requested_teams?.length) return null;
   const records = (await history(github, validation, pr.created_at)).filter(controllerCheck);
-  const checks = records.filter((run) => run.display_title === validationTitle(number, head));
-  const [initial] = checks;
-  if (checks.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, validation, initial.head_sha)) return null;
-  const resumed = records.filter((run) => run.display_title === deliveryTitle(number, head) && run.head_sha === base);
-  if (resumed.length > 1 || (resumed.length && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)))) return null;
-  const check = resumed[0] ?? initial;
+  const initial = await decisiveCheck(github, records.filter((run) => run.display_title === validationTitle(number, head)));
+  if (!initial || !sha.test(initial.head_sha) || !firstAttempt(initial, validation, initial.head_sha)) return null;
+  const deliveries = records.filter((run) => run.display_title === deliveryTitle(number, head) && run.head_sha === base);
+  const delivery = deliveries.length ? await decisiveCheck(github, deliveries) : null;
+  if ((deliveries.length && !delivery) || (delivery && (pr.draft || !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)))) return null;
+  const resumed = delivery ? [delivery] : [];
+  const check = delivery ?? initial;
   const reviews = appReviews(comments, head);
-  const fallback = !pr.draft && !resumed.length && check.conclusion === "success" && reviews.length === 1 &&
-    reviews[0].status === "failed" && process.env.FACTORY_SECONDARY_REVIEW === "copilot";
+  const review = currentReview(reviews);
+  // A Ready PR whose handoff failed only in cleanup after promotion is as
+  // reviewed as a green one; verifiedHandoff proves the promotion.
+  const promoted = check.conclusion === "success" ||
+    (check.conclusion === "failure" && verifiedHandoff(await runJobs(github, check.id), check.head_sha));
+  const fallback = !pr.draft && !resumed.length && promoted && review?.status === "failed" &&
+    process.env.FACTORY_SECONDARY_REVIEW === "copilot";
   const validated = fallback ? check.head_sha : base;
   if (!firstAttempt(check, validation, validated) ||
       !(check.conclusion === "failure" || (!pr.draft && check.conclusion === "success"))) return null;
@@ -366,12 +541,12 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
         !step(test, suite, "failure") || test.steps.some((s) => s.conclusion === "failure" && s.name !== suite) ||
         !step(attest, "Verify candidate assertion failures")) return null;
   } else {
-    if (!verifiedHandoff(jobs, validated) || reviews.length !== 1) return null;
+    if (!verifiedHandoff(jobs, validated) || !review) return null;
     if (fallback) {
       const decisions = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
       secondary = await secondaryReview(github, { number, head }, reviews[0].receipt, decisions);
       if (secondary.state !== "findings") return null;
-    } else if (reviews[0].status !== "completed" || reviews[0].has_any_findings !== true) return null;
+    } else if (review.status !== "completed" || review.has_any_findings !== true) return null;
   }
   if (!await reviewsPermitRepair(github, ref, head, !red && !secondary)) return null;
   const { data: commit } = await github.rest.git.getCommit({ ...repo, commit_sha: head });
@@ -496,6 +671,21 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
   return spent;
 }
 
+// Parking and unparking move updated_at without touching the finding. Before its
+// first repair, accept only an unedited body and label or notification events.
+// Any other activity (a rename, close, assignment or reference) still needs supervision.
+const untouchedLabels = ["parked", "software-factory", "factory-project:portfolio"];
+async function untouchedFinding(github, item) {
+  if (item.updated_at === item.created_at) return true;
+  const { repository: record } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
+    repository(owner:$owner, name:$repo) { issue(number:$number) { lastEditedAt } }
+  }`, { ...repo, number: item.number });
+  if (!record?.issue || record.issue.lastEditedAt !== null) return false;
+  const events = await github.paginate(github.rest.issues.listEventsForTimeline, { ...repo, issue_number: item.number, per_page: 100 });
+  return events.every((entry) => ["mentioned", "subscribed"].includes(entry.event) ||
+    (["labeled", "unlabeled"].includes(entry.event) && untouchedLabels.includes(entry.label?.name)));
+}
+
 async function repairFor(github, item, items, runs, base, currentId, now, selectedKey, unpublished, continuationOnly = false) {
   if (item && (!allowedLabels(item) || item.locked || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
@@ -541,14 +731,20 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     const key = `${failure.reason}-${root}-${origin.id}-${failure.evaluation}-${failure.revision}`;
     const attempts = runs.filter((r) => r.display_title === prefix + key && (!currentId || r.id < currentId) &&
       r.event === "workflow_dispatch" && r.actor?.login === bot);
-    if (attempts.length > 1) throw new Error("Ambiguous repair attempts.");
-    const [attempt] = attempts;
+    // A retry keeps the key. Every earlier attempt must be a verified empty
+    // run, so no completed session's result can be replaced by a re-roll.
+    const [latest, ...earlier] = [...attempts].sort((a, b) => b.id - a.id);
+    if (earlier.length > paidRetries) throw new OrderHold("Ambiguous repair attempts.");
+    for (const prior of earlier) if (!await emptyAttempt(github, prior)) throw new OrderHold("Ambiguous repair attempts.");
+    const retry = await paidRetry(github, attempts, now);
+    const attempt = retry ? undefined : latest;
     // Linking a draft can change updated_at, but not the pinned finding digest.
-    if (failure.reason === "finding" && (comments.length || (!attempt && item.updated_at !== item.created_at))) return null;
+    if (failure.reason === "finding" && (comments.length || (!attempts.length && !await untouchedFinding(github, item)))) return null;
     last = { ...failure, number, source: origin.id, base, key, branches, finding, round: revisions.size,
       ...(last?.reason === "revise" && failure.reason === "revise" && { priorRevision: last.revision }),
       ...(!item?.pull_request && origin.head_sha !== base && { retainedBase: origin.head_sha }),
-      ...(ticket && { ticket }), ...(attempt && { attempt: attempt.id, stopped: attempt.status === "completed" }) };
+      ...(ticket && { ticket }), ...(attempt && { attempt: attempt.id, stopped: attempt.status === "completed" }),
+      ...(retry && { retry: attempts.length }) };
     if (!last.stopped || selectedKey === key || attempt.id <= origin.id ||
         !firstAttempt(attempt, factory, attempt.head_sha) || !sha.test(attempt.head_sha)) return last;
     const proposals = items.filter((entry) => entry.pull_request && entry.user?.login === bot && publishedBy(entry) === attempt.id);
@@ -595,10 +791,11 @@ export async function repairStatus(github, items, now = Date.now()) {
       publishedBy(replacement) !== attempt) return null;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: replacement.number });
   if (!factoryProposal(pr)) return null;
-  const checks = (await history(github, validation, pr.created_at))
-    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha));
-  const failed = checks.some((run) => run.status === "completed" && run.conclusion !== "success") ||
-    (!checks.length && stopped && (await github.rest.actions.getWorkflowRun({ ...repo, run_id: attempt })).data.conclusion !== "success");
+  const [latest] = (await history(github, validation, pr.created_at))
+    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(pr.number, pr.head.sha))
+    .sort((a, b) => b.id - a.id);
+  const failed = (latest?.status === "completed" && latest.conclusion !== "success") ||
+    (!latest && stopped && (await github.rest.actions.getWorkflowRun({ ...repo, run_id: attempt })).data.conclusion !== "success");
   return { ...status, state: failed ? "stopped" : "proposed", attempt };
 }
 
