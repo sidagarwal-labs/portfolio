@@ -33,7 +33,11 @@ hold the evidence. Only the local dashboard can show live machine progress.
 
 The pinned supervisors compare `localResearch` for **exact equality**. Leave
 that admission record unchanged. The separate [reporter](../../scripts/factory-research.mjs)
-reads the existing research dashboard on `127.0.0.1:8050` once a minute.
+reads `http://127.0.0.1:8050/api/activity` once a minute. Update the local
+research dashboard first. This compact, read-only route supplies recent
+pipeline checkpoints and idle campaign status without scanning historical
+trials. A timeout or HTTP error retries on the next poll, never by fetching
+the expensive full dashboard or advancing a stale observation's timestamp.
 Run `node scripts/factory-research.mjs` to preview, or add `--watch` to publish
 using the owner's existing `gh` login. `--once` sends one observation. Stop
 the watcher before using `--stop` to explicitly withdraw activity. This and a

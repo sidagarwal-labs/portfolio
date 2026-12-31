@@ -78,8 +78,8 @@ function publish(signal) {
   return true;
 }
 
-async function observe() {
-  const response = await fetch("http://127.0.0.1:8050/api/state", { redirect: "error", signal: AbortSignal.timeout(15_000) });
+export async function observe() {
+  const response = await fetch("http://127.0.0.1:8050/api/activity", { redirect: "error", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw new Error(`Local dashboard returned HTTP ${response.status}.`);
   return researchSignal(await response.json());
 }
