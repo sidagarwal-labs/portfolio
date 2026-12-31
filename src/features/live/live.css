@@ -148,6 +148,12 @@
 .lt-status[data-tone="failure"] { color: #8f2b2e; background: #f6dfdf; }
 .lt-status[data-tone="live"] { color: #fff; background: #b42323; }
 
+/* Who a launch flies for. Wraps rather than overflowing on phones. */
+.lt-client, .lt-hero__title .lt-client, .lt-upcoming__body .lt-client { display: block; width: fit-content; max-width: 100%; min-width: 0; margin: 6px 0 0 !important; padding: 1px 9px; border-radius: 12px; font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; color: var(--ink); background: var(--live-soft); }
+.lt-client[data-kind="spacex"], .lt-hero__title .lt-client[data-kind="spacex"], .lt-upcoming__body .lt-client[data-kind="spacex"] { color: var(--muted); background: transparent; box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+.lt-hero__title .lt-client { color: #e9eeeb; background: rgba(255, 255, 255, .12); }
+.lt-hero__title .lt-client[data-kind="spacex"] { color: #b9c6c0; background: transparent; box-shadow: inset 0 0 0 1px rgba(185, 198, 192, .4); }
+
 .lt-video { margin: 0; }
 .lt-video__frame { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: #000; }
 .lt-video__frame iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }

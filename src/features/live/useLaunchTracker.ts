@@ -33,6 +33,8 @@ export type TrackedLaunch = {
   infoUrl?: string;
   webcastLive: boolean;
   videos: LaunchVideo[];
+  /* Who the mission flies for (LL2 mission.agencies), in feed order. */
+  agencies: string[];
 };
 
 type FeedCache = { fetchedAt: number; launches: TrackedLaunch[]; retryAt?: number };
@@ -54,6 +56,39 @@ const timedPrecisions = ["Second", "Minute", "Hour"];
 const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" ? value as Record<string, unknown> : {};
 const text = (value: unknown) => typeof value === "string" ? value.trim() : "";
 const validDate = (value: unknown) => typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : "";
+
+/* Trimmed, non-empty, de-duplicated names; anything else is skipped. */
+function names(values: unknown, pick: (value: unknown) => unknown = (value) => value): string[] {
+  const seen = new Set<string>();
+  const result: string[] = [];
+  for (const value of Array.isArray(values) ? values : []) {
+    const name = text(pick(value));
+    const key = name.toLowerCase();
+    if (!name || seen.has(key)) continue;
+    seen.add(key);
+    result.push(name);
+  }
+  return result;
+}
+
+const isSpaceX = (name: string) => /^(spacex|space exploration technologies( corp\.?)?)$/i.test(name);
+
+export type LaunchClient = { kind: "spacex" | "customer"; label: string; full?: string };
+
+/* "For NASA, ESA +2" for customer launches, "SpaceX mission" for Starlink or SpaceX-only missions, null when unknown. */
+export function launchClient(launch: Pick<TrackedLaunch, "name" | "mission" | "agencies">): LaunchClient | null {
+  const agencies = Array.isArray(launch.agencies) ? names(launch.agencies) : [];
+  const starlink = [launch.mission, launch.name.split("|").pop()].some((value) => /^starlink/i.test(text(value)));
+  const customers = agencies.filter((name) => !isSpaceX(name));
+  if (starlink || (agencies.length > 0 && customers.length === 0)) return { kind: "spacex", label: "SpaceX mission" };
+  if (!customers.length) return null;
+  const extra = customers.length - 2;
+  return {
+    kind: "customer",
+    label: `For ${customers.slice(0, 2).join(", ")}${extra > 0 ? ` +${extra}` : ""}`,
+    ...(extra > 0 ? { full: `For ${customers.join(", ")}` } : {})
+  };
+}
 
 function safeUrl(value: unknown): string | undefined {
   if (typeof value !== "string") return undefined;
@@ -147,7 +182,8 @@ export function readLaunch(value: unknown): TrackedLaunch | null {
     ...(safeUrl(record(patches[0]).image_url) ? { patch: safeUrl(record(patches[0]).image_url) } : {}),
     ...(safeUrl(record(infoUrls[0]).url) ? { infoUrl: safeUrl(record(infoUrls[0]).url) } : {}),
     webcastLive: launch.webcast_live === true,
-    videos
+    videos,
+    agencies: names(mission.agencies, (agency) => record(agency).name)
   };
 }
 
@@ -189,7 +225,9 @@ function reviveLaunch(value: unknown): TrackedLaunch | null {
     ...(safeUrl(launch.patch) ? { patch: safeUrl(launch.patch) } : {}),
     ...(safeUrl(launch.infoUrl) ? { infoUrl: safeUrl(launch.infoUrl) } : {}),
     webcastLive: launch.webcastLive === true,
-    videos
+    videos,
+    /* Entries cached before this field existed have none. */
+    agencies: Array.isArray(launch.agencies) && launch.agencies.every((name) => typeof name === "string" && name.trim()) ? names(launch.agencies) : []
   };
 }
 
