@@ -292,17 +292,25 @@ and no live handoff or pending automatic correction, the heartbeat parks each
 blocker unchanged for 12 hours, then discovery resumes on the next heartbeat.
 Never parked: any bot PR whose handoff will act this tick (including every PR
 the delivery scan left unevaluated behind a request), a bot PR whose native
-CI is queued or running (a re-run keeps its original creation time), and the
+CI is queued or running (a re-run keeps its original creation time) or whose
+trusted draft or delivery check for its current head is still queued or
+running however long ago it was dispatched, and the
 order, finding or predecessor PR that an open, unparked Factory PR was built
 from, because its handoff and delivery re-verify that provenance. Parking
-that PR releases them on a later heartbeat.
-A bot PR gets a short explanatory comment. A finding or owner order gets only
-the label, because a comment would change its repair or approval evidence. An
+that PR releases them on a later heartbeat. Just before labeling, the
+heartbeat re-reads the item: a hold, new activity or closure since the queue
+snapshot wins.
+A Ready bot PR gets a short explanatory comment. A draft, finding or owner
+order gets only the label: a comment would change a finding's repair or an
+order's approval evidence, and would bar a draft's read-only reassessment
+once it is unparked. An
 owner order is parked only after its approval expired or was spent, never
 while a conflict merely delays it: a verified empty claim keeps its same-key
 retry and an interrupted claim may still hand off. An owner `hold` or `factory-hold` label is
 an explicit decision: it still pauses discovery and is never parked
-automatically. Remove `parked` to resume review and delivery. Parking neither
+automatically, and it outranks `parked` if both are present. A held or parked
+draft gets no draft check, so its service retry stays unspent until it is
+resumed. Remove `parked` to resume review and delivery. Parking neither
 grants approval nor releases reserved files to another writer. Other project
 controllers, ordinary ideas and deliberately requested read-only assessments
 remain independent.
@@ -861,8 +869,9 @@ closer look", a changed head, any human hold or contradictory evidence never
 authorizes delivery. The release runner checks again before the atomic merge.
 An explicit negative recommendation with up to five original, still-open,
 unedited Copilot counterexamples on this head can instead fund one keyed
-correction. If main advanced, the prior successful validation must be an
-ancestor and the reviewed patch must replay exactly. The original PR is
+correction. If main advanced, the prior validation must be an ancestor and
+must have succeeded or failed only in runner cleanup after promoting the
+draft; the reviewed patch must replay exactly. The original PR is
 not modified. A new proposal still needs independent approval and full CI.
 The secondary path does not grant approval on an upstream project.
 
@@ -873,14 +882,17 @@ comments, and a literal `@copilot` mention would start the coding agent
 instead. So the repository token first appends a marked **Independent review
 follow-up** section to the PR description. It quotes the previous heading and
 summary as escaped plain text and links the trusted validation and native CI
-runs for that commit. It also states the Chromium-only browser coverage and
+runs for that commit. The validation link is kept when that run failed only
+in runner cleanup after promotion. It also states the Chromium-only browser coverage and
 asks for a decisive verdict with inline comments. Only then does the delegated
 owner re-request Copilot. Each round must answer its own owner request, made
 after the previous round. A second inconclusive answer ends the secondary path;
 Codex retries and automatic parking then apply. "Changes recommended" without
 inline comments also earns the follow-up round, but it is a verdict, not an
 outage: a later approval of the same commit can supersede only an
-inconclusive round, and a rejected commit gets no Codex retry. It stays held
+inconclusive round, and a rejected commit gets no Codex retry. A rejection
+(or an unrecognized verdict) in either round still stands after both rounds
+are spent, and a clean Codex receipt on that commit cannot clear it. It stays held
 until a new commit or a person decides, then is parked. The
 [review instructions](../.github/instructions/factory-review.instructions.md)
 ask for the same decisive format on branches created after they merged.
@@ -904,7 +916,7 @@ decision? If not, the Factory now resolves it, or parks it so the queue moves.
 | 9 | Ambiguous repair evidence stops the whole queue | **Changed**: it holds only that item |
 | 10 | Validation infrastructure failure is not retried | **Changed**: one more check after a verified service failure |
 | 11 | A failed delivery run is not retried | **Changed**: one more request after a verified service failure; never after a merge |
-| 12 | Base drift allows one re-integration | Kept: bounded and already automatic |
+| 12 | Base drift allows one re-integration | Kept: bounded and automatic, but only when GitHub's activity log shows main left the validated base before the failure |
 | 13 | A reassessment runs once per head | **Changed**: as rule 2 |
 | 14–18 | Exact head, identity, provenance, atomic refs and budgets | Kept: safety rails |
 | 19 | A human comment holds the item | Kept: an explicit human signal |
@@ -927,9 +939,9 @@ requires a first-attempt run.
 | Work | Retry when | Bound |
 | --- | --- | --- |
 | Draft check | Every failed job failed only in service steps (runner setup, checkout, Node, dependency or browser install, artifact transfer), or `test` timed out with no failed non-service step | One more dispatch per PR head. The newest check decides and becomes the delivery evidence. A failed promotion or delivery step is a result. A handoff job that promoted the draft and then failed only in post-job cleanup still counts as the handoff |
-| Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance |
+| Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance. That allowance needs GitHub's activity log to show main leaving the validated base before the failed job finished; a later or unrelated main advance is not drift |
 | Native PR CI | The first attempt failed or timed out | One `rerun-failed-jobs` by the delegated owner. A second failure stays held, then is parked |
-| Order, correction or reassessment | The admitted agent job failed or timed out with its Copilot CLI step skipped, so no session ran. A failed CLI step may have recorded a no-op or an incomplete report that the controller cannot read, so it stands. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. A reassessment attempt titled for an earlier head never funds one for the current head. Case trials and the staged reporter keep one attempt |
+| Order, correction or reassessment | The admitted agent job failed or timed out with its single Copilot CLI step skipped, so no session ran. A missing, duplicated or failed CLI step may have recorded a no-op or an incomplete report that the controller cannot read, so it stands. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. A reassessment attempt titled for an earlier head never funds one for the current head. Case trials and the staged reporter keep one attempt |
 
 Before transferring secondary feedback, the controller matches GitHub's
 global node IDs across REST and GraphQL. It freshly verifies

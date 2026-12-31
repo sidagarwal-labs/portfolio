@@ -4,8 +4,8 @@ import { forkRun, publishedBudgetReady, repository } from "./factory-dashboard.m
 import { admitFork, benchmarkSource, checkFork, forkPlans } from "./factory-forks.mjs";
 import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
-import { decideFactoryAdmission, discoveryBlockers, holdLabels, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { checkRetries, completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, publishedBy, retryRemains, runJobs, transientCheck, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
+import { decideFactoryAdmission, discoveryBlockers, holdLabels, onHold, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
+import { checkRetries, completedJobs, controllerCheck, deliveryTitle, factoryProposal, findRepair, finishedJob, history, publicationProof, publishedBy, retryRemains, runJobs, transientCheck, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
 import { nextReassessment } from "./factory-reassessment.mjs";
 import { deliveryPlan, handoffActs } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
@@ -89,13 +89,19 @@ async function dependencies(github, items) {
 }
 
 // PR CI, including a delegated re-run that keeps its original creation time,
-// is progress for as long as it is queued or running.
-async function prChecksRunning(github, number) {
+// is progress for as long as it is queued or running. So is a trusted draft or
+// delivery check, which runs on main under the PR's exact title, however long
+// it has waited in the queue.
+async function prChecksRunning(github, number, now) {
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
   const { data } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: "test-portfolio.yml", head_sha: pr.head.sha, per_page: 100
   });
-  return data.total_count !== data.workflow_runs.length || data.workflow_runs.some((run) => run.status !== "completed");
+  if (data.total_count !== data.workflow_runs.length || data.workflow_runs.some((run) => run.status !== "completed")) return true;
+  const titles = [validationTitle(number, pr.head.sha), deliveryTitle(number, pr.head.sha)];
+  const since = new Date(Math.max(Date.parse(pr.created_at) || 0, now - 7 * 24 * hour)).toISOString();
+  return (await history(github, "test-portfolio.yml", since))
+    .some((run) => controllerCheck(run) && titles.includes(run.display_title) && run.status !== "completed");
 }
 
 // Discovery waits for unfinished work, but not forever. After a quiet grace
@@ -114,7 +120,7 @@ async function parkStalled(github, items, blockers, now, exempt = []) {
     if (!blockers.includes(item.number) || exempt.includes(item.number) || ownerHold(item) ||
         !(now - Date.parse(item.updated_at) >= parkGraceMs) || portfolioRoute(item).state === "unknown") continue;
     needed ??= await dependencies(github, items);
-    if (needed.has(item.number) || (item.pull_request && item.user?.login === bot && await prChecksRunning(github, item.number))) continue;
+    if (needed.has(item.number) || (item.pull_request && item.user?.login === bot && await prChecksRunning(github, item.number, now))) continue;
     if (portfolioRoute(item).state === "ready") {
       // Labeling consumes an approval. Only park one that is expired, edited or
       // spent: a verified empty claim keeps its same-key retry, even while a
@@ -127,9 +133,14 @@ async function parkStalled(github, items, blockers, now, exempt = []) {
             (await retryRemains(github, claims) || (claims.length === 1 && await orderHandoff(github, ticket, claims[0], now))))) continue;
       }
     }
+    // The queue snapshot may be stale: an owner hold or new activity since then wins.
+    const { data: current } = await github.rest.issues.get({ ...repo, issue_number: item.number });
+    if (current.state !== "open" || ownerHold(current) || !(now - Date.parse(current.updated_at) >= parkGraceMs)) continue;
     await github.rest.issues.addLabels({ ...repo, issue_number: item.number, labels: ["parked"] });
-    // A comment on a finding or an owner order would change its repair or approval evidence.
-    if (item.pull_request && item.user?.login === bot) {
+    // A comment on a finding or an owner order would change its repair or approval evidence,
+    // and one on a draft would bar its read-only reassessment after it is unparked.
+    if (item.pull_request && item.user?.login === bot &&
+        (await github.rest.pulls.get({ ...repo, pull_number: item.number })).data.draft === false) {
       await github.rest.issues.createComment({ ...repo, issue_number: item.number, body:
         `The Factory parked this pull request after ${parkGraceMs / hour} quiet hours in which its checks, review or delivery ` +
         "could not advance automatically, so new Portfolio work can continue. Its files stay reserved. " +
@@ -677,6 +688,9 @@ export async function checkNewDraft(github, run, proposals) {
 }
 
 async function dispatchDraftCheck(github, run, pr) {
+  // A check on a held or parked draft fails its trusted origin guard and would
+  // spend the key, including its one service retry, before the owner resumes it.
+  if (onHold(pr)) return "Draft held; not checked.";
   const { data: checks } = await github.rest.actions.listWorkflowRuns({
     ...repo, workflow_id: "test-portfolio.yml", branch: "main", event: "workflow_dispatch",
     created: `>=${pr.created_at}`, per_page: 100

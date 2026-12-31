@@ -123,9 +123,11 @@ export function portfolioConflicts(items, exempt = []) {
   return { exclude: [...exclude], occupied: [...occupied] };
 }
 
+// An explicit owner hold outranks parking: the item waits for the owner, so
+// it still blocks discovery even if it was parked before the hold was added.
 export function discoveryBlockers(items) {
-  return items.filter((item) => portfolioRoute(item).state === "unknown" || !labelsOf(item).includes("parked"))
-    .map((item) => item.number);
+  return items.filter((item) => portfolioRoute(item).state === "unknown" || !labelsOf(item).includes("parked") ||
+    labelsOf(item).some((label) => ["hold", "factory-hold"].includes(label))).map((item) => item.number);
 }
 
 export function decideFactoryAdmission({ mode, issue, publish, items }) {

@@ -497,6 +497,11 @@ test("a missed slot and a native cron both wait for unfinished Portfolio work, e
   const { github, calls } = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }] }] });
   await requestMissedSlot(github, now, true);
   assert.deepEqual(calls.map((entry) => entry.inputs), [{ mode: "investigate", publish: "true" }]);
+  for (const hold of ["hold", "factory-hold"]) {
+    const held = client({ items: [{ ...item, labels: [...item.labels, { name: "parked" }, { name: hold }] }] });
+    assert.match(await requestMissedSlot(held.github, now, true), /198/, "an owner hold outranks parking");
+    assert.deepEqual(held.calls, []);
+  }
 });
 
 function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
@@ -505,10 +510,14 @@ function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
   const events = [];
   const { github, calls } = client({ items });
   const { issues, pulls, actions } = github.rest;
+  const drafts = new Set();
+  const live = new Map();
   Object.assign(issues, { listEvents() {}, addLabels: ({ issue_number, labels }) => writes.push(["label", issue_number, ...labels]),
-    createComment: ({ issue_number }) => writes.push(["comment", issue_number]) });
+    createComment: ({ issue_number }) => writes.push(["comment", issue_number]),
+    get: ({ issue_number }) => ({ data: live.get(issue_number) ?? items.find((item) => item.number === issue_number) }) });
   pulls.listFiles = () => {};
-  pulls.get = ({ pull_number }) => ({ data: { number: pull_number, head: { sha: String(pull_number % 10).repeat(40) } } });
+  pulls.get = ({ pull_number }) => ({ data: { number: pull_number, draft: drafts.has(pull_number),
+    created_at: new Date(now - 48 * 3_600_000).toISOString(), head: { sha: String(pull_number % 10).repeat(40) } } });
   github.paginate = (method) => method === issues.listEvents ? events : method === pulls.listFiles ? files.map((filename) => ({ filename })) : items;
   actions.listWorkflowRuns = ({ workflow_id, created, head_sha }) => {
     const rows = runs.filter((run) => run.path.endsWith(workflow_id) && (!created || Date.parse(run.created_at) >= Date.parse(created.slice(2))) &&
@@ -521,7 +530,7 @@ function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
     return { data };
   };
   const tick = (exempt) => requestMissedSlot(github, now, true, false, undefined, false, undefined, exempt);
-  return { github, calls, runs, writes, events, tick };
+  return { github, calls, runs, writes, events, drafts, live, tick };
 }
 
 test("stalled Portfolio work is parked after a quiet grace period, never live work, owner holds or a busy room", async () => {
@@ -532,7 +541,7 @@ test("stalled Portfolio work is parked after a quiet grace period, never live wo
   const finding = { ...work, number: 199, title: "[factory] Contrast finding" };
   const held = { ...work, number: 200, title: "Wait for me", user: owner, author_association: "OWNER",
     labels: [...work.labels, { name: "factory-hold" }] };
-  const { calls, runs, writes, tick } = stalledRoom([pr, finding, held]);
+  const { calls, runs, writes, drafts, live, tick } = stalledRoom([pr, finding, held]);
   const repo = { full_name: repository };
   const check = { id: 70, run_attempt: 1, event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40),
     path: ".github/workflows/test-portfolio.yml", repository: repo, head_repository: repo, status: "completed", created_at: at(2) };
@@ -555,8 +564,24 @@ test("stalled Portfolio work is parked after a quiet grace period, never live wo
   assert.match(await tick(), /Discovery paused/, "a running (or re-run) PR check is progress, whatever its creation time");
   assert.deepEqual(writes, []);
   Object.assign(native, { status: "completed", conclusion: "failure" });
+  const queued = { ...check, id: 74, display_title: `Validate factory draft 198 at ${"8".repeat(40)}`, status: "queued",
+    created_at: at(20) };
+  runs.push(queued);
+  assert.match(await tick(), /Discovery paused/, "a trusted draft check queued before the grace period is progress too");
+  assert.deepEqual(writes, []);
+  Object.assign(queued, { status: "completed", conclusion: "failure" });
+  for (const current of [{ ...pr, labels: [...pr.labels, { name: "hold" }] }, { ...pr, updated_at: at(1) }, { ...pr, state: "closed" }]) {
+    live.set(198, current);
+    assert.match(await tick(), /Discovery paused/, "a hold, new activity or closure since the queue snapshot wins");
+    assert.deepEqual(writes, []);
+  }
+  live.clear();
   assert.match(await tick(), /Parked stalled Portfolio work #198;/);
   assert.deepEqual(writes, [["label", 198, "parked"], ["comment", 198]]);
+  writes.length = 0;
+  drafts.add(198);
+  assert.match(await tick(), /Parked stalled Portfolio work #198;/);
+  assert.deepEqual(writes, [["label", 198, "parked"]], "a draft is parked silently, so it stays eligible for reassessment");
   assert.deepEqual(calls, [], "parking never starts paid work in the same tick");
 });
 

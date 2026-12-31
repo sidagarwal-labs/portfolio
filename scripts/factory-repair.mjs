@@ -315,9 +315,9 @@ export async function emptyAttempt(github, run) {
   const jobs = await runJobs(github, run.id);
   const agent = jobs.filter((job) => job.name === "agent");
   const detection = jobs.filter((job) => job.name === "detection");
+  const cli = Array.isArray(agent[0]?.steps) ? agent[0].steps.filter((s) => s.name === "Execute GitHub Copilot CLI") : [];
   if (!finishedJob(jobs, "queue", run.head_sha) || agent.length !== 1 || detection.length > 1 ||
-      !["failure", "timed_out"].includes(agent[0].conclusion) || !Array.isArray(agent[0].steps) ||
-      agent[0].steps.some((s) => s.name === "Execute GitHub Copilot CLI" && s.conclusion !== "skipped") ||
+      !["failure", "timed_out"].includes(agent[0].conclusion) || cli.length !== 1 || cli[0].conclusion !== "skipped" ||
       (detection[0] && !["success", "skipped"].includes(detection[0].conclusion)) ||
       jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
@@ -376,6 +376,10 @@ const verdict = (review) => overview.exec(review.body?.replaceAll("\r\n", "\n") 
 // Only a round that neither rejected the commit nor used an unknown format
 // can be superseded by a later approval of the same commit.
 const supersedable = (review) => ["\u{1F535} Needs a closer look", "\u{1F7E2} Approval recommended"].includes(verdict(review));
+// Any other Copilot review of this exact commit stands against it. Only the
+// Copilot app can post one, and here it can only withhold a clearance.
+export const copilotRejected = (decisions, head) => decisions.some((review) => review.is_copilot_code_review === true &&
+  review.user?.node_id === copilot && review.commit_id === head && !supersedable(review));
 
 // The reviewer's own summary, as plain text, for the next round's context.
 export function reviewConcern(body) {
@@ -462,7 +466,8 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
     return decisions.slice(0, -1).every(supersedable) ? { state: "clear" } : held("rejected");
   }
   // A summary-only rejection can still ask for inline findings, which lead to a repair or a hold, never to clear.
-  if (decisions.length >= secondaryRounds) return held("exhausted");
+  // Once the rounds are spent, a rejection in either one still stands: no primary retry may replace it.
+  if (decisions.length >= secondaryRounds) return held(decisions.every(supersedable) ? "exhausted" : "rejected");
   return { state: "followup", round: decisions.length + 1, review: review.id, ...reviewConcern(body) };
 }
 
@@ -483,7 +488,11 @@ async function failedEvaluation(github, item, base, comments, sourceBase) {
   const check = delivery ?? initial;
   const reviews = appReviews(comments, head);
   const review = currentReview(reviews);
-  const fallback = !pr.draft && !resumed.length && check.conclusion === "success" && review?.status === "failed" &&
+  // A Ready PR whose handoff failed only in cleanup after promotion is as
+  // reviewed as a green one; verifiedHandoff proves the promotion.
+  const promoted = check.conclusion === "success" ||
+    (check.conclusion === "failure" && verifiedHandoff(await runJobs(github, check.id), check.head_sha));
+  const fallback = !pr.draft && !resumed.length && promoted && review?.status === "failed" &&
     process.env.FACTORY_SECONDARY_REVIEW === "copilot";
   const validated = fallback ? check.head_sha : base;
   if (!firstAttempt(check, validation, validated) ||

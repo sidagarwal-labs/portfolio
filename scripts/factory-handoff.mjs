@@ -2,7 +2,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, publicationProof, checkRetries, controllerCheck, currentReview, decisiveCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt,
+  appReviews, publicationProof, checkRetries, controllerCheck, copilotRejected, currentReview, decisiveCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt,
   history, humanHold, publishedBy, replacementParent, runJobs, transientCheck, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
@@ -87,6 +87,8 @@ export async function externalGate(github, target, now = Date.now()) {
   if (review?.status === "completed" && (review.has_any_findings || review.has_unresolved_findings)) {
     return { state: "findings" };
   }
+  // A clean primary retry never clears a commit the secondary reviewer rejected.
+  if (!failed && copilotRejected(decisions, head)) return { state: "held" };
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
   const rerun = rerunnable(native) ? { handoff: { ...target, rerun: native.id } } : {};
@@ -195,6 +197,14 @@ async function requireLiveHandoff(github, order) {
 
 const plain = (text) => text.replaceAll("<", "&lt;").replace(/[@#](?=\w)/g, "$&\u200b");
 
+// The decisive controller validation of this exact head, accepted only when it
+// verified the handoff: green, or failed solely in cleanup after promotion.
+async function trustedValidation(github, runs, number, head) {
+  const initial = await decisiveCheck(github, runs.filter((run) => controllerCheck(run) && run.display_title === validationTitle(number, head)));
+  return initial && sha.test(initial.head_sha) && firstAttempt(initial, workflow, initial.head_sha) &&
+    ["failure", "success"].includes(initial.conclusion) && verifiedHandoff(await runJobs(github, initial.id), initial.head_sha) ? initial : null;
+}
+
 // Runs with the repository token before the owner's re-request. Copilot code
 // review reads the description, never PR comments, so the evidence goes there.
 export async function publishFollowup(github, order) {
@@ -205,12 +215,11 @@ export async function publishFollowup(github, order) {
   const mark = followupMarker(head, round);
   if (pr.body?.includes(mark)) return `Review follow-up ${round} already published on #${number}.`;
   const { followup } = await requireLiveHandoff(github, order);
-  const checks = (await history(github, workflow, pr.created_at))
-    .filter((run) => controllerCheck(run) && run.display_title === validationTitle(number, head) && run.conclusion === "success");
+  const trusted = await trustedValidation(github, await history(github, workflow, pr.created_at), number, head);
   const native = await nativeCheck(github, order);
   const link = (id) => `[run ${id}](https://github.com/${repository}/actions/runs/${id})`;
   const evidence = [
-    checks.length === 1 && `- Trusted controller validation passed in ${link(checks[0].id)}: build, data-script tests, the Playwright suite, ` +
+    trusted && `- Trusted controller validation passed in ${link(trusted.id)}: build, data-script tests, the Playwright suite, ` +
       "and an independent check that each new regression spec fails on the unfixed source and passes on this commit.",
     native?.conclusion === "success" && `- Pull-request CI passed in ${link(native.id)}.`,
     "- Automated browser tests run on Chromium only. WebKit, Firefox and real devices are not covered."
@@ -233,16 +242,29 @@ export async function publishFollowup(github, order) {
   return `Published review follow-up ${round} on #${number}.`;
 }
 
+// Proof of drift: main left the run's dispatch base before the failing job
+// finished. A later, unrelated advance cannot explain the failure.
+async function mainLeft(github, from, job) {
+  const by = Date.parse(job?.completed_at);
+  if (!Number.isFinite(by)) return false;
+  const { data } = await github.request("GET /repos/{owner}/{repo}/activity", { ...repo, ref: "refs/heads/main", per_page: 100 });
+  return Array.isArray(data) && data.some((entry) => entry.ref === "refs/heads/main" && entry.before === from &&
+    entry.after !== from && Date.parse(entry.timestamp) <= by);
+}
+
 // Permit one more integration for a different base, never for a failed
-// test, missing attestation, unchanged head/base pair or partial rollout.
+// test, missing attestation, unchanged head/base pair, partial rollout or a
+// failure that main's recorded history does not show it could have caused.
 async function movedDuringValidation(github, last, currentBase) {
   if (last.head_sha === currentBase || !firstAttempt(last, workflow, last.head_sha) || last.conclusion !== "failure") return false;
   const jobs = await runJobs(github, last.id);
   const test = finishedJob(jobs, "test", last.head_sha, "failure");
-  if (!test) return verifiedHandoff(jobs, last.head_sha);
+  if (!test) {
+    return verifiedHandoff(jobs, last.head_sha) && mainLeft(github, last.head_sha, finishedJob(jobs, "deliver", last.head_sha, "failure"));
+  }
   const failed = test.steps.filter((s) => s.conclusion === "failure");
   return failed.length === 1 && ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"].includes(failed[0].name) &&
-    test.steps.some((s) => s.name === "Install dependencies" && s.conclusion === "skipped");
+    test.steps.some((s) => s.name === "Install dependencies" && s.conclusion === "skipped") && mainLeft(github, last.head_sha, test);
 }
 
 // At most one integration lost to a moving base and one to a service
@@ -304,10 +326,8 @@ async function planProposal(github, items, item) {
   if (parent === false) return status("held");
   await verifyProposalScope(github, run, pr, parent, items);
   const runs = (await history(github, workflow, pr.created_at)).filter(controllerCheck);
-  const initial = await decisiveCheck(github, runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head)));
-  if (!initial || !sha.test(initial.head_sha) || !firstAttempt(initial, workflow, initial.head_sha) ||
-      !["failure", "success"].includes(initial.conclusion) ||
-      !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)) return status("held");
+  const initial = await trustedValidation(github, runs, target.number, target.head);
+  if (!initial) return status("held");
   const previous = runs.filter((entry) => entry.display_title === deliveryTitle(target.number, target.head)).sort((a, b) => b.id - a.id);
   if (previous.length) {
     const [last] = previous;

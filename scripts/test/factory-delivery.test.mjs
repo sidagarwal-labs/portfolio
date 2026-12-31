@@ -77,6 +77,7 @@ function fixture() {
   const statuses = [];
   const reviews = [];
   const comments = [];
+  const activity = [];
   const owner = { login: "sidagarwal-labs", type: "User" };
   const list = (workflow_runs) => ({ data: { total_count: workflow_runs.length, workflow_runs } });
   const github = {
@@ -121,7 +122,10 @@ function fixture() {
       },
       checks: { listForRef: () => ({ data: { check_runs: checks, total_count: checks.length } }) }
     },
-    request: (path, args) => { calls.push(["approve", path, args.run_id]); },
+    request: (path, args) => {
+      if (path === "GET /repos/{owner}/{repo}/activity") return { data: activity };
+      calls.push(["approve", path, args.run_id]);
+    },
     paginate: (method) => {
       if (method === github.rest.issues.listForRepo) return [{ ...pr, pull_request: {} }];
       if (method === github.rest.pulls.listReviews) return reviews;
@@ -149,7 +153,7 @@ function fixture() {
       return { repository: { pullRequest: decision } };
     }
   };
-  return { github, calls, pr, source, steps, origin, ci, fresh, validation, native, history, comments, decision, review, app, main, checks, statuses, reviews };
+  return { github, calls, pr, source, steps, origin, ci, fresh, validation, native, history, comments, decision, review, app, main, checks, statuses, reviews, activity };
 }
 
 test("only trusted main bot dispatches can reach automatic delivery", () => {
@@ -470,6 +474,10 @@ test("a secondary request needs an actual failed app receipt, green native CI an
 
 test("an inconclusive Copilot verdict earns one evidence-backed follow-up round, never an approval", async (t) => {
   const f = alternate(t);
+  const cleanupOnly = [{ name: "Promote the verified draft for heartbeat review", conclusion: "success" },
+    { name: "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", conclusion: "failure" }];
+  f.validation.conclusion = "failure";
+  f.ci[2] = { ...f.ci[2], conclusion: "failure", steps: cleanupOnly };
   const pages = f.github.paginate;
   f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
   f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f535} Needs a closer look\n\n" +
@@ -478,6 +486,8 @@ test("an inconclusive Copilot verdict earns one evidence-backed follow-up round,
   assert.equal(status.state, "review-failed");
   assert.equal(handoff.secondary, 123);
   assert.equal(handoff.round, 2);
+  assert.equal(handoffActs(handoff, false), false, "without the delegated owner nothing is handed off, published or exempt from parking");
+  assert.equal(handoffActs(handoff, true), true);
   assert.deepEqual(handoff.followup, { review: 45, heading: "\u{1f535} Needs a closer look",
     concern: "Runtime proof for @someone is Chromium -only; see #12." });
   const graphql = f.github.graphql;
@@ -516,7 +526,11 @@ test("an inconclusive Copilot verdict earns one evidence-backed follow-up round,
 test("a summary-only Copilot rejection earns a follow-up, but a later approval of the same commit never clears it", async (t) => {
   const f = alternate(t);
   const pages = f.github.paginate;
-  f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+  const receipts = [];
+  f.github.paginate = (method) => {
+    const items = pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+    return method === f.github.rest.issues.listComments ? [...items, ...receipts] : items;
+  };
   f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e1} Changes recommended\n\nContrast is too low.\n";
   const { handoff } = await f.plan();
   assert.equal(handoff.round, 2);
@@ -529,6 +543,23 @@ test("a summary-only Copilot rejection earns a follow-up, but a later approval o
   const gate = await externalGate(f.github, target, Date.parse("2026-12-15T14:05:00Z"));
   assert.equal(gate.state, "review-failed");
   assert.equal(gate.handoff, undefined, "a rejection is a verdict, not a service failure: Codex is not retried over it");
+  const late = (time) => externalGate(f.github, target, Date.parse(time));
+  second.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f535} Needs a closer look\n\nStill unsure.\n";
+  const spent = await late("2026-12-16T14:05:00Z");
+  assert.equal(spent.state, "review-failed");
+  assert.equal(spent.handoff, undefined, "an inconclusive second round cannot turn a first-round rejection into a Codex retry");
+  [f.alternate.body, second.body] = [second.body, f.alternate.body];
+  assert.equal((await late("2026-12-16T14:05:00Z")).handoff, undefined, "nor can a second-round rejection be retried away");
+  receipts.push({ id: 124, created_at: "2026-12-16T15:00:00Z", updated_at: "2026-12-16T15:00:00Z", user: f.app,
+    performed_via_github_app: { slug: "chatgpt-codex-connector" },
+    body: `<!-- codex-review-state:v1 ${JSON.stringify({ code_review: { ...f.review, status: "completed",
+      has_any_findings: false, has_unresolved_findings: false } })} -->` });
+  assert.equal((await f.gate()).state, "held", "a clean primary review cannot clear the rejected commit");
+  second.body = f.alternate.body;
+  assert.equal((await f.gate()).state, "clear", "inconclusive rounds alone do not stand against a clean primary review");
+  receipts.length = 0;
+  second.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nThe diff is covered.\n\n**No open issues** \u{1f389}\n";
+  f.alternate.body = f.alternate.body.replace("\u{1f535} Needs a closer look", "\u{1f7e1} Changes recommended");
   f.alternate.body = f.alternate.body.replace("\u{1f7e1} Changes recommended", "\u{1f535} Needs a closer look");
   assert.equal((await f.gate()).state, "clear", "an inconclusive round can be superseded");
 });
@@ -623,6 +654,16 @@ test("an exact secondary counterexample returns only the rejected head, includin
   const select = () => findRepair(f.github, [{ ...f.pr, pull_request: {} }], { base: merged });
   const repair = await select();
   assert.equal(repair.key, `review-21-19-33-${head}`);
+  const handoffJob = f.ci[2];
+  const promote = "Promote the verified draft for heartbeat review";
+  f.validation.conclusion = "failure";
+  f.ci[2] = { ...handoffJob, conclusion: "failure", steps: [{ name: promote, conclusion: "success" },
+    { name: "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", conclusion: "failure" }] };
+  assert.equal((await select())?.key, repair.key, "a promotion that failed only in cleanup is still the reviewed handoff");
+  f.ci[2] = { ...handoffJob, conclusion: "failure", steps: [{ name: promote, conclusion: "failure" }] };
+  assert.equal(await select(), null, "a failed promotion is not");
+  f.validation.conclusion = "success";
+  f.ci[2] = handoffJob;
   assert.deepEqual(await reviewFeedback(f.github, repair), [{ path: inline.path, line: 4, finding: inline.body }]);
   inline.updated_at = f.alternate.submitted_at;
   assert.deepEqual(await reviewFeedback(f.github, repair), [{ path: inline.path, line: 4, finding: inline.body }]);
@@ -831,15 +872,41 @@ test("a race with main during checkout allows one new integration, never retryin
   f.history.push(first);
   const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
   f.fresh[0].conclusion = "failure";
+  f.fresh[0].completed_at = "2026-12-14T12:30:00Z";
   f.fresh[0].steps = [{ name: "Build and test portfolio", conclusion: "failure" }];
+  f.activity.push({ ref: "refs/heads/main", before: base, after: f.main.commit.sha, timestamp: "2026-12-14T12:29:00Z" });
   assert.equal((await plan()).status.state, "held");
   f.fresh[0].steps = [
     { name: "Check out the exact draft merge without write credentials", conclusion: "failure" },
     { name: "Install dependencies", conclusion: "skipped" }
   ];
   assert.equal((await plan()).request.inputs.factory_merge, preview);
+  f.activity[0].timestamp = "2026-12-14T12:31:00Z";
+  assert.equal((await plan()).status.state, "held", "main moving only after the failure did not cause it");
+  f.activity[0].timestamp = "2026-12-14T12:29:00Z";
   f.history.push({ ...first, id: 35, head_sha: "3".repeat(40) });
   assert.equal((await plan()).status.state, "held");
+});
+
+test("a failed delivery gate stays held after an unrelated main advance; only proven drift earns one re-integration", async () => {
+  const f = fixture();
+  f.pr.draft = false;
+  f.main.commit.sha = "4".repeat(40);
+  f.history.push({ ...f.validation, id: 34, conclusion: "failure", display_title: `Resume factory delivery 21 at ${head}` });
+  f.fresh.push({ ...f.fresh[1], name: "deliver", conclusion: "failure", completed_at: "2026-12-14T12:30:00Z",
+    steps: [{ name: "Recheck the reviewed merge, deliver and confirm Pages", conclusion: "failure" }] });
+  const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
+  assert.equal((await plan()).status.state, "held", "no recorded drift");
+  f.activity.push({ ref: "refs/heads/main", before: base, after: f.main.commit.sha, timestamp: "2026-12-14T12:45:00Z" });
+  assert.equal((await plan()).status.state, "held", "main advanced only after the gate failed");
+  f.activity.push({ ref: "refs/heads/release", before: base, after: f.main.commit.sha, timestamp: "2026-12-14T12:20:00Z" });
+  assert.equal((await plan()).status.state, "held", "another branch is not main");
+  f.activity.push({ ref: "refs/heads/main", before: "5".repeat(40), after: base, timestamp: "2026-12-14T12:20:00Z" });
+  assert.equal((await plan()).status.state, "held", "an advance onto the base is not one away from it");
+  f.activity.push({ ref: "refs/heads/main", before: base, after: "6".repeat(40), timestamp: "2026-12-14T12:25:00Z" });
+  assert.equal((await plan()).request.inputs.factory_merge, preview);
+  f.fresh.at(-1).completed_at = undefined;
+  assert.equal((await plan()).status.state, "held", "a failure without a completion time proves nothing");
 });
 
 test("a check lost to the runner or a service gets one same-key dispatch; a red suite, a cancellation or a second loss stands", async () => {
@@ -880,6 +947,13 @@ test("a check lost to the runner or a service gets one same-key dispatch; a red 
   assert.equal(transientCheck(validation, [{ ...ci[0], head_sha: head }, ...ci.slice(1)]), false);
 
   pr.body = `https://github.com/${name}/actions/runs/${target.source}\n${pr.body}`;
+  for (const hold of ["hold", "factory-hold", "parked"]) {
+    const labels = pr.labels;
+    pr.labels = [...(labels ?? []), { name: hold }];
+    assert.match(await checkNewDraft(github, source, [pr]), /Draft held/, `a ${hold} draft keeps its retry until resumed`);
+    pr.labels = labels;
+  }
+  assert.equal(calls.length, 0);
   assert.match(await checkNewDraft(github, source, [pr]), /after a service failure/);
   assert.deepEqual(calls.map(([action, options]) => [action, options.inputs]), [["dispatch", context.payload.inputs]]);
   history.push({ ...validation, id: 40, status: "in_progress", conclusion: null });
@@ -1244,6 +1318,8 @@ test("an admitted repair whose agent never ran gets one same-key attempt after a
     (r) => { r.lost[1].steps[0].conclusion = "success"; }, (r) => { r.lost[1].steps[0].conclusion = "failure"; },
     (r) => { r.lost[2].conclusion = "failure"; },
     (r) => { r.lost[0].conclusion = "failure"; }, (r) => { r.lost.splice(1, 1); },
+    (r) => { r.lost[1].steps = []; }, (r) => { r.lost[1].steps = [{ name: "Set up job", conclusion: "success" }]; },
+    (r) => { r.lost[1].steps.push({ ...r.lost[1].steps[0] }); },
     (r) => { r.artifacts.push({ name: "factory-rejected-candidate" }); },
     (r) => { r.published.push({ number: 30, body: r.pr.body }); },
     (r) => { r.source.conclusion = "cancelled"; }, (r) => { r.source.conclusion = "success"; }
