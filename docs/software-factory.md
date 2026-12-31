@@ -863,10 +863,12 @@ GitHub's reviewer picker. A missing, pending or negative primary verdict
 cannot take this path. The review service has its own usage rules; it is
 not an additional worker in the gh-aw ledger.
 
-The controller verifies the owner request after failure, the immutable
+The controller verifies each owner request, the immutable
 Copilot bot identity, GitHub's native Copilot review flag, unedited exact-head
 review in both GitHub APIs, and the explicit affirmative overview with no
-unreviewed files or threads. A comment, zero findings by itself, "Needs a
+unreviewed files or threads. The first round may have been requested before
+the primary review failed, because it reviewed the same exact commit; each
+later round must be requested after the previous answer. A comment, zero findings by itself, "Needs a
 closer look", a changed head, any human hold or contradictory evidence never
 authorizes delivery. The release runner checks again before the atomic merge.
 An explicit negative recommendation with up to five original, still-open,
@@ -928,6 +930,7 @@ decision? If not, the Factory now resolves it, or parks it so the queue moves.
 | 19 | A human comment holds the item | Kept: an explicit human signal |
 | 20 | Red native CI is not rerun | **Changed**: the delegated owner re-runs a failed first attempt once |
 | 21 | Supervised and held work blocks discovery | **Changed**: parked after 12 quiet hours, except owner holds |
+| 22 | A Copilot round counts only if requested after the primary failed | **Changed**: an owner-requested review of the same exact head counts whenever it was requested; later rounds stay ordered |
 
 Never relaxed: no merge on red CI, no self-approval, no delivery without an
 affirmative independent review, exact-head pins and atomic `updateRefs`.

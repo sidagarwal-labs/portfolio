@@ -525,6 +525,9 @@ test("an inconclusive Copilot verdict earns one evidence-backed follow-up round,
   assert.equal(exhausted.state, "review-failed");
   assert.deepEqual(exhausted.handoff, { ...target, codexRetry: 1 }, "a second inconclusive round is never re-requested; Codex is retried");
   second.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nThe diff is covered.\n\n**No open issues** \u{1f389}\n";
+  f.decision.timelineItems.nodes.at(-1).createdAt = "2026-12-14T13:04:00Z";
+  assert.notEqual((await f.gate()).state, "clear", "a second round must be requested after the first answer");
+  f.decision.timelineItems.nodes.at(-1).createdAt = "2026-12-14T14:00:00Z";
   assert.equal((await f.gate()).state, "clear");
 });
 
@@ -664,7 +667,7 @@ test("only authenticated exact-head affirmative secondary evidence clears a fail
     [f.alternate, "body", `${f.alternate.body}1 file not reviewed`], [f.alternate, "is_copilot_code_review", false],
     [f.alternate, "commit_id", base], [f.alternate.user, "node_id", "another"], [f.alternate, "pull_request_url", "other"],
     [f.record, "lastEditedAt", f.record.submittedAt], [f.record.commit, "oid", base], [f.request.actor, "login", "someone"],
-    [f.request, "createdAt", "2026-12-14T12:59:00Z"], [f.decision.reviewThreads, "totalCount", 1],
+    [f.request, "createdAt", "2026-12-14T13:05:01Z"], [f.decision.reviewThreads, "totalCount", 1],
     [f.decision.timelineItems.pageInfo, "hasPreviousPage", true], [f.native, "conclusion", "failure"]
   ]) {
     const original = object[field];
@@ -672,6 +675,8 @@ test("only authenticated exact-head affirmative secondary evidence clears a fail
     assert.notEqual((await f.gate()).state, "clear", field);
     object[field] = original;
   }
+  f.request.createdAt = "2026-12-14T12:59:00Z";
+  assert.equal((await f.gate()).state, "clear", "an owner-requested approval of the exact head may predate the failed primary");
   f.review.status = "completed";
   assert.equal((await f.gate()).state, "findings");
   f.review.status = "failed";

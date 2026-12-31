@@ -435,10 +435,11 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
   const threads = pr.reviewThreads.nodes;
   if (!requests.length && !decisions.length && !threads.length && pr.reviewRequests.totalCount === 0) return { state: "request" };
   if (requests.length !== decisions.length && requests.length !== decisions.length + 1) return held("invalid");
-  // Each round answers its own request, made after the failed primary or the previous round.
-  let since = receipt.at;
+  // Each round answers its own request. A later round must follow the previous
+  // answer; the first may predate the failed primary, as it reviews the same exact head.
+  let since = null;
   for (const [i, request] of requests.entries()) {
-    if (!ownerRequest(request) || !(Date.parse(request.createdAt) >= Date.parse(since))) return held("invalid");
+    if (!ownerRequest(request) || (since !== null && !(Date.parse(request.createdAt) >= Date.parse(since)))) return held("invalid");
     if (i === decisions.length) break;
     if (!copilotDecision(decisions[i], pr.reviews.nodes[i], request, { number, head })) return held("invalid");
     since = decisions[i].submitted_at;
