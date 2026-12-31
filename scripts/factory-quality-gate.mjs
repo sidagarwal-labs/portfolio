@@ -41,7 +41,7 @@ export function forkRole(project, file) {
 }
 
 // A ticket grants a single existing feature boundary, never a user-supplied glob.
-export const ticketScopes = ["factory", "robotics", "writing"];
+export const ticketScopes = ["factory", "live", "robotics", "writing"];
 const labelsOf = (item) => (item.labels ?? []).map((label) => typeof label === "string" ? label : label.name);
 
 export function requestedScope(item) {
