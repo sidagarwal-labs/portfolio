@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { Activity, ExternalLink, Pause, Play, RefreshCw } from "lucide-react";
 import { usePrefersReducedMotion } from "../../hooks/usePrefersReducedMotion";
 import LivePageShell from "../live/LivePageShell";
+import FactoryUpdateNotice from "./FactoryUpdateNotice";
 import FactoryMaintenance from "./FactoryMaintenance";
 import FactoryCases from "./FactoryCases";
 import FactoryFloorMap from "./FactoryFloorMap";
@@ -210,6 +211,7 @@ function FactoryPage() {
       meta={snapshot ? `Snapshot: ${time(snapshot.generatedAt)}. Times use your local timezone.` : noSnapshotMeta}
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
+      {(snapshot || error) && <FactoryUpdateNotice refreshedAt={clock} />}
       {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
       {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
       <section aria-labelledby="factory-projects-title">

@@ -6,7 +6,7 @@ if (!/^[a-f0-9]{40}$/.test(process.env.FACTORY_LIVE_SHA ?? "")) {
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: "factory-journey.spec.ts",
+  testMatch: ["factory-journey.spec.ts", "factory-release-parity.spec.ts"],
   forbidOnly: true,
   workers: 1,
   retries: 0,
