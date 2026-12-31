@@ -49,6 +49,16 @@ test("open product work stops discovery, not targeted work on unrelated contract
   verifyContract(["src/features/writing/a.tsx", "tests/e2e/writing-a.spec.ts"], { scope: "writing" });
 });
 
+test("a live-page order owns only the live feature and its new tests", () => {
+  const order = { number: 270, author_association: "OWNER", state: "open", user: { login: "sidagarwal-labs" },
+    title: "Launch customers", body: "Factory scope: live", locked: false, comments: 0, assignees: [],
+    labels: ["software-factory", "factory-project:portfolio", "factory-ready", "enhancement"] };
+  assert.deepEqual(portfolioRoute(order), { state: "ready", scope: "live" });
+  verifyContract(["src/features/live/LaunchesPage.tsx", "tests/e2e/live-launch-customers.spec.ts"], { scope: "live" });
+  assert.throws(() => verifyContract(["src/hooks/useSpaceXLaunch.ts"], { scope: "live" }), /contract/);
+  assert.throws(() => verifyContract(["src/features/views/os/Signals.tsx"], { scope: "live" }), /contract/);
+});
+
 test("a pending phone folder change protects its Lab OS contract, not every view and phone test", async () => {
   const files = ["src/features/views/os/AppBody.tsx", "src/features/views/os/folder-manager.css",
     "tests/e2e/phone-folder-descriptions.spec.ts"];
