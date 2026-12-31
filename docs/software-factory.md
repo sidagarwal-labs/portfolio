@@ -983,6 +983,16 @@ code from `main`, never a run's untrusted head revision or downloaded agent code
 Failures leave the old snapshot to become visibly stale; they do not publish
 invented healthy or zero-usage states.
 
+Before upload, the read-only job uses Node 24 to run the
+[browser validator](../src/features/factory/factoryData.ts) on the serialized
+snapshot. Keep that module importable without a browser or an npm install.
+For new case scopes, deploy reader support **before** enabling the producer:
+the data branch can update independently of Pages. The
+[contract test](../tests/e2e/factory-workshop.spec.ts) exercises every allowed
+order scope plus `portfolio`. The [live journey](../tests/e2e/factory-journey.spec.ts)
+checks that a fresh visit to `/factory` renders the Portfolio room using the
+public snapshot. A failed live check signals an incident, not a rollback.
+
 Rolling usage counts reported agent credits **plus separately observed detection
 charges** for runs **active or updated** within the preceding 24 hours, across
 branches and including failures. Whole-run costs remain until 24 hours after

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { ticketScopes } from "../../scripts/factory-quality-gate.mjs";
 import { isFactorySnapshot, type CaseReport, type FactoryProjectSnapshot, type FactorySnapshot } from "../../src/features/factory/factoryData";
 
 const now = new Date("2026-12-13T06:00:00Z");
@@ -436,13 +437,13 @@ test("a funded fork shows its own limits, live agent and independent sign-off wi
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test("the case panel counts a replacement once and withdraws the exception list on invalid evidence", async ({ page }) => {
+function caseSnapshot(scope: string) {
   const at = now.toISOString();
   const seconds = { inference: 90, ci: 200, deployment: 0, decision: 0, blocked: 3600, review: 45,
     capacity: 0, preparation: 12, unknown: 110 };
   const controller: CaseReport = {
     mode: "observe", at,
-    cases: [{ id: "run-50", root: 248, item: 249, run: 55, attempts: 3, scope: "portfolio",
+    cases: [{ id: "run-50", root: 248, item: 249, run: 55, attempts: 3, scope,
       asOf: at, since: at, deadline: at, reason: "expired", action: "inspect", actor: "owner",
       eligibleAt: null, alert: true, urgent: true, admittedAt: new Date(+now - 86400000).toISOString(),
       deployedAt: null, manual: 0, attribution: "unknown", rejected: true, recovered: false,
@@ -456,6 +457,24 @@ test("the case panel counts a replacement once and withdraws the exception list 
     comparisons: [{ at, matched: 0, different: 1, unknown: 0 }]
   };
   const payload = { ...snapshot, projects: [{ ...portfolio, flow: { controller, tickets: [], checkpoints: [], changes: [], duplicateCI: 0 } }] };
+  return { payload, controller };
+}
+
+test("every supported order scope preserves the factory floor on a cold visit", async ({ page }) => {
+  for (const scope of ["portfolio", ...ticketScopes]) {
+    expect(isFactorySnapshot(caseSnapshot(scope).payload), `case scope: ${scope}`).toBe(true);
+  }
+  expect(isFactorySnapshot(caseSnapshot("unsupported").payload)).toBe(false);
+  const { payload } = caseSnapshot("live");
+  await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
+  await page.goto("./factory");
+  await expect(page.getByRole("navigation", { name: "Factory floor map" }).getByText("Portfolio", { exact: true })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Portfolio outcomes" })).toContainText("live · 3 attempts");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+test("the case panel counts a replacement once and withdraws the exception list on invalid evidence", async ({ page }) => {
+  const { payload, controller } = caseSnapshot("portfolio");
   expect(isFactorySnapshot(payload)).toBe(true);
   await page.route(snapshotUrl, (route) => route.fulfill({ json: payload }));
   await page.setViewportSize({ width: 320, height: 640 });

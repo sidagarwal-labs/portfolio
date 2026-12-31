@@ -145,6 +145,21 @@ jobs:
           RESULT: ${{ steps.publish.outputs.comparison }}
         run: |
           node -e 'const result = JSON.parse(process.env.RESULT); console.log(result)'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Validate the serialized snapshot with the browser contract
+        env:
+          GH_TOKEN: ''
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { isFactorySnapshot } from './src/features/factory/factoryData.ts';
+          const snapshot = JSON.parse(readFileSync(`${process.env.RUNNER_TEMP}/factory-usage/status.json`, 'utf8'));
+          if (!isFactorySnapshot(snapshot)) {
+            throw new Error('The Factory page rejected the generated snapshot. Keeping the previous public snapshot.');
+          }
+          JS
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: public-snapshot-${{ github.run_attempt }}

@@ -545,7 +545,7 @@ function isCaseReport(value: unknown): value is CaseReport {
     optionalId(row.root) && optionalId(row.item) && optionalId(row.run) && count(row.attempts) && row.asOf === at &&
     (row.handoff === undefined || (record(row.handoff) && id(row.handoff.source) &&
       (row.handoff.run === undefined || (id(row.handoff.run) && row.handoff.run > row.handoff.source)))) &&
-    typeof row.scope === "string" && ["portfolio", "writing", "factory", "robotics"].includes(row.scope) &&
+    typeof row.scope === "string" && ["portfolio", "writing", "factory", "robotics", "live"].includes(row.scope) &&
     typeof row.since === "string" && Date.parse(row.since) <= Date.parse(at) && when(row.deadline) && when(row.eligibleAt) &&
     caseActions.some((action) => action === row.action) && caseActors.some((actor) => actor === row.actor) &&
     (row.legacyAction == null || caseActions.some((action) => action === row.legacyAction)) &&
