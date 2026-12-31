@@ -249,7 +249,7 @@ test("an order attempt whose agent never ran is offered once more after an hour,
   };
   const jobs = [
     { name: "queue", conclusion: "success", steps: [{ name: "Enforce shared paid admission", conclusion: "success" }] },
-    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "failure" }] },
+    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }] },
     { name: "detection", conclusion: "skipped", steps: [] }
   ].map((job) => ({ ...job, head_sha: base, run_attempt: 1, status: "completed" }));
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
@@ -267,7 +267,8 @@ test("an order attempt whose agent never ran is offered once more after an hour,
   Object.assign(retry, { status: "completed", conclusion: "failure", updated_at: new Date(at).toISOString() });
   assert.deepEqual(await offer(at + 2 * 60 * minute), [], "one retry per approval");
   runs.pop();
-  for (const [record, property, value] of [[jobs[1].steps[0], "conclusion", "success"], [jobs[2], "conclusion", "failure"],
+  for (const [record, property, value] of [[jobs[1].steps[0], "conclusion", "success"], [jobs[1].steps[0], "conclusion", "failure"],
+    [jobs[2], "conclusion", "failure"],
     [lost, "conclusion", "cancelled"], [item, "updated_at", new Date(now).toISOString()]]) {
     const old = record[property];
     record[property] = value;
@@ -507,12 +508,19 @@ function stalledRoom(items, files = ["src/features/factory/Room.tsx"]) {
   Object.assign(issues, { listEvents() {}, addLabels: ({ issue_number, labels }) => writes.push(["label", issue_number, ...labels]),
     createComment: ({ issue_number }) => writes.push(["comment", issue_number]) });
   pulls.listFiles = () => {};
+  pulls.get = ({ pull_number }) => ({ data: { number: pull_number, head: { sha: String(pull_number % 10).repeat(40) } } });
   github.paginate = (method) => method === issues.listEvents ? events : method === pulls.listFiles ? files.map((filename) => ({ filename })) : items;
-  actions.listWorkflowRuns = ({ workflow_id, created }) => {
-    const rows = runs.filter((run) => run.path.endsWith(workflow_id) && Date.parse(run.created_at) >= Date.parse(created.slice(2)));
+  actions.listWorkflowRuns = ({ workflow_id, created, head_sha }) => {
+    const rows = runs.filter((run) => run.path.endsWith(workflow_id) && (!created || Date.parse(run.created_at) >= Date.parse(created.slice(2))) &&
+      (!head_sha || run.head_sha === head_sha));
     return { data: { total_count: rows.length, workflow_runs: rows } };
   };
-  const tick = (exempt = null) => requestMissedSlot(github, now, true, false, undefined, false, undefined, exempt);
+  actions.getWorkflowRun = ({ run_id }) => {
+    const data = runs.find((run) => run.id === run_id);
+    if (!data) throw Object.assign(new Error("Not Found"), { status: 404 });
+    return { data };
+  };
+  const tick = (exempt) => requestMissedSlot(github, now, true, false, undefined, false, undefined, exempt);
   return { github, calls, runs, writes, events, tick };
 }
 
@@ -535,15 +543,41 @@ test("stalled Portfolio work is parked after a quiet grace period, never live wo
     assert.match(await tick(), /Discovery paused/);
   }
   runs.splice(0, runs.length, { ...dispatch, event: "schedule", display_title: "Portfolio software factory" });
-  assert.match(await tick(198), /Parked stalled Portfolio work #199;/);
+  assert.match(await tick([198]), /Parked stalled Portfolio work #199;/);
   assert.deepEqual(writes, [["label", 199, "parked"]], "a finding gets no comment, an exempt PR is left alone");
   writes.length = 0;
   pr.updated_at = finding.updated_at = at(11);
   assert.match(await tick(), /Discovery paused/);
   pr.updated_at = at(13);
+  const native = { ...check, id: 73, event: "pull_request", head_branch: "factory/retry-focus", head_sha: "8".repeat(40),
+    status: "in_progress", conclusion: null, created_at: at(20) };
+  runs.push(native);
+  assert.match(await tick(), /Discovery paused/, "a running (or re-run) PR check is progress, whatever its creation time");
+  assert.deepEqual(writes, []);
+  Object.assign(native, { status: "completed", conclusion: "failure" });
   assert.match(await tick(), /Parked stalled Portfolio work #198;/);
   assert.deepEqual(writes, [["label", 198, "parked"], ["comment", 198]]);
   assert.deepEqual(calls, [], "parking never starts paid work in the same tick");
+});
+
+test("an order or finding an open Factory pull request still needs is not parked until that pull request is", async () => {
+  const hour = 3_600_000;
+  const at = (hours) => new Date(now - hours * hour).toISOString();
+  const marker = (id) => `<!-- gh-aw-execution: ${JSON.stringify({
+    repository, aw_workflow_id: "portfolio-factory", run_attempt: "1", run_id: String(id) })} -->`;
+  const work = { state: "open", user: bot, labels: [{ name: "software-factory" }], updated_at: at(13) };
+  const finding = { ...work, number: 199, title: "[factory] Contrast finding", body: marker(37) };
+  const older = { ...work, number: 198, title: "[factory] Contrast", pull_request: {}, body: marker(38) };
+  const repair = { ...work, number: 201, title: "[factory] Contrast again", pull_request: {}, body: marker(80), updated_at: at(2) };
+  const { runs, writes, tick } = stalledRoom([finding, older, repair]);
+  const repo = { full_name: repository };
+  runs.push({ id: 80, display_title: `Portfolio repair revise-199-38-38-${"c".repeat(64)}`, path: ".github/workflows/portfolio-factory.lock.yml",
+    event: "workflow_dispatch", actor: bot, head_branch: "main", head_sha: "a".repeat(40), repository: repo, head_repository: repo,
+    run_attempt: 1, status: "completed", conclusion: "success", created_at: at(30), updated_at: at(29) });
+  assert.match(await tick(), /Discovery paused/);
+  assert.deepEqual(writes, [], "the open repair still needs its finding and the pull request it replaces");
+  repair.labels = [...repair.labels, { name: "parked" }];
+  assert.match(await tick(), /Parked stalled Portfolio work #199, #198;/);
 });
 
 test("an owner order is parked only after its approval expired or was spent, never while a conflict delays it", async () => {
@@ -560,9 +594,20 @@ test("an owner order is parked only after its approval expired or was spent, nev
   assert.deepEqual(writes, []);
   const { key } = await approvedTicket(github, order, now, { claiming: true });
   const repo = { full_name: repository };
-  runs.push({ id: 72, display_title: `Portfolio order ${key}`, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
+  const claim = { id: 72, display_title: `Portfolio order ${key}`, path: ".github/workflows/portfolio-factory.lock.yml", event: "workflow_dispatch",
     actor: bot, head_branch: "main", head_sha: "a".repeat(40), repository: repo, head_repository: repo, run_attempt: 1,
-    status: "completed", conclusion: "success", created_at: at(30), updated_at: at(29) });
+    status: "completed", conclusion: "failure", created_at: at(30), updated_at: at(29) };
+  runs.push(claim);
+  const job = (name, conclusion, steps = []) => ({ name, conclusion, steps, head_sha: claim.head_sha, run_attempt: 1, status: "completed" });
+  github.rest.actions.listJobsForWorkflowRun = () => {
+    const jobs = [job("queue", "success"), job("agent", "failure", [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }]),
+      job("detection", "skipped")];
+    return { data: { total_count: jobs.length, jobs } };
+  };
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
+  assert.match(await tick(), /Discovery paused/, "a verified empty claim keeps its same-key retry while the conflict delays it");
+  assert.deepEqual(writes, []);
+  claim.conclusion = "success";
   assert.match(await tick(), /Parked stalled Portfolio work #210;/);
   assert.deepEqual(writes, [["label", 210, "parked"]]);
   runs.length = writes.length = 0;

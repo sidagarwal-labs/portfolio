@@ -246,27 +246,38 @@ export function humanHold(comment) {
     comment.created_at === comment.updated_at && comment.body?.trim() === "@codex review");
 }
 
+const promotion = "Promote the verified draft for heartbeat review";
+
+// Promotion is the handoff. A runner cleanup failure after it cannot undo the
+// Ready PR, and the draft reconciler no longer sees it, so accept that job.
+function promotedDraft(jobs, base) {
+  if (finishedJob(jobs, "handoff", base)) return true;
+  const job = finishedJob(jobs, "handoff", base, "failure");
+  return Boolean(step(job, promotion) && job.steps.every((s) => ["success", "skipped"].includes(s.conclusion) ||
+    /^Post /.test(s.name) || s.name === "Complete job"));
+}
+
 export function verifiedHandoff(jobs, base) {
   const test = finishedJob(jobs, "test", base);
   // Older releases promoted the draft and then timed out in the same job.
-  const promoted = finishedJob(jobs, "handoff", base) || finishedJob(jobs, "deliver", base, "failure");
+  const promoted = promotedDraft(jobs, base) || finishedJob(jobs, "deliver", base, "failure");
   return Boolean(promoted && finishedJob(jobs, "attest", base) && test && requiredSteps.every((name) => step(test, name)));
 }
 
 export const checkRetries = 1;
 export const paidRetries = 1;
 export const paidRetryMs = 3_600_000;
+// Promotion and delivery also run gates, so their failures are results.
 const serviceSteps = new Set([
   "Set up job", "Complete job", "Checkout", "Setup Node", "Install dependencies", "Install Chromium",
   "Upload factory baseline evidence", "Upload browser-check build", "Upload failure artifacts",
-  "Download the source run's publication and reviewer evidence", "Promote the verified draft for heartbeat review",
-  "Recheck the reviewed merge, deliver and confirm Pages"
+  "Download the source run's publication and reviewer evidence"
 ]);
 const serviceStep = (name) => serviceSteps.has(name) || /^(Post |Run actions\/(checkout|setup-node|upload-artifact|download-artifact)@)/.test(name);
 
 // Runner, network, artifact or GitHub API failures around the evidence. A
-// failed verification, guard, baseline, suite or attestation is a result.
-// Promotion and delivery recheck everything, so a retry cannot skip a gate.
+// failed verification, guard, baseline, suite, attestation, promotion or
+// delivery is a result, even when the job later timed out uploading it.
 // A cancelled run may be a person stopping the work and is never retried.
 export function transientCheck(run, jobs) {
   if (!controllerCheck(run) || !firstAttempt(run, validation, run.head_sha) ||
@@ -276,10 +287,11 @@ export function transientCheck(run, jobs) {
   return failed.length > 0 && failed.every((job) => {
     const steps = Array.isArray(job.steps) ? job.steps : [];
     const broken = steps.filter((s) => s.conclusion === "failure");
+    if (broken.some((s) => !serviceStep(s.name))) return false;
     const timedOut = job.conclusion === "timed_out" ||
       (job.conclusion === "failure" && !broken.length && steps.some((s) => s.conclusion === "cancelled"));
     if (timedOut) return ["test", "deliver"].includes(job.name);
-    return job.conclusion === "failure" && broken.length > 0 && broken.every((s) => serviceStep(s.name));
+    return job.conclusion === "failure" && broken.length > 0;
   });
 }
 
@@ -292,10 +304,11 @@ export async function decisiveCheck(github, checks) {
   return latest;
 }
 
-// An admitted paid attempt whose agent never finished a session: no
-// publication, no retained candidate and no threat-detection verdict. A
-// completed session's result, including a rejection, an incomplete report or
-// a no-op, stands. So does a hold raised before inference or a cancellation.
+// An admitted paid attempt whose agent session never started: the Copilot CLI
+// step was skipped, so no publication, retained candidate or detection
+// verdict exists. A failed CLI step may still have recorded a no-op or an
+// incomplete report, and the controller cannot read artifacts, so it stands.
+// So does any completed session, a hold raised before inference or a cancellation.
 export async function emptyAttempt(github, run) {
   if (!firstAttempt(run, factory, run.head_sha) || !sha.test(run.head_sha) ||
       !["failure", "timed_out"].includes(run.conclusion)) return false;
@@ -303,7 +316,8 @@ export async function emptyAttempt(github, run) {
   const agent = jobs.filter((job) => job.name === "agent");
   const detection = jobs.filter((job) => job.name === "detection");
   if (!finishedJob(jobs, "queue", run.head_sha) || agent.length !== 1 || detection.length > 1 ||
-      !["failure", "timed_out"].includes(agent[0].conclusion) || step(agent[0], "Execute GitHub Copilot CLI") ||
+      !["failure", "timed_out"].includes(agent[0].conclusion) || !Array.isArray(agent[0].steps) ||
+      agent[0].steps.some((s) => s.name === "Execute GitHub Copilot CLI" && s.conclusion !== "skipped") ||
       (detection[0] && !["success", "skipped"].includes(detection[0].conclusion)) ||
       jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
@@ -318,8 +332,12 @@ export async function emptyAttempt(github, run) {
 // every earlier attempt is verified empty and the cap is not reached.
 export async function paidRetry(github, attempts, now) {
   const [latest] = [...attempts].sort((a, b) => b.id - a.id);
-  if (!latest || attempts.length > paidRetries || latest.status !== "completed" ||
-      !(now - Date.parse(latest.updated_at) >= paidRetryMs)) return false;
+  return Boolean(latest && now - Date.parse(latest.updated_at) >= paidRetryMs) && await retryRemains(github, attempts);
+}
+
+// The same check without the quiet period: whether the key is not yet spent.
+export async function retryRemains(github, attempts) {
+  if (!attempts.length || attempts.length > paidRetries || attempts.some((run) => run.status !== "completed")) return false;
   for (const run of attempts) if (!await emptyAttempt(github, run)) return false;
   return true;
 }
@@ -354,6 +372,10 @@ export function currentReview(reviews) {
 
 export const secondaryRounds = 2;
 const overview = /^<!-- ccr-overview-v2 -->\n\n### (\u{1F7E2} Approval recommended|\u{1F7E1} Changes recommended|\u{1F535} Needs a closer look)\n/u;
+const verdict = (review) => overview.exec(review.body?.replaceAll("\r\n", "\n") ?? "")?.[1];
+// Only a round that neither rejected the commit nor used an unknown format
+// can be superseded by a later approval of the same commit.
+const supersedable = (review) => ["\u{1F535} Needs a closer look", "\u{1F7E2} Approval recommended"].includes(verdict(review));
 
 // The reviewer's own summary, as plain text, for the next round's context.
 export function reviewConcern(body) {
@@ -421,7 +443,7 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
   const review = decisions.at(-1);
   const record = pr.reviews.nodes.at(-1);
   const body = review.body?.replaceAll("\r\n", "\n") ?? "";
-  const kind = overview.exec(body)?.[1];
+  const kind = verdict(review);
   // Inline comments are concrete, addressable findings under either cautionary heading.
   if (threads.length && kind && !kind.endsWith("Approval recommended")) {
     const ids = [];
@@ -436,8 +458,10 @@ export async function secondaryReview(github, { number, head }, receipt, decisio
   if (threads.length) return held("invalid");
   if (/^<!-- ccr-overview-v2 -->\n\n### \u{1F7E2} Approval recommended\n\n[^\n]+\n\n\*\*No open issues\*\* \u{1F389}\n/u.test(body) &&
       !/files? not reviewed|unable to review|could not review|partial review|changes recommended|needs a closer look/i.test(body)) {
-    return { state: "clear" };
+    // A summary-only rejection is still a rejection: a later approval cannot clear it.
+    return decisions.slice(0, -1).every(supersedable) ? { state: "clear" } : held("rejected");
   }
+  // A summary-only rejection can still ask for inline findings, which lead to a repair or a hold, never to clear.
   if (decisions.length >= secondaryRounds) return held("exhausted");
   return { state: "followup", round: decisions.length + 1, review: review.id, ...reviewConcern(body) };
 }

@@ -81,7 +81,9 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   Each beat also checks successful runs from the last day in case a completion
   event was missed. Incomplete history stops recovery. The draft check runs
   once per head. Ready PRs are reconciled separately on every heartbeat,
-  even after that day or outside an hourly discovery slot. The test job
+  even after that day or outside an hourly discovery slot. Each beat hands
+  off at most one PR, preferring one whose request will actually be written
+  over one that is only waiting. The test job
   never gets merge credentials. A trusted first-attempt draft check can
   also wake the current handoff early. That event never requests paid work;
   duplicated events and blocked reviews still go through the existing gates.
@@ -288,10 +290,17 @@ Do not retry an unchanged failure. Finish it under supervision or mark it
 hours** with no Portfolio dispatch, active Portfolio run or controller check,
 and no live handoff or pending automatic correction, the heartbeat parks each
 blocker unchanged for 12 hours, then discovery resumes on the next heartbeat.
+Never parked: any bot PR whose handoff will act this tick (including every PR
+the delivery scan left unevaluated behind a request), a bot PR whose native
+CI is queued or running (a re-run keeps its original creation time), and the
+order, finding or predecessor PR that an open, unparked Factory PR was built
+from, because its handoff and delivery re-verify that provenance. Parking
+that PR releases them on a later heartbeat.
 A bot PR gets a short explanatory comment. A finding or owner order gets only
 the label, because a comment would change its repair or approval evidence. An
 owner order is parked only after its approval expired or was spent, never
-while a conflict merely delays it. An owner `hold` or `factory-hold` label is
+while a conflict merely delays it: a verified empty claim keeps its same-key
+retry and an interrupted claim may still hand off. An owner `hold` or `factory-hold` label is
 an explicit decision: it still pauses discovery and is never parked
 automatically. Remove `parked` to resume review and delivery. Parking neither
 grants approval nor releases reserved files to another writer. Other project
@@ -866,7 +875,11 @@ runs for that commit. It also states the Chromium-only browser coverage and
 asks for a decisive verdict with inline comments. Only then does the delegated
 owner re-request Copilot. Each round must answer its own owner request, made
 after the previous round. A second inconclusive answer ends the secondary path;
-Codex retries and automatic parking then apply. The
+Codex retries and automatic parking then apply. "Changes recommended" without
+inline comments also earns the follow-up round, but it is a verdict, not an
+outage: a later approval of the same commit can supersede only an
+inconclusive round, and a rejected commit gets no Codex retry. It stays held
+until a new commit or a person decides, then is parked. The
 [review instructions](../.github/instructions/factory-review.instructions.md)
 ask for the same decisive format on branches created after they merged.
 
@@ -911,10 +924,10 @@ requires a first-attempt run.
 
 | Work | Retry when | Bound |
 | --- | --- | --- |
-| Draft check | Every failed job failed only in service steps (runner setup, checkout, Node, dependency or browser install, artifact transfer, promotion), or `test` timed out | One more dispatch per PR head. The newest check decides and becomes the delivery evidence |
+| Draft check | Every failed job failed only in service steps (runner setup, checkout, Node, dependency or browser install, artifact transfer), or `test` timed out with no failed non-service step | One more dispatch per PR head. The newest check decides and becomes the delivery evidence. A failed promotion or delivery step is a result. A handoff job that promoted the draft and then failed only in post-job cleanup still counts as the handoff |
 | Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance |
 | Native PR CI | The first attempt failed or timed out | One `rerun-failed-jobs` by the delegated owner. A second failure stays held, then is parked |
-| Order, correction or reassessment | The admitted agent job failed or timed out before the Copilot CLI step succeeded. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. Case trials and the staged reporter keep one attempt |
+| Order, correction or reassessment | The admitted agent job failed or timed out with its Copilot CLI step skipped, so no session ran. A failed CLI step may have recorded a no-op or an incomplete report that the controller cannot read, so it stands. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. A reassessment attempt titled for an earlier head never funds one for the current head. Case trials and the staged reporter keep one attempt |
 
 Before transferring secondary feedback, the controller matches GitHub's
 global node IDs across REST and GraphQL. It freshly verifies

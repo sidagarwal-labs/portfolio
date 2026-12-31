@@ -99,7 +99,7 @@ export async function externalGate(github, target, now = Date.now()) {
       const { round, heading, concern } = secondary;
       return { ...stuck, handoff: { ...target, secondary: review.receipt.id, round, followup: { review: secondary.review, heading, concern } } };
     }
-    const retry = secondary.reason !== "pending" && codexRetry(comments, reviews, decisions, now);
+    const retry = !["pending", "rejected"].includes(secondary.reason) && codexRetry(comments, reviews, decisions, now);
     return retry ? { ...stuck, handoff: { ...target, codexRetry: retry } } : stuck;
   }
   const approval = needsApproval(native);
@@ -260,20 +260,28 @@ async function deliveryRetry(github, previous, currentBase) {
 
 // Reconcile ready proposals independently of discovery slots and the
 // 24-hour draft search. Only the existing authenticated publication qualifies.
-export async function deliveryPlan(github, items) {
+// `live` lists every PR this or a later tick can still advance, so parking
+// leaves them alone; PRs left unevaluated behind a request count as live.
+export async function deliveryPlan(github, items, delegated = false) {
   let pending = null;
-  for (const item of [...items].sort((a, b) => a.number - b.number)) {
-    if (!item.pull_request || item.user?.login !== bot) continue;
+  let rank = -1;
+  const live = [];
+  const proposals = [...items].filter((item) => item.pull_request && item.user?.login === bot).sort((a, b) => a.number - b.number);
+  for (const [i, item] of proposals.entries()) {
     try {
       const plan = await planProposal(github, items, item);
-      if (plan?.request) return plan;
-      if (plan && (!pending || (!pending.handoff && plan.handoff))) pending = plan;
+      if (plan?.request) return { ...plan, live: [...live, ...proposals.slice(i).map((entry) => entry.number)] };
+      const acts = Boolean(plan?.handoff && handoffActs(plan.handoff, delegated));
+      if (acts) live.push(item.number);
+      // One handoff runs per tick, so one that cannot act must not starve one that can.
+      const next = acts ? 2 : plan?.handoff ? 1 : 0;
+      if (plan && next > rank) [pending, rank] = [plan, next];
     } catch (error) {
       if (!(error instanceof OrderHold)) throw error;
-      pending ??= { status: { number: item.number, state: "held" } };
+      if (!pending) [pending, rank] = [{ status: { number: item.number, state: "held" } }, 0];
     }
   }
-  return pending;
+  return pending && { ...pending, live };
 }
 
 async function planProposal(github, items, item) {
@@ -281,6 +289,8 @@ async function planProposal(github, items, item) {
   if (!source) return null;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: item.number });
   if (pr.draft !== false) return null;
+  // requestHandoff refuses a locked PR, so never plan review or CI recovery for one.
+  if (pr.locked === true) return { status: { number: item.number, state: "held" } };
   const { data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source });
   if (!sha.test(run.head_sha) || run.id !== source || !await publicationProof(github, run, pr) ||
       (run.display_title !== "Portfolio software factory" && !run.display_title?.startsWith("Portfolio repair ") && !ticketForRun(run))) return null;

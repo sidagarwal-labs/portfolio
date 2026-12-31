@@ -5,7 +5,7 @@ import { admitFork, benchmarkSource, checkFork, forkPlans } from "./factory-fork
 import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, holdLabels, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { checkRetries, completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, runJobs, transientCheck, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
+import { checkRetries, completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, publishedBy, retryRemains, runJobs, transientCheck, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
 import { nextReassessment } from "./factory-reassessment.mjs";
 import { deliveryPlan, handoffActs } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
@@ -13,7 +13,7 @@ import { checkMaintenance, maintenanceKey, maintenancePlan } from "./factory-mai
 import { topics } from "./factory-memory.mjs";
 import { admitAssignment, controlFeedback } from "./factory-assignment.mjs";
 import { supersededBy } from "./factory-flow.mjs";
-import { approvedTicket, availableTickets, checkLease, orderInput, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
+import { approvedTicket, availableTickets, checkLease, orderHandoff, orderInput, portfolioQueue, ticketForRun, withContracts } from "./factory-orders.mjs";
 import { dispatchTrial, verifyTrialRun } from "./factory-trial.mjs";
 
 export { portfolioQueue };
@@ -61,25 +61,71 @@ const orderHistory = (github, now) => history(github, workflow, new Date(now - 7
 const hasOrders = (items) => items.some((item) => portfolioRoute(item).state === "ready");
 export const parkGraceMs = 12 * hour;
 const ownerHold = (item) => (item.labels ?? []).some((label) => holdLabels.includes(typeof label === "string" ? label : label.name));
+const parkedLabel = (item) => (item.labels ?? []).some((label) => (typeof label === "string" ? label : label.name) === "parked");
+
+// Orders, findings and predecessors an open Factory PR still needs. Its next
+// handoff or delivery re-verifies that provenance, so they stay unparked until
+// the PR itself is parked or closed. Over-protecting only delays parking.
+async function dependencies(github, items) {
+  const needed = new Set();
+  for (const pr of items) {
+    const source = pr.pull_request && pr.user?.login === bot && !parkedLabel(pr) && publishedBy(pr);
+    if (!source) continue;
+    let run;
+    try {
+      ({ data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source }));
+    } catch (error) {
+      if (error.status === 404) continue;
+      throw error;
+    }
+    const order = ticketForRun(run)?.number;
+    if (order) needed.add(order);
+    // Portfolio repair <reason>-<root>-<origin run>-<evaluation>-<revision>
+    const [, root, origin] = /^Portfolio repair [a-z]+-(\d+)-([1-9]\d*)-/.exec(run.display_title ?? "") ?? [];
+    if (Number(root) > 0) needed.add(Number(root));
+    for (const item of items) if (origin && publishedBy(item) === Number(origin)) needed.add(item.number);
+  }
+  return needed;
+}
+
+// PR CI, including a delegated re-run that keeps its original creation time,
+// is progress for as long as it is queued or running.
+async function prChecksRunning(github, number) {
+  const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  const { data } = await github.rest.actions.listWorkflowRuns({
+    ...repo, workflow_id: "test-portfolio.yml", head_sha: pr.head.sha, per_page: 100
+  });
+  return data.total_count !== data.workflow_runs.length || data.workflow_runs.some((run) => run.status !== "completed");
+}
 
 // Discovery waits for unfinished work, but not forever. After a quiet grace
 // period a stalled blocker is set aside with `parked`; removing the label
-// resumes it. Owner holds, live handoffs and usable approvals are never parked.
-async function parkStalled(github, items, blockers, now, exempt) {
+// resumes it. Owner holds, live handoffs, running PR checks, dependencies of
+// open Factory PRs and usable approvals are never parked.
+async function parkStalled(github, items, blockers, now, exempt = []) {
   const since = new Date(now - parkGraceMs).toISOString();
   if ((await history(github, workflow, since, { includeUnpaid: true })).some((run) => !forkRun(run) &&
       run.display_title?.startsWith("Portfolio ") && (run.status !== "completed" || run.event === "workflow_dispatch")) ||
       (await history(github, "test-portfolio.yml", since)).some(controllerCheck)) return [];
   let orders = null;
+  let needed = null;
   const parked = [];
   for (const item of items) {
-    if (!blockers.includes(item.number) || item.number === exempt || ownerHold(item) ||
+    if (!blockers.includes(item.number) || exempt.includes(item.number) || ownerHold(item) ||
         !(now - Date.parse(item.updated_at) >= parkGraceMs) || portfolioRoute(item).state === "unknown") continue;
+    needed ??= await dependencies(github, items);
+    if (needed.has(item.number) || (item.pull_request && item.user?.login === bot && await prChecksRunning(github, item.number))) continue;
     if (portfolioRoute(item).state === "ready") {
-      // Labeling consumes an approval. Only park one that is expired, edited or already spent.
+      // Labeling consumes an approval. Only park one that is expired, edited or
+      // spent: a verified empty claim keeps its same-key retry, even while a
+      // file conflict delays it, and an interrupted claim may still hand off.
       const ticket = await approvedTicket(github, item, now, { claiming: true });
-      if (ticket) orders ??= await orderHistory(github, now);
-      if (ticket && !orders.some((run) => run.status === "completed" && ticketForRun(run)?.key === ticket.key)) continue;
+      if (ticket) {
+        orders ??= await orderHistory(github, now);
+        const claims = orders.filter((run) => ticketForRun(run)?.key === ticket.key);
+        if (!claims.some((run) => run.status === "completed") || (!ticket.contract && !ticket.reporter &&
+            (await retryRemains(github, claims) || (claims.length === 1 && await orderHandoff(github, ticket, claims[0], now))))) continue;
+      }
     }
     await github.rest.issues.addLabels({ ...repo, issue_number: item.number, labels: ["parked"] });
     // A comment on a finding or an owner order would change its repair or approval evidence.
@@ -444,7 +490,7 @@ async function dispatchRoom(github, now, controls, requests) {
   return null;
 }
 
-export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false, trial, exempt = null) {
+export async function requestMissedSlot(github, now = Date.now(), autoMerge = false, parallel = false, pause = sleep, upkeep = false, trial, exempt = []) {
   const controls = { autoMerge, parallel, coordinated: process.env.FACTORY_COORDINATED === "true" };
   const rooms = controls.coordinated ? await roomRequests(github, now) : [];
   const feedback = await dispatchRoom(github, now, controls, rooms.filter((r) => r.priority === 0));
@@ -583,14 +629,18 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
     for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts, upkeep);
   }
   if (autoMerge) {
-    const delivery = await deliveryPlan(github, await portfolioQueue(github));
+    const delegated = process.env.FACTORY_HANDOFF_DELEGATED === "true";
+    const delivery = await deliveryPlan(github, await portfolioQueue(github), delegated);
+    // Work this or a later tick can still advance is not stalled.
+    const live = delivery?.live ?? [];
     if (delivery && (delivery.handoff || !["findings", "held", "review-failed"].includes(delivery.status.state))) {
       if (delivery.request) await github.rest.actions.createWorkflowDispatch(delivery.request);
-      // Work about to be advanced this tick is not stalled.
-      const live = delivery.request || (delivery.handoff && handoffActs(delivery.handoff, process.env.FACTORY_HANDOFF_DELEGATED === "true"));
-      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial, live ? delivery.status.number : null);
-      return { status: delivery.status, handoff: delivery.handoff, scheduling };
+      const scheduling = await requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial, live);
+      // Hand off only what requestHandoff can act on; any other PR may just have been parked.
+      const acts = delivery.handoff && handoffActs(delivery.handoff, delegated);
+      return { status: delivery.status, ...(acts && { handoff: delivery.handoff }), scheduling };
     }
+    return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial, live);
   }
   return requestMissedSlot(github, now, autoMerge, parallel, sleep, upkeep, trial);
 }
@@ -603,14 +653,16 @@ export async function reconcileValidation(github, run) {
     return "No trusted draft completion.";
   }
   const items = await portfolioQueue(github);
-  const result = await deliveryPlan(github, items);
+  const delegated = process.env.FACTORY_HANDOFF_DELEGATED === "true";
+  const result = await deliveryPlan(github, items, delegated);
   if (!result || result.status.number !== Number(match[1]) ||
       (result.handoff && result.handoff.head !== match[2]) ||
       (result.request && (result.request.inputs.factory_head !== match[2] || result.request.inputs.factory_resume !== String(run.id)))) {
     return "No matching current delivery.";
   }
   if (result.request) await github.rest.actions.createWorkflowDispatch(result.request);
-  return { status: result.status, handoff: result.handoff };
+  const acts = result.handoff && handoffActs(result.handoff, delegated);
+  return { status: result.status, ...(acts && { handoff: result.handoff }) };
 }
 
 export async function checkNewDraft(github, run, proposals) {

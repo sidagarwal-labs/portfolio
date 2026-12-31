@@ -32,6 +32,8 @@ export async function nextReassessment(github, items, runs, current, now = Date.
         pr.requested_teams?.length || !await reviewGap(github, run, pr)) continue;
     const head = pr.head.sha;
     const number = item.number;
+    // A retry keeps the exact assignment; a prior attempt on another head cannot fund this one.
+    if (prior.some((r) => r.display_title !== reassessmentTitle(number, source, head))) continue;
     if (current && current.display_title !== reassessmentTitle(number, source, head)) continue;
     const reviews = await github.paginate(github.rest.pulls.listReviews, { ...ref, per_page: 100 });
     if (reviews.length) continue;

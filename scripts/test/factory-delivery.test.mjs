@@ -314,7 +314,7 @@ test("an approval-required PR gets one notice and one explicit review request, t
   const pending = await tick();
   assert.deepEqual(pending.status, { number: 21, state: "approval", runId: 88 });
   await requestHandoff(github, pending.handoff, false);
-  await requestHandoff(github, (await tick()).handoff, false);
+  assert.equal((await tick()).handoff, undefined, "a notice and request already posted leave nothing to hand off");
   assert.deepEqual(calls.map(([action]) => action), ["comment", "comment"]);
   assert.match(calls[0][1], /Approve workflows to run.*actions\/runs\/88/);
   assert.equal(calls[1][1], "@codex review");
@@ -322,8 +322,10 @@ test("an approval-required PR gets one notice and one explicit review request, t
   native.run_attempt = 2;
   const waiting = await tick();
   assert.equal(waiting.status.state, "review-needed");
-  assert.equal(handoffActs(waiting.handoff, false), false, "an unanswered bot request is not live work and can be parked");
-  assert.equal(handoffActs(waiting.handoff, true), true, "the delegated owner can still ask once");
+  assert.equal(waiting.handoff, undefined, "an unanswered bot request is not live work: no handoff step runs and it can be parked");
+  const { handoff: unanswered } = await deliveryPlan(github, [{ ...f.pr, pull_request: {} }]);
+  assert.equal(handoffActs(unanswered, false), false);
+  assert.equal(handoffActs(unanswered, true), true, "the delegated owner can still ask once");
   review.status = "running";
   assert.equal((await tick()).status.state, "review");
   review.status = "completed";
@@ -344,7 +346,7 @@ test("a failed review is not a code finding or approval, even when the app sets 
   pr.draft = false;
   const plan = () => deliveryPlan(github, [{ ...pr, pull_request: {} }]);
   Object.assign(review, { status: "failed", has_any_findings: true, has_unresolved_findings: true });
-  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" } });
+  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" }, live: [] });
   const paginate = github.paginate;
   github.paginate = (method) => paginate(method).map((entry) => entry.performed_via_github_app
     ? { ...entry, id: 471, updated_at: "2026-12-20T07:14:37Z" } : entry);
@@ -356,10 +358,55 @@ test("a failed review is not a code finding or approval, even when the app sets 
   review.status = "completed";
   assert.equal((await plan()).status.state, "findings");
   Object.assign(review, { status: "failed", has_any_findings: false, has_unresolved_findings: false });
-  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" } });
+  assert.deepEqual(await plan(), { status: { number: pr.number, state: "review-failed" }, live: [] });
   assert.deepEqual(calls, []);
   review.status = "completed";
   assert.equal((await plan()).status.state, "ready");
+});
+
+test("a handoff that can act is chosen over an earlier one that cannot, and only acting PRs are live", async () => {
+  const f = fixture();
+  const { github, native, review, history, validation } = f;
+  f.pr.draft = false;
+  native.conclusion = "success";
+  review.status = null;
+  const pr = (number) => ({ ...f.pr, number });
+  github.rest.pulls.get = ({ pull_number }) => ({ data: pr(pull_number) });
+  history.push({ ...validation, id: 35, display_title: `Validate factory draft 20 at ${head}` });
+  const jobs = github.rest.actions.listJobsForWorkflowRun;
+  github.rest.actions.listJobsForWorkflowRun = (args) => jobs(args.run_id === 35 ? { ...args, run_id: target.validation } : args);
+  const runs = github.rest.actions.listWorkflowRuns;
+  github.rest.actions.listWorkflowRuns = (args) => args.event === "pull_request"
+    ? { data: { total_count: 2, workflow_runs: [native, { ...native, id: 89, pull_requests: [{ ...native.pull_requests[0], number: 20 }] }] } }
+    : runs(args);
+  const asked = { id: 7, user: { login: "sidagarwal-labs", type: "User" }, body: "@codex review",
+    created_at: "2026-12-14T13:00:00Z", updated_at: "2026-12-14T13:00:00Z" };
+  const pages = github.paginate;
+  github.rest.pulls.listFiles = () => {};
+  github.paginate = (method, args) => method === github.rest.pulls.listFiles ? [{ filename: `src/pr${args.pull_number}.ts` }]
+    : method === github.rest.issues.listComments && args?.issue_number === 20 ? [...pages(method, args), asked] : pages(method, args);
+  const items = [20, 21].map((number) => ({ ...pr(number), pull_request: {} }));
+  const plan = await deliveryPlan(github, items, true);
+  assert.equal(plan.status.number, 21, "#20 already has the owner's request and waits for Codex");
+  assert.equal(plan.handoff.ownerRequest, true);
+  assert.deepEqual(plan.live, [21]);
+});
+
+test("a Ready PR whose handoff job failed only in runner cleanup after promotion still reaches review and delivery", async () => {
+  const { pr, validation, ci, github } = fixture();
+  pr.draft = false;
+  validation.conclusion = "failure";
+  const promote = "Promote the verified draft for heartbeat review";
+  const handoff = (...steps) => { ci[2] = { ...ci[2], conclusion: "failure", steps: [{ name: "Set up job", conclusion: "success" }, ...steps] }; };
+  const plan = async () => (await deliveryPlan(github, [{ ...pr, pull_request: {} }])).status.state;
+  handoff({ name: promote, conclusion: "success" },
+    { name: "Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262", conclusion: "failure" },
+    { name: "Complete job", conclusion: "success" });
+  assert.equal(await plan(), "ready");
+  handoff({ name: promote, conclusion: "failure" });
+  assert.equal(await plan(), "held", "a failed promotion is not a handoff");
+  handoff({ name: promote, conclusion: "success" }, { name: "Verify the promoted draft", conclusion: "failure" });
+  assert.equal(await plan(), "held", "only post-job cleanup can fail after promotion");
 });
 
 function alternate(t) {
@@ -415,6 +462,10 @@ test("a secondary request needs an actual failed app receipt, green native CI an
   f.decision.timelineItems.nodes = [];
   f.native.conclusion = "failure";
   assert.equal((await f.plan()).handoff, undefined);
+  f.native.conclusion = "success";
+  assert.equal((await f.plan()).handoff.secondary, 123);
+  f.pr.locked = true;
+  assert.deepEqual(await f.plan(), { status: { number: 21, state: "held" }, live: [] }, "a locked PR cannot be handed off or kept live");
 });
 
 test("an inconclusive Copilot verdict earns one evidence-backed follow-up round, never an approval", async (t) => {
@@ -460,6 +511,26 @@ test("an inconclusive Copilot verdict earns one evidence-backed follow-up round,
   assert.deepEqual(exhausted.handoff, { ...target, codexRetry: 1 }, "a second inconclusive round is never re-requested; Codex is retried");
   second.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nThe diff is covered.\n\n**No open issues** \u{1f389}\n";
   assert.equal((await f.gate()).state, "clear");
+});
+
+test("a summary-only Copilot rejection earns a follow-up, but a later approval of the same commit never clears it", async (t) => {
+  const f = alternate(t);
+  const pages = f.github.paginate;
+  f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e1} Changes recommended\n\nContrast is too low.\n";
+  const { handoff } = await f.plan();
+  assert.equal(handoff.round, 2);
+  assert.equal(handoff.followup.heading, "\u{1f7e1} Changes recommended");
+  const second = { ...f.alternate, id: 46, node_id: "PRR_46", submitted_at: "2026-12-14T14:05:00Z",
+    body: "<!-- ccr-overview-v2 -->\n\n### \u{1f7e2} Approval recommended\n\nThe diff is covered.\n\n**No open issues** \u{1f389}\n" };
+  f.reviews.push(second);
+  f.decision.timelineItems.nodes.push({ ...f.request, createdAt: "2026-12-14T14:00:00Z" });
+  f.decision.reviews = { totalCount: 2, nodes: [f.record, { ...f.record, id: second.node_id, submittedAt: second.submitted_at }] };
+  const gate = await externalGate(f.github, target, Date.parse("2026-12-15T14:05:00Z"));
+  assert.equal(gate.state, "review-failed");
+  assert.equal(gate.handoff, undefined, "a rejection is a verdict, not a service failure: Codex is not retried over it");
+  f.alternate.body = f.alternate.body.replace("\u{1f7e1} Changes recommended", "\u{1f535} Needs a closer look");
+  assert.equal((await f.gate()).state, "clear", "an inconclusive round can be superseded");
 });
 
 test("a failed Codex review is retried as the owner after a cooldown, at most twice, never over a human review", async (t) => {
@@ -780,14 +851,17 @@ test("a check lost to the runner or a service gets one same-key dispatch; a red 
       : i === at ? { ...entry, conclusion, steps } : { ...entry, conclusion: "skipped", steps: [] }));
   };
   const broke = (name) => [{ name: "Set up job", conclusion: "success" }, { name, conclusion: "failure" }];
+  const cut = (name) => [{ name: "Set up job", conclusion: "success" }, { name, conclusion: "cancelled" }];
   validation.conclusion = "failure";
   for (const [job, conclusion, steps, transient] of [
     ["test", "failure", broke("Install dependencies"), true],
     ["test", "failure", broke("Post Run actions/setup-node@v4"), true],
-    ["test", "timed_out", broke("Build and test portfolio"), true],
+    ["test", "timed_out", cut("Build and test portfolio"), true],
+    ["test", "timed_out", [...broke("Build and test portfolio"), { name: "Upload failure artifacts", conclusion: "cancelled" }], false],
     ["test", "failure", [{ name: "Build and test portfolio", conclusion: "cancelled" }], true],
     ["attest", "failure", broke("Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262"), true],
-    ["handoff", "failure", broke("Promote the verified draft for heartbeat review"), true],
+    ["handoff", "failure", broke("Promote the verified draft for heartbeat review"), false],
+    ["handoff", "failure", broke("Post Run actions/checkout@11d5960a326750d5838078e36cf38b85af677262"), true],
     ["test", "failure", broke("Build and test portfolio"), false],
     ["test", "failure", broke("Verify the factory draft from trusted main"), false],
     ["test", "failure", broke("Test data scripts"), false],
@@ -1087,7 +1161,7 @@ test("a reassessment whose session never ran is retried once after an hour, and 
   const at = (time) => Date.parse(`2026-12-14T${time}:00Z`);
   t.mock.method(Date, "now", () => at("15:12"));
   const lost = structuredClone(reviewJobs);
-  lost[1] = { ...lost[1], conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "failure" }] };
+  lost[1] = { ...lost[1], conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }] };
   for (const job of lost.slice(2, 4)) Object.assign(job, { conclusion: "skipped", steps: [] });
   Object.assign(worker, { status: "completed", conclusion: "failure", updated_at: "2026-12-14T14:10:00Z" });
   runs.push(worker);
@@ -1102,6 +1176,11 @@ test("a reassessment whose session never ran is retried once after an hour, and 
   };
   await schedule("14:40");
   assert.deepEqual(dispatches, [], "wait out the quiet hour");
+  const assigned = worker.display_title;
+  worker.display_title = `Portfolio reassess 21-19-${base}`;
+  await schedule("15:10");
+  assert.deepEqual(dispatches, [], "an attempt on another head cannot fund this one");
+  worker.display_title = assigned;
   await schedule("15:10");
   const inputs = { mode: "reassess", issue: "21", assignment: `19-${head}`, publish: "false" };
   assert.deepEqual(dispatches.map((d) => d.inputs), [inputs]);
@@ -1116,6 +1195,8 @@ test("a reassessment whose session never ran is retried once after an hour, and 
   assert.equal((await verifyOrigin(github, target)).reassessment.id, retry.id);
   lost[1].steps[0].conclusion = "success";
   await assert.rejects(verifyOrigin(github, target), /successful automatic/, "a completed session cannot be re-rolled");
+  lost[1].steps[0].conclusion = "failure";
+  await assert.rejects(verifyOrigin(github, target), /successful automatic/, "a failed session may have recorded a result");
 });
 
 function emptyRepair() {
@@ -1124,7 +1205,7 @@ function emptyRepair() {
   const { github, source, origin, queue } = f;
   source.conclusion = "failure";
   const lost = structuredClone(origin);
-  lost[1] = { ...lost[1], conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "failure" }] };
+  lost[1] = { ...lost[1], conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }] };
   for (const job of lost.slice(2, 4)) Object.assign(job, { conclusion: "skipped", steps: [] });
   const jobs = github.rest.actions.listJobsForWorkflowRun;
   github.rest.actions.listJobsForWorkflowRun = (args) => [source.id, 20].includes(args.run_id)
@@ -1160,7 +1241,8 @@ test("an admitted repair whose agent never ran gets one same-key attempt after a
   runs.pop();
 
   for (const change of [
-    (r) => { r.lost[1].steps[0].conclusion = "success"; }, (r) => { r.lost[2].conclusion = "failure"; },
+    (r) => { r.lost[1].steps[0].conclusion = "success"; }, (r) => { r.lost[1].steps[0].conclusion = "failure"; },
+    (r) => { r.lost[2].conclusion = "failure"; },
     (r) => { r.lost[0].conclusion = "failure"; }, (r) => { r.lost.splice(1, 1); },
     (r) => { r.artifacts.push({ name: "factory-rejected-candidate" }); },
     (r) => { r.published.push({ number: 30, body: r.pr.body }); },
