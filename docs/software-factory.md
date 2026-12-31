@@ -295,7 +295,9 @@ For the bounded product pilot:
 
 1. The owner opens an unassigned, uncommented issue with measurable acceptance
    criteria, `software-factory` and exactly one line such as `Factory scope: writing`.
-   Initial scopes are `writing`, `robotics` and `factory` (room UI only).
+   Scopes are `writing`, `robotics`, `factory` (room UI only) and `live`
+   (the live data pages). Other features import some `live` helpers, so an
+   order must not change their behavior without coordination.
    An optional `bug` or `enhancement` and `factory-project:portfolio` are fine.
 2. Apply `factory-ready` **last**, as the owner. The controller verifies the
    GitHub label event, owner, title and body; a number, comment or PR body
