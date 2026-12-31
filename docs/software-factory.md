@@ -310,7 +310,9 @@ retry and an interrupted claim may still hand off. An owner `hold` or `factory-h
 an explicit decision: it still pauses discovery and is never parked
 automatically, and it outranks `parked` if both are present. A held or parked
 draft gets no draft check, so its service retry stays unspent until it is
-resumed. Remove `parked` to resume review and delivery. Parking neither
+resumed. Each heartbeat looks up the source run of every unheld open draft, so
+a hold that outlasts the 24-hour completion window still resumes with that
+retry. Remove `parked` to resume review and delivery. Parking neither
 grants approval nor releases reserved files to another writer. Other project
 controllers, ordinary ideas and deliberately requested read-only assessments
 remain independent.
@@ -880,7 +882,10 @@ comments or an unrecognized format, earns exactly one follow-up round on the
 same head. Copilot code review reads the diff and PR description, not PR
 comments, and a literal `@copilot` mention would start the coding agent
 instead. So the repository token first appends a marked **Independent review
-follow-up** section to the PR description. It quotes the previous heading and
+follow-up** section to the PR description. It re-reads the description just
+before writing: if anyone edited it, or the head or eligibility changed while
+the evidence was gathered, nothing is written and the next tick starts over on
+the new text. The section quotes the previous heading and
 summary as escaped plain text and links the trusted validation and native CI
 runs for that commit. The validation link is kept when that run failed only
 in runner cleanup after promotion. It also states the Chromium-only browser coverage and
@@ -890,7 +895,8 @@ after the previous round. A second inconclusive answer ends the secondary path;
 Codex retries and automatic parking then apply. "Changes recommended" without
 inline comments also earns the follow-up round, but it is a verdict, not an
 outage: a later approval of the same commit can supersede only an
-inconclusive round, and a rejected commit gets no Codex retry. A rejection
+inconclusive round, and a rejected commit gets no Codex retry, even after the
+secondary path is switched off or its evidence fails verification. A rejection
 (or an unrecognized verdict) in either round still stands after both rounds
 are spent, and a clean Codex receipt on that commit cannot clear it. It stays held
 until a new commit or a person decides, then is parked. The
@@ -916,7 +922,7 @@ decision? If not, the Factory now resolves it, or parks it so the queue moves.
 | 9 | Ambiguous repair evidence stops the whole queue | **Changed**: it holds only that item |
 | 10 | Validation infrastructure failure is not retried | **Changed**: one more check after a verified service failure |
 | 11 | A failed delivery run is not retried | **Changed**: one more request after a verified service failure; never after a merge |
-| 12 | Base drift allows one re-integration | Kept: bounded and automatic, but only when GitHub's activity log shows main left the validated base before the failure |
+| 12 | Base drift allows one re-integration | Kept: bounded and automatic, but only when the delivery step itself reported that main alone moved and GitHub's activity log shows main left the validated base before the failure |
 | 13 | A reassessment runs once per head | **Changed**: as rule 2 |
 | 14–18 | Exact head, identity, provenance, atomic refs and budgets | Kept: safety rails |
 | 19 | A human comment holds the item | Kept: an explicit human signal |
@@ -939,7 +945,7 @@ requires a first-attempt run.
 | Work | Retry when | Bound |
 | --- | --- | --- |
 | Draft check | Every failed job failed only in service steps (runner setup, checkout, Node, dependency or browser install, artifact transfer), or `test` timed out with no failed non-service step | One more dispatch per PR head. The newest check decides and becomes the delivery evidence. A failed promotion or delivery step is a result. A handoff job that promoted the draft and then failed only in post-job cleanup still counts as the handoff |
-| Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance. That allowance needs GitHub's activity log to show main leaving the validated base before the failed job finished; a later or unrelated main advance is not drift |
+| Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance. That allowance needs the delivery step to be the only failed step, its **Report that main moved before delivery** step to have run (the base comparison failed with the head and pinned branches unchanged, so no ref was updated), and GitHub's activity log to show main leaving the validated base before the job finished. Any other delivery failure, or a later or unrelated main advance, is not drift |
 | Native PR CI | The first attempt failed or timed out | One `rerun-failed-jobs` by the delegated owner. A second failure stays held, then is parked |
 | Order, correction or reassessment | The admitted agent job failed or timed out with its single Copilot CLI step skipped, so no session ran. A missing, duplicated or failed CLI step may have recorded a no-op or an incomplete report that the controller cannot read, so it stands. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. A reassessment attempt titled for an earlier head never funds one for the current head. Case trials and the staged reporter keep one attempt |
 

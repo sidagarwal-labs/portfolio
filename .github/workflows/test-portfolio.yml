@@ -390,6 +390,7 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Recheck the reviewed merge, deliver and confirm Pages
+        id: deliver
         uses: actions/github-script@f28e40c7f34bde8b3046d885e986cb6290c5673b # v7
         env:
           PROOF: ${{ needs.attest.outputs.proof }}
@@ -397,5 +398,14 @@ jobs:
         with:
           script: |
             const { deliveryTarget, deliverPortfolio } = await import(`${require('node:url').pathToFileURL(process.cwd())}/scripts/factory-delivery.mjs`);
-            const result = await deliverPortfolio(github, { ...deliveryTarget(context), proof: JSON.parse(process.env.PROOF) });
-            core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);
+            try {
+              const result = await deliverPortfolio(github, { ...deliveryTarget(context), proof: JSON.parse(process.env.PROOF) });
+              core.info(`Merged ${result.merge}; Pages deployment ${result.deployment} succeeded.`);
+            } catch (error) {
+              // Only a failed base comparison may earn one revalidation on the new base.
+              if (error.baseMoved === true) core.setOutput('moved', 'true');
+              throw error;
+            }
+      - name: Report that main moved before delivery
+        if: failure() && steps.deliver.outputs.moved == 'true'
+        run: echo "::notice::Main moved after validation and no refs were updated. The next factory cycle may revalidate once."

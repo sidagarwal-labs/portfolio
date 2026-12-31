@@ -1,11 +1,16 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { deliveryTarget, deliverPortfolio, promotePortfolio, verifyOrigin } from "../factory-delivery.mjs";
 import { verifyReassessment, verifySpecialists, verifyVisitorJourney } from "../factory-delivery-evidence.mjs";
 import { checkNewDraft, admitPortfolio, reconcilePortfolio, reconcileSource, reconcileValidation, requestMissedSlot } from "../factory-cycle.mjs";
-import { deliveryPlan, externalGate, followupMarker, handoffActs, publishFollowup, requestHandoff } from "../factory-handoff.mjs";
+import { deliveryPlan, deliveryStep, driftReport, externalGate, followupMarker, handoffActs, publishFollowup, requestHandoff } from "../factory-handoff.mjs";
 import { findRepair, publishedBy, repairStatus, replacementParent, reviewFeedback, transientCheck } from "../factory-repair.mjs";
 import { portfolioFlow } from "../factory-flow.mjs";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 
 const name = "sidagarwal-labs/portfolio";
 const bot = "github-actions[bot]";
@@ -523,6 +528,34 @@ test("an inconclusive Copilot verdict earns one evidence-backed follow-up round,
   assert.equal((await f.gate()).state, "clear");
 });
 
+test("a follow-up is written only onto the description its evidence was checked against", async (t) => {
+  const f = alternate(t);
+  const pages = f.github.paginate;
+  f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f535} Needs a closer look\n\nUnsure.\n";
+  const { handoff } = await f.plan();
+  assert.equal(handoff.round, 2);
+  f.github.rest.pulls.get = () => ({ data: structuredClone(f.pr) });
+  f.github.rest.pulls.update = ({ body }) => {
+    f.calls.push(["update"]);
+    f.pr.body = body;
+  };
+  const runs = f.github.rest.actions.listWorkflowRuns;
+  let edit = "\n\nOwner note: keep this.";
+  f.github.rest.actions.listWorkflowRuns = (args) => {
+    if (args.event === "pull_request" && edit) {
+      f.pr.body += edit;
+      edit = "";
+    }
+    return runs(args);
+  };
+  await assert.rejects(publishFollowup(f.github, handoff), /PR changed during review follow-up/);
+  assert.deepEqual(f.calls, []);
+  assert.match(await publishFollowup(f.github, handoff), /Published review follow-up 2 on #21/);
+  assert.ok(f.pr.body.includes("Owner note: keep this.") && f.pr.body.includes(followupMarker(head, 2)));
+  assert.equal(publishedBy(f.pr), target.source);
+});
+
 test("a summary-only Copilot rejection earns a follow-up, but a later approval of the same commit never clears it", async (t) => {
   const f = alternate(t);
   const pages = f.github.paginate;
@@ -603,6 +636,23 @@ test("a failed Codex review is retried as the owner after a cooldown, at most tw
   assert.equal((await gate(start + 23 * hour)).state, "clear", "a successful retry replaces the failures");
   receipts.push(receipt(126, start + 24 * hour, { status: "failed" }));
   assert.equal((await gate(start + 30 * hour)).state, "held", "a failure never supersedes a completed review");
+});
+
+test("a Codex retry never replaces an authenticated Copilot rejection, even when secondary review is off or its evidence invalid", async (t) => {
+  const f = alternate(t);
+  const pages = f.github.paginate;
+  f.github.paginate = (method) => pages(method).map((c) => c.id === 123 ? { ...c, created_at: "2026-12-14T13:00:00Z" } : c);
+  const retry = async () => (await externalGate(f.github, target, Date.parse("2026-12-15T14:05:00Z"))).handoff?.codexRetry;
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f7e1} Changes recommended\n\nContrast is too low.\n";
+  f.decision.reviewThreads.nodes.push({ isResolved: true, isOutdated: false, comments: { totalCount: 1, nodes: [] } });
+  f.decision.reviewThreads.totalCount = 1;
+  assert.equal(await retry(), undefined, "invalid evidence does not void the rejection");
+  f.decision.reviewThreads.nodes.length = 0;
+  f.decision.reviewThreads.totalCount = 0;
+  delete process.env.FACTORY_SECONDARY_REVIEW;
+  assert.equal(await retry(), undefined, "turning secondary review off does not void the rejection");
+  f.alternate.body = "<!-- ccr-overview-v2 -->\n\n### \u{1f535} Needs a closer look\n\nUnsure.\n";
+  assert.equal(await retry(), 1, "an inconclusive round is not a rejection");
 });
 
 test("only authenticated exact-head affirmative secondary evidence clears a failed primary; never override a hold or finding", async (t) => {
@@ -893,8 +943,9 @@ test("a failed delivery gate stays held after an unrelated main advance; only pr
   f.pr.draft = false;
   f.main.commit.sha = "4".repeat(40);
   f.history.push({ ...f.validation, id: 34, conclusion: "failure", display_title: `Resume factory delivery 21 at ${head}` });
+  const reported = { name: driftReport, conclusion: "success" };
   f.fresh.push({ ...f.fresh[1], name: "deliver", conclusion: "failure", completed_at: "2026-12-14T12:30:00Z",
-    steps: [{ name: "Recheck the reviewed merge, deliver and confirm Pages", conclusion: "failure" }] });
+    steps: [{ name: deliveryStep, conclusion: "failure" }, reported] });
   const plan = () => deliveryPlan(f.github, [{ ...f.pr, pull_request: {} }]);
   assert.equal((await plan()).status.state, "held", "no recorded drift");
   f.activity.push({ ref: "refs/heads/main", before: base, after: f.main.commit.sha, timestamp: "2026-12-14T12:45:00Z" });
@@ -905,8 +956,21 @@ test("a failed delivery gate stays held after an unrelated main advance; only pr
   assert.equal((await plan()).status.state, "held", "an advance onto the base is not one away from it");
   f.activity.push({ ref: "refs/heads/main", before: base, after: "6".repeat(40), timestamp: "2026-12-14T12:25:00Z" });
   assert.equal((await plan()).request.inputs.factory_merge, preview);
+  reported.conclusion = "skipped";
+  assert.equal((await plan()).status.state, "held", "main moving during another delivery failure is not drift");
+  reported.conclusion = "success";
+  f.fresh.at(-1).steps.unshift({ name: "Verify the reviewed merge", conclusion: "failure" });
+  assert.equal((await plan()).status.state, "held", "the drift report must explain the only failed step");
+  f.fresh.at(-1).steps.shift();
   f.fresh.at(-1).completed_at = undefined;
   assert.equal((await plan()).status.state, "held", "a failure without a completion time proves nothing");
+});
+
+test("the delivery workflow reports drift under the step names the controller reads", () => {
+  const yml = readFileSync(path.join(root, ".github/workflows/test-portfolio.yml"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(yml.includes(`- name: ${deliveryStep}\n        id: deliver\n`));
+  assert.ok(yml.includes(`- name: ${driftReport}\n        if: failure() && steps.deliver.outputs.moved == 'true'\n`));
+  assert.match(yml, /if \(error\.baseMoved === true\) core\.setOutput\('moved', 'true'\);/);
 });
 
 test("a check lost to the runner or a service gets one same-key dispatch; a red suite, a cancellation or a second loss stands", async () => {
@@ -974,6 +1038,30 @@ test("a check lost to the runner or a service gets one same-key dispatch; a red 
   assert.equal((await plan()).status.state, "held", "a retry cannot replace a red result");
   stop("test", "failure", broke("Install dependencies"));
   assert.equal((await plan()).request.inputs.factory_resume, "40", "the decisive retry is the delivery evidence");
+});
+
+test("a draft held past the 24-hour completion sweep keeps its unused service retry once resumed", async () => {
+  const f = fixture();
+  f.validation.conclusion = "failure";
+  f.ci.splice(0, f.ci.length, { ...f.ci[0], conclusion: "failure",
+    steps: [{ name: "Set up job", conclusion: "success" }, { name: "Install dependencies", conclusion: "failure" }] },
+  ...f.ci.slice(1).map((job) => ({ ...job, conclusion: "skipped", steps: [] })));
+  f.pr.body = `https://github.com/${name}/actions/runs/${target.source}\n${f.pr.body}`;
+  f.github.rest.pulls.list = () => {};
+  const pages = f.github.paginate;
+  f.github.paginate = (method, args) => method === f.github.rest.pulls.list ? [f.pr] : pages(method, args);
+  const checks = () => f.calls.filter(([, options]) => options?.workflow_id === "test-portfolio.yml");
+  // Two days after the source run, so the completion sweep no longer lists it.
+  const tick = () => reconcilePortfolio(f.github, Date.parse("2026-12-17T12:22:00Z"));
+  f.pr.labels.push({ name: "parked" });
+  await tick();
+  assert.deepEqual(checks(), [], "a held draft keeps its retry");
+  f.pr.labels.pop();
+  await tick();
+  assert.deepEqual(checks().map(([, options]) => options.inputs), [context.payload.inputs]);
+  f.history.push({ ...f.validation, id: 40, status: "in_progress", conclusion: null });
+  await tick();
+  assert.equal(checks().length, 1, "the retry is spent once");
 });
 
 test("delivery never retries red CI, unverified publication, human holds, or an ineligible origin", async () => {
@@ -1506,20 +1594,36 @@ test("a bot draft cannot close an unrelated standing order through its PR body",
 });
 
 test("a base or head movement during the merge transaction cannot publish the prepared commit", async () => {
-  for (const ref of ["main", "head"]) {
+  for (const ref of ["main", "head", "both"]) {
     const f = fixture();
     const graphql = f.github.graphql;
     f.github.graphql = (query, params) => {
       if (query.includes("updateRefs(")) {
-        if (ref === "main") f.main.commit.sha = "e".repeat(40);
-        else f.pr.head.sha = "f".repeat(40);
+        if (ref !== "head") f.main.commit.sha = "e".repeat(40);
+        if (ref !== "main") f.pr.head.sha = "f".repeat(40);
       }
       return graphql(query, params);
     };
-    await assert.rejects(release(f.github, () => {}), /Stale ref/);
+    const error = await release(f.github, () => {}).catch((caught) => caught);
+    // Only main moving alone is drift the next cycle may revalidate.
+    if (ref === "main") assert.ok(error.baseMoved === true && /Main moved after validation/.test(error.message), ref);
+    else assert.ok(error.baseMoved !== true && /Stale ref/.test(error.message), ref);
     assert.deepEqual(f.calls.map(([name]) => name), ["ready", "prepare"]);
     assert.notEqual(f.main.commit.sha, merged);
   }
+  const protectedMain = fixture();
+  protectedMain.main.protected = true;
+  const blocked = await release(protectedMain.github, () => {}).catch((caught) => caught);
+  assert.ok(/protected/.test(blocked.message) && blocked.baseMoved !== true);
+  const early = fixture();
+  const ready = early.github.graphql;
+  early.github.graphql = (query, params) => {
+    if (query.startsWith("mutation") && !query.includes("updateRefs(")) early.main.commit.sha = "e".repeat(40);
+    return ready(query, params);
+  };
+  const moved = await release(early.github, () => {}).catch((caught) => caught);
+  assert.equal(moved.baseMoved, true);
+  assert.deepEqual(early.calls.map(([name]) => name), ["ready"]);
 });
 
 test("never dispatch Pages for an unexpected merge, and never report a failed deployment as delivered", async () => {

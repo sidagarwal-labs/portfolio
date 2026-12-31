@@ -101,7 +101,9 @@ export async function externalGate(github, target, now = Date.now()) {
       const { round, heading, concern } = secondary;
       return { ...stuck, handoff: { ...target, secondary: review.receipt.id, round, followup: { review: secondary.review, heading, concern } } };
     }
-    const retry = !["pending", "rejected"].includes(secondary.reason) && codexRetry(comments, reviews, decisions, now);
+    // An authenticated rejection stands even when secondary review is disabled or its evidence is invalid.
+    const retry = !["pending", "rejected"].includes(secondary.reason) && !copilotRejected(decisions, head) &&
+      codexRetry(comments, reviews, decisions, now);
     return retry ? { ...stuck, handoff: { ...target, codexRetry: retry } } : stuck;
   }
   const approval = needsApproval(native);
@@ -238,6 +240,10 @@ export async function publishFollowup(github, order) {
     "Reviewer: please give a decisive assessment of the diff. File each remaining concern as an inline comment on the line it affects, " +
       "naming the behavior at risk and the check that would settle it, or state that no concerns remain."
   ].join("\n");
+  // The evidence lookups take time: write only onto the description they were checked against.
+  const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
+  if (current.body !== pr.body || current.head?.sha !== pr.head?.sha || current.draft !== false || current.locked === true ||
+      !eligibleProposal(current, order)) throw new Error("PR changed during review follow-up; retrying on the next tick.");
   await github.rest.pulls.update({ ...repo, pull_number: number, body: `${pr.body ?? ""}\n\n${section}\n` });
   return `Published review follow-up ${round} on #${number}.`;
 }
@@ -252,6 +258,14 @@ async function mainLeft(github, from, job) {
     entry.after !== from && Date.parse(entry.timestamp) <= by);
 }
 
+export const deliveryStep = "Recheck the reviewed merge, deliver and confirm Pages";
+export const driftReport = "Report that main moved before delivery";
+
+// The trusted delivery step itself must report that its base comparison failed.
+const reportedDrift = (job) => Array.isArray(job?.steps) &&
+  job.steps.filter((s) => s.conclusion === "failure").map((s) => s.name).join("\n") === deliveryStep &&
+  job.steps.some((s) => s.name === driftReport && s.conclusion === "success");
+
 // Permit one more integration for a different base, never for a failed
 // test, missing attestation, unchanged head/base pair, partial rollout or a
 // failure that main's recorded history does not show it could have caused.
@@ -260,7 +274,8 @@ async function movedDuringValidation(github, last, currentBase) {
   const jobs = await runJobs(github, last.id);
   const test = finishedJob(jobs, "test", last.head_sha, "failure");
   if (!test) {
-    return verifiedHandoff(jobs, last.head_sha) && mainLeft(github, last.head_sha, finishedJob(jobs, "deliver", last.head_sha, "failure"));
+    const deliver = finishedJob(jobs, "deliver", last.head_sha, "failure");
+    return verifiedHandoff(jobs, last.head_sha) && reportedDrift(deliver) && mainLeft(github, last.head_sha, deliver);
   }
   const failed = test.steps.filter((s) => s.conclusion === "failure");
   return failed.length === 1 && ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"].includes(failed[0].name) &&

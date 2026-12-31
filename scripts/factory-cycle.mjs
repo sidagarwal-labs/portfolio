@@ -628,6 +628,26 @@ export async function reconcileSource(github, run, autoMerge, drafts, upkeep = f
   }
 }
 
+// The 24-hour sweep misses a draft whose hold outlived it. Once the hold
+// lifts, its source run gets the same check, including an unused retry.
+async function resumeDrafts(github, drafts, recent, autoMerge) {
+  const swept = new Set(recent.map((run) => run.id));
+  for (const pr of drafts) {
+    const source = publishedBy(pr);
+    if (!positive(source) || swept.has(source) || onHold(pr)) continue;
+    let run;
+    try {
+      ({ data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source }));
+    } catch (error) {
+      if (error.status !== 404) throw error;
+      continue;
+    }
+    if (run.id !== source || run.head_branch !== "main" || forkRun(run)) continue;
+    if (run.conclusion === "success") await checkNewDraft(github, run, [pr]);
+    else if (autoMerge && (await publicationProof(github, run, pr))?.reassessment) await dispatchDraftCheck(github, run, pr);
+  }
+}
+
 export async function reconcilePortfolio(github, now = Date.now(), autoMerge = false, parallel = false, upkeep = false, trial) {
   // The completion event may be missing when the controller itself started the run.
   const { data } = await github.rest.actions.listWorkflowRuns({
@@ -635,10 +655,9 @@ export async function reconcilePortfolio(github, now = Date.now(), autoMerge = f
     created: `>=${new Date(now - 24 * hour).toISOString()}`, per_page: 100
   });
   if (data.total_count !== data.workflow_runs.length) throw new Error("Incomplete factory completion history.");
-  if (data.workflow_runs.length) {
-    const drafts = await openDrafts(github);
-    for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts, upkeep);
-  }
+  const drafts = await openDrafts(github);
+  for (const run of data.workflow_runs) await reconcileSource(github, run, autoMerge, drafts, upkeep);
+  await resumeDrafts(github, drafts, data.workflow_runs, autoMerge);
   if (autoMerge) {
     const delegated = process.env.FACTORY_HANDOFF_DELEGATED === "true";
     const delivery = await deliveryPlan(github, await portfolioQueue(github), delegated);
