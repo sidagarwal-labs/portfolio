@@ -5,7 +5,7 @@ import { admitFork, benchmarkSource, checkFork, forkPlans } from "./factory-fork
 import { planReticle } from "./factory-reticle.mjs";
 import { projectItems } from "./factory-projects.mjs";
 import { decideFactoryAdmission, discoveryBlockers, holdLabels, OrderHold, portfolioConflicts, portfolioRoute } from "./factory-quality-gate.mjs";
-import { completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, runJobs, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
+import { checkRetries, completedJobs, controllerCheck, factoryProposal, findRepair, finishedJob, history, publicationProof, runJobs, transientCheck, unresolvedAppReview, validationTitle } from "./factory-repair.mjs";
 import { nextReassessment } from "./factory-reassessment.mjs";
 import { deliveryPlan, handoffActs } from "./factory-handoff.mjs";
 import { dispatchCheckpoint } from "./factory-checkpoint.mjs";
@@ -216,7 +216,7 @@ export async function admitPortfolio(github, context, { mode, issue, publish, re
         current.head_repository?.full_name !== repository || current.display_title !== `Portfolio reassess ${issue}-${assignment}`) {
       throw new Error("Unverified reassessment dispatch.");
     }
-    const reassessment = await nextReassessment(github, await portfolioQueue(github), runs, current);
+    const reassessment = await nextReassessment(github, await portfolioQueue(github), runs, current, now);
     if (!reassessment || String(reassessment.number) !== issue || reassessment.assignment !== assignment) {
       throw new Error("Changed, held or already attempted reassessment.");
     }
@@ -462,7 +462,7 @@ export async function requestMissedSlot(github, now = Date.now(), autoMerge = fa
   const pending = autoMerge && !partner && await findRepair(github, items, { now });
   const repair = pending && !pending.attempt ? pending.key : null;
   if (!repair && !partner && autoMerge && upkeep && items.some((item) => item.pull_request && item.user?.login === bot)) {
-    const reassessment = await nextReassessment(github, items, tickets ? runs : await orderHistory(github, now));
+    const reassessment = await nextReassessment(github, items, tickets ? runs : await orderHistory(github, now), undefined, now);
     if (reassessment) {
       const hold = await dispatchWork(github, now, controls, { reassessment });
       return hold ?? `Requested one ordered read-only review of #${reassessment.number} at ${reassessment.head}.`;
@@ -531,7 +531,7 @@ export async function runTrial(github, context, number, selected) {
     const eligible = await availableTickets(github, await withContracts(github, current), history, now, { trialNumber: number });
     const pending = await findRepair(github, current, { now });
     const verified = selected === ticket.key && eligible[0]?.key === ticket.key && main.commit.sha === context.sha &&
-      main.protected === false && (!pending || pending.attempt) && !await nextReassessment(github, current, history) &&
+      main.protected === false && (!pending || pending.attempt) && !await nextReassessment(github, current, history, undefined, now) &&
       await automaticSlot(github, null, now, true);
     return { order: true, verified, funded: verified && await publishedBudgetReady(github, now, { project: "portfolio" }) };
   });
@@ -631,11 +631,18 @@ async function dispatchDraftCheck(github, run, pr) {
   });
   if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
   const name = validationTitle(pr.number, pr.head.sha);
-  if (checks.workflow_runs.some((check) => controllerCheck(check) && check.display_title === name)) return "Draft revision already checked or queued.";
+  const same = checks.workflow_runs.filter((check) => controllerCheck(check) && check.display_title === name);
+  // The title is the key, so a retry is a new dispatch, never a GitHub re-run.
+  if (same.length > checkRetries || same.some((check) => check.status !== "completed" || !["failure", "timed_out"].includes(check.conclusion))) {
+    return "Draft revision already checked or queued.";
+  }
+  for (const check of same) {
+    if (!transientCheck(check, await runJobs(github, check.id))) return "Draft revision already checked or queued.";
+  }
   const automatic = run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor?.login === bot);
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",
     inputs: { factory_pr: String(pr.number), factory_head: pr.head.sha, ...(automatic ? { factory_run: String(run.id) } : {}) }
   });
-  return `Requested independent checks on draft ${pr.number} at ${pr.head.sha}.`;
+  return `Requested independent checks on draft ${pr.number} at ${pr.head.sha}${same.length ? " after a service failure" : ""}.`;
 }

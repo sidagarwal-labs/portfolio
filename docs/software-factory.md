@@ -230,8 +230,9 @@ new token or runner is required. The dashboard never dispatches AI.
   retry a fork push, restart a GPU, or edit an external repository.
 - **Recover safely.** Retry an npm install once only on `ECONNRESET`,
   `ETIMEDOUT` or `EAI_AGAIN`, before inference. The Portfolio controller
-  and receiving queue can retry a 502/503/504 metadata GET once, never a write. No test reruns
-  or blanket workflow retries. After three consecutive paid no-change
+  and receiving queue can retry a 502/503/504 metadata GET once, never a write.
+  Otherwise only the [bounded retries](#bounded-retries) apply: work that never
+  produced a result, never a failed test, review or completed session. After three consecutive paid no-change
   discoveries, defer discovery for two hours from the last completion;
   verified repairs and approved orders still take priority.
 - **Investigate and build.** With an empty Portfolio queue, the heartbeat
@@ -318,7 +319,8 @@ For the bounded product pilot:
    history and the first run ID as the winner. An owner approval lasts six
    days, permits one paid first attempt, and grants a 90-minute build lease.
    A completed run whose order has closed releases its scope. Lease expiry
-   releases the lane, not a free retry. An [interrupted order handoff](#interrupted-order-handoff)
+   releases the lane, not a free retry. An attempt whose agent never finished
+   a session can earn one [bounded retry](#bounded-retries). An [interrupted order handoff](#interrupted-order-handoff)
    requires a separate switch and verified evidence of unfinished work.
    Inspect an exhausted attempt before explicitly renewing the label. Publication must finish within the
    lease; a later CI job rechecks the same order and approval.
@@ -735,8 +737,9 @@ nothing and cannot publish. A fresh explorer must finish **before** a new
 reviewer starts. Only a staged no-op and exact independent approval can
 request ordinary CI on the original head. Attestation replays both sessions
 and both detectors. The original run stays failed; no failed check is
-converted to a pass. A second attempt, new objection or incomplete evidence
-stays held for inspection. Final external review, native CI, current-tree
+converted to a pass. A second attempt after a completed session, a new
+objection or incomplete evidence stays held for inspection; only an attempt
+verified [empty](#bounded-retries) earns one retry. Final external review, native CI, current-tree
 validation and atomic branch checks still apply.
 
 ### Automatic Portfolio delivery
@@ -779,7 +782,8 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    match the originally reviewed SHA-256 byte for byte. A different diff,
    conflict or failed check cannot inherit approval. If `main` moves again
    during checkout or after clean validation, one more integration on the
-   new base is allowed. Failed tests are never retried this way.
+   new base is allowed. Failed tests are never retried this way; a check or
+   delivery run lost to the runner or a service gets one [bounded retry](#bounded-retries).
 5. **deliver** runs only after the fresh validation and attestation. A clean
    runner uses only trusted base code and no downloaded artifacts. Requested
    changes, open threads, required reviews, failed checks, changed revisions,
@@ -875,25 +879,42 @@ decision? If not, the Factory now resolves it, or parks it so the queue moves.
 | # | Rule | Decision |
 | --- | --- | --- |
 | 1 | Discovery waits for every non-parked Portfolio item | **Changed**: stalled items are parked after 12 quiet hours |
-| 2 | An owner order gets one paid attempt per approval | Deferred: retry keys need new idempotency; parking frees the queue |
+| 2 | An owner order gets one paid attempt per approval | **Changed**: one [bounded retry](#bounded-retries) of an empty attempt |
 | 3 | Edited or commented orders need renewed approval | Kept: approval is bound to the exact text |
 | 4 | "Needs a closer look" holds forever | **Changed**: one evidence-backed follow-up round |
 | 5 | A failed Codex review is never re-requested | **Changed**: two owner retries with a six-hour cooldown |
 | 6 | A secondary request without the delegated token waits | **Changed**: no live exemption, so it can be parked |
 | 7 | A pending external request has no timeout | **Changed**: covered by automatic parking |
-| 8 | A correction key gets one attempt | Deferred: as rule 2 |
+| 8 | A correction key gets one attempt | **Changed**: as rule 2 |
 | 9 | Ambiguous repair evidence stops the whole queue | **Changed**: it holds only that item |
-| 10 | Validation infrastructure failure is not retried | Deferred: needs verified transient classification |
-| 11 | A failed delivery run is not retried | Deferred: merge and deploy idempotency first |
+| 10 | Validation infrastructure failure is not retried | **Changed**: one more check after a verified service failure |
+| 11 | A failed delivery run is not retried | **Changed**: one more request after a verified service failure; never after a merge |
 | 12 | Base drift allows one re-integration | Kept: bounded and already automatic |
-| 13 | A reassessment runs once per head | Deferred: as rule 2 |
+| 13 | A reassessment runs once per head | **Changed**: as rule 2 |
 | 14–18 | Exact head, identity, provenance, atomic refs and budgets | Kept: safety rails |
 | 19 | A human comment holds the item | Kept: an explicit human signal |
-| 20 | Red native CI is not rerun | Deferred: flaky reruns could hide failures |
+| 20 | Red native CI is not rerun | **Changed**: the delegated owner re-runs a failed first attempt once |
 | 21 | Supervised and held work blocks discovery | **Changed**: parked after 12 quiet hours, except owner holds |
 
 Never relaxed: no merge on red CI, no self-approval, no delivery without an
 affirmative independent review, exact-head pins and atomic `updateRefs`.
+
+### Bounded retries
+
+A retry repeats work that never produced a result. It never re-rolls a
+result: a failed assertion, guard, baseline, attestation or review, a
+completed agent session (including a rejection, no-op or incomplete report)
+and a cancelled run all stand, because a cancellation may be a person
+stopping the work. Except for native PR CI, a retry is a new dispatch with
+the same title. The title stays the idempotency key and every gate still
+requires a first-attempt run.
+
+| Work | Retry when | Bound |
+| --- | --- | --- |
+| Draft check | Every failed job failed only in service steps (runner setup, checkout, Node, dependency or browser install, artifact transfer, promotion), or `test` timed out | One more dispatch per PR head. The newest check decides and becomes the delivery evidence |
+| Delivery | As above; `deliver` may also time out. It rechecks every gate, and a confirmed merge closes the PR | One more request, beside the moved-base allowance |
+| Native PR CI | The first attempt failed or timed out | One `rerun-failed-jobs` by the delegated owner. A second failure stays held, then is parked |
+| Order, correction or reassessment | The admitted agent job failed or timed out before the Copilot CLI step succeeded. Threat detection did not fail, no `factory-*` artifact was retained and the run published nothing | One more paid attempt for the same key, at least one hour after the last one finished. Budget, slot, lease and approval checks apply again. An order edited after its first claim needs renewed approval. Case trials and the staged reporter keep one attempt |
 
 Before transferring secondary feedback, the controller matches GitHub's
 global node IDs across REST and GraphQL. It freshly verifies
@@ -913,7 +934,8 @@ no Contents write permission. Use an account connected to the installed
 Codex review app. Never use the Copilot inference token for this. Only
 the trusted main controller's handoff step receives the optional identity.
 It checks the identity, PR, head and run again before approving **only**
-the matching unstarted `Test portfolio` PR workflow and requesting review.
+the matching unstarted `Test portfolio` PR workflow, re-running the failed
+jobs of its first failed attempt once, and requesting review.
 It does not approve PRs or merge code. The separate release job uses its
 normal repository token. Remove the optional secret to restore writer-only
 workflow approval.

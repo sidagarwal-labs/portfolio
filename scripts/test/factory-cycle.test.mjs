@@ -226,6 +226,58 @@ test("the owner label event authorizes one atomic attempt; only a disjoint, rese
   assert.equal(await approvedTicket(github, item, now), null);
 });
 
+test("an order attempt whose agent never ran is offered once more after an hour, and only then admitted", async () => {
+  const { github } = client();
+  const minute = 60_000;
+  const created = new Date(now - 10 * minute).toISOString();
+  const item = { number: 201, user: owner, state: "open", author_association: "OWNER", comments: 0, assignees: [],
+    locked: false, title: "New reader", body: "Factory scope: writing", updated_at: created,
+    labels: [{ name: "software-factory" }, { name: "factory-ready" }] };
+  const event = { event: "labeled", label: { name: "factory-ready" }, actor: { ...owner, type: "User" }, id: 77, created_at: created };
+  github.rest.issues.listEvents = () => {};
+  github.paginate = (method) => method === github.rest.issues.listEvents ? [event] : [item];
+  const base = "a".repeat(40);
+  const ticket = await approvedTicket(github, item, now);
+  const lost = { id: 501, path: ".github/workflows/portfolio-factory.lock.yml", display_title: `Portfolio order ${ticket.key}`,
+    created_at: created, updated_at: new Date(now + 10 * minute).toISOString(), repository: { full_name: repository },
+    head_repository: { full_name: repository }, run_attempt: 1, status: "completed", conclusion: "failure",
+    head_sha: base, head_branch: "main", event: "workflow_dispatch", actor: bot };
+  const runs = [lost];
+  github.rest.actions.listWorkflowRuns = ({ created: since }) => {
+    const rows = runs.filter((run) => !since || Date.parse(run.created_at) >= Date.parse(since.slice(2)));
+    return { data: { total_count: rows.length, workflow_runs: rows } };
+  };
+  const jobs = [
+    { name: "queue", conclusion: "success", steps: [{ name: "Enforce shared paid admission", conclusion: "success" }] },
+    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "failure" }] },
+    { name: "detection", conclusion: "skipped", steps: [] }
+  ].map((job) => ({ ...job, head_sha: base, run_attempt: 1, status: "completed" }));
+  github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
+  const at = now + 90 * minute;
+  const offer = (time = at) => availableTickets(github, [item], runs, time);
+  assert.deepEqual(await offer(now + 60 * minute), [], "wait out the quiet hour");
+  assert.deepEqual((await offer()).map((entry) => [entry.key, entry.retry]), [[ticket.key, 1]]);
+  const retry = { ...lost, id: 502, created_at: new Date(at - minute).toISOString(), status: "in_progress", conclusion: null };
+  runs.push(retry);
+  const context = { sha: base, ref: "refs/heads/main", runId: retry.id, eventName: "workflow_dispatch", actor: bot.login };
+  const options = { mode: "investigate", publish: true, autoMerge: true, issue: "201", order: ticket.key };
+  assert.equal((await admitPortfolio(github, context, options, at)).lease.key, ticket.key);
+  assert.deepEqual(await offer(), [], "the retry holds the lease");
+  Object.assign(retry, { status: "completed", conclusion: "failure", updated_at: new Date(at).toISOString() });
+  assert.deepEqual(await offer(at + 2 * 60 * minute), [], "one retry per approval");
+  runs.pop();
+  for (const [record, property, value] of [[jobs[1].steps[0], "conclusion", "success"], [jobs[2], "conclusion", "failure"],
+    [lost, "conclusion", "cancelled"], [item, "updated_at", new Date(now).toISOString()]]) {
+    const old = record[property];
+    record[property] = value;
+    assert.deepEqual(await offer(), [], `${property}: ${value}`);
+    record[property] = old;
+  }
+  github.rest.actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 1, artifacts: [{ name: "factory-rejected-candidate" }] } });
+  assert.deepEqual(await offer(), [], "a retained candidate is a result");
+});
+
 async function interruptedOrder(t, scope = "factory") {
   const previous = process.env.FACTORY_ORDER_HANDOFFS;
   process.env.FACTORY_ORDER_HANDOFFS = "true";

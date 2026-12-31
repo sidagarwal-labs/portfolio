@@ -2,8 +2,8 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, publicationProof, controllerCheck, currentReview, deliveryTitle, eligibleProposal, finishedJob, firstAttempt, history, humanHold,
-  publishedBy, replacementParent, runJobs, validationTitle, verifiedHandoff, copilot, secondaryReview
+  appReviews, publicationProof, checkRetries, controllerCheck, currentReview, decisiveCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt,
+  history, humanHold, publishedBy, replacementParent, runJobs, transientCheck, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
 const repo = { owner: "sidagarwal-labs", repo: "portfolio" };
@@ -15,6 +15,9 @@ const marker = (head) => `<!-- factory-handoff:${head} -->`;
 const activity = (run) => ({ id: run.id, status: run.status, createdAt: run.created_at });
 const needsApproval = (run) => run.actor?.login === bot && run.run_attempt === 1 &&
   run.status === "completed" && run.conclusion === "action_required";
+// PR CI is not controller evidence: the trusted check already passed. Re-run
+// its failed jobs once; a second failure on the same run stands.
+const rerunnable = (run) => run.run_attempt === 1 && run.status === "completed" && ["failure", "timed_out"].includes(run.conclusion);
 
 // A PR event and the trusted dispatch are different workflow runs. The
 // former may be waiting for GitHub approval with no check runs at all.
@@ -86,9 +89,10 @@ export async function externalGate(github, target, now = Date.now()) {
   }
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
+  const rerun = rerunnable(native) ? { handoff: { ...target, rerun: native.id } } : {};
   if (failed) {
     const stuck = { state: "review-failed", receipt: review.receipt };
-    if (native.status !== "completed" || native.conclusion !== "success") return stuck;
+    if (native.status !== "completed" || native.conclusion !== "success") return { ...stuck, ...rerun };
     if (secondary.state === "clear") return { state: "clear", secondary: true };
     if (secondary.state === "request") return { ...stuck, handoff: { ...target, secondary: review.receipt.id } };
     if (secondary.state === "followup") {
@@ -104,7 +108,7 @@ export async function externalGate(github, target, now = Date.now()) {
   const requestedBy = (login) => comments.some((c) => c.user?.login === login && c.body.trim() === "@codex review");
   const ownerRequest = missing && !requestedBy(repo.owner);
   const reviewRequest = ownerRequest && !requestedBy(bot);
-  if (native.status === "completed" && !approval && native.conclusion !== "success") return { state: "held", native: native.id };
+  if (native.status === "completed" && !approval && native.conclusion !== "success") return { state: "held", native: native.id, ...rerun };
   if (missing || approval) {
     return {
       state: approval ? "approval" : "review-needed", native: native.id,
@@ -122,7 +126,7 @@ export async function externalGate(github, target, now = Date.now()) {
 // Whether requestHandoff will write anything for this order. Discovery treats
 // only such handoffs as live; an exhausted or unanswered request can be parked.
 export function handoffActs(order, delegated) {
-  if (order.secondary || order.codexRetry) return Boolean(delegated);
+  if (order.secondary || order.codexRetry || order.rerun) return Boolean(delegated);
   const request = delegated ? order.ownerRequest : order.reviewRequest;
   return Boolean(request || (order.approval && (delegated || order.notice)));
 }
@@ -132,9 +136,9 @@ export function handoffActs(order, delegated) {
 export async function requestHandoff(github, order, delegated) {
   const { number, head, approval, reviewRequest, ownerRequest, notice } = order;
   const request = delegated ? ownerRequest : reviewRequest;
-  const owned = order.secondary || order.codexRetry;
+  const owned = order.secondary || order.codexRetry || order.rerun;
   if (owned && !delegated) {
-    console.warn("A secondary Copilot request or primary review retry needs the delegated owner.");
+    console.warn("A secondary Copilot request, primary review retry or PR CI re-run needs the delegated owner.");
     return;
   }
   if (!handoffActs(order, delegated)) return;
@@ -149,6 +153,13 @@ export async function requestHandoff(github, order, delegated) {
   const comment = (body) => github.rest.issues.createComment({ ...repo, issue_number: number, body });
   if (owned) {
     await requireLiveHandoff(github, order);
+    if (order.rerun) {
+      const native = await nativeCheck(github, order);
+      if (native?.id !== order.rerun || native.head_branch !== pr.head.ref || !rerunnable(native)) {
+        throw new Error("Not a failed first-attempt Portfolio PR check.");
+      }
+      return github.request("POST /repos/{owner}/{repo}/actions/runs/{run_id}/rerun-failed-jobs", { ...repo, run_id: order.rerun });
+    }
     if (order.codexRetry) return comment("@codex review");
     if (order.round > 1 && !pr.body?.includes(followupMarker(head, order.round))) throw new Error("Missing review follow-up context.");
     await github.graphql(`mutation($input:RequestReviewsInput!) {
@@ -175,8 +186,8 @@ export async function requestHandoff(github, order, delegated) {
 async function requireLiveHandoff(github, order) {
   const { number, head, base, originalBase, source } = order;
   const live = (await externalGate(github, { number, head, base, originalBase, source })).handoff ?? {};
-  if (!(order.secondary || order.codexRetry) || live.secondary !== order.secondary || live.round !== order.round ||
-      live.codexRetry !== order.codexRetry) {
+  if (!(order.secondary || order.codexRetry || order.rerun) || live.secondary !== order.secondary || live.round !== order.round ||
+      live.codexRetry !== order.codexRetry || live.rerun !== order.rerun) {
     throw new Error("Independent review eligibility changed.");
   }
   return live;
@@ -222,7 +233,7 @@ export async function publishFollowup(github, order) {
   return `Published review follow-up ${round} on #${number}.`;
 }
 
-// Permit one more integration only for a different base, never for a failed
+// Permit one more integration for a different base, never for a failed
 // test, missing attestation, unchanged head/base pair or partial rollout.
 async function movedDuringValidation(github, last, currentBase) {
   if (last.head_sha === currentBase || !firstAttempt(last, workflow, last.head_sha) || last.conclusion !== "failure") return false;
@@ -232,6 +243,19 @@ async function movedDuringValidation(github, last, currentBase) {
   const failed = test.steps.filter((s) => s.conclusion === "failure");
   return failed.length === 1 && ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"].includes(failed[0].name) &&
     test.steps.some((s) => s.name === "Install dependencies" && s.conclusion === "skipped");
+}
+
+// At most one integration lost to a moving base and one to a service
+// failure. A merge closes the PR, so a partial rollout is never retried.
+async function deliveryRetry(github, previous, currentBase) {
+  let moved = 0;
+  let transient = 0;
+  for (const run of previous) {
+    if (await movedDuringValidation(github, run, currentBase)) moved++;
+    else if (transientCheck(run, await runJobs(github, run.id))) transient++;
+    else return false;
+  }
+  return moved <= 1 && transient <= checkRetries;
 }
 
 // Reconcile ready proposals independently of discovery slots and the
@@ -270,16 +294,15 @@ async function planProposal(github, items, item) {
   if (parent === false) return status("held");
   await verifyProposalScope(github, run, pr, parent, items);
   const runs = (await history(github, workflow, pr.created_at)).filter(controllerCheck);
-  const validations = runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head));
-  const [initial] = validations;
-  if (validations.length !== 1 || !sha.test(initial.head_sha) || !firstAttempt(initial, workflow, initial.head_sha) ||
+  const initial = await decisiveCheck(github, runs.filter((entry) => entry.display_title === validationTitle(target.number, target.head)));
+  if (!initial || !sha.test(initial.head_sha) || !firstAttempt(initial, workflow, initial.head_sha) ||
       !["failure", "success"].includes(initial.conclusion) ||
       !verifiedHandoff(await runJobs(github, initial.id), initial.head_sha)) return status("held");
   const previous = runs.filter((entry) => entry.display_title === deliveryTitle(target.number, target.head)).sort((a, b) => b.id - a.id);
   if (previous.length) {
     const [last] = previous;
     if (last.status !== "completed") return status("validating", { runId: last.id, check: activity(last) });
-    if (previous.length > 1 || !await movedDuringValidation(github, last, main.commit.sha)) return status("held", { runId: last.id });
+    if (!await deliveryRetry(github, previous, main.commit.sha)) return status("held", { runId: last.id });
   }
   const gate = await externalGate(github, { ...target, base: main.commit.sha, originalBase });
   if (gate.state === "review-failed") return { ...status(gate.state, gate.receipt ? { receipt: gate.receipt } : {}),
