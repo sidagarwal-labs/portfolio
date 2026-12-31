@@ -124,16 +124,20 @@ async function readyToMerge(github, target, baseTree) {
 const baseMoved = () => Object.assign(new Error("Main moved after validation. No refs updated."), { baseMoved: true });
 
 // The transaction also rejects a moved head or replaced branch; only main alone is drift.
-async function onlyMainMoved(github, target, parent) {
+// main's log must show another push replacing the base before GitHub answered: a lost
+// response after our own update, or a push after an unrelated error, is not drift.
+async function staleBase(github, target, parent, merge, by) {
   const { data: main } = await github.rest.repos.getBranch({ ...repo, branch: "main" });
-  if (main.commit.sha === target.base) return false;
+  if (main.commit.sha === target.base || main.commit.sha === merge) return false;
   const { data: pr } = await github.rest.pulls.get({ ...repo, pull_number: target.number });
   if (pr.head.sha !== target.head) return false;
   for (const { branch, revision } of parent?.branches ?? []) {
     const { data } = await github.rest.repos.getBranch({ ...repo, branch });
     if (data.commit.sha !== revision) return false;
   }
-  return true;
+  const { data: log } = await github.request("GET /repos/{owner}/{repo}/activity", { ...repo, ref: "refs/heads/main", per_page: 100 });
+  const left = Array.isArray(log) ? log.filter((entry) => entry.ref === "refs/heads/main" && entry.before === target.base) : [];
+  return left.every((entry) => entry.after !== merge) && left.some((entry) => Date.parse(entry.timestamp) <= by);
 }
 
 async function mergeValidatedTree(github, target, run, pause, finding) {
@@ -178,7 +182,7 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
       ]
     } });
   } catch (error) {
-    if (await onlyMainMoved(github, target, parent)) throw baseMoved();
+    if (await staleBase(github, target, parent, merge.sha, Date.now())) throw baseMoved();
     throw error;
   }
   if (updated?.updateRefs?.clientMutationId !== id) throw new Error("GitHub did not confirm the atomic update.");

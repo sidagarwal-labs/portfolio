@@ -105,14 +105,14 @@ export function appReviews(comments, head) {
   return reviews;
 }
 
-export async function history(github, file, since, { includeUnpaid = false } = {}) {
+export async function history(github, file, since, { includeUnpaid = false, event } = {}) {
   // Seven hourly days exceed one API page. Never lose an earlier keyed attempt.
   const runs = [];
   const seen = new Set();
   let total;
   for (let page = 1; page <= 10; page++) {
     const { data } = await github.rest.actions.listWorkflowRuns({
-      ...repo, workflow_id: file, branch: "main", created: `>=${since}`, per_page: 100, page
+      ...repo, workflow_id: file, branch: "main", ...(event && { event }), created: `>=${since}`, per_page: 100, page
     });
     if (page === 1) total = data.total_count;
     if (data.total_count !== total || !Number.isSafeInteger(total) || total < 0 || total > 1000 ||
@@ -285,6 +285,8 @@ export function transientCheck(run, jobs) {
       jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
   const failed = jobs.filter((job) => !["success", "skipped"].includes(job.conclusion));
   return failed.length > 0 && failed.every((job) => {
+    // A recorded promotion is the handoff even when cleanup then failed; a new check could only hide it.
+    if (job.name === "handoff" && step(job, promotion)) return false;
     const steps = Array.isArray(job.steps) ? job.steps : [];
     const broken = steps.filter((s) => s.conclusion === "failure");
     if (broken.some((s) => !serviceStep(s.name))) return false;
@@ -309,6 +311,17 @@ export async function decisiveCheck(github, checks) {
 // verdict exists. A failed CLI step may still have recorded a no-op or an
 // incomplete report, and the controller cannot read artifacts, so it stands.
 // So does any completed session, a hold raised before inference or a cancellation.
+// Only runner, network and install failures before the session are empty: the
+// baseline, staging and integrity gates that also precede the CLI are results.
+export const agentSetupSteps = new Set([
+  "Set up job", "Setup Scripts", "Set runtime paths", "Checkout repository (gh-aw default)", "Create gh-aw temp directory",
+  "Download activation artifact", "Setup Node", "Configure Git credentials", "Checkout PR branch", "Install GitHub Copilot CLI",
+  "Install AWF binary", "Install Playwright CLI", "Install Playwright browsers", "Install Playwright CLI skills",
+  "Download container images", "Start MCP Gateway", "Mount MCP servers as CLIs", "Install locked dependencies",
+  "Install the test suite's Chromium"
+]);
+const agentSetup = (name) => agentSetupSteps.has(name) || name === "Complete job" ||
+  /^(Post |Run actions\/(checkout|setup-node|download-artifact)@)/.test(name);
 export async function emptyAttempt(github, run) {
   if (!firstAttempt(run, factory, run.head_sha) || !sha.test(run.head_sha) ||
       !["failure", "timed_out"].includes(run.conclusion)) return false;
@@ -316,8 +329,10 @@ export async function emptyAttempt(github, run) {
   const agent = jobs.filter((job) => job.name === "agent");
   const detection = jobs.filter((job) => job.name === "detection");
   const cli = Array.isArray(agent[0]?.steps) ? agent[0].steps.filter((s) => s.name === "Execute GitHub Copilot CLI") : [];
+  const stopped = Array.isArray(agent[0]?.steps) ? agent[0].steps.filter((s) => ["failure", "cancelled"].includes(s.conclusion)) : [];
   if (!finishedJob(jobs, "queue", run.head_sha) || agent.length !== 1 || detection.length > 1 ||
       !["failure", "timed_out"].includes(agent[0].conclusion) || cli.length !== 1 || cli[0].conclusion !== "skipped" ||
+      !stopped.length || !stopped.every((s) => agentSetup(s.name)) ||
       (detection[0] && !["success", "skipped"].includes(detection[0].conclusion)) ||
       jobs.some((job) => job.head_sha !== run.head_sha || job.run_attempt !== 1 || job.status !== "completed")) return false;
   const { data } = await github.rest.actions.listWorkflowRunArtifacts({ ...repo, run_id: run.id, per_page: 100 });
@@ -380,6 +395,16 @@ const supersedable = (review) => ["\u{1F535} Needs a closer look", "\u{1F7E2} Ap
 // Copilot app can post one, and here it can only withhold a clearance.
 export const copilotRejected = (decisions, head) => decisions.some((review) => review.is_copilot_code_review === true &&
   review.user?.node_id === copilot && review.commit_id === head && !supersedable(review));
+
+// An inline comment is a concrete finding on the commit. Resolving its thread
+// changes no code, so it stands against a primary retry or a clean primary verdict.
+export async function copilotFindings(github, number, decisions, head) {
+  const ids = new Set(decisions.filter((review) => review.is_copilot_code_review === true &&
+    review.user?.node_id === copilot && review.commit_id === head).map((review) => review.id));
+  if (!ids.size) return false;
+  const lines = await github.paginate(github.rest.pulls.listReviewComments, { ...repo, pull_number: number, per_page: 100 });
+  return lines.some((line) => ids.has(line.pull_request_review_id));
+}
 
 // The reviewer's own summary, as plain text, for the next round's context.
 export function reviewConcern(body) {
@@ -646,6 +671,21 @@ export async function findRepair(github, items, { base, now = Date.now(), curren
   return spent;
 }
 
+// Parking and unparking move updated_at without touching the finding. Before its
+// first repair, accept only an unedited body and label or notification events.
+// Any other activity (a rename, close, assignment or reference) still needs supervision.
+const untouchedLabels = ["parked", "software-factory", "factory-project:portfolio"];
+async function untouchedFinding(github, item) {
+  if (item.updated_at === item.created_at) return true;
+  const { repository: record } = await github.graphql(`query($owner:String!, $repo:String!, $number:Int!) {
+    repository(owner:$owner, name:$repo) { issue(number:$number) { lastEditedAt } }
+  }`, { ...repo, number: item.number });
+  if (!record?.issue || record.issue.lastEditedAt !== null) return false;
+  const events = await github.paginate(github.rest.issues.listEventsForTimeline, { ...repo, issue_number: item.number, per_page: 100 });
+  return events.every((entry) => ["mentioned", "subscribed"].includes(entry.event) ||
+    (["labeled", "unlabeled"].includes(entry.event) && untouchedLabels.includes(entry.label?.name)));
+}
+
 async function repairFor(github, item, items, runs, base, currentId, now, selectedKey, unpublished, continuationOnly = false) {
   if (item && (!allowedLabels(item) || item.locked || !positive(item.number) || item.user?.login !== bot ||
       item.state !== "open" || !item.title.startsWith("[factory] "))) return null;
@@ -699,7 +739,7 @@ async function repairFor(github, item, items, runs, base, currentId, now, select
     const retry = await paidRetry(github, attempts, now);
     const attempt = retry ? undefined : latest;
     // Linking a draft can change updated_at, but not the pinned finding digest.
-    if (failure.reason === "finding" && (comments.length || (!attempts.length && item.updated_at !== item.created_at))) return null;
+    if (failure.reason === "finding" && (comments.length || (!attempts.length && !await untouchedFinding(github, item)))) return null;
     last = { ...failure, number, source: origin.id, base, key, branches, finding, round: revisions.size,
       ...(last?.reason === "revise" && failure.reason === "revise" && { priorRevision: last.revision }),
       ...(!item?.pull_request && origin.head_sha !== base && { retainedBase: origin.head_sha }),

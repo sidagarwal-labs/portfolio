@@ -2,7 +2,7 @@ import { repository } from "./factory-dashboard.mjs";
 import { publicationBase, ticketForRun, verifyProposalScope } from "./factory-orders.mjs";
 import { OrderHold } from "./factory-quality-gate.mjs";
 import {
-  appReviews, publicationProof, checkRetries, controllerCheck, copilotRejected, currentReview, decisiveCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt,
+  appReviews, publicationProof, checkRetries, controllerCheck, copilotFindings, copilotRejected, currentReview, decisiveCheck, deliveryTitle, eligibleProposal, finishedJob, firstAttempt,
   history, humanHold, publishedBy, replacementParent, runJobs, transientCheck, validationTitle, verifiedHandoff, copilot, secondaryReview
 } from "./factory-repair.mjs";
 
@@ -87,8 +87,9 @@ export async function externalGate(github, target, now = Date.now()) {
   if (review?.status === "completed" && (review.has_any_findings || review.has_unresolved_findings)) {
     return { state: "findings" };
   }
-  // A clean primary retry never clears a commit the secondary reviewer rejected.
-  if (!failed && copilotRejected(decisions, head)) return { state: "held" };
+  // A clean primary retry never clears a commit the secondary reviewer rejected or annotated.
+  const rejected = copilotRejected(decisions, head) || await copilotFindings(github, number, decisions, head);
+  if (!failed && rejected) return { state: "held" };
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
   const rerun = rerunnable(native) ? { handoff: { ...target, rerun: native.id } } : {};
@@ -101,8 +102,8 @@ export async function externalGate(github, target, now = Date.now()) {
       const { round, heading, concern } = secondary;
       return { ...stuck, handoff: { ...target, secondary: review.receipt.id, round, followup: { review: secondary.review, heading, concern } } };
     }
-    // An authenticated rejection stands even when secondary review is disabled or its evidence is invalid.
-    const retry = !["pending", "rejected"].includes(secondary.reason) && !copilotRejected(decisions, head) &&
+    // An authenticated rejection or inline finding stands even when secondary review is disabled or its evidence is invalid.
+    const retry = !["pending", "rejected"].includes(secondary.reason) && !rejected &&
       codexRetry(comments, reviews, decisions, now);
     return retry ? { ...stuck, handoff: { ...target, codexRetry: retry } } : stuck;
   }
@@ -240,9 +241,11 @@ export async function publishFollowup(github, order) {
     "Reviewer: please give a decisive assessment of the diff. File each remaining concern as an inline comment on the line it affects, " +
       "naming the behavior at risk and the check that would settle it, or state that no concerns remain."
   ].join("\n");
-  // The evidence lookups take time: write only onto the description they were checked against.
+  // The evidence lookups take time: write only onto the description they were checked against,
+  // and only while requestHandoff would still act on the PR.
   const { data: current } = await github.rest.pulls.get({ ...repo, pull_number: number });
   if (current.body !== pr.body || current.head?.sha !== pr.head?.sha || current.draft !== false || current.locked === true ||
+      current.requested_reviewers?.length || current.requested_teams?.length ||
       !eligibleProposal(current, order)) throw new Error("PR changed during review follow-up; retrying on the next tick.");
   await github.rest.pulls.update({ ...repo, pull_number: number, body: `${pr.body ?? ""}\n\n${section}\n` });
   return `Published review follow-up ${round} on #${number}.`;
@@ -260,11 +263,15 @@ async function mainLeft(github, from, job) {
 
 export const deliveryStep = "Recheck the reviewed merge, deliver and confirm Pages";
 export const driftReport = "Report that main moved before delivery";
+export const validationGates = ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"];
+export const validationDrift = "Report that main moved before validation";
 
-// The trusted delivery step itself must report that its base comparison failed.
-const reportedDrift = (job) => Array.isArray(job?.steps) &&
-  job.steps.filter((s) => s.conclusion === "failure").map((s) => s.name).join("\n") === deliveryStep &&
-  job.steps.some((s) => s.name === driftReport && s.conclusion === "success");
+// The trusted step that failed must itself report that its base comparison failed.
+function reported(job, failing, report) {
+  const failed = Array.isArray(job?.steps) ? job.steps.filter((s) => s.conclusion === "failure") : [];
+  return failed.length === 1 && failing.includes(failed[0].name) && job.steps.some((s) => s.name === report && s.conclusion === "success");
+}
+const reportedDrift = (job) => reported(job, [deliveryStep], driftReport);
 
 // Permit one more integration for a different base, never for a failed
 // test, missing attestation, unchanged head/base pair, partial rollout or a
@@ -277,8 +284,7 @@ async function movedDuringValidation(github, last, currentBase) {
     const deliver = finishedJob(jobs, "deliver", last.head_sha, "failure");
     return verifiedHandoff(jobs, last.head_sha) && reportedDrift(deliver) && mainLeft(github, last.head_sha, deliver);
   }
-  const failed = test.steps.filter((s) => s.conclusion === "failure");
-  return failed.length === 1 && ["Verify the factory draft from trusted main", "Check out the exact draft merge without write credentials"].includes(failed[0].name) &&
+  return reported(test, validationGates, validationDrift) &&
     test.steps.some((s) => s.name === "Install dependencies" && s.conclusion === "skipped") && mainLeft(github, last.head_sha, test);
 }
 

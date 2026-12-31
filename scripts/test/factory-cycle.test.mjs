@@ -249,7 +249,8 @@ test("an order attempt whose agent never ran is offered once more after an hour,
   };
   const jobs = [
     { name: "queue", conclusion: "success", steps: [{ name: "Enforce shared paid admission", conclusion: "success" }] },
-    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }] },
+    { name: "agent", conclusion: "failure", steps: [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" },
+      { name: "Install locked dependencies", conclusion: "failure" }] },
     { name: "detection", conclusion: "skipped", steps: [] }
   ].map((job) => ({ ...job, head_sha: base, run_attempt: 1, status: "completed" }));
   github.rest.actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
@@ -625,7 +626,8 @@ test("an owner order is parked only after its approval expired or was spent, nev
   runs.push(claim);
   const job = (name, conclusion, steps = []) => ({ name, conclusion, steps, head_sha: claim.head_sha, run_attempt: 1, status: "completed" });
   github.rest.actions.listJobsForWorkflowRun = () => {
-    const jobs = [job("queue", "success"), job("agent", "failure", [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" }]),
+    const jobs = [job("queue", "success"), job("agent", "failure", [{ name: "Execute GitHub Copilot CLI", conclusion: "skipped" },
+      { name: "Install locked dependencies", conclusion: "failure" }]),
       job("detection", "skipped")];
     return { data: { total_count: jobs.length, jobs } };
   };
@@ -821,7 +823,11 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
   const base = "b".repeat(40);
   repos.getBranch = () => ({ data: { commit: { sha: base } } });
   issues.listComments = () => {};
-  github.paginate = (method) => method === issues.listComments ? [] : [item];
+  issues.listEventsForTimeline = () => {};
+  const record = { lastEditedAt: null };
+  const timeline = [];
+  github.graphql = () => ({ repository: { issue: record } });
+  github.paginate = (method) => method === issues.listComments ? [] : method === issues.listEventsForTimeline ? timeline : [item];
   const attempts = [];
   actions.listWorkflowRuns = ({ created }) => {
     const found = Date.parse(created.slice(2)) === slotStart(now) ? attempts : [run, ...attempts];
@@ -830,10 +836,23 @@ test("a genuine automatic finding with no patch gets one fresh investigation, no
   actions.listWorkflowRunArtifacts = () => ({ data: { total_count: 0, artifacts: [] } });
   actions.listJobsForWorkflowRun = () => ({ data: { total_count: jobs.length, jobs } });
   const find = (change) => findRepair(github, [{ ...item, ...change }], { now });
-  for (const change of [{ updated_at: run.updated_at }, { locked: true }, { comments: 1 },
+  for (const change of [{ locked: true }, { comments: 1 },
     { body: item.body.replace("88", "89") }, { body: `Factory return: tests ${"c".repeat(64)}\n${item.body}` }]) {
     assert.equal(await find(change), null);
   }
+  // Parking and unparking move updated_at without touching the finding; anything else needs supervision.
+  const touched = { updated_at: run.updated_at };
+  timeline.push({ event: "labeled", label: { name: "parked" } }, { event: "unlabeled", label: { name: "parked" } });
+  assert.equal((await find(touched))?.reason, "finding");
+  for (const [entry, edited] of [[{ event: "renamed" }, null], [{ event: "labeled", label: { name: "hold" } }, null],
+    [{ event: "assigned" }, null], [null, "2026-12-14T12:00:00Z"]]) {
+    if (entry) timeline.push(entry);
+    record.lastEditedAt = edited;
+    assert.equal(await find(touched), null, JSON.stringify(entry ?? edited));
+    if (entry) timeline.pop();
+    record.lastEditedAt = null;
+  }
+  timeline.length = 0;
   const freshSlot = slotStart(now) + 5 * 60_000;
   repos.getContent = () => ({ data: { content: Buffer.from(JSON.stringify({ ...snapshot, generatedAt: new Date(freshSlot).toISOString() })).toString("base64") } });
   await requestMissedSlot(github, freshSlot, true);

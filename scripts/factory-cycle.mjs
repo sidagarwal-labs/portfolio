@@ -629,12 +629,15 @@ export async function reconcileSource(github, run, autoMerge, drafts, upkeep = f
 }
 
 // The 24-hour sweep misses a draft whose hold outlived it. Once the hold
-// lifts, its source run gets the same check, including an unused retry.
+// lifts, its source run gets the same check, including an unused retry. A
+// reassessment the sweep saw is its business, so the draft is not dispatched twice.
+// History that cannot be verified holds only that draft until the next tick.
 async function resumeDrafts(github, drafts, recent, autoMerge) {
   const swept = new Set(recent.map((run) => run.id));
+  const reassessed = new Set(recent.map((run) => Number(/^Portfolio reassess ([1-9]\d*)-/.exec(run.display_title ?? "")?.[1])));
   for (const pr of drafts) {
     const source = publishedBy(pr);
-    if (!positive(source) || swept.has(source) || onHold(pr)) continue;
+    if (!positive(source) || swept.has(source) || reassessed.has(pr.number) || onHold(pr)) continue;
     let run;
     try {
       ({ data: run } = await github.rest.actions.getWorkflowRun({ ...repo, run_id: source }));
@@ -643,8 +646,13 @@ async function resumeDrafts(github, drafts, recent, autoMerge) {
       continue;
     }
     if (run.id !== source || run.head_branch !== "main" || forkRun(run)) continue;
-    if (run.conclusion === "success") await checkNewDraft(github, run, [pr]);
-    else if (autoMerge && (await publicationProof(github, run, pr))?.reassessment) await dispatchDraftCheck(github, run, pr);
+    try {
+      if (run.conclusion === "success") await checkNewDraft(github, run, [pr]);
+      else if (autoMerge && (await publicationProof(github, run, pr))?.reassessment) await dispatchDraftCheck(github, run, pr);
+    } catch (error) {
+      if (!/^Incomplete /.test(error.message)) throw error;
+      console.warn(`Held draft #${pr.number}: ${error.message}`);
+    }
   }
 }
 
@@ -710,13 +718,9 @@ async function dispatchDraftCheck(github, run, pr) {
   // A check on a held or parked draft fails its trusted origin guard and would
   // spend the key, including its one service retry, before the owner resumes it.
   if (onHold(pr)) return "Draft held; not checked.";
-  const { data: checks } = await github.rest.actions.listWorkflowRuns({
-    ...repo, workflow_id: "test-portfolio.yml", branch: "main", event: "workflow_dispatch",
-    created: `>=${pr.created_at}`, per_page: 100
-  });
-  if (checks.workflow_runs.length !== checks.total_count) throw new Error("Incomplete draft check history.");
+  const checks = await history(github, "test-portfolio.yml", pr.created_at, { event: "workflow_dispatch" });
   const name = validationTitle(pr.number, pr.head.sha);
-  const same = checks.workflow_runs.filter((check) => controllerCheck(check) && check.display_title === name);
+  const same = checks.filter((check) => controllerCheck(check) && check.display_title === name);
   // The title is the key, so a retry is a new dispatch, never a GitHub re-run.
   if (same.length > checkRetries || same.some((check) => check.status !== "completed" || !["failure", "timed_out"].includes(check.conclusion))) {
     return "Draft revision already checked or queued.";
