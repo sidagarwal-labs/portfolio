@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-31T07:06:42.179Z",
+  "generatedAt": "2026-12-31T07:21:54.115Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6920,7 +6920,7 @@
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
-        "focus": "storage and reload",
+        "focus": "desktop layout",
         "intent": "repair",
         "outcomes": [
           {
@@ -6991,7 +6991,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 4422,
+            "postCiMinutes": 4437,
             "stage": "review"
           }
         ],
@@ -7031,7 +7031,7 @@
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 2,
-          "oldestPostCiMinutes": 4422,
+          "oldestPostCiMinutes": 4437,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 4236.55,
@@ -7039,7 +7039,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-31T07:06:42.179Z",
+          "at": "2026-12-31T07:21:54.115Z",
           "cases": [
             {
               "id": "run-52220426903",
@@ -7048,7 +7048,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-31T07:06:42.179Z",
+              "asOf": "2026-12-31T07:21:54.115Z",
               "since": "2026-12-28T05:12:25.548Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "inspect",
@@ -7065,7 +7065,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 265293,
+                "review": 266205,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -7106,7 +7106,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2026-12-31T07:06:42.179Z",
+              "asOf": "2026-12-31T07:21:54.115Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -7125,7 +7125,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 256444
+                "unknown": 257356
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -7156,7 +7156,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2026-12-31T07:06:42.179Z",
+              "asOf": "2026-12-31T07:21:54.115Z",
               "since": "2026-12-28T19:22:52.693Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "inspect",
@@ -7175,7 +7175,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 215483
+                "unknown": 216395
               },
               "admittedAt": "2026-12-28T18:38:29.000Z",
               "deployedAt": null,
@@ -7208,7 +7208,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-31T07:06:42.179Z",
+              "asOf": "2026-12-31T07:21:54.115Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -7237,7 +7237,7 @@
               "run": 52916975407,
               "attempts": 1,
               "scope": "live",
-              "asOf": "2026-12-31T07:06:42.179Z",
+              "asOf": "2026-12-31T07:21:54.115Z",
               "since": "2026-12-31T06:58:22.827Z",
               "deadline": "2027-01-07T06:36:03.000Z",
               "action": "wait",
@@ -7250,7 +7250,7 @@
               "clock": {
                 "inference": 853,
                 "deployment": 0,
-                "ci": 33,
+                "ci": 945,
                 "preparation": 198,
                 "decision": 0,
                 "blocked": 0,
@@ -7261,7 +7261,14 @@
               "admittedAt": "2026-12-31T06:37:07.000Z",
               "deployedAt": null,
               "manual": 0,
-              "receipts": [],
+              "receipts": [
+                {
+                  "kind": "review",
+                  "number": 271,
+                  "id": 6571490605,
+                  "actor": "unknown"
+                }
+              ],
               "attribution": "unknown",
               "rejected": false,
               "recovered": false,
@@ -7289,13 +7296,13 @@
             "seconds": {
               "inference": 9218,
               "deployment": 0,
-              "ci": 1692,
+              "ci": 2604,
               "preparation": 956,
               "decision": 0,
               "blocked": 6083,
-              "review": 265293,
+              "review": 266205,
               "capacity": 0,
-              "unknown": 473704
+              "unknown": 475528
             }
           },
           "ci": {
@@ -7326,7 +7333,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-31T07:06:42.179Z",
+              "at": "2026-12-31T07:21:54.115Z",
               "matched": 4,
               "different": 1,
               "unknown": 0
@@ -7363,7 +7370,7 @@
           ],
           "daily": [
             {
-              "at": "2026-12-31T07:06:42.179Z",
+              "at": "2026-12-31T07:21:54.115Z",
               "delivered": 1,
               "recovered": 1,
               "passed": 2,
@@ -7473,7 +7480,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-31T07:07:00.858Z",
+        "checkedAt": "2026-12-31T07:22:11.781Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
