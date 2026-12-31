@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2026-12-31T07:21:54.115Z",
+  "generatedAt": "2026-12-31T07:31:02.812Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -6911,12 +6911,9 @@
         "advisory": false
       },
       "delivery": {
-        "number": 254,
-        "state": "review-failed",
-        "receipt": {
-          "id": 8139946441,
-          "at": "2026-12-28T05:12:18.000Z"
-        }
+        "number": 271,
+        "state": "approval",
+        "runId": 52919602547
       },
       "learning": {
         "goal": "Can a first-time visitor find a relevant project, understand my contribution and reach the demo or source easily on a phone?",
@@ -6980,7 +6977,7 @@
           {
             "number": 271,
             "runId": 52920768077,
-            "stage": "awaiting-ci"
+            "stage": "review"
           },
           {
             "number": 270,
@@ -6991,7 +6988,7 @@
           {
             "number": 254,
             "runId": 52227803849,
-            "postCiMinutes": 4437,
+            "postCiMinutes": 4446,
             "stage": "review"
           }
         ],
@@ -7024,14 +7021,14 @@
           "delivered": 1,
           "credits": 4236.55,
           "recovered": 1,
-          "validations": 2,
-          "passed": 2
+          "validations": 3,
+          "passed": 3
         },
         "metrics": {
           "waitingAfterCi": 1,
           "overdueAfterCi": 1,
           "unmeasuredTickets": 2,
-          "oldestPostCiMinutes": 4437,
+          "oldestPostCiMinutes": 4446,
           "deliverySamples": 1,
           "medianDeliveryMinutes": 91,
           "creditsPerDelivery": 4236.55,
@@ -7039,8 +7036,185 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2026-12-31T07:21:54.115Z",
+          "at": "2026-12-31T07:31:02.812Z",
           "cases": [
+            {
+              "id": "item-255",
+              "root": 255,
+              "item": 255,
+              "run": 52248119284,
+              "attempts": 2,
+              "scope": "factory",
+              "asOf": "2026-12-31T07:31:02.812Z",
+              "since": "2026-12-28T07:59:27.634Z",
+              "deadline": "2027-01-04T04:56:53.000Z",
+              "action": "inspect",
+              "actor": "owner",
+              "reason": "failed",
+              "eligibleAt": null,
+              "alert": true,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": {
+                "inference": 3991,
+                "deployment": 0,
+                "ci": 0,
+                "preparation": 392,
+                "decision": 0,
+                "blocked": 6083,
+                "review": 0,
+                "capacity": 0,
+                "unknown": 257904
+              },
+              "admittedAt": "2026-12-28T04:58:12.000Z",
+              "deployedAt": null,
+              "manual": 1,
+              "receipts": [
+                {
+                  "kind": "order",
+                  "number": 255,
+                  "id": 40964268473,
+                  "actor": "human"
+                }
+              ],
+              "attribution": "unknown",
+              "rejected": false,
+              "recovered": false,
+              "incident": false,
+              "handoff": {
+                "source": 52227821936,
+                "run": 52248119284
+              },
+              "legacyAction": "inspect",
+              "comparison": "match"
+            },
+            {
+              "id": "item-262",
+              "root": 262,
+              "item": 262,
+              "run": 52359779942,
+              "attempts": 1,
+              "scope": "factory",
+              "asOf": "2026-12-31T07:31:02.812Z",
+              "since": "2026-12-28T19:22:52.693Z",
+              "deadline": "2027-01-04T18:37:07.000Z",
+              "action": "inspect",
+              "actor": "owner",
+              "reason": "failed",
+              "eligibleAt": null,
+              "alert": true,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": {
+                "inference": 2015,
+                "deployment": 0,
+                "ci": 0,
+                "preparation": 195,
+                "decision": 0,
+                "blocked": 0,
+                "review": 0,
+                "capacity": 0,
+                "unknown": 216943
+              },
+              "admittedAt": "2026-12-28T18:38:29.000Z",
+              "deployedAt": null,
+              "manual": 2,
+              "receipts": [
+                {
+                  "kind": "order-comment",
+                  "number": 262,
+                  "id": 8230544968,
+                  "actor": "human"
+                },
+                {
+                  "kind": "order",
+                  "number": 262,
+                  "id": 41279836688,
+                  "actor": "human"
+                }
+              ],
+              "attribution": "unknown",
+              "rejected": false,
+              "recovered": false,
+              "incident": false,
+              "legacyAction": "inspect",
+              "comparison": "match"
+            },
+            {
+              "id": "item-270",
+              "root": 270,
+              "item": 271,
+              "run": 52916975407,
+              "attempts": 1,
+              "scope": "live",
+              "asOf": "2026-12-31T07:31:02.812Z",
+              "since": "2026-12-31T07:31:02.812Z",
+              "deadline": "2027-01-07T06:36:03.000Z",
+              "action": "inspect",
+              "actor": "owner",
+              "reason": "approval",
+              "eligibleAt": null,
+              "alert": true,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": {
+                "inference": 853,
+                "deployment": 0,
+                "ci": 1098,
+                "preparation": 198,
+                "decision": 0,
+                "blocked": 0,
+                "review": 0,
+                "capacity": 0,
+                "unknown": 1086
+              },
+              "admittedAt": "2026-12-31T06:37:07.000Z",
+              "deployedAt": null,
+              "manual": 0,
+              "receipts": [
+                {
+                  "kind": "review",
+                  "number": 271,
+                  "id": 6571490605,
+                  "actor": "unknown"
+                }
+              ],
+              "attribution": "unknown",
+              "rejected": false,
+              "recovered": false,
+              "incident": false,
+              "legacyAction": "wait",
+              "comparison": "difference"
+            },
+            {
+              "id": "run-50749108430",
+              "root": 248,
+              "item": 253,
+              "run": 52205578757,
+              "attempts": 1,
+              "scope": "portfolio",
+              "asOf": "2026-12-31T07:31:02.812Z",
+              "since": "2026-12-28T07:13:53.698Z",
+              "deadline": "2027-01-04T01:54:50.000Z",
+              "action": "done",
+              "actor": "none",
+              "reason": "deployed",
+              "eligibleAt": null,
+              "alert": false,
+              "urgent": false,
+              "capacitySeconds": 0,
+              "clock": null,
+              "admittedAt": null,
+              "deployedAt": "2026-12-28T03:25:41.000Z",
+              "manual": 0,
+              "receipts": [],
+              "attribution": "unknown",
+              "rejected": true,
+              "recovered": true,
+              "incident": false,
+              "legacyAction": "done",
+              "comparison": "match"
+            },
             {
               "id": "run-52220426903",
               "root": 254,
@@ -7048,14 +7222,14 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2026-12-31T07:21:54.115Z",
-              "since": "2026-12-28T05:12:25.548Z",
+              "asOf": "2026-12-31T07:31:02.812Z",
+              "since": "2026-12-31T07:31:02.812Z",
               "deadline": "2027-01-04T03:56:04.000Z",
-              "action": "inspect",
-              "actor": "owner",
-              "reason": "review-unavailable",
+              "action": "wait",
+              "actor": "reviewer",
+              "reason": "review",
               "eligibleAt": null,
-              "alert": true,
+              "alert": false,
               "urgent": false,
               "capacitySeconds": 0,
               "clock": {
@@ -7065,7 +7239,7 @@
                 "preparation": 171,
                 "decision": 0,
                 "blocked": 0,
-                "review": 266205,
+                "review": 266753,
                 "capacity": 0,
                 "unknown": 1086
               },
@@ -7097,183 +7271,6 @@
               "recovered": false,
               "incident": false,
               "legacyAction": "wait",
-              "comparison": "difference"
-            },
-            {
-              "id": "item-255",
-              "root": 255,
-              "item": 255,
-              "run": 52248119284,
-              "attempts": 2,
-              "scope": "factory",
-              "asOf": "2026-12-31T07:21:54.115Z",
-              "since": "2026-12-28T07:59:27.634Z",
-              "deadline": "2027-01-04T04:56:53.000Z",
-              "action": "inspect",
-              "actor": "owner",
-              "reason": "failed",
-              "eligibleAt": null,
-              "alert": true,
-              "urgent": false,
-              "capacitySeconds": 0,
-              "clock": {
-                "inference": 3991,
-                "deployment": 0,
-                "ci": 0,
-                "preparation": 392,
-                "decision": 0,
-                "blocked": 6083,
-                "review": 0,
-                "capacity": 0,
-                "unknown": 257356
-              },
-              "admittedAt": "2026-12-28T04:58:12.000Z",
-              "deployedAt": null,
-              "manual": 1,
-              "receipts": [
-                {
-                  "kind": "order",
-                  "number": 255,
-                  "id": 40964268473,
-                  "actor": "human"
-                }
-              ],
-              "attribution": "unknown",
-              "rejected": false,
-              "recovered": false,
-              "incident": false,
-              "handoff": {
-                "source": 52227821936,
-                "run": 52248119284
-              },
-              "legacyAction": "inspect",
-              "comparison": "match"
-            },
-            {
-              "id": "item-262",
-              "root": 262,
-              "item": 262,
-              "run": 52359779942,
-              "attempts": 1,
-              "scope": "factory",
-              "asOf": "2026-12-31T07:21:54.115Z",
-              "since": "2026-12-28T19:22:52.693Z",
-              "deadline": "2027-01-04T18:37:07.000Z",
-              "action": "inspect",
-              "actor": "owner",
-              "reason": "failed",
-              "eligibleAt": null,
-              "alert": true,
-              "urgent": false,
-              "capacitySeconds": 0,
-              "clock": {
-                "inference": 2015,
-                "deployment": 0,
-                "ci": 0,
-                "preparation": 195,
-                "decision": 0,
-                "blocked": 0,
-                "review": 0,
-                "capacity": 0,
-                "unknown": 216395
-              },
-              "admittedAt": "2026-12-28T18:38:29.000Z",
-              "deployedAt": null,
-              "manual": 2,
-              "receipts": [
-                {
-                  "kind": "order-comment",
-                  "number": 262,
-                  "id": 8230544968,
-                  "actor": "human"
-                },
-                {
-                  "kind": "order",
-                  "number": 262,
-                  "id": 41279836688,
-                  "actor": "human"
-                }
-              ],
-              "attribution": "unknown",
-              "rejected": false,
-              "recovered": false,
-              "incident": false,
-              "legacyAction": "inspect",
-              "comparison": "match"
-            },
-            {
-              "id": "run-50749108430",
-              "root": 248,
-              "item": 253,
-              "run": 52205578757,
-              "attempts": 1,
-              "scope": "portfolio",
-              "asOf": "2026-12-31T07:21:54.115Z",
-              "since": "2026-12-28T07:13:53.698Z",
-              "deadline": "2027-01-04T01:54:50.000Z",
-              "action": "done",
-              "actor": "none",
-              "reason": "deployed",
-              "eligibleAt": null,
-              "alert": false,
-              "urgent": false,
-              "capacitySeconds": 0,
-              "clock": null,
-              "admittedAt": null,
-              "deployedAt": "2026-12-28T03:25:41.000Z",
-              "manual": 0,
-              "receipts": [],
-              "attribution": "unknown",
-              "rejected": true,
-              "recovered": true,
-              "incident": false,
-              "legacyAction": "done",
-              "comparison": "match"
-            },
-            {
-              "id": "item-270",
-              "root": 270,
-              "item": 271,
-              "run": 52916975407,
-              "attempts": 1,
-              "scope": "live",
-              "asOf": "2026-12-31T07:21:54.115Z",
-              "since": "2026-12-31T06:58:22.827Z",
-              "deadline": "2027-01-07T06:36:03.000Z",
-              "action": "wait",
-              "actor": "ci",
-              "reason": "testing",
-              "eligibleAt": null,
-              "alert": false,
-              "urgent": false,
-              "capacitySeconds": 0,
-              "clock": {
-                "inference": 853,
-                "deployment": 0,
-                "ci": 945,
-                "preparation": 198,
-                "decision": 0,
-                "blocked": 0,
-                "review": 0,
-                "capacity": 0,
-                "unknown": 691
-              },
-              "admittedAt": "2026-12-31T06:37:07.000Z",
-              "deployedAt": null,
-              "manual": 0,
-              "receipts": [
-                {
-                  "kind": "review",
-                  "number": 271,
-                  "id": 6571490605,
-                  "actor": "unknown"
-                }
-              ],
-              "attribution": "unknown",
-              "rejected": false,
-              "recovered": false,
-              "incident": false,
-              "legacyAction": "wait",
               "comparison": "match"
             }
           ],
@@ -7296,18 +7293,24 @@
             "seconds": {
               "inference": 9218,
               "deployment": 0,
-              "ci": 2604,
+              "ci": 2757,
               "preparation": 956,
               "decision": 0,
               "blocked": 6083,
-              "review": 266205,
+              "review": 266753,
               "capacity": 0,
-              "unknown": 475528
+              "unknown": 477019
             }
           },
           "ci": {
-            "completed": 2,
+            "completed": 3,
             "samples": [
+              {
+                "run": 52920768077,
+                "baseline": 113,
+                "suite": 882,
+                "total": 1069
+              },
               {
                 "run": 52227803849,
                 "baseline": 83,
@@ -7333,7 +7336,7 @@
           },
           "comparisons": [
             {
-              "at": "2026-12-31T07:21:54.115Z",
+              "at": "2026-12-31T07:31:02.812Z",
               "matched": 4,
               "different": 1,
               "unknown": 0
@@ -7370,11 +7373,11 @@
           ],
           "daily": [
             {
-              "at": "2026-12-31T07:21:54.115Z",
+              "at": "2026-12-31T07:31:02.812Z",
               "delivered": 1,
               "recovered": 1,
-              "passed": 2,
-              "validations": 2,
+              "passed": 3,
+              "validations": 3,
               "waitingAfterCi": 1,
               "overdueAfterCi": 1,
               "unmeasuredTickets": 2,
@@ -7480,7 +7483,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2026-12-31T07:22:11.781Z",
+        "checkedAt": "2026-12-31T07:31:27.111Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
