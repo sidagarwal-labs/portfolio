@@ -1505,6 +1505,7 @@ test("draft CI is dispatched only for an owned, fresh, matching bot proposal at 
     { ...draft, number: 11, user: owner }, { ...draft, number: 12, head: { ...draft.head, repo: { full_name: "other/project" } } },
     { ...draft, number: 13, created_at: "2026-12-13T04:00:00Z" }, { ...draft, number: 14, body: `${draft.body}0` }, draft
   ] });
+  github.rest.pulls.get = ({ pull_number }) => ({ data: [draft].find((pr) => pr.number === pull_number) });
   await checkNewDraft(github, { ...run, conclusion: "failure" });
   assert.equal(calls.length, 0);
   const history = [{ ...run, id: 38, created_at: "2026-12-14T05:00:00Z", updated_at: "2026-12-14T05:30:00Z" }, run];

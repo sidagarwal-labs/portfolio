@@ -79,8 +79,11 @@ dispatches an agent. With `SOFTWARE_FACTORY_ENABLED=true`:
   It validates the draft identity and both merge parents before running the
   existing frozen-test and baseline/candidate checks without write credentials.
   Each beat also checks successful runs from the last day in case a completion
-  event was missed. Incomplete history stops recovery. The draft check runs
-  once per head. Ready PRs are reconciled separately on every heartbeat,
+  event was missed. Incomplete run history stops recovery; unverifiable check
+  history for one draft holds only that draft until the next beat. The draft
+  check runs once per head. Just before dispatching, the controller re-reads
+  the draft: a hold, push or move out of draft that landed while earlier
+  attempts were read waits for the next beat. Ready PRs are reconciled separately on every heartbeat,
   even after that day or outside an hourly discovery slot. Each beat hands
   off at most one PR, preferring one whose request will actually be written
   over one that is only waiting. The test job
@@ -813,7 +816,9 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    new base is allowed. During checkout, the trusted guard or merge checkout
    must itself fail because the same draft now sits on another base and say so
    in **Report that main moved before validation**, and GitHub's activity log
-   must show main leaving the dispatch base before the check failed. An
+   must show main leaving the dispatch base before the check failed. That
+   includes GitHub refreshing the merge preview for the same head onto a newer
+   `main` before the checkout fetched it. An
    unrelated guard or checkout failure while main advanced is not drift.
    Failed tests are never retried this way; a check or
    delivery run lost to the runner or a service gets one [bounded retry](#bounded-retries).
@@ -829,10 +834,15 @@ excluded. **Test portfolio** has separate validation, handoff and release jobs:
    GitHub's PR merge endpoint pins only the head, so the
    controller uses [atomic ref comparisons](https://docs.github.com/en/graphql/reference/git#updaterefs---mutation)
    for **both** base and head, without force. If that update fails, it is
-   drift only when main alone moved and GitHub's activity log shows another
+   drift only when GitHub gave its generic untyped answer to a stale comparison
+   ("Something went wrong while executing your query", with no type, path or
+   code), main alone moved, and GitHub's activity log shows another
    push, not this merge, replacing the validated base before GitHub answered.
-   A lost response after the Factory's own update, or a push after an
-   unrelated error, is reported as a failure. Protected branches stop automatic
+   That answer is taken from [GitHub community reports](https://github.com/orgs/community/discussions/213210),
+   not documented behavior; if GitHub changes it, the failure is reported
+   rather than revalidated. A typed or explicit refusal, such as a permission
+   or ruleset rejection, a lost response after the Factory's own update, or a
+   push after an unrelated error, is reported as a failure. Protected branches stop automatic
    delivery rather than bypassing a rule. GitHub must confirm the PR as merged
    and `main` at that commit before the controller dispatches **Deploy Portfolio**
    and checks the result. `GITHUB_TOKEN` pushes do not trigger ordinary push CI.
@@ -868,6 +878,9 @@ recommendation is for supervised review only.
 The dashboard links the matching app notice, using the GitHub comment ID
 and update time, not values claimed in the payload. The publisher warns
 on a newly observed failure receipt; refreshing does not request a reviewer.
+If the review failed while the native run still awaits approval, the
+controller still leaves the approval notice; review retries and the secondary
+path wait until those checks have run.
 
 ### Secondary review after an execution failure
 
@@ -918,8 +931,9 @@ secondary path is switched off or its evidence fails verification. A rejection
 (or an unrecognized verdict) in either round still stands after both rounds
 are spent, and a clean Codex receipt on that commit cannot clear it. The same
 holds for any inline comment from an exact-head Copilot review: GitHub keeps
-the comment after its thread is resolved, so it still blocks a Codex retry
-and a clean Codex clear on that commit. It stays held
+the comment after its thread is resolved, so it still blocks a Codex retry,
+a clean Codex clear and a secondary clear on that commit, even before
+GitHub's thread view shows it. It stays held
 until a new commit or a person decides, then is parked. The
 [review instructions](../.github/instructions/factory-review.instructions.md)
 ask for the same decisive format on branches created after they merged.

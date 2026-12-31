@@ -123,6 +123,13 @@ async function readyToMerge(github, target, baseTree) {
 // that report lets the controller revalidate once on the new base.
 const baseMoved = () => Object.assign(new Error("Main moved after validation. No refs updated."), { baseMoved: true });
 
+// GitHub answers a stale beforeOid only with its generic GraphQL failure, with
+// no type, path or code. A typed or explicit refusal, such as a permission or
+// ruleset rejection, or a lost response, is the real error whatever main did.
+const staleRejection = (error) => Array.isArray(error?.errors) && error.errors.length > 0 &&
+  error.errors.every((entry) => /^Something went wrong while executing your query\b/.test(entry?.message ?? "") &&
+    !entry.type && !entry.path && !entry.extensions?.code);
+
 // The transaction also rejects a moved head or replaced branch; only main alone is drift.
 // main's log must show another push replacing the base before GitHub answered: a lost
 // response after our own update, or a push after an unrelated error, is not drift.
@@ -182,7 +189,7 @@ async function mergeValidatedTree(github, target, run, pause, finding) {
       ]
     } });
   } catch (error) {
-    if (await staleBase(github, target, parent, merge.sha, Date.now())) throw baseMoved();
+    if (staleRejection(error) && await staleBase(github, target, parent, merge.sha, Date.now())) throw baseMoved();
     throw error;
   }
   if (updated?.updateRefs?.clientMutationId !== id) throw new Error("GitHub did not confirm the atomic update.");

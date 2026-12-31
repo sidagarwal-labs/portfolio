@@ -718,7 +718,16 @@ async function dispatchDraftCheck(github, run, pr) {
   // A check on a held or parked draft fails its trusted origin guard and would
   // spend the key, including its one service retry, before the owner resumes it.
   if (onHold(pr)) return "Draft held; not checked.";
-  const checks = await history(github, "test-portfolio.yml", pr.created_at, { event: "workflow_dispatch" });
+  let checks;
+  try {
+    checks = await history(github, "test-portfolio.yml", pr.created_at, { event: "workflow_dispatch" });
+  } catch (error) {
+    // Unverifiable history holds only this draft; the rest of the tick goes on.
+    if (!/^Incomplete /.test(error.message)) throw error;
+    const reason = `Held draft #${pr.number}: ${error.message}`;
+    console.warn(reason);
+    return reason;
+  }
   const name = validationTitle(pr.number, pr.head.sha);
   const same = checks.filter((check) => controllerCheck(check) && check.display_title === name);
   // The title is the key, so a retry is a new dispatch, never a GitHub re-run.
@@ -728,6 +737,9 @@ async function dispatchDraftCheck(github, run, pr) {
   for (const check of same) {
     if (!transientCheck(check, await runJobs(github, check.id))) return "Draft revision already checked or queued.";
   }
+  // A hold or push can land while the earlier attempts are read.
+  const { data: live } = await github.rest.pulls.get({ ...repo, pull_number: pr.number });
+  if (onHold(live) || !factoryDraft(live) || live.head.sha !== pr.head.sha) return "Draft held or changed; not checked.";
   const automatic = run.event === "schedule" || (run.event === "workflow_dispatch" && run.actor?.login === bot);
   await github.rest.actions.createWorkflowDispatch({
     ...repo, workflow_id: "test-portfolio.yml", ref: "main",

@@ -130,9 +130,15 @@ jobs:
             git fetch --no-tags --unshallow origin "refs/pull/$PR/merge" "$FACTORY_BASE_SHA"
             export MERGE_SHA="${MERGE_SHA:-$(git rev-parse FETCH_HEAD)}"
             merge=$(node --input-type=module -e '
+              import { appendFileSync } from "node:fs";
               import { prepareIntegration } from "./scripts/factory-delivery-evidence.mjs";
               const { FACTORY_BASE_SHA: base, HEAD_SHA: head, MERGE_SHA: preview } = process.env;
-              console.log(prepareIntegration({ base, head, preview }).merge);')
+              try {
+                console.log(prepareIntegration({ base, head, preview }).merge);
+              } catch (error) {
+                if (error.baseMoved === true) appendFileSync(process.env.GITHUB_OUTPUT, "moved=true\n");
+                throw error;
+              }')
           else
             git fetch --no-tags --depth=2 origin "refs/pull/$PR/merge"
             merge=$(git rev-parse FETCH_HEAD)

@@ -33,6 +33,11 @@ async function release(github, pause) {
   return deliverPortfolio(github, { ...recovery, proof: { preview, tree } }, pause);
 }
 
+// How GitHub's updateRefs answers a stale beforeOid: an untyped GraphQL error.
+const generic = "Something went wrong while executing your query. Please include `0000:0000` when reporting this issue.";
+const staleRefs = () => Object.assign(new Error(`Request failed due to following response errors:\n - ${generic}`),
+  { name: "GraphqlResponseError", errors: [{ message: generic }] });
+
 function fixture() {
   const calls = [];
   const pr = {
@@ -144,7 +149,7 @@ function fixture() {
     graphql: (query, params) => {
       if (query.includes("updateRefs(")) {
         const [candidate, primary] = params.input.refUpdates;
-        if (candidate.beforeOid !== pr.head.sha || primary.beforeOid !== main.commit.sha) throw new Error("Stale ref");
+        if (candidate.beforeOid !== pr.head.sha || primary.beforeOid !== main.commit.sha) throw staleRefs();
         calls.push(["merge", params.input]);
         main.commit.sha = primary.afterOid;
         pr.merged = true;
@@ -699,6 +704,15 @@ test("only authenticated exact-head affirmative secondary evidence clears a fail
     assert.notEqual((await f.gate()).state, "clear", field);
     object[field] = original;
   }
+  // GraphQL can lag GitHub's REST inline comments; a line on the approving review still stands.
+  const pages = f.github.paginate;
+  const lines = [{ id: 9, pull_request_review_id: f.alternate.id, commit_id: head }];
+  f.github.rest.pulls.listReviewComments = () => {};
+  f.github.paginate = (method) => method === f.github.rest.pulls.listReviewComments ? lines : pages(method);
+  assert.equal((await f.gate()).state, "review-failed", "a REST inline finding blocks the affirmative summary");
+  lines.length = 0;
+  assert.equal((await f.gate()).state, "clear");
+  f.github.paginate = pages;
   f.request.createdAt = "2026-12-14T12:59:00Z";
   assert.equal((await f.gate()).state, "clear", "an owner-requested approval of the exact head may predate the failed primary");
   f.review.status = "completed";
@@ -805,6 +819,20 @@ test("delegated handoff approves only the pinned, unstarted bot test, and never 
   assert.deepEqual(f.calls, [["approve", "POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve", 88]]);
   f.pr.head.sha = base;
   await assert.rejects(handoff, /changed/);
+});
+
+test("a failed primary review still hands off PR checks awaiting approval, without asking Codex again", async (t) => {
+  const f = alternate(t);
+  f.reviews.length = 0;
+  f.decision.reviews = { totalCount: 0, nodes: [] };
+  f.decision.timelineItems.nodes = [];
+  Object.assign(f.native, { conclusion: "action_required", run_attempt: 1 });
+  const { status, handoff, live } = await f.plan();
+  assert.equal(status.state, "review-failed");
+  assert.deepEqual([handoff.approval, handoff.notice, handoff.reviewRequest, handoff.ownerRequest], [88, true, false, false]);
+  assert.deepEqual(live, [21], "a PR whose checks can still start is not stalled");
+  await requestHandoff(f.github, handoff, true);
+  assert.deepEqual(f.calls, [["approve", "POST /repos/{owner}/{repo}/actions/runs/{run_id}/approve", 88]]);
 });
 
 test("a failed first PR check gets one delegated failed-job re-run; a second failure stays held", async () => {
@@ -1107,6 +1135,32 @@ test("a draft held past the 24-hour completion sweep keeps its unused service re
   await tick();
   assert.deepEqual(checks(), [], "a held draft keeps its retry");
   f.pr.labels.pop();
+  // A hold that lands while the earlier attempt is read still keeps the retry.
+  const jobs = f.github.rest.actions.listJobsForWorkflowRun;
+  let lookups = 0;
+  f.github.rest.actions.listJobsForWorkflowRun = (args) => {
+    if (args.run_id === f.validation.id && !lookups++) f.pr.labels.push({ name: "parked" });
+    return jobs(args);
+  };
+  await tick();
+  assert.deepEqual(checks(), [], "a hold during the job lookup keeps the retry");
+  assert.equal(lookups, 1);
+  f.pr.labels.pop();
+  // So does a push or leaving draft in that window: that revision gets its own check.
+  const get = f.github.rest.pulls.get;
+  for (const change of [{ head: { ...f.pr.head, sha: "f".repeat(40) } }, { draft: false }]) {
+    let live;
+    f.github.rest.actions.listJobsForWorkflowRun = (args) => {
+      if (args.run_id === f.validation.id) live ??= { ...f.pr, ...change };
+      return jobs(args);
+    };
+    f.github.rest.pulls.get = (args) => ({ data: live ?? get(args).data });
+    await tick();
+    assert.ok(live, "the earlier attempt was read");
+    assert.deepEqual(checks(), [], `${Object.keys(change)} changed during the job lookup`);
+  }
+  f.github.rest.pulls.get = get;
+  f.github.rest.actions.listJobsForWorkflowRun = jobs;
   await tick();
   assert.deepEqual(checks().map(([, options]) => options.inputs), [context.payload.inputs]);
   f.history.push({ ...f.validation, id: 40, status: "in_progress", conclusion: null });
@@ -1128,6 +1182,14 @@ test("a draft held past the 24-hour completion sweep keeps its unused service re
   drift = 1;
   await tick();
   assert.equal(checks().length, 1, "an unreadable history holds the draft");
+  assert.ok(warn.mock.calls.some(({ arguments: [message] }) => /^Held draft #21: Incomplete /.test(message)));
+  // Inside the 24-hour sweep the same unreadable history holds only this draft; the tick goes on.
+  const sweep = f.github.rest.actions.listWorkflowRuns;
+  f.github.rest.actions.listWorkflowRuns = (args) => args.workflow_id === "portfolio-factory.lock.yml" && !args.page
+    ? { data: { total_count: 1, workflow_runs: [f.source] } } : sweep(args);
+  warn.mock.resetCalls();
+  await assert.doesNotReject(reconcilePortfolio(f.github, Date.parse("2026-12-14T13:00:00Z")), "the sweep finishes its tick");
+  assert.equal(checks().length, 1);
   assert.ok(warn.mock.calls.some(({ arguments: [message] }) => /^Held draft #21: Incomplete /.test(message)));
 });
 
@@ -1708,22 +1770,33 @@ test("a base or head movement during the merge transaction cannot publish the pr
     const error = await release(f.github, () => {}).catch((caught) => caught);
     // Only main moving alone is drift the next cycle may revalidate.
     if (ref === "main") assert.ok(error.baseMoved === true && /Main moved after validation/.test(error.message), ref);
-    else assert.ok(error.baseMoved !== true && /Stale ref/.test(error.message), ref);
+    else assert.ok(error.baseMoved !== true && /Something went wrong/.test(error.message), ref);
     assert.deepEqual(f.calls.map(([name]) => name), ["ready", "prepare"]);
     assert.notEqual(f.main.commit.sha, merged);
   }
-  // main's log must show another push replacing the base before GitHub answered.
-  for (const [label, failure, log] of [
-    ["a lost response after our own update", (f) => {
+  // GitHub's generic failure can follow our own update. main's log must show
+  // another push replacing the base before GitHub answered.
+  const pushed = (f, at = new Date()) => {
+    f.main.commit.sha = moved;
+    f.activity.push({ ref: "refs/heads/main", before: base, after: moved, timestamp: at.toISOString() });
+  };
+  const typed = (message, entry) => Object.assign(new Error(message), { name: "GraphqlResponseError", errors: [{ message, ...entry }] });
+  for (const [label, failure, log, thrown, expected] of [
+    ["a generic failure after our own update", (f) => {
       f.activity.push({ ref: "refs/heads/main", before: base, after: merged, timestamp: new Date().toISOString() },
         { ref: "refs/heads/main", before: merged, after: moved, timestamp: new Date().toISOString() });
       f.main.commit.sha = moved;
-    }, true],
-    ["a push after an unrelated error", (f) => {
-      f.main.commit.sha = moved;
-      f.activity.push({ ref: "refs/heads/main", before: base, after: moved, timestamp: new Date(Date.now() + 60_000).toISOString() });
-    }, false],
-    ["no recorded push", (f) => { f.main.commit.sha = moved; }, false]
+    }, true, staleRefs, /Something went wrong/],
+    ["a push after a generic failure", (f) => pushed(f, new Date(Date.now() + 60_000)), false, staleRefs, /Something went wrong/],
+    ["no recorded push", (f) => { f.main.commit.sha = moved; }, false, staleRefs, /Something went wrong/],
+    // Another writer advancing main cannot explain an explicit refusal or a lost response.
+    ["a permission refusal while main moved", pushed, false,
+      () => typed("Resource not accessible by integration", { type: "FORBIDDEN", path: ["updateRefs"] }), /Resource not accessible/],
+    ["a ruleset rejection while main moved", pushed, false,
+      () => typed("Repository rule violations found for refs/heads/main."), /rule violations/],
+    ["a lost response while main moved", pushed, false, () => new Error("socket hang up"), /socket hang up/],
+    ["a typed error with the generic wording while main moved", pushed, false,
+      () => typed(generic, { type: "UNPROCESSABLE" }), /Something went wrong/]
   ]) {
     const f = fixture();
     const graphql = f.github.graphql;
@@ -1731,10 +1804,10 @@ test("a base or head movement during the merge transaction cannot publish the pr
       if (!query.includes("updateRefs(")) return graphql(query, params);
       if (log) graphql(query, params);
       failure(f);
-      throw new Error("socket hang up");
+      throw thrown();
     };
     const error = await release(f.github, () => {}).catch((caught) => caught);
-    assert.ok(error.baseMoved !== true && /socket hang up/.test(error.message), label);
+    assert.ok(error.baseMoved !== true && expected.test(error.message), label);
   }
   const protectedMain = fixture();
   protectedMain.main.protected = true;

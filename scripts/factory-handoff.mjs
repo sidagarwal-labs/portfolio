@@ -93,10 +93,17 @@ export async function externalGate(github, target, now = Date.now()) {
   const native = await nativeCheck(github, target);
   if (!native) return { state: "held" };
   const rerun = rerunnable(native) ? { handoff: { ...target, rerun: native.id } } : {};
+  const approval = needsApproval(native);
+  const notice = comments.some((c) => c.user?.login === bot && c.body.includes(marker(head)));
+  const approve = (request) => ({ handoff: { number, head, base: target.base, originalBase: target.originalBase,
+    approval: approval ? native.id : null, notice: approval && !notice, ...request } });
   if (failed) {
     const stuck = { state: "review-failed", receipt: review.receipt };
+    // Checks the owner has not approved yet can still run; review waits for them.
+    if (approval) return { ...stuck, native: native.id, ...approve({ reviewRequest: false, ownerRequest: false }) };
     if (native.status !== "completed" || native.conclusion !== "success") return { ...stuck, ...rerun };
-    if (secondary.state === "clear") return { state: "clear", secondary: true };
+    // GraphQL can lag the REST inline comments; any annotation keeps the commit off the fast path.
+    if (secondary.state === "clear") return rejected ? stuck : { state: "clear", secondary: true };
     if (secondary.state === "request") return { ...stuck, handoff: { ...target, secondary: review.receipt.id } };
     if (secondary.state === "followup") {
       const { round, heading, concern } = secondary;
@@ -107,19 +114,13 @@ export async function externalGate(github, target, now = Date.now()) {
       codexRetry(comments, reviews, decisions, now);
     return retry ? { ...stuck, handoff: { ...target, codexRetry: retry } } : stuck;
   }
-  const approval = needsApproval(native);
   const missing = !reviews.length;
-  const notice = comments.some((c) => c.user?.login === bot && c.body.includes(marker(head)));
   const requestedBy = (login) => comments.some((c) => c.user?.login === login && c.body.trim() === "@codex review");
   const ownerRequest = missing && !requestedBy(repo.owner);
   const reviewRequest = ownerRequest && !requestedBy(bot);
   if (native.status === "completed" && !approval && native.conclusion !== "success") return { state: "held", native: native.id, ...rerun };
   if (missing || approval) {
-    return {
-      state: approval ? "approval" : "review-needed", native: native.id,
-      handoff: { number, head, base: target.base, originalBase: target.originalBase,
-        approval: approval ? native.id : null, notice: approval && !notice, reviewRequest, ownerRequest }
-    };
+    return { state: approval ? "approval" : "review-needed", native: native.id, ...approve({ reviewRequest, ownerRequest }) };
   }
   if (review.status !== "completed" || review.has_any_findings !== false || review.has_unresolved_findings !== false) {
     return { state: "review" };

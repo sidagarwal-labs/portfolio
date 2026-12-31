@@ -660,6 +660,10 @@ export function prepareIntegration({ base, head, preview }, checkout = process.c
   const [parent, tip, extra] = git("show", "-s", "--format=%P", fetched).split(" ");
   if (tip !== head || extra) throw new Error("Unexpected PR merge parents.");
   if (parent === base) return { base, merge: fetched, preview: fetched };
+  // GitHub refreshed the preview for the same head on a newer main: drift, not a bad preview.
+  if (git("merge-base", base, parent) === base) {
+    throw Object.assign(new Error("Main moved after this check was dispatched."), { baseMoved: true });
+  }
   if (fetched !== preview || git("merge-base", parent, base) !== parent ||
       git("merge-base", base, head) !== git("show", "-s", "--format=%P", head)) {
     throw new Error("The preview or publication is not on the current main history.");
