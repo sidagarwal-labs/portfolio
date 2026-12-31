@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ExternalLink, Play, Radio } from "lucide-react";
 import LivePageShell from "./LivePageShell";
 import {
-  bestYouTube, hasTime, isOnX, officialWebcast, useLaunchTracker,
+  bestYouTube, hasTime, isOnX, launchClient, officialWebcast, useLaunchTracker,
   type LaunchVideo, type TrackedLaunch
 } from "./useLaunchTracker";
 
@@ -35,6 +35,13 @@ const statusTone = (abbrev: string) => {
   if (abbrev === "Go") return "go";
   return "pending";
 };
+
+/* Who the launch flies for, so customer payloads on SpaceX rockets are not mistaken for other companies' launches. */
+function ClientLabel({ launch }: { launch: TrackedLaunch }) {
+  const client = launchClient(launch);
+  if (!client) return null;
+  return <p className="lt-client" data-kind={client.kind} title={client.full}>{client.label}</p>;
+}
 
 function StatusPill({ launch }: { launch: TrackedLaunch }) {
   return (
@@ -139,6 +146,7 @@ function Featured({ launch, live }: { launch: TrackedLaunch; live: boolean }) {
             <div>
               <h2 id="lt-featured-title">{launch.mission}</h2>
               <p>{launch.rocket}{launch.pad ? ` · ${launch.pad}` : ""}{launch.location ? `, ${launch.location}` : ""}</p>
+              <ClientLabel launch={launch} />
             </div>
           </div>
           {hasTime(launch) ? <Countdown net={launch.net} /> : <p className="lt-tentative">Launch time not set yet.</p>}
@@ -195,6 +203,7 @@ function PreviousCard({ launch }: { launch: TrackedLaunch }) {
       <div className="lt-card__body">
         <p className="lt-card__meta"><time dateTime={launch.net}>{shortDay.format(new Date(launch.net))}</time> <StatusPill launch={launch} /></p>
         <h3>{launch.mission}</h3>
+        <ClientLabel launch={launch} />
         <p className="lt-card__detail">{launch.rocket}{launch.orbit ? ` · ${launch.orbit}` : ""}</p>
         {booster && <p className="lt-card__detail">{booster}</p>}
         {official && (
@@ -218,7 +227,7 @@ function LaunchesPage() {
       section="launches"
       title="SpaceX launch tracker"
       documentTitle="SpaceX launches"
-      lede="Every upcoming SpaceX launch with a live countdown, streams you can watch right here, and replays of recent flights."
+      lede="SpaceX flies its own Starlink missions and payloads for commercial, government and international customers; follow every upcoming launch with a live countdown, streams you can watch right here, and replays of recent flights."
       meta={checkedAt ? `Schedule checked at ${checked.format(new Date(checkedAt))}${stale ? " (saved copy; the next check is retrying)" : ""}.` : undefined}
       sources={<p>Launch data from <a href="https://thespacedevs.com/llapi" target="_blank" rel="noopener noreferrer">Launch Library 2 by The Space Devs</a>. Videos belong to their publishers, and SpaceX's own broadcasts are on <a href="https://x.com/SpaceX" target="_blank" rel="noopener noreferrer">X</a>. This page is not affiliated with SpaceX.</p>}
     >
@@ -247,6 +256,7 @@ function LaunchesPage() {
                 </time>
                 <div className="lt-upcoming__body">
                   <h3>{launch.mission}</h3>
+                  <ClientLabel launch={launch} />
                   <p>{launch.rocket}{launch.pad ? ` · ${launch.pad}` : ""}</p>
                   <p className="lt-upcoming__when">{formatNet(launch)}{hasTime(launch) ? ` · ${fromNow(launch, now)}` : ""}</p>
                 </div>
