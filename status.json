@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2027-01-01T20:00:04.570Z",
+  "generatedAt": "2027-01-01T20:02:04.354Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -46,8 +46,8 @@
   },
   "budget": {
     "knownCredits": 3456.00151,
-    "complete": false,
-    "state": "unknown",
+    "complete": true,
+    "state": "below-limit",
     "nextEligibleAt": null,
     "forkCredits": {
       "232": 0,
@@ -61,25 +61,58 @@
       "attempt": 1,
       "event": "schedule",
       "createdAt": "2027-01-01T19:59:04Z",
-      "updatedAt": "2027-01-01T19:59:10Z",
-      "status": "in_progress",
-      "conclusion": null,
+      "updatedAt": "2027-01-01T20:00:10Z",
+      "status": "completed",
+      "conclusion": "success",
       "branch": "main",
-      "agentCredits": null,
-      "detectionCredits": null,
+      "agentCredits": 0,
+      "detectionCredits": 0,
       "knownCredits": 0,
-      "credits": null,
+      "credits": 0,
       "models": [],
-      "modelsComplete": false,
+      "modelsComplete": true,
       "jobs": [
         {
           "id": 164717943440,
           "name": "activation",
-          "status": "in_progress",
-          "conclusion": null,
-          "currentSteps": [
-            "Interpolate variables and render templates"
-          ]
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 164718198228,
+          "name": "queue",
+          "status": "completed",
+          "conclusion": "success",
+          "currentSteps": []
+        },
+        {
+          "id": 164718336706,
+          "name": "agent",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 164718337671,
+          "name": "detection",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 164718338703,
+          "name": "safe_outputs",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
+        },
+        {
+          "id": 164718339267,
+          "name": "conclusion",
+          "status": "completed",
+          "conclusion": "skipped",
+          "currentSteps": []
         }
       ]
     },
@@ -4342,8 +4375,8 @@
       },
       "budget": {
         "knownCredits": 3456.00151,
-        "complete": false,
-        "state": "unknown",
+        "complete": true,
+        "state": "below-limit",
         "nextEligibleAt": null
       },
       "backlog": [],
@@ -4353,25 +4386,58 @@
           "attempt": 1,
           "event": "schedule",
           "createdAt": "2027-01-01T19:59:04Z",
-          "updatedAt": "2027-01-01T19:59:10Z",
-          "status": "in_progress",
-          "conclusion": null,
+          "updatedAt": "2027-01-01T20:00:10Z",
+          "status": "completed",
+          "conclusion": "success",
           "branch": "main",
-          "agentCredits": null,
-          "detectionCredits": null,
+          "agentCredits": 0,
+          "detectionCredits": 0,
           "knownCredits": 0,
-          "credits": null,
+          "credits": 0,
           "models": [],
-          "modelsComplete": false,
+          "modelsComplete": true,
           "jobs": [
             {
               "id": 164717943440,
               "name": "activation",
-              "status": "in_progress",
-              "conclusion": null,
-              "currentSteps": [
-                "Interpolate variables and render templates"
-              ]
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 164718198228,
+              "name": "queue",
+              "status": "completed",
+              "conclusion": "success",
+              "currentSteps": []
+            },
+            {
+              "id": 164718336706,
+              "name": "agent",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 164718337671,
+              "name": "detection",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 164718338703,
+              "name": "safe_outputs",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
+            },
+            {
+              "id": 164718339267,
+              "name": "conclusion",
+              "status": "completed",
+              "conclusion": "skipped",
+              "currentSteps": []
             }
           ]
         },
@@ -8835,7 +8901,7 @@
         "checkpoints": [],
         "performance": {
           "delivered": 4,
-          "credits": null,
+          "credits": 7911.76,
           "recovered": 1,
           "validations": 4,
           "passed": 4
@@ -8847,12 +8913,12 @@
           "oldestPostCiMinutes": null,
           "deliverySamples": 4,
           "medianDeliveryMinutes": 393,
-          "creditsPerDelivery": null,
+          "creditsPerDelivery": 1977.94,
           "firstPassPercent": 100
         },
         "controller": {
           "mode": "observe",
-          "at": "2027-01-01T20:00:04.570Z",
+          "at": "2027-01-01T20:02:04.354Z",
           "cases": [
             {
               "id": "item-255",
@@ -8861,7 +8927,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -8880,7 +8946,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 389246
+                "unknown": 389366
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -8911,7 +8977,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-28T19:22:52.693Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "inspect",
@@ -8930,7 +8996,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 348285
+                "unknown": 348405
               },
               "admittedAt": "2026-12-28T18:38:29.000Z",
               "deployedAt": null,
@@ -8963,7 +9029,7 @@
               "run": 53078252544,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T03:04:32.444Z",
               "deadline": "2027-01-08T02:49:51.000Z",
               "action": "inspect",
@@ -8982,7 +9048,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 61112
+                "unknown": 61232
               },
               "admittedAt": "2027-01-01T02:51:34.000Z",
               "deployedAt": null,
@@ -9002,7 +9068,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -9031,7 +9097,7 @@
               "run": 52916975407,
               "attempts": 1,
               "scope": "live",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-31T17:46:08.672Z",
               "deadline": "2027-01-07T06:36:03.000Z",
               "action": "done",
@@ -9107,7 +9173,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-31T18:14:37.449Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "done",
@@ -9171,7 +9237,7 @@
               "run": 53015042869,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-31T18:29:59.494Z",
               "deadline": "2027-01-07T18:14:14.000Z",
               "action": "done",
@@ -9210,7 +9276,7 @@
               "run": 53021423030,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-31T19:15:15.577Z",
               "deadline": "2027-01-07T18:59:44.000Z",
               "action": "done",
@@ -9249,7 +9315,7 @@
               "run": 53029664936,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2026-12-31T20:31:24.836Z",
               "deadline": "2027-01-07T20:00:31.000Z",
               "action": "done",
@@ -9288,7 +9354,7 @@
               "run": 53052524456,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T00:49:29.266Z",
               "deadline": "2027-01-07T23:02:39.000Z",
               "action": "done",
@@ -9346,7 +9412,7 @@
               "run": 53066487301,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T01:20:02.646Z",
               "deadline": "2027-01-08T01:04:16.000Z",
               "action": "done",
@@ -9385,7 +9451,7 @@
               "run": 53073339342,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T02:20:37.021Z",
               "deadline": "2027-01-08T02:04:59.000Z",
               "action": "done",
@@ -9424,7 +9490,7 @@
               "run": 53086204572,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T04:37:17.068Z",
               "deadline": "2027-01-08T04:06:23.000Z",
               "action": "done",
@@ -9463,7 +9529,7 @@
               "run": 53103287184,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T07:08:58.411Z",
               "deadline": "2027-01-08T06:53:13.000Z",
               "action": "done",
@@ -9502,7 +9568,7 @@
               "run": 53117397266,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T09:25:22.069Z",
               "deadline": "2027-01-08T09:09:44.000Z",
               "action": "done",
@@ -9541,7 +9607,7 @@
               "run": 53141646610,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T13:13:17.364Z",
               "deadline": "2027-01-08T12:57:27.000Z",
               "action": "done",
@@ -9580,7 +9646,7 @@
               "run": 53157109125,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T15:29:55.311Z",
               "deadline": "2027-01-08T15:14:03.000Z",
               "action": "done",
@@ -9619,7 +9685,7 @@
               "run": 53177239621,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T20:00:04.570Z",
+              "asOf": "2027-01-01T20:02:04.354Z",
               "since": "2027-01-01T18:16:42.695Z",
               "deadline": "2027-01-08T18:00:59.000Z",
               "action": "done",
@@ -9677,7 +9743,7 @@
               "blocked": 6083,
               "review": 340979,
               "capacity": 0,
-              "unknown": 803745
+              "unknown": 804105
             }
           },
           "ci": {
@@ -9720,7 +9786,7 @@
           },
           "comparisons": [
             {
-              "at": "2027-01-01T20:00:04.570Z",
+              "at": "2027-01-01T20:02:04.354Z",
               "matched": 18,
               "different": 0,
               "unknown": 0
@@ -9781,7 +9847,7 @@
           ],
           "daily": [
             {
-              "at": "2027-01-01T20:00:04.570Z",
+              "at": "2027-01-01T20:02:04.354Z",
               "delivered": 4,
               "recovered": 1,
               "passed": 4,
@@ -9790,7 +9856,7 @@
               "overdueAfterCi": 0,
               "unmeasuredTickets": 0,
               "medianDeliveryMinutes": 393,
-              "creditsPerDelivery": null
+              "creditsPerDelivery": 1977.94
             },
             {
               "at": "2026-12-31T23:48:44.972Z",
@@ -9844,8 +9910,8 @@
         },
         "duplicateCI": 0,
         "last": {
-          "runId": 53191568513,
-          "stage": "working"
+          "runId": 53177239621,
+          "stage": "no-op"
         }
       }
     },
@@ -9903,7 +9969,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2027-01-01T20:00:16.476Z",
+        "checkedAt": "2027-01-01T20:02:16.082Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
@@ -10168,9 +10234,8 @@
     "rooms": [
       {
         "id": "portfolio",
-        "state": "active",
-        "runId": 53191568513,
-        "since": "2027-01-01T20:00:46.049Z"
+        "state": "watching",
+        "since": "2027-01-01T20:02:45.373Z"
       },
       {
         "id": "reticle",
