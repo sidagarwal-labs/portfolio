@@ -212,10 +212,10 @@ function FactoryPage() {
       sources={<><a href={actionsUrl}>Factory runs</a>{" / "}<a href={`${factoryRepository}/blob/main/docs/software-factory.md`}>Operating guide</a>{" / "}<a href={factorySnapshotUrl}>Public metrics</a></>}
     >
       {(snapshot || error) && <FactoryUpdateNotice refreshedAt={clock} />}
-      {error && <p className="factory-notice" role="alert">Could not refresh factory data: {error} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
+      {error && <p className="factory-notice" role="alert">Could not refresh factory data: {/[.!?]$/.test(error) ? error : `${error}.`} {snapshot ? "Showing the last snapshot; recheck Actions before making decisions." : "No usage or activity is assumed. Check Actions or try Refresh data."}</p>}
       {stale && <p className="factory-notice" role="status">This snapshot is stale or its timestamp is invalid. Activity and budget admission must be rechecked in Actions.</p>}
       <section aria-labelledby="factory-projects-title">
-        <div className="factory-toolbar">
+        <div className={snapshot ? "factory-toolbar" : "factory-toolbar factory-toolbar--no-snapshot"}>
           <h2 id="factory-projects-title">Explore the rooms</h2>
           {snapshot && <a className="factory-jump" href="#factory-highlights">Merged work &amp; findings ↓</a>}
           {activeRuns.length > 0 && <a href="#factory-active-title">GitHub: {activity}</a>}

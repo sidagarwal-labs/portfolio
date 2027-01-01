@@ -329,6 +329,7 @@ html[data-embedded]:has(.factory-project[open]) { --factory-dock-pad: env(safe-a
   .factory-active { padding: 10px 12px; }
   .factory-active__head span { flex-basis: 100%; order: 1; font-size: 13px; }
   .factory-toolbar button span { display: none; }
+  .factory-toolbar.factory-toolbar--no-snapshot button span { display: inline; }
   .factory-toolbar button { min-width: 40px; min-height: 40px; }
   .factory-toolbar a:not(.factory-jump) { order: 1; flex-basis: 100%; }
 }
