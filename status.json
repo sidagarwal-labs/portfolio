@@ -1,7 +1,7 @@
 {
   "version": 1,
   "repository": "sidagarwal-labs/portfolio",
-  "generatedAt": "2027-01-01T02:56:40.951Z",
+  "generatedAt": "2027-01-01T03:02:55.007Z",
   "policy": {
     "recurring": true,
     "dailyLimit": 10000,
@@ -49,14 +49,6 @@
     "complete": false,
     "state": "unknown",
     "nextEligibleAt": null,
-    "teams": [
-      {
-        "id": 53078252544,
-        "room": "portfolio",
-        "paired": false,
-        "extra": 1170
-      }
-    ],
     "forkCredits": {
       "232": 0,
       "233": 0
@@ -69,11 +61,13 @@
       "attempt": 1,
       "timing": {
         "admittedAt": "2027-01-01T02:51:34Z",
-        "startedAt": "2027-01-01T02:54:41Z"
+        "startedAt": "2027-01-01T02:54:41Z",
+        "endedAt": "2027-01-01T03:01:32Z"
       },
+      "noChange": true,
       "event": "schedule",
       "createdAt": "2027-01-01T02:49:51Z",
-      "updatedAt": "2027-01-01T02:51:39Z",
+      "updatedAt": "2027-01-01T03:02:06Z",
       "status": "in_progress",
       "conclusion": null,
       "branch": "main",
@@ -101,10 +95,17 @@
         {
           "id": 164362186388,
           "name": "agent",
+          "status": "completed",
+          "conclusion": "failure",
+          "currentSteps": []
+        },
+        {
+          "id": 164365500862,
+          "name": "detection",
           "status": "in_progress",
           "conclusion": null,
           "currentSteps": [
-            "Execute GitHub Copilot CLI"
+            "Install GitHub Copilot CLI"
           ]
         }
       ]
@@ -3937,15 +3938,7 @@
         "knownCredits": 2526.76028,
         "complete": false,
         "state": "unknown",
-        "nextEligibleAt": null,
-        "teams": [
-          {
-            "id": 53078252544,
-            "room": "portfolio",
-            "paired": false,
-            "extra": 1170
-          }
-        ]
+        "nextEligibleAt": null
       },
       "backlog": [],
       "runs": [
@@ -3954,11 +3947,13 @@
           "attempt": 1,
           "timing": {
             "admittedAt": "2027-01-01T02:51:34Z",
-            "startedAt": "2027-01-01T02:54:41Z"
+            "startedAt": "2027-01-01T02:54:41Z",
+            "endedAt": "2027-01-01T03:01:32Z"
           },
+          "noChange": true,
           "event": "schedule",
           "createdAt": "2027-01-01T02:49:51Z",
-          "updatedAt": "2027-01-01T02:51:39Z",
+          "updatedAt": "2027-01-01T03:02:06Z",
           "status": "in_progress",
           "conclusion": null,
           "branch": "main",
@@ -3986,10 +3981,17 @@
             {
               "id": 164362186388,
               "name": "agent",
+              "status": "completed",
+              "conclusion": "failure",
+              "currentSteps": []
+            },
+            {
+              "id": 164365500862,
+              "name": "detection",
               "status": "in_progress",
               "conclusion": null,
               "currentSteps": [
-                "Execute GitHub Copilot CLI"
+                "Install GitHub Copilot CLI"
               ]
             }
           ]
@@ -7982,7 +7984,7 @@
         },
         "controller": {
           "mode": "observe",
-          "at": "2027-01-01T02:56:40.951Z",
+          "at": "2027-01-01T03:02:55.007Z",
           "cases": [
             {
               "id": "item-255",
@@ -7991,7 +7993,7 @@
               "run": 52248119284,
               "attempts": 2,
               "scope": "factory",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-28T07:59:27.634Z",
               "deadline": "2027-01-04T04:56:53.000Z",
               "action": "inspect",
@@ -8010,7 +8012,7 @@
                 "blocked": 6083,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 327842
+                "unknown": 328217
               },
               "admittedAt": "2026-12-28T04:58:12.000Z",
               "deployedAt": null,
@@ -8041,7 +8043,7 @@
               "run": 52359779942,
               "attempts": 1,
               "scope": "factory",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-28T19:22:52.693Z",
               "deadline": "2027-01-04T18:37:07.000Z",
               "action": "inspect",
@@ -8060,7 +8062,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 286881
+                "unknown": 287256
               },
               "admittedAt": "2026-12-28T18:38:29.000Z",
               "deployedAt": null,
@@ -8093,7 +8095,7 @@
               "run": 52205578757,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-28T07:13:53.698Z",
               "deadline": "2027-01-04T01:54:50.000Z",
               "action": "done",
@@ -8122,7 +8124,7 @@
               "run": 52916975407,
               "attempts": 1,
               "scope": "live",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-31T17:46:08.672Z",
               "deadline": "2027-01-07T06:36:03.000Z",
               "action": "done",
@@ -8198,7 +8200,7 @@
               "run": 52220426903,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-31T18:14:37.449Z",
               "deadline": "2027-01-04T03:56:04.000Z",
               "action": "done",
@@ -8262,7 +8264,7 @@
               "run": 53015042869,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-31T18:29:59.494Z",
               "deadline": "2027-01-07T18:14:14.000Z",
               "action": "done",
@@ -8301,7 +8303,7 @@
               "run": 53021423030,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-31T19:15:15.577Z",
               "deadline": "2027-01-07T18:59:44.000Z",
               "action": "done",
@@ -8340,7 +8342,7 @@
               "run": 53029664936,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2026-12-31T20:31:24.836Z",
               "deadline": "2027-01-07T20:00:31.000Z",
               "action": "done",
@@ -8379,7 +8381,7 @@
               "run": 53052524456,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2027-01-01T00:49:29.266Z",
               "deadline": "2027-01-07T23:02:39.000Z",
               "action": "done",
@@ -8437,7 +8439,7 @@
               "run": 53066487301,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2027-01-01T01:20:02.646Z",
               "deadline": "2027-01-08T01:04:16.000Z",
               "action": "done",
@@ -8476,7 +8478,7 @@
               "run": 53073339342,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2027-01-01T02:20:37.021Z",
               "deadline": "2027-01-08T02:04:59.000Z",
               "action": "done",
@@ -8515,7 +8517,7 @@
               "run": 53078252544,
               "attempts": 1,
               "scope": "portfolio",
-              "asOf": "2027-01-01T02:56:40.951Z",
+              "asOf": "2027-01-01T03:02:55.007Z",
               "since": "2027-01-01T02:54:46.080Z",
               "deadline": "2027-01-08T02:49:51.000Z",
               "action": "wait",
@@ -8526,7 +8528,7 @@
               "urgent": false,
               "capacitySeconds": 0,
               "clock": {
-                "inference": 119,
+                "inference": 411,
                 "deployment": 0,
                 "ci": 0,
                 "preparation": 187,
@@ -8534,7 +8536,7 @@
                 "blocked": 0,
                 "review": 0,
                 "capacity": 0,
-                "unknown": 0
+                "unknown": 83
               },
               "admittedAt": "2027-01-01T02:51:34.000Z",
               "deployedAt": null,
@@ -8565,7 +8567,7 @@
             "incidents": 0,
             "capacitySeconds": 0,
             "seconds": {
-              "inference": 12184,
+              "inference": 12476,
               "deployment": 216,
               "ci": 6830,
               "preparation": 2215,
@@ -8573,7 +8575,7 @@
               "blocked": 6083,
               "review": 340979,
               "capacity": 0,
-              "unknown": 618905
+              "unknown": 619738
             }
           },
           "ci": {
@@ -8616,7 +8618,7 @@
           },
           "comparisons": [
             {
-              "at": "2027-01-01T02:56:40.951Z",
+              "at": "2027-01-01T03:02:55.007Z",
               "matched": 12,
               "different": 0,
               "unknown": 0
@@ -8677,7 +8679,7 @@
           ],
           "daily": [
             {
-              "at": "2027-01-01T02:56:40.951Z",
+              "at": "2027-01-01T03:02:55.007Z",
               "delivered": 4,
               "recovered": 1,
               "passed": 4,
@@ -8799,7 +8801,7 @@
       "workOrder": {
         "ticket": 170,
         "candidate": 2271,
-        "checkedAt": "2027-01-01T02:56:51.933Z",
+        "checkedAt": "2027-01-01T03:03:04.668Z",
         "baselineRun": 49468593479,
         "state": "unassigned",
         "discovery": {
