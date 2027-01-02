@@ -225,6 +225,54 @@ test("unproductive discovery backs off, but never for an isolated no-op or a hum
   assert.equal((await maintenancePlan(github, now + 75 * 60_000)).key, undefined);
 });
 
+test("no-change discovery of one revision waits 2, 6, then 24 hours, beyond the daily window, until something changes", async () => {
+  const { github, add, jobs, status } = fixture();
+  const reads = [];
+  const list = github.rest.actions.listJobsForWorkflowRun;
+  github.rest.actions.listJobsForWorkflowRun = (args) => { reads.push(args.run_id); return list(args); };
+  const older = add(1, 400, "empty");
+  older.head_sha = "b".repeat(40);
+  jobs.get(1).forEach((job) => { job.head_sha = older.head_sha; });
+  add(2, 300, "empty");
+  add(3, 200, "empty");
+  const cron = add(4, 150, "empty");
+  Object.assign(cron, { event: "schedule", created_at: time(151) });
+  jobs.get(4)[0].conclusion = "skipped";
+  add(5, 100, "empty");
+  assert.equal((await maintenancePlan(github, now)).cooldown, time(100 - 2 * 60), "another revision does not extend the streak");
+  add(6, 30, "empty");
+  assert.equal((await maintenancePlan(github, now)).cooldown, time(30 - 6 * 60));
+  add(7, 10, "empty");
+  assert.equal((await maintenancePlan(github, now)).cooldown, time(10 - 24 * 60));
+
+  const later = now + 23 * 3_600_000;
+  reads.length = 0;
+  assert.equal((await maintenancePlan(github, later)).cooldown, time(10 - 24 * 60), "the top tier outlives the daily window");
+  assert.ok(!reads.includes(4), "a denied cron costs no job read");
+  assert.ok(!reads.includes(1), "the walk stops at the top tier");
+  delete status.localResearch;
+  status.projects[0].runs = [{ id: 7, createdAt: time(55), updatedAt: time(10), status: "completed", conclusion: "success",
+    branch: "main", noChange: true, jobs: [{ name: "agent", conclusion: "success" }] }];
+  const room = async (at) => (await maintenanceReport(github, status, undefined, true, 101, at)).rooms[0].state;
+  assert.equal(await room(later), "watching", "a deliberate cooldown is not a long gap");
+  assert.equal(await room(now + 26 * 3_600_000), "overdue");
+
+  github.rest.repos.getBranch = () => ({ data: { commit: { sha: "c".repeat(40) } } });
+  assert.equal((await maintenancePlan(github, now)).cooldown, null, "a new main revision restarts discovery");
+  github.rest.repos.getBranch = () => ({ data: { commit: { sha: base } } });
+  const order = add(8, 5, "work");
+  order.display_title = `Portfolio order 201-writing-${"c".repeat(64)}`;
+  assert.equal((await maintenancePlan(github, now)).cooldown, null, "a newer owner order restarts the count");
+  order.display_title = "Portfolio software factory";
+  assert.equal((await maintenancePlan(github, now)).cooldown, null, "so does a discovery with a result");
+  for (const id of [9, 10, 11]) add(id, 13 - id, "empty");
+  assert.equal((await maintenancePlan(github, now)).cooldown, time(2 - 2 * 60));
+  const unmerged = add(12, 1.5, "work");
+  unmerged.display_title = `Portfolio order 202-writing-${"d".repeat(64)}`;
+  add(13, 1, "empty");
+  assert.equal((await maintenancePlan(github, now)).cooldown, null, "an order between empty discoveries restarts the count");
+});
+
 test("discovery handoffs are opt-in, same-base and bounded; they cannot change admission", async () => {
   const { github, add, jobs, calls } = fixture();
   for (let id = 1; id <= 7; id++) {

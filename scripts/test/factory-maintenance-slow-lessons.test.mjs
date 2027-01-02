@@ -19,7 +19,7 @@ function fixture() {
       return { data: { total_count: selected.length, workflow_runs: selected } };
     },
     listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: jobs.get(run_id).length, jobs: jobs.get(run_id) } })
-  } } };
+  }, repos: { getBranch: () => ({ data: { commit: { sha: base } } }) } } };
   // kind: "work" (successful run that changed something), "empty" (successful no-change run),
   // "handoff" (failed CLI with a preserved candidate), "failed-cli" (failed CLI, nothing preserved).
   // `age` is how many minutes ago the run finished; the CLI step ends two minutes earlier.
