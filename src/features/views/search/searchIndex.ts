@@ -93,6 +93,35 @@ const background: SearchDoc[] = [
   }
 ];
 
+/* Research repos and the Factory page are otherwise linked only from /factory. */
+const researchProjects: SearchDoc[] = [
+  {
+    id: "project-fourteen-nights",
+    kind: "Project",
+    title: "Fourteen Nights",
+    href: "https://github.com/sidagarwal-labs/fourteen-nights",
+    snippet: "Fourteen Nights tests whether models can fix scheduling errors without introducing new ones.",
+    keywords: "llm benchmarks decision quality language models evaluation"
+  },
+  {
+    id: "project-looped-transformers",
+    kind: "Project",
+    title: "Looped Transformers",
+    href: "https://github.com/sidagarwal-labs/looped-compute-budget",
+    snippet: "Tests when reusing layers beats taking more training steps.",
+    keywords: "training efficiency compute budget transformer layers"
+  },
+  {
+    id: "project-factory",
+    kind: "Project",
+    title: "Software factory",
+    href: "/factory",
+    route: true,
+    snippet: "I use AI agents to improve this site, test language models locally and contribute to open source.",
+    keywords: "software factory ai agents automation tests review open source"
+  }
+];
+
 export const searchDocs: SearchDoc[] = [
   {
     id: "profile",
@@ -119,6 +148,7 @@ export const searchDocs: SearchDoc[] = [
     snippet: marketTracker.description,
     keywords: "markets stocks investing ai buildout chips power data centers applications companies"
   }] : []),
+  ...researchProjects,
   ...earlierProjects.filter((project) => project.slug !== marketTracker?.slug).map((project) => ({
     id: `project-${project.slug}`,
     kind: "Earlier project",
