@@ -237,9 +237,12 @@ new token or runner is required. The dashboard never dispatches AI.
   `ETIMEDOUT` or `EAI_AGAIN`, before inference. The Portfolio controller
   and receiving queue can retry a 502/503/504 metadata GET once, never a write.
   Otherwise only the [bounded retries](#bounded-retries) apply: work that never
-  produced a result, never a failed test, review or completed session. After three consecutive paid no-change
-  discoveries, defer discovery for two hours from the last completion;
-  verified repairs and approved orders still take priority.
+  produced a result, never a failed test, review or completed session. Three consecutive paid no-change
+  discoveries of the same `main` revision defer discovery for two hours from the
+  last completion, a fourth for six and any later one for 24. A discovery with
+  a result, a new `main` revision or a newer owner order restarts the count;
+  verified repairs and approved orders never wait for it. The Portfolio room
+  reports a long gap only two hours after both the last run and the cooldown.
 - **Investigate and build.** With an empty Portfolio queue, the heartbeat
   can replace one discovery with a staged GitHub Copilot CLI investigation.
   Recheck up to 12 ordinary automatic main runs from the last 24 hours.

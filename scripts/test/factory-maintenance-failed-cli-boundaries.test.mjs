@@ -13,13 +13,16 @@ const repo = { full_name: repository };
 function fixture() {
   const runs = [];
   const jobs = new Map();
-  const github = { rest: { actions: {
-    listWorkflowRuns: ({ created }) => {
-      const selected = runs.filter((r) => r.created_at >= created.slice(2));
-      return { data: { total_count: selected.length, workflow_runs: selected } };
-    },
-    listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: jobs.get(run_id).length, jobs: jobs.get(run_id) } })
-  } } };
+  const github = { rest: {
+    repos: { getBranch: () => ({ data: { commit: { sha: base } } }) },
+    actions: {
+      listWorkflowRuns: ({ created }) => {
+        const selected = runs.filter((r) => r.created_at >= created.slice(2));
+        return { data: { total_count: selected.length, workflow_runs: selected } };
+      },
+      listJobsForWorkflowRun: ({ run_id }) => ({ data: { total_count: jobs.get(run_id).length, jobs: jobs.get(run_id) } })
+    }
+  } };
   // kind: "empty" (no-change), "handoff" (verified failed-CLI handoff), "failed-cli" (failed CLI, nothing preserved)
   const add = (id, age, kind, cliMinutes = 10) => {
     const failed = kind !== "empty";

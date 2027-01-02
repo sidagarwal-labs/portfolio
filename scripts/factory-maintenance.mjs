@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { repository, teamReservation } from "./factory-dashboard.mjs";
 import { readDiscovery } from "./factory-memory.mjs";
+import { ticketForRun } from "./factory-orders.mjs";
 import { finishedJob, firstAttempt, history, runJobs } from "./factory-repair.mjs";
 
 const [owner, repo] = repository.split("/");
@@ -71,28 +72,59 @@ async function unusedPreflight(github, run) {
     ["agent", "detection"].every((name) => finishedJob(jobs, name, run.head_sha, "skipped"));
 }
 
+// Consecutive explicit no-change discoveries of one main revision defer the
+// next discovery from the newest completion: the third by 2 hours, the fourth
+// by 6 and any later one by 24. Another result, a new main revision or a newer
+// owner order restarts the count; orders and repairs never wait for it.
+const backoff = [2 * hour, 6 * hour, 24 * hour];
+
+const discoveries = (runs, now, currentId) => runs.filter((r) => (!currentId || r.id < currentId) &&
+  r.display_title === "Portfolio software factory" && firstAttempt(r, workflow, r.head_sha) &&
+  /^[a-f0-9]{40}$/.test(r.head_sha) && Date.parse(r.updated_at) <= now).sort((a, b) => b.id - a.id);
+
+export async function coolingUntil(github, runs, now, currentId, observed = new Map()) {
+  const order = Math.max(0, ...runs.filter((r) => (!currentId || r.id < currentId) && ticketForRun(r)).map((r) => r.id));
+  const streak = [];
+  let reads = 0;
+  for (const run of discoveries(runs, now, currentId)) {
+    if (run.id < order || streak.length === backoff.length + 2) break;
+    let record = observed.get(run.id);
+    if (record === undefined) {
+      // An admission-denied cron ends within a minute or two; a paid run cannot.
+      if (Date.parse(run.updated_at) - Date.parse(run.created_at) < 5 * 60_000) continue;
+      if (reads++ === 12) break;
+      record = await observation(github, run);
+    }
+    if (!record) continue;
+    if (!record.noChange || (streak.length && run.head_sha !== streak[0].base)) break;
+    streak.push({ id: run.id, base: run.head_sha, finished: record.finished });
+  }
+  if (streak.length < 3) return 0;
+  const { data } = await github.rest.repos.getBranch({ owner, repo, branch: "main" });
+  if (data.commit.sha !== streak[0].base) return 0;
+  return Date.parse(streak[0].finished) + backoff[streak.length - 3];
+}
+
 // Rebuild the same decision at dispatch and inside the serialized queue. A
 // maintenance run replaces discovery; it cannot become evidence for itself.
 export async function maintenancePlan(github, now, context, currentId = context?.runId, advisoryBase) {
   const runs = await history(github, workflow, new Date(now - 7 * day).toISOString());
   const attempts = runs.filter((r) => r.actor?.login === bot && r.event === "workflow_dispatch" &&
     r.display_title?.startsWith(prefix) && (!currentId || r.id < currentId));
-  const recent = runs.filter((r) => (!currentId || r.id < currentId) && r.display_title === "Portfolio software factory" &&
-    firstAttempt(r, workflow, r.head_sha) && /^[a-f0-9]{40}$/.test(r.head_sha) &&
-    Date.parse(r.created_at) > now - day && Date.parse(r.updated_at) <= now)
-    .sort((a, b) => b.id - a.id).slice(0, 12);
+  const recent = discoveries(runs, now, currentId).filter((r) => Date.parse(r.created_at) > now - day).slice(0, 12);
   const evidence = [];
+  const observed = new Map();
   for (const run of recent) {
     const record = await observation(github, run, advisoryBase);
+    observed.set(run.id, record);
     if (record) evidence.push(record);
   }
-  const last = evidence[0];
   const streak = [];
   for (const result of evidence) {
     if (!result.noChange) break;
     streak.push(result);
   }
-  const coolUntil = streak.length >= 3 ? Date.parse(last.finished) + 2 * hour : 0;
+  const coolUntil = await coolingUntil(github, runs, now, currentId, observed);
   const cooldown = coolUntil > now ? new Date(coolUntil).toISOString() : null;
   const available = !runs.some((run) => run.status !== "completed" && (!currentId || run.id < currentId));
   const interrupted = evidence.filter((e) => e.handoff);
@@ -163,7 +195,7 @@ export async function checkMaintenance(github, run) {
   return `Requested isolated evaluation of maintenance run ${run.id}.`;
 }
 
-function diagnose(project, snapshot, now) {
+function diagnose(project, snapshot, now, cooling = 0) {
   const order = project.workOrder;
   const active = project.runs.find((r) => (!r.assignment || r.assignment === 230) && r.status !== "completed") ?? project.delivery?.check ?? order?.check;
   if (active) return { state: "active", runId: active.id };
@@ -200,7 +232,8 @@ function diagnose(project, snapshot, now) {
   if (last?.setupOnly) return { state: "setup", runId: last.id };
   if (last?.unreviewed) return { state: "unreviewed", runId: last.id };
   if (last?.conclusion === "failure") return { state: "check-failed", runId: last.id };
-  if (!last || Date.parse(last.updatedAt) < now - 2 * hour) return { state: "overdue", runId: last?.id };
+  // A deliberate no-change cooldown is not a missed slot; allow the usual grace after it.
+  if (Math.max(last ? Date.parse(last.updatedAt) : 0, cooling) < now - 2 * hour) return { state: "overdue", runId: last?.id };
   return { state: "watching" };
 }
 
@@ -211,8 +244,8 @@ const validTime = (time, now) => typeof time === "string" && Date.parse(time) <=
 
 // History is presentation only. Copy allowlisted fields, never replay an old
 // snapshot as authority for a dispatch or proof that an incident was fixed.
-export function roomReport(snapshot, previous, signal, enabled, now = Date.now(), probeId) {
-  const rooms = snapshot.projects.map((project) => ({ id: project.id, ...diagnose(project, snapshot, now) }));
+export function roomReport(snapshot, previous, signal, enabled, now = Date.now(), probeId, cooling = 0) {
+  const rooms = snapshot.projects.map((project) => ({ id: project.id, ...diagnose(project, snapshot, now, cooling) }));
   if (snapshot.localResearch) {
     const age = now - Date.parse(signal?.reportedAt);
     const reported = signal && Object.keys(signal).length === 2 && age >= 0 && age < 8 * 60_000 &&
@@ -284,7 +317,17 @@ export async function maintenanceReport(github, snapshot, previous, enabled, pro
       console.warn("No valid local reporter observation. Do not infer worker activity.");
     }
   }
-  const report = roomReport(snapshot, previous, signal, enabled, now, probeId);
+  // Read the discovery cooldown only when the Portfolio room would otherwise report a long gap.
+  const portfolio = snapshot.projects.find((p) => p.id === "portfolio");
+  let cooling = 0;
+  if (portfolio && diagnose(portfolio, snapshot, now).state === "overdue") {
+    try {
+      cooling = await coolingUntil(github, await history(github, workflow, new Date(now - 7 * day).toISOString()), now);
+    } catch (error) {
+      console.warn(`Discovery cooldown unavailable (${error.status ?? "incomplete evidence"}). Reporting the gap.`);
+    }
+  }
+  const report = roomReport(snapshot, previous, signal, enabled, now, probeId, cooling);
   if (report.unreviewed.length) {
     const metadata = await Promise.allSettled(report.unreviewed.map((id) => handoffMetadata(github, id, now)));
     report.handoffs = metadata.flatMap((result, index) => {
