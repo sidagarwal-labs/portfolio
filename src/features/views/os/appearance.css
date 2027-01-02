@@ -41,7 +41,7 @@
 :root[data-theme="dark"] .os :is(.os-button--primary, .os-button--primary:hover, .os-home .os-button--primary) {
   border-color: var(--cp-link); background: var(--cp-link); color: var(--cp-accent-fg);
 }
-:root[data-theme="dark"] .os .os-home__guide button:hover { background: var(--theme-selected); color: var(--cp-text); }
+:root[data-theme="dark"] .os .os-home__guide :is(button, a):hover { background: var(--theme-selected); color: var(--cp-text); }
 :root[data-theme="dark"] .os :is(.os-note a, .os-note__link, .os-fb__thanks a, .os-fb__error a) { color: var(--cp-link); }
 :root[data-theme="dark"] .os :is(.os-set-choice input, .os-fb input) { accent-color: var(--cp-link); }
 :root[data-theme="dark"] .os :is(input, textarea)::placeholder { color: var(--cp-text-soft); opacity: 1; }
