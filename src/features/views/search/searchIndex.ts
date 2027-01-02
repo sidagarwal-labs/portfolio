@@ -4,6 +4,7 @@ import { libraryCategories, podcasts, spotifyShowUrl } from "../../../content/li
 import { robotNames } from "../../../content/robotics";
 import { profileContent } from "../../../content/siteContent";
 import { articleText } from "../../writing/articleContent";
+import { researchProjects } from "../researchProjects";
 import { contactLinks, earlierProjects, marketTracker, viewProjects } from "../viewData";
 
 export type SearchDoc = {
@@ -93,24 +94,9 @@ const background: SearchDoc[] = [
   }
 ];
 
-/* Research repos and the Factory page are otherwise linked only from /factory. */
-const researchProjects: SearchDoc[] = [
-  {
-    id: "project-fourteen-nights",
-    kind: "Project",
-    title: "Fourteen Nights",
-    href: "https://github.com/sidagarwal-labs/fourteen-nights",
-    snippet: "Fourteen Nights tests whether models can fix scheduling errors without introducing new ones.",
-    keywords: "llm benchmarks decision quality language models evaluation"
-  },
-  {
-    id: "project-looped-transformers",
-    kind: "Project",
-    title: "Looped Transformers",
-    href: "https://github.com/sidagarwal-labs/looped-compute-budget",
-    snippet: "Tests when reusing layers beats taking more training steps.",
-    keywords: "training efficiency compute budget transformer layers"
-  },
+/* The research repos are shared with the phone project guide; the Factory page is otherwise linked only from /factory. */
+const researchDocs: SearchDoc[] = [
+  ...researchProjects.map(({ id, title, href, snippet, keywords }) => ({ id, kind: "Project", title, href, snippet, keywords })),
   {
     id: "project-factory",
     kind: "Project",
@@ -148,7 +134,7 @@ export const searchDocs: SearchDoc[] = [
     snippet: marketTracker.description,
     keywords: "markets stocks investing ai buildout chips power data centers applications companies"
   }] : []),
-  ...researchProjects,
+  ...researchDocs,
   ...earlierProjects.filter((project) => project.slug !== marketTracker?.slug).map((project) => ({
     id: `project-${project.slug}`,
     kind: "Earlier project",
